@@ -27,7 +27,11 @@ export function searchIndex(task, records) {
     )
       continue;
     const url = new URL(d.url);
-    if (url.username || url.password || url.hostname === "web.archive.org")
+    if (
+      url.username ||
+      url.password ||
+      url.hostname.replace(/\.+$/, "") === "web.archive.org"
+    )
       continue;
     if (ids.has(d.id)) throw Error("Duplicate document ID");
     ids.add(d.id);

@@ -53,12 +53,29 @@ const canonical = (url) =>
     "$1",
   );
 const norm = (s) => s?.trim().toLowerCase().replace(/\s+/g, " ");
-export function compare(gold, p) {
+function normalize(pred) {
+  return pred.claim_id === undefined
+    ? pred
+    : { ...pred, id: "averitec-" + pred.claim_id, label: pred.pred_label };
+}
+export function compare(gold, pred) {
+  const p = normalize(pred);
+  const external = pred.claim_id !== undefined;
+  if (
+    !external &&
+    !gold.groups &&
+    (!gold.task.country || !p.country || !p.before || !p.claim)
+  )
+    throw Error("Missing benchmark scope");
   for (const key of ["country", "before", "claim"])
     if (key in p && p[key] !== gold.task[key])
       throw Error("Changed case scope");
   if (p.id !== gold.task.id) throw Error("Wrong case");
-  const result = { id: p.id, correct: p.label === gold.label };
+  const result = {
+    mode: external ? "external" : gold.groups ? "snapshot" : "scoped",
+    id: p.id,
+    correct: p.label === gold.label,
+  };
   if (gold.groups)
     return {
       ...result,
@@ -108,14 +125,7 @@ if (import.meta.main) {
     const seen = new Set();
     const data = JSON.parse(read(predictions));
     for (const pred of data) {
-      const p =
-        pred.claim_id === undefined
-          ? pred
-          : {
-              id: "averitec-" + pred.claim_id,
-              label: pred.pred_label,
-              evidence: pred.evidence,
-            };
+      const p = normalize(pred);
       const gold = map.get(p.id);
       if (
         !gold ||
@@ -126,7 +136,7 @@ if (import.meta.main) {
       seen.add(p.id);
       console.log(
         JSON.stringify({
-          ...compare(gold, p),
+          ...compare(gold, pred),
           prediction: p.label,
           expected: gold.label,
         }),

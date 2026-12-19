@@ -47,6 +47,9 @@ test("blind task and frozen geography exclude later edits, ambiguous dates and o
       { captured: "2021-01-01" },
       { published: "2019-02-29" },
       { captured: null },
+      {
+        url: "https://web.archive.org./web/20210505120000/https://example.org",
+      },
       { url: "https://web.archive.org/web/20210505120000/https://example.org" },
     ].map((patch, i) => ({ ...doc, id: String(i), ...patch })),
   ]);
@@ -57,7 +60,7 @@ test("blind task and frozen geography exclude later edits, ambiguous dates and o
 test("match answers to their own sources, distinct from label accuracy", () => {
   const gold = prepare("averitec", row, 0);
   const result = compare(gold, {
-    id: "averitec-0",
+    ...gold.task,
     label: "Supported",
     evidence: [{ url: doc.url, answer: "Yes", question: "Flights?" }],
   });
@@ -173,4 +176,18 @@ test("reject ambiguous document IDs and predictions made under a changed scope",
       evidence: [],
     }),
   );
+});
+test("unscoped data only counts as external diagnostics", () => {
+  const gold = prepare("averitec", row, 0);
+  const baseline = {
+    claim_id: 0,
+    claim: row.claim,
+    pred_label: "Refuted",
+    evidence: [],
+  };
+  assert.throws(() =>
+    compare(gold, { id: gold.task.id, label: "Refuted", evidence: [] }),
+  );
+  assert.throws(() => compare(gold, { ...baseline, country: "GB" }));
+  assert.equal(compare(gold, baseline).mode, "external");
 });
