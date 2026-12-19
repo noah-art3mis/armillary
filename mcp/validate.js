@@ -53,9 +53,21 @@ export function validate({ events, paused, source }, event) {
       break;
     case "write_report":
       requireNode(event.claim, "record_claim");
-      for (const id of event.assessments)
-        if (requireNode(id, "assess").claim !== event.claim)
-          throw Error("Different claim");
+      const relations = new Set(
+        event.assessments.map((id) => {
+          const assessment = requireNode(id, "assess");
+          if (assessment.claim !== event.claim) throw Error("Different claim");
+          return assessment.relation;
+        }),
+      );
+      for (const relation of {
+        supported: ["supports"],
+        contradicted: ["contradicts"],
+        mixed: ["supports", "contradicts"],
+        unresolved: [],
+      }[event.outcome])
+        if (!relations.has(relation))
+          throw Error("Missing assessment: " + relation);
       break;
   }
   return { ...event, at: new Date().toISOString() };

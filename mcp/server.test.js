@@ -30,7 +30,8 @@ test("airport investigation survives a client restart with typed provenance", as
     if (!error) return JSON.parse(r.content[0].text);
   };
   const source = records.claim.note;
-  const { session } = await run("start_investigation", { source });
+  const creation = { source, session: crypto.randomUUID() };
+  const { session } = await run("start_investigation", creation);
   const add = (name, args, error) => run(name, { session, ...args }, error);
   const claim = { id: "closure", quote: "the airport closed on 12 May" };
   await add("record_claim", { ...claim, quote: "all flights stopped" }, true);
@@ -50,6 +51,9 @@ test("airport investigation survives a client restart with typed provenance", as
     id: "bulletin",
     parent: "lookup",
     url: "https://example.org/bulletin",
+    locator: "opening paragraph",
+    version: null,
+    retrievedAt: "2026-05-12T08:32:00Z",
     quote: records.bulletin.detail.slice(1, -1),
   };
   await add("record_passage", { ...passage, url: "javascript:alert(1)" }, true);
@@ -80,6 +84,7 @@ test("airport investigation survives a client restart with typed provenance", as
   await client.close();
   client = await connect();
   const report = {
+    outcome: "unresolved",
     id: "report",
     claim: "closure",
     assessments: ["denial"],
@@ -87,10 +92,63 @@ test("airport investigation survives a client restart with typed provenance", as
   };
   await add("write_report", report, true);
   await add("resume", { id: "continue" });
+  await add(
+    "write_report",
+    { ...report, outcome: "supported", assessments: [], text: "Confirmed." },
+    true,
+  );
+  await add(
+    "write_report",
+    { ...report, outcome: "supported", text: "Confirmed." },
+    true,
+  );
+  await add("write_report", { ...report, id: "no-evidence", assessments: [] });
   await add("write_report", report);
   const state = await add("read_session", {});
   assert.equal(state.source, source);
+  const saved = state.events.find((e) => e.id === "bulletin");
+  for (const key of ["locator", "version", "retrievedAt"])
+    assert.equal(saved[key], passage[key]);
+  assert.equal((await run("start_investigation", creation)).session, session);
+  await run("start_investigation", { ...creation, source: "changed" }, true);
   assert.equal(state.events.filter((e) => e.id === "bulletin").length, 1);
   assert.equal(state.events.find((e) => e.id === "denial").claim, "closure");
   assert.equal(state.events.at(-1).text, report.text);
+});
+
+import examples from "../examples/veritrace.json" with { type: "json" };
+test("Veritrace public examples are untrusted inputs, never prefilled verdicts", async (t) => {
+  const client = new Client({ name: "examples", version: "1" });
+  await client.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: ["mcp/server.js"],
+      env: { HOME: mkdtempSync(tmpdir() + "/armillary-") },
+    }),
+  );
+  t.after(() => client.close());
+  const call = async (name, args = {}) => {
+    const r = await client.callTool({ name, arguments: args });
+    assert.ok(!r.isError, r.content[0].text);
+    return JSON.parse(r.content[0].text);
+  };
+  assert.deepEqual(await call("list_examples"), examples);
+  const claims = {
+    guadalajara: "mantienen como rehenes a turistas estadounidenses",
+    springfield: "they're eating the dogs",
+    shakira: "Shakira parou no meio da apresentação para declarar apoio a Lula",
+    pfizer:
+      "Documento oficial da própria Pfizer cita o hantavírus como reação adversa da vacina contra a Covid-19",
+  };
+  for (const { id, text } of examples) {
+    const session = crypto.randomUUID();
+    await call("start_investigation", { session, source: text });
+    await call("record_claim", { session, id, quote: claims[id] });
+    const state = await call("read_session", { session });
+    assert.equal(state.source, text);
+    assert.deepEqual(
+      state.events.map((e) => e.action),
+      ["record_claim"],
+    );
+  }
 });
