@@ -199,7 +199,10 @@ function render() {
   if (!result) report.close();
   else {
     $("#report-title").textContent = result.verdict;
-    reportBody.replaceChildren();
+    reportBody.replaceChildren(
+      el("small", last.needsRevision ? "Needs review" : "Self-checked"),
+      el("p", result.origin ?? "Origin unresolved"),
+    );
     result.facts.forEach((f, i) => {
       const p = el("p", f.text + " ");
       p.append(chip("fact-" + i));

@@ -19,13 +19,25 @@ const report = {
     },
   ],
 };
+const decision = (event) => ({
+  type: "skill",
+  at,
+  event,
+  thread: "flights",
+  decision: event === "submitted" ? "open" : "continue",
+  trigger: "claim",
+  reason: "Check",
+  previous: event === "submitted" ? null : "Observed",
+});
 const sample = () =>
   archive({
     plan: { model: "fixture", strategy: "primary-first", evidence: "live-web" },
     events: [
       { type: "claim", at, text: claim },
       { type: "start", at },
+      decision("submitted"),
       { type: "web", at, text: "airport", search: true },
+      ...["alternative", "draft", "ready", "finish"].map(decision),
       { type: "report", at },
     ],
     report,
@@ -40,7 +52,9 @@ test("portable JSON rehydrates the graph and the final report with no local file
     "Airport open",
   );
   assert.deepEqual(
-    saved.graph.nodes.map((n) => n.id),
+    saved.graph.nodes
+      .filter((n) => !["skill", "thread"].includes(n.type))
+      .map((n) => n.id),
     ["claim", "web-0", "fact-0", "citation-0-0"],
   );
 });
@@ -97,4 +111,21 @@ test("replay rejects a completed investigation that could never pass live valida
   const changed = structuredClone(saved);
   changed.report.facts[0].status = "unverified";
   assert.throws(() => loadArchive(changed));
+});
+test("complete runs need a finished trace and failed runs cannot claim invented activations", () => {
+  const data = sample();
+  assert.throws(() =>
+    archive({ ...data, events: data.events.filter((e) => e.type !== "skill") }),
+  );
+  const failed = archive({
+    ...data,
+    report: null,
+    metrics: {
+      status: "failed",
+      toolCalls: 0,
+      activations: [{ skill: "invented" }],
+    },
+    events: [...data.events.slice(0, 2), { type: "failed", at }],
+  });
+  assert.deepEqual(failed.metrics.activations, []);
 });

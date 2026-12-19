@@ -177,10 +177,8 @@ export function archive(input) {
   )
     throw Error("Inconsistent investigation");
   const { activations, finished } = trace(events);
-  if (activations.length) {
-    if (completed && !finished) throw Error("Incomplete skill trace");
-    metrics.activations = activations;
-  }
+  if (completed && !finished) throw Error("Incomplete skill trace");
+  metrics.activations = activations;
   if (report) validateReport(report, events[0].text, metrics.toolCalls);
   return {
     format: "armillary",

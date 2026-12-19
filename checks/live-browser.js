@@ -83,6 +83,11 @@ async (page) => {
     if (document.activeElement.dataset.node !== "decision-5")
       failures.push("margin focus");
     if (busy()) failures.push("busy after report");
+    if (
+      !q("#report").textContent.includes("Origin unresolved") ||
+      !q("#report").textContent.includes("Needs review")
+    )
+      failures.push("report limits");
     q("#verification button").click();
     if (
       !q("#verification").textContent.includes("disputed") ||

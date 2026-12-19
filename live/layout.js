@@ -41,14 +41,13 @@ export function presentation({ nodes, edges }, history, report) {
   for (const [i, n] of nodes.entries()) {
     const index = Number(n.id.split("-")[1]);
     const step = history[index];
-    const event =
-      n.type === "skill" || n.type === "thread"
-        ? step
-        : n.type === "web" || n.type === "search"
-          ? web[index]
-          : n.type === "claim"
-            ? history[0]
-            : history.at(-1);
+    const event = ["skill", "thread", "document", "fact_check"].includes(n.type)
+      ? step
+      : n.type === "web" || n.type === "search"
+        ? web[index]
+        : n.type === "claim"
+          ? history[0]
+          : history.at(-1);
     const fact = n.type === "fact" ? report.facts[index] : null;
     const parent = parents.get(n.id);
     const label = n.url
@@ -56,13 +55,16 @@ export function presentation({ nodes, edges }, history, report) {
       : n.type === "skill"
         ? step.thread
         : (fact?.status ?? kinds[n.type]);
-    const summary = n.type === "skill" ? step.reason : n.text || kinds[n.type];
+    const summary =
+      n.type === "skill"
+        ? step.decision + " · " + step.reason
+        : n.text || kinds[n.type];
     records[n.id] = {
       code: String(i + 1).padStart(2, "0"),
       kind: kinds[n.type],
       label,
       summary,
-      detail: n.type === "skill" ? step.reason : n.text,
+      detail: n.type === "skill" ? step.decision + " · " + step.reason : n.text,
       note:
         n.type === "skill"
           ? (outcomes.get(index) ?? undefined)

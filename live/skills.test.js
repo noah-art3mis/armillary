@@ -158,3 +158,42 @@ test("the workbench shows the outcome on the skill which produced it and hides f
   for (const layout of Object.values(positions(rows, 2).layouts))
     assert.deepEqual(Object.keys(layout).sort(), Object.keys(records).sort());
 });
+test("discovery time and the decision survive later events", async () => {
+  const { presentation } = await import("./layout.js"),
+    { graphData } = await import("./archive.js");
+  const at = "2026-12-19T10:00:00Z";
+  const step = {
+    type: "skill",
+    event: "submitted",
+    decision: "open",
+    trigger: "claim",
+    thread: "flight",
+    reason: "Check",
+    previous: null,
+    at,
+  };
+  for (const decision of ["abandon", "defer"]) {
+    const events = [
+      { type: "claim", at, text: "Airport closed" },
+      { type: "start", at },
+      step,
+      {
+        ...step,
+        event: "fact_check",
+        trigger: "https://example.org",
+        previous: "Found",
+        decision: "continue",
+      },
+      {
+        ...step,
+        decision,
+        event: "leave",
+        previous: "Unavailable",
+        at: "2026-12-19T10:10:00Z",
+      },
+    ];
+    const { records } = presentation(graphData(events), events);
+    assert.equal(records["document-3"].date, "10:00:00 UTC");
+    assert.ok(records["decision-4"].detail.includes(decision));
+  }
+});

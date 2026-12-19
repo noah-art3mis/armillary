@@ -187,6 +187,12 @@ test("persistent investigations disclose the current skill and preserve the thre
   const call = async (name, args = {}) =>
     client.callTool({ name, arguments: { session, ...args } });
   await call("start_investigation", { source: "Airport closed" });
+  await call("record_claim", { id: "claim", quote: "Airport closed" });
+  await call("open_thread", {
+    id: "airport",
+    parent: "claim",
+    question: "Closed?",
+  });
   const first = {
     id: "choice",
     event: "submitted",
@@ -196,6 +202,9 @@ test("persistent investigations disclose the current skill and preserve the thre
     reason: "Identify event",
     previous: null,
   };
+  assert.ok(
+    (await call("advance", { ...first, thread: "unregistered" })).isError,
+  );
   const result = await call("advance", first);
   assert.match(result.content[0].text, /decompose/);
   await call("advance", first);
@@ -212,4 +221,47 @@ test("persistent investigations disclose the current skill and preserve the thre
   assert.match((await call("advance", next)).content[0].text, /trace-origin/);
   const saved = JSON.parse((await call("read_session")).content[0].text);
   assert.equal(saved.events.filter((e) => e.action === "advance").length, 2);
+  const toggle = (state) =>
+    call("set_thread", { id: state, thread: "airport", state, reason: "test" });
+  await toggle("closed");
+  assert.ok((await call("advance", { ...next, id: "closed-attempt" })).isError);
+  await toggle("open");
+  assert.ok(
+    !(
+      await call("advance", {
+        ...next,
+        id: "resume-lead",
+        previous: null,
+        decision: "switch",
+      })
+    ).isError,
+  );
+  assert.ok(
+    !(
+      await call("advance", {
+        ...next,
+        id: "stop-lead",
+        event: "leave",
+        decision: "abandon",
+      })
+    ).isError,
+  );
+  const search = {
+    id: "search",
+    parent: "airport",
+    query: "flights",
+    result: "no results",
+  };
+  assert.ok((await call("record_search", search)).isError);
+  assert.ok(
+    !(
+      await call("advance", {
+        ...next,
+        id: "retry-lead",
+        decision: "reopen",
+        previous: null,
+      })
+    ).isError,
+  );
+  assert.ok(!(await call("record_search", search)).isError);
 });
