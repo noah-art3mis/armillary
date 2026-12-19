@@ -1,8 +1,10 @@
 import { forceSimulation, forceX, forceY, forceCollide } from "d3-force";
-import { records, relations } from "./session.js";
+import { records as sample, relations } from "./session.js";
 
 import { positions } from "./layout.js";
 const glyphs = {
+  Action: "↗",
+  Finding: "◆",
   Source: "✦",
   "Main claim": "“",
   Subclaim: "”",
@@ -14,7 +16,7 @@ const glyphs = {
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M13 21H4V3h10l5 5v2M14 3v5h5M8 8h2M8 12h3"/><circle cx="16" cy="16" r="4"/><path d="m19 19 3 3"/></svg>',
 };
 
-function pan(map, plane, dismiss) {
+function pan(map, plane, dismiss, signal) {
   const center = document.getElementById("center-map");
   const mini = document.getElementById("minimap");
   const frame = mini.querySelector("rect");
@@ -81,12 +83,16 @@ function pan(map, plane, dismiss) {
       (0.5 - target.y / 60) * map.clientHeight,
     );
   };
-  map.closest(".canvas").addEventListener("keydown", (event) => {
-    if (event.key === "Home") {
-      event.preventDefault();
-      reset();
-    }
-  });
+  map.closest(".canvas").addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key === "Home") {
+        event.preventDefault();
+        reset();
+      }
+    },
+    { signal },
+  );
   map.onpointerdown = (event) => {
     if (
       (event.pointerType === "touch" && !map.classList.contains("panning")) ||
@@ -120,15 +126,20 @@ function pan(map, plane, dismiss) {
         bounds.height / 2 - point.offsetTop,
       );
   }
-  map.addEventListener("focusin", (event) => {
-    if (event.target.matches(".point")) reveal(event.target);
-  });
+  map.addEventListener(
+    "focusin",
+    (event) => {
+      if (event.target.matches(".point")) reveal(event.target);
+    },
+    { signal },
+  );
   return { reset, reveal, measure };
 }
 
-export function graph(map, onSelect, dismiss) {
+export function graph(map, onSelect, dismiss, records = sample, layouts) {
+  const lifecycle = new AbortController();
   const plane = map.querySelector(".plane");
-  const viewport = pan(map, plane, dismiss);
+  const viewport = pan(map, plane, dismiss, lifecycle.signal);
   const svg = map.querySelector("svg");
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const points = Object.entries(records).map(([id, item]) => {
@@ -138,20 +149,39 @@ export function graph(map, onSelect, dismiss) {
     el.dataset.kind = item.kind;
     const heading =
       item.kind === item.label ? item.kind : item.kind + " · " + item.label;
-    el.innerHTML = `<span class="glyph" aria-hidden="true">${glyphs[item.kind]}</span>
-      <span class="metadata"><b>${item.code}</b> ${item.kind}</span><span class="summary">${item.summary ?? item.detail}</span>
-      <small>${item.code} · ${item.kind === "Search" || item.kind === "Source" ? item.kind : item.label}</small><time>${item.date} · ${item.place}</time>`;
-    const pairs = document.createElement("span");
-    pairs.className = "pairs";
-    const outgoing = relations[id].filter((edge) => !edge.reverse);
-    for (const { predicate, to } of outgoing.length
-      ? outgoing
-      : relations[id]) {
-      const pair = document.createElement("span");
-      pair.textContent = predicate + " " + records[to].code;
-      pairs.append(pair);
+    el.innerHTML =
+      '<span class="glyph" aria-hidden="true"></span><span class="metadata"><b></b></span><span class="summary"></span><small></small><time></time>';
+    el.querySelector(".glyph").innerHTML = glyphs[item.kind];
+    el.querySelector("b").textContent = item.code;
+    el.querySelector(".metadata").append(" " + item.kind);
+    el.querySelector(".summary").textContent = item.summary ?? item.detail;
+    el.querySelector("small").textContent =
+      item.code +
+      " · " +
+      (["Search", "Source"].includes(item.kind) ? item.kind : item.label);
+    el.querySelector("time").textContent = [item.date, item.place]
+      .filter(Boolean)
+      .join(" · ");
+    if (item.skills?.length) {
+      const tag = document.createElement("span");
+      tag.className = "skill-tag";
+      tag.textContent = item.skills.join(" · ");
+      el.append(tag);
+      el.title = tag.textContent;
     }
-    el.append(pairs);
+    if (records === sample) {
+      const pairs = document.createElement("span");
+      pairs.className = "pairs";
+      const outgoing = relations[id].filter((edge) => !edge.reverse);
+      for (const { predicate, to } of outgoing.length
+        ? outgoing
+        : relations[id]) {
+        const pair = document.createElement("span");
+        pair.textContent = predicate + " " + records[to].code;
+        pairs.append(pair);
+      }
+      el.append(pairs);
+    }
     el.setAttribute(
       "aria-label",
       item.code +
@@ -213,6 +243,7 @@ export function graph(map, onSelect, dismiss) {
       gradient.append(stop);
     }
     defs.append(gradient);
+    if (records[target.id].edge === "cites") el.dataset.relation = "cites";
     svg.append(el);
     source.children = (source.children ?? 0) + 1;
     links.push({ source, target, el, gradient });
@@ -278,13 +309,11 @@ export function graph(map, onSelect, dismiss) {
   const controls = document.querySelectorAll("[data-layout]");
   function layout(view) {
     map.dataset.view = view;
-    const { anchors, minHeight, cardWidth } = positions(
-      records,
-      view,
-      map.clientWidth,
-      map.clientHeight,
-    );
-    map.style.minHeight = minHeight + "px";
+    const { anchors, minHeight, cardWidth } =
+      layouts && view === "Pyramid"
+        ? { anchors: layouts.Pyramid, minHeight: 0 }
+        : positions(records, view, map.clientWidth, map.clientHeight);
+    map.style.minHeight = minHeight ? minHeight + "px" : "";
     if (cardWidth) map.style.setProperty("--card-width", cardWidth + "px");
     viewport.measure(anchors);
     drawOverview(anchors);
@@ -314,9 +343,12 @@ export function graph(map, onSelect, dismiss) {
   }
   for (const button of controls)
     button.onclick = () => layout(button.dataset.layout);
-  layout("Pyramid");
-  new ResizeObserver(() => layout(map.dataset.view)).observe(map);
-  motion.addEventListener("change", () => layout(map.dataset.view));
+  layout(map.dataset.view || "Pyramid");
+  const resize = new ResizeObserver(() => layout(map.dataset.view));
+  resize.observe(map);
+  motion.addEventListener("change", () => layout(map.dataset.view), {
+    signal: lifecycle.signal,
+  });
   function select(active) {
     for (const p of points) {
       p.el.setAttribute("aria-pressed", p.id === active);
@@ -338,5 +370,16 @@ export function graph(map, onSelect, dismiss) {
       } else el.style.removeProperty("stroke");
     }
   }
-  return { select, fill, recenter: viewport.reset };
+  return {
+    select,
+    fill,
+    recenter: viewport.reset,
+    destroy() {
+      resize.disconnect();
+      lifecycle.abort();
+      sim.stop();
+      plane.querySelectorAll(".point").forEach((node) => node.remove());
+      svg.replaceChildren();
+    },
+  };
 }

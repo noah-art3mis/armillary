@@ -5,6 +5,8 @@ import { readFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import examples from "../examples/veritrace.json" with { type: "json" };
+import { guidance } from "./guidance.js";
+import { decisionFields } from "../live/decisions.js";
 import { validate } from "./validate.js";
 
 const guide = readFileSync(
@@ -101,7 +103,12 @@ function record(action, description, fields = {}) {
           save.run(JSON.stringify(state), session);
         }
         db.exec("COMMIT");
-        return { id: input.id, paused: state.paused, duplicate: !event };
+        return {
+          id: input.id,
+          paused: state.paused,
+          duplicate: !event,
+          ...(action === "advance" ? { instructions: guidance(input) } : {}),
+        };
       } catch (e) {
         db.exec("ROLLBACK");
         throw e;
@@ -109,6 +116,11 @@ function record(action, description, fields = {}) {
     },
   );
 }
+record(
+  "advance",
+  "Record the next investigation event and get its skill. Use sequentially.",
+  decisionFields,
+);
 record("record_claim", "Quote a checkable span from the Source.", {
   quote: text,
 });

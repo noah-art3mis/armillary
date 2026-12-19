@@ -29,18 +29,41 @@ Your agent uses its own search and reading tools, so its normal usage limits and
 Live checks require a signed-in Codex CLI with live search and structured output. Save the exact claim in a text file and put the strategy, evidence source and Codex model in a local JSON file.
 
 ```json
-{"strategy":"primary-first","evidence":"live-web","model":"YOUR_MODEL"}
+{"strategy":"primary-first","evidence":"live-web","model":"light"}
 ```
 
 Use `primary-first` to start with the original record or `challenge-first` to look for counterevidence first.
 
+Use the `light` preset for routine tests. It runs GPT-6 Luna at high effort, while the `heavy` preset runs GPT-6.3 Astra at low effort. The runner resolves the preset before starting Codex and saves the model and effort with the investigation. You can also specify an exact model ID and optional effort in a custom plan.
+
+The agent calls the local `advance` tool to record each decision and load instructions for its next step. It can follow a citation, switch leads, defer a question or abandon it with a reason. Each step logs the triggering claim or URL, outcome, elapsed time and web calls, while token counts cover the whole run. The tool keeps only the current workflow in memory, and the runner saves the trace with the report.
+
+A fact check can point to a recording without establishing what it shows. The graph distinguishes citations the agent recorded from search leads. Check the linked material before relying on the agent's interpretation.
+
+
 ```sh
-node live/run.js "$DATA/plan.json" "$DATA/claim.txt" "$DATA/new-run"
+node live/run.js live/plans/light.json "$DATA/claim.txt" "$DATA/new-run"
 ```
 
 This sends the claim to Codex with web search enabled and counts against your plan, so use public material only. The output directory holds the plan, report, search log and measurements.
 
 A single agent checks its own draft without an independent reviewer, and any disputed or unverified statement holds the report for revision. A human still needs to verify quotations and judge whether the evidence is adequate.
+
+## Watch an investigation
+
+Run `npm run build`, then `node live/watch.js "$DATA/plan.json" "$DATA/claim.txt" "$DATA/new-run"`. Open the private local link from the terminal before pressing Enter there. Keep the terminal running – closing the browser leaves the run active.
+
+The browser mirrors the searches Codex reports in the terminal, though some web actions have no visible details. Facts and source links appear when the structured report arrives. Select a node to inspect it, and use the timeline to revisit earlier steps without another model call.
+
+## Offline replay
+
+Each live run writes `investigation.json` to its output directory with the original claim, run settings, timed events, graph connections, report, citations and measurements. Failed runs keep their recorded steps and failure status.
+
+To replay a run on another computer, copy the JSON file and `dist/replay.html` together. Open `dist/replay.html` in a browser and use Open JSON to load the file. Replay follows the recorded timing – use Pause or drag the timeline to inspect a step. The viewer runs locally without an account or model calls, while source links still open the original websites.
+
+Use Save JSON to export a finished investigation from the viewer. Review the claim, search queries, quotations and URLs before sharing. The file stores source excerpts, and the original pages can change or disappear after the run.
+
+A recording can include a circulation date for a related account. `circulation.by` gives the date by which that account was documented, `circulation.description` identifies the version, and `circulation.url` links to the evidence. That date does not establish when the rumour began or when the alleged event happened.
 
 ## Measure a run
 

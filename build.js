@@ -11,7 +11,8 @@ const { css } = await postcss([tailwind({ optimize: true })]).process(
   { from: stylesheet },
 );
 const bundle = await build({
-  entryPoints: ["prototype/app.js"],
+  entryPoints: ["prototype/app.js", "live/view.js"],
+  outdir: "dist",
   bundle: true,
   write: false,
   loader: { ".svg": "text" },
@@ -62,6 +63,7 @@ const licenses = [
   "@fontsource-variable/fraunces",
   "@fontsource/ibm-plex-mono",
   "@fontsource/ibm-plex-sans",
+  "zod",
   "d3-force",
   "d3-timer",
   "d3-dispatch",
@@ -69,18 +71,38 @@ const licenses = [
 ]
   .map((pkg) => pkg + "\n" + read("node_modules/" + pkg + "/LICENSE"))
   .join("\n");
-const html =
+const page = (name, style = "") =>
   read("prototype/index.html")
     .replace("<!-- Methodology -->", () =>
       marked.parse(read("docs/methodology.md"), { async: false }),
     )
-    .replace("/* STYLE */", () => fonts + css)
-    .replace("/* SCRIPT */", () => bundle.outputFiles[0].text) +
+    .replace("/* STYLE */", () => fonts + css + style)
+    .replace(
+      "/* SCRIPT */",
+      () =>
+        bundle.outputFiles.find((f) => f.path.endsWith("/" + name + ".js"))
+          .text,
+    ) +
   "\n<!--\n" +
   licenses +
   "\n-->";
 mkdirSync("dist", { recursive: true });
+const html = page("app");
 writeFileSync("dist/index.html", html);
+const live = page("view", read("live/view.css"));
+writeFileSync("dist/live.html", live);
+writeFileSync(
+  "dist/replay.html",
+  live
+    .replace("<body>", "<body data-offline>")
+    .replace(
+      /<script>([\s\S]*?)<\/script>/,
+      (_, js) =>
+        '<script src="data:text/javascript;base64,' +
+        Buffer.from(js).toString("base64") +
+        '"></script>',
+    ),
+);
 if (process.argv.includes("--serve")) {
   const server = createServer((req, res) => {
     res.setHeader("Content-Type", "text/html; charset=utf-8");

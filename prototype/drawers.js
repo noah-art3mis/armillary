@@ -1,6 +1,6 @@
 import { records, updates } from "./session.js";
 
-export function installDrawers(chip) {
+export function installDrawers(chip, source = records, history = updates) {
   const $ = (id) => document.getElementById(id);
   const panels = [$("notes"), $("nodes")];
   const compact = matchMedia("(max-width: 959px)");
@@ -73,7 +73,7 @@ export function installDrawers(chip) {
       hideAll();
   });
   document.querySelector(".map").addEventListener("focusin", () => preview());
-  for (const { text, refs } of updates) {
+  for (const { text, refs } of history) {
     const line = document.createElement("p");
     line.className = "entry";
     const links = document.createElement("span");
@@ -81,20 +81,25 @@ export function installDrawers(chip) {
     line.append(text, links);
     $("conversation").append(line);
   }
-  const groups = Map.groupBy(Object.keys(records), (id) => records[id].kind);
-  for (const [kind, ids] of groups) {
-    const heading = document.createElement("h4");
-    heading.textContent = kind;
-    $("node-index").append(heading);
-    for (const id of ids) {
-      const button = chip(id);
-      const code = document.createElement("code");
-      code.textContent = records[id].code;
-      button.replaceChildren(code, records[id].summary ?? records[id].detail);
-      $("node-index").append(button);
+  function index(records) {
+    $("node-index").replaceChildren();
+    const groups = Map.groupBy(Object.keys(records), (id) => records[id].kind);
+    for (const [kind, ids] of groups) {
+      const heading = document.createElement("h4");
+      heading.textContent = kind;
+      $("node-index").append(heading);
+      for (const id of ids) {
+        const button = chip(id);
+        const code = document.createElement("code");
+        code.textContent = records[id].code;
+        button.replaceChildren(code, records[id].summary ?? records[id].detail);
+        $("node-index").append(button);
+      }
     }
   }
+  index(source);
   return {
+    index,
     hideAll,
     reveal(id) {
       if (compact.matches && current()) {

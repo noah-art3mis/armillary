@@ -1,3 +1,4 @@
+import { initial, transition } from "../live/decisions.js";
 import { isDeepStrictEqual } from "node:util";
 
 export function validate({ events, paused, source }, event) {
@@ -9,11 +10,30 @@ export function validate({ events, paused, source }, event) {
     return null;
   }
   if (paused && event.action !== "resume") throw Error("Investigation paused");
-  const threads = new Map(
-    events
-      .filter((e) => e.action === "set_thread")
-      .map((e) => [e.thread, e.state]),
-  );
+  const state = initial();
+  const closed = new Set();
+  for (const prior of events) {
+    if (prior.action === "advance") {
+      transition(state, prior);
+      if (prior.event === "leave") closed.add(prior.thread);
+      if (prior.decision === "reopen") closed.delete(prior.thread);
+    }
+    if (prior.action === "set_thread") {
+      const { thread } = prior;
+      if (prior.state === "closed") {
+        closed.add(thread);
+        if (state.active?.thread === thread) state.active = null;
+        if (state.threads.has(thread)) state.threads.set(thread, "abandon");
+      } else {
+        closed.delete(thread);
+        if (
+          state.threads.get(thread) === "abandon" ||
+          state.threads.get(thread) === "defer"
+        )
+          state.threads.set(thread, "available");
+      }
+    }
+  }
   function requireNode(id, ...types) {
     const node = byId.get(id);
     if (!node || !types.includes(node.action))
@@ -30,11 +50,24 @@ export function validate({ events, paused, source }, event) {
       }[event.action],
     );
     while (node) {
-      if (threads.get(node.id) === "closed") throw Error("Thread closed");
+      if (closed.has(node.id)) throw Error("Thread closed");
       node = byId.get(node.parent);
     }
   }
   switch (event.action) {
+    case "advance": {
+      let node = requireNode(event.thread, "open_thread");
+      while (node) {
+        if (
+          closed.has(node.id) &&
+          !(event.decision === "reopen" && node.id === event.thread)
+        )
+          throw Error("Thread closed");
+        node = byId.get(node.parent);
+      }
+      transition(state, event);
+      break;
+    }
     case "record_claim":
       if (!source.includes(event.quote))
         throw Error("Quote must occur in Source");
