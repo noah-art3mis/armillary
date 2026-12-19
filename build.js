@@ -87,7 +87,7 @@ const page = (name, style = "") =>
   licenses +
   "\n-->";
 mkdirSync("dist", { recursive: true });
-const html = page("app");
+const html = page("app", read("live/view.css"));
 writeFileSync("dist/index.html", html);
 const live = page("view", read("live/view.css"));
 writeFileSync("dist/live.html", live);

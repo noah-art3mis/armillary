@@ -127,7 +127,7 @@ test("links between documents require attribution and are distinct from research
   assert.throws(() => archive(input));
 });
 test("the workbench shows the outcome on the skill which produced it and hides future data", async () => {
-  const { presentation, positions } = await import("./layout.js");
+  const { presentation } = await import("./layout.js");
   const { graphData } = await import("./archive.js");
   const at = new Date().toISOString(),
     history = [
@@ -152,11 +152,10 @@ test("the workbench shows the outcome on the skill which produced it and hides f
     event: "lead",
     previous: "Checked date",
   });
-  const { records, rows } = view();
+  const { records } = view();
   assert.equal(records["decision-2"].note, "Checked date");
   assert.equal(records["decision-3"].note, undefined);
-  for (const layout of Object.values(positions(rows, 2).layouts))
-    assert.deepEqual(Object.keys(layout).sort(), Object.keys(records).sort());
+  assert.equal(records["decision-3"].parent, "decision-2");
 });
 test("discovery time and the decision survive later events", async () => {
   const { presentation } = await import("./layout.js"),
@@ -196,4 +195,18 @@ test("discovery time and the decision survive later events", async () => {
     assert.equal(records["document-3"].date, "10:00:00 UTC");
     assert.ok(records["decision-4"].detail.includes(decision));
   }
+});
+test("URL hops use the recorded purpose or readable path and retain a safe link", async () => {
+  const { presentation } = await import("./layout.js");
+  const url = "https://news.example/show-in-rio";
+  const events = [
+    { type: "claim", text: "Show", at: "" },
+    { type: "web", text: url, at: "", action: { type: "open_page", url } },
+  ];
+  const { records } = presentation(
+    { nodes: [{ id: "web-0", text: url, type: "web" }], edges: [] },
+    events,
+  );
+  assert.equal(records["web-0"].url, url);
+  assert.match(records["web-0"].summary, /show in rio/i);
 });

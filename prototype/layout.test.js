@@ -1,7 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { records } from "./session.js";
-import { positions } from "./layout.js";
+import { arrange } from "./layout.js";
+function positions(graph, view, width, height) {
+  const { nodes } = arrange(
+    graph,
+    view,
+    Object.keys(graph).map((id) => ({ id, width: 100, height: 80 })),
+    width,
+    height,
+  );
+  const center = nodes.find((n) => n.id === "main");
+  return {
+    anchors: Object.fromEntries(
+      nodes.map((n) => [n.id, [n.x - center.x, n.y - center.y]]),
+    ),
+  };
+}
 
 test("each Constellation arm winds outward from the claim in discovery order", () => {
   const graph = { ...records };
@@ -16,7 +31,10 @@ test("each Constellation arm winds outward from the claim in discovery order", (
   const { anchors } = positions(graph, "Constellation", 1440, 860);
   const original = positions(records, "Constellation", 1440, 860).anchors;
   for (const [id, xy] of Object.entries(original))
-    assert.deepEqual(anchors[id], xy, "a new hop must not move " + id);
+    assert.ok(
+      anchors[id].every((v, i) => Math.abs(v - xy[i]) < 1e-8),
+      "a new hop must not move " + id,
+    );
   const [cx, cy] = anchors.main;
   for (const chain of [
     ["dogs", "question", "lookup", "police"],
@@ -48,10 +66,8 @@ test("Pyramid card widths stay inside their leaf lanes", () => {
     third: { parent: "main" },
     other: { parent: "third" },
   };
-  const { anchors, cardWidth = 117 } = positions(trail, "Pyramid", 390, 630);
-  const left = anchors.city[0] * 3.9,
-    right = anchors.police[0] * 3.9;
-  assert.ok(left > cardWidth / 2 && right - left > cardWidth);
+  const { anchors } = positions(trail, "Pyramid", 1400, 600);
+  assert.ok(anchors.police[0] - anchors.city[0] > 100);
 });
 test("All layouts accept longer discovery trails without fixture coordinates", () => {
   const trail = { ...records };
@@ -93,6 +109,34 @@ test("siblings and a third lead have separate positions even when the middle bra
         Object.keys(graph).length,
         view,
       );
+    }
+  }
+});
+
+test("a full investigation keeps every measured label and route in bounds", () => {
+  const graph = { claim: {} };
+  for (let i = 1; i <= 46; i++)
+    graph[i] = { parent: i <= 16 ? "claim" : String(i - 16) };
+  const sizes = Object.keys(graph).map((id, i) => ({
+    id,
+    width: 90 + i,
+    height: 80,
+  }));
+  for (const view of ["Pyramid", "Radial", "Constellation"]) {
+    const { nodes, scale } = arrange(graph, view, sizes, 390, 610);
+    assert.equal(nodes.length, 47);
+    for (const a of nodes) {
+      assert.ok(a.x >= a.width / 2 && a.y >= a.height / 2);
+      assert.ok(
+        (a.x + a.width / 2) * scale <= 390 &&
+          (a.y + a.height / 2) * scale <= 610,
+      );
+      for (const b of nodes)
+        if (a !== b)
+          assert.ok(
+            Math.abs(a.x - b.x) >= (a.width + b.width) / 2 ||
+              Math.abs(a.y - b.y) >= (a.height + b.height) / 2,
+          );
     }
   }
 });

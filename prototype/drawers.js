@@ -2,6 +2,8 @@ import { records, updates } from "./session.js";
 
 export function installDrawers(chip, source = records, history = updates) {
   const $ = (id) => document.getElementById(id);
+  const lifecycle = new AbortController();
+  const { signal } = lifecycle;
   const panels = [$("notes"), $("nodes")];
   const compact = matchMedia("(max-width: 959px)");
   const single = matchMedia("(max-width: 1279px)");
@@ -50,10 +52,12 @@ export function installDrawers(chip, source = records, history = updates) {
       );
     panel.onpointerleave = () =>
       preview(panel.querySelector(".chip:focus-visible"));
-    panel.addEventListener("focusin", ({ target }) =>
-      preview(target.closest(".chip")),
+    panel.addEventListener(
+      "focusin",
+      ({ target }) => preview(target.closest(".chip")),
+      { signal },
     );
-    panel.addEventListener("focusout", () => preview());
+    panel.addEventListener("focusout", () => preview(), { signal });
   }
   single.onchange = () => {
     if (single.matches && panels.every((p) => !p.hidden))
@@ -64,15 +68,21 @@ export function installDrawers(chip, source = records, history = updates) {
     sync();
   };
   compact.onchange = sync;
-  document.addEventListener("pointerdown", ({ target }) => {
-    if (
-      compact.matches &&
-      current() &&
-      !target.closest(".notes-slot,button.quiet")
-    )
-      hideAll();
-  });
-  document.querySelector(".map").addEventListener("focusin", () => preview());
+  document.addEventListener(
+    "pointerdown",
+    ({ target }) => {
+      if (
+        compact.matches &&
+        current() &&
+        !target.closest(".notes-slot,button.quiet")
+      )
+        hideAll();
+    },
+    { signal },
+  );
+  document
+    .querySelector(".map")
+    .addEventListener("focusin", () => preview(), { signal });
   for (const { text, refs } of history) {
     const line = document.createElement("p");
     line.className = "entry";
@@ -99,6 +109,11 @@ export function installDrawers(chip, source = records, history = updates) {
   }
   index(source);
   return {
+    destroy() {
+      hideAll();
+      lifecycle.abort();
+      single.onchange = compact.onchange = null;
+    },
     index,
     hideAll,
     reveal(id) {

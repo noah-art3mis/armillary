@@ -53,15 +53,15 @@ A single agent checks its own draft without an independent reviewer, and any dis
 
 Run `npm run build`, then `node live/watch.js "$DATA/plan.json" "$DATA/claim.txt" "$DATA/new-run"`. Open the private local link from the terminal before pressing Enter there. Keep the terminal running – closing the browser leaves the run active.
 
-The browser mirrors the searches Codex reports in the terminal, though some web actions have no visible details. Facts and source links appear when the structured report arrives. Select a node to inspect it, and use the timeline to revisit earlier steps without another model call.
+The browser mirrors the searches Codex reports in the terminal, though some web actions have no visible details. Facts and source links appear once the structured report arrives. Select a finding to see its sources, open **Margin notes** to revisit earlier steps, or select a node to highlight its path.
 
 ## Offline replay
 
 Each live run writes `investigation.json` to its output directory with the original claim, run settings, timed events, graph connections, report, citations and measurements. Failed runs keep their recorded steps and failure status.
 
-To replay a run on another computer, copy the JSON file and `dist/replay.html` together. Open `dist/replay.html` in a browser and use Open JSON to load the file. Replay follows the recorded timing – use Pause or drag the timeline to inspect a step. The viewer runs locally without an account or model calls, while source links still open the original websites.
+To replay a run on another computer, copy the JSON file alongside `dist/replay.html`, open the HTML file in a browser, and load the run with **Open JSON**. Choose **Replay** from the menu to watch it at its original pace, and **Pause** to inspect a step. The viewer runs locally with no account or model calls, but source links still open the original websites.
 
-Use Save JSON to export a finished investigation from the viewer. Review the claim, search queries, quotations and URLs before sharing. The file stores source excerpts, and the original pages can change or disappear after the run.
+Choose **Save JSON** from the menu to export a finished investigation. Review the claim, search queries, quotations and URLs before sharing. The file stores source excerpts, and the original pages can change or disappear after the run.
 
 A recording can include a circulation date for a related account. `circulation.by` gives the date by which that account was documented, `circulation.description` identifies the version, and `circulation.url` links to the evidence. That date does not establish when the rumour began or when the alleged event happened.
 

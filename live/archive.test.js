@@ -129,3 +129,32 @@ test("complete runs need a finished trace and failed runs cannot claim invented 
   });
   assert.deepEqual(failed.metrics.activations, []);
 });
+test("only documented relations propagate from cited findings to the claim", async () => {
+  const { presentation } = await import("./layout.js");
+  const data = sample();
+  for (const relation of [
+    "contradicts",
+    "supports",
+    "contextualizes",
+    "insufficient",
+  ]) {
+    const fact = { ...report.facts[0], relation };
+    const saved = archive({ ...data, report: { ...report, facts: [fact] } });
+    const restored = loadArchive(saved);
+    const { records } = presentation(
+      restored.graph,
+      restored.events,
+      restored.report,
+    );
+    assert.equal(
+      restored.graph.edges.find((e) => e.to === "fact-0").stance,
+      relation,
+    );
+    assert.equal(records["fact-0"].stance, relation);
+    assert.equal(records["citation-0-0"].stance, relation);
+    assert.equal(records.claim.verdict, "Refuted");
+    assert.equal(records["web-0"].stance, undefined);
+  }
+  const { records } = presentation(data.graph, data.events, data.report);
+  assert.equal(records["fact-0"].stance, undefined);
+});

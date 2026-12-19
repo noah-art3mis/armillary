@@ -1,5 +1,5 @@
 import { investigation, ref } from "../semantics.js";
-import { records } from "./session.js";
+import { records, relations } from "./session.js";
 
 const { root, graph, add, claim, cite, assess } = investigation(
   records.debate.detail,
@@ -92,7 +92,7 @@ const pet = add("pet", "schema:DefinedTerm", {
 });
 for (const node of [main, dogs, cats]) node["schema:mentions"] = ref(pet);
 export const caseGraph = graph;
-export function installConnections(selection) {
+export function installConnections(selection, chip) {
   const dialog = document.getElementById("relations");
   const list = document.getElementById("relationships");
   const nodes = caseGraph["@graph"];
@@ -110,6 +110,14 @@ export function installConnections(selection) {
   document.getElementById("connections").onclick = () => {
     const selected = cards[selection()];
     list.replaceChildren();
+    for (const { predicate, to } of relations[selection()]) {
+      const row = document.createElement("div");
+      row.className = "relation";
+      const link = chip(to);
+      link.addEventListener("click", () => dialog.close(), { capture: true });
+      row.append(predicate, link);
+      list.append(row);
+    }
     document.getElementById("relations-title").textContent =
       "Connections · " + name(selected);
     function line(tag, text) {

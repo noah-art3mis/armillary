@@ -21,6 +21,7 @@ export const records = {
     note: "Donald Trump repeated a baseless rumour at the US presidential debate.",
   },
   main: {
+    verdict: "Refuted",
     place: "Springfield, OH",
     date: "Unknown date",
     code: "C1",
@@ -32,6 +33,7 @@ export const records = {
     note: "The allegation is baseless. The speaker named dogs and cats. Each allegation needs evidence.",
   },
   dogs: {
+    stance: "insufficient",
     place: "Springfield, OH",
     date: "Unknown date",
     code: "C2",
@@ -43,6 +45,7 @@ export const records = {
     note: "The speaker gave no verifiable case involving a dog.",
   },
   cats: {
+    stance: "contextualizes",
     place: "Springfield, OH",
     date: "Unknown date",
     code: "C3",
@@ -76,6 +79,7 @@ export const records = {
     note: "Follows up on the question about credible reports. Both statements appear in the same PolitiFact article.",
   },
   city: {
+    stance: "insufficient",
     place: "Springfield, OH",
     code: "E1",
     label: "City",
@@ -88,6 +92,7 @@ export const records = {
     note: "A Springfield spokesperson told PolitiFact the city had received no credible reports of such harm.",
   },
   police: {
+    stance: "insufficient",
     place: "Springfield, OH",
     code: "E2",
     label: "Police",
@@ -100,6 +105,7 @@ export const records = {
     note: "PolitiFact cites what police told the local newspaper. Both accounts concern reports, not every possible incident.",
   },
   article: {
+    stance: "contextualizes",
     place: "Canton, OH",
     code: "D1",
     label: "Article",
@@ -124,6 +130,7 @@ export const records = {
     note: "Follows up on the location named in the fact-check. The article links the footage to Canton.",
   },
   video: {
+    stance: "contradicts",
     place: "Canton, OH",
     date: "26 Aug 2024",
     code: "E3",
