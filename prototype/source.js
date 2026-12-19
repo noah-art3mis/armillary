@@ -72,18 +72,17 @@ export function installSources(stop) {
     e.target.value = "";
   };
   editor.onpaste = (e) => {
-    if (!e.clipboardData.files.length) return;
-    e.preventDefault();
-    for (const file of e.clipboardData.files) attach(file);
+    if (e.clipboardData.files.length) insert(e, e.clipboardData);
   };
   editor.ondragover = (e) => e.preventDefault();
-  editor.ondrop = (e) => {
+  editor.ondrop = (e) => insert(e, e.dataTransfer);
+  function insert(e, transfer) {
     e.preventDefault();
-    for (const file of e.dataTransfer.files) attach(file);
-    const text = e.dataTransfer.getData("text/plain");
+    for (const file of transfer.files) attach(file);
+    const text = transfer.getData("text/plain");
     if (text)
       input.setRangeText(text, input.selectionStart, input.selectionEnd, "end");
-  };
+  }
   function showCustom(custom) {
     $("example").hidden = custom;
     $("custom-source").hidden = !custom;

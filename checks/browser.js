@@ -331,16 +331,23 @@ async (page) => {
   const graph = async (selector) =>
     page.locator(selector).evaluate(async (a) => (await fetch(a.href)).json());
   test((await graph("#download"))["@graph"].length > 9, "export reasoning");
-  await input.fill("Post https://example.org/post");
+  await input.fill("");
   await page.evaluate(async () => {
     const dt = new DataTransfer();
     const blob = await new Promise((resolve) =>
       document.createElement("canvas").toBlob(resolve),
     );
     dt.items.add(new File([blob], "image.png", { type: "image/png" }));
-    const files = document.querySelector("#source-images");
-    files.files = dt.files;
-    files.dispatchEvent(new Event("change"));
+    dt.setData("text/plain", "Post https://example.org/post");
+    document
+      .querySelector("#source-text")
+      .dispatchEvent(
+        new ClipboardEvent("paste", {
+          clipboardData: dt,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
   });
   await page.click("#add-source");
   test(
