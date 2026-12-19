@@ -7,12 +7,12 @@ const reports =
 const footage =
   "https://politifact.com/factchecks/2024/sep/12/instagram-posts/arrest-of-a-canton-ohio-woman-unrelated-to-baseles/";
 
-// This teaching example replays published reporting. Only the input is verbatim.
+// This teaching example replays published reporting. The source is an abridged excerpt.
 export const records = {
   debate: {
     place: "Philadelphia, PA",
     code: "S1",
-    label: "Debate",
+    label: "Debate (abridged)",
     kind: "Source",
     date: "10 Sep 2024",
     url: transcript,
@@ -28,9 +28,8 @@ export const records = {
     kind: "Main claim",
     parent: "debate",
     edge: "states",
-    detail:
-      "Baseless claim that Haitian immigrants ate residents’ pets in Springfield, Ohio",
-    note: "The speaker named dogs and cats. Each allegation needs evidence.",
+    detail: "Claim that newcomers ate residents’ pets in Springfield, Ohio",
+    note: "The allegation is baseless. The speaker named dogs and cats. Each allegation needs evidence.",
   },
   dogs: {
     place: "Springfield, OH",

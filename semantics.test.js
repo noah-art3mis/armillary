@@ -97,6 +97,8 @@ test("the debate is separate from later fact checking and the meaning of a pet",
   const node = index(caseGraph);
   assert.deepEqual(node("article")["schema:citation"], [ref(node("video"))]);
   assert.equal(node("debate")["schema:citation"], undefined);
+  assert.doesNotMatch(node("main")["schema:text"], /baseless|Haitian/i);
+  assert.match(node("debate")["schema:name"], /abridged/i);
   assert.deepEqual(node("main")["schema:hasPart"], [
     ref(node("dogs")),
     ref(node("cats")),
