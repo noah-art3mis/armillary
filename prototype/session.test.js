@@ -20,9 +20,30 @@ test("VeriTrace's Springfield wording remains distinguishable from the verificat
 test("the closing sequence fills every existing branch back to the main claim", () => {
   assert.deepEqual(returnSteps(), [
     ["city", "police", "video"],
+    ["lookup", "footage"],
     ["question", "article"],
     ["dogs", "cats", "main"],
   ]);
+});
+test("search triggers and discoveries form distinct hops back to the main claim", () => {
+  assert.equal(records.lookup.parent, "question");
+  assert.equal(records.city.parent, "lookup");
+  assert.equal(records.police.parent, "lookup");
+  assert.equal(records.footage.parent, "article");
+  assert.equal(records.video.parent, "footage");
+  const steps = returnSteps({
+    ...records,
+    next: { kind: "Search", parent: "video" },
+    result: { kind: "Evidence", parent: "next" },
+  });
+  assert.deepEqual(
+    steps.map((step) =>
+      step.filter((id) =>
+        ["result", "next", "video", "footage", "article", "cats"].includes(id),
+      ),
+    ),
+    [["result"], ["next"], ["video"], ["footage"], ["article"], ["cats"]],
+  );
 });
 test("each example item has its own stable reference for the agent", () => {
   const codes = Object.values(records).map((item) => item.code);
