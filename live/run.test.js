@@ -71,6 +71,21 @@ test("one live conversation sees only the selected instructions and records web 
   assert.equal(m.correct, null);
   assert.equal(m.citationsVerified, null);
   assert.equal(m.status, "completed");
+  const file = JSON.parse(readFileSync(root + "/run/investigation.json"));
+  assert.equal(file.version, 1);
+  assert.deepEqual(file.report, report);
+  assert.deepEqual(file.metrics, m);
+  assert.deepEqual(file.plan, plan);
+  assert.deepEqual(
+    file.events.map((e) => e.type),
+    ["claim", "start", "web", "web", "report"],
+  );
+  assert.ok(file.events.every((e) => Number.isFinite(Date.parse(e.at))));
+  assert.deepEqual(file.graph.edges.at(-1), {
+    from: "fact-0",
+    to: "citation-0-0",
+    type: "cites",
+  });
   assert.throws(() =>
     execFileSync(
       process.execPath,
@@ -87,6 +102,9 @@ test("one live conversation sees only the selected instructions and records web 
   );
   const failed = JSON.parse(readFileSync(root + "/failed/metrics.json"));
   assert.equal(failed.status, "failed");
+  const partial = JSON.parse(readFileSync(root + "/failed/investigation.json"));
+  assert.equal(partial.report, null);
+  assert.equal(partial.events.at(-1).type, "failed");
   assert.equal(failed.tokens.input, null);
   assert.equal(failed.tokens.output, 10);
 });

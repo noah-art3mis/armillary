@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Armillary</title>
+    <style>
+      /* STYLE */
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1><span id="symbol"></span>Armillary</h1>
+        <div class="controls">
+          <select aria-label="Theme" id="theme">
+            <option>Polaris</option>
+            <option>Antares</option>
+          </select>
+          <select aria-label="Logo" id="logo">
+            <option>Horizon</option>
+            <option>Original</option>
+          </select>
+        </div>
+      </header>
+      <div class="case"></div>
+      <div class="work">
+        <div class="left">
+          <div class="map">
+            <svg
+              viewBox="0 0 500 340"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            ></svg>
+          </div>
+          <div id="inspector" aria-live="polite"></div>
+        </div>
+        <aside>
+          <h3>Margin notes</h3>
+          <div id="conversation"></div>
+          <div id="report"></div>
+        </aside>
+      </div>
+    </main>
+    <script>
+      /* SCRIPT */
+    </script>
+  </body>
+</html>

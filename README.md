@@ -42,6 +42,22 @@ This sends the claim to Codex with web search enabled and counts against your pl
 
 A single agent checks its own draft without an independent reviewer, and any disputed or unverified statement holds the report for revision. A human still needs to verify quotations and judge whether the evidence is adequate.
 
+## Watch an investigation
+
+Run `npm run build`, then `node live/watch.js "$DATA/plan.json" "$DATA/claim.txt" "$DATA/new-run"`. Open the private local link from the terminal before pressing Enter there. Keep the terminal running – closing the browser leaves the run active.
+
+The browser mirrors the searches Codex reports in the terminal, though some web actions have no visible details. Facts and source links appear when the structured report arrives. Select a node to inspect it, and use the timeline to revisit earlier steps without another model call.
+
+## Offline replay
+
+Each live run writes `investigation.json` to its output directory with the original claim, run settings, timed events, graph connections, report, citations and measurements. Failed runs keep their recorded steps and failure status.
+
+To replay a run on another computer, copy the JSON file and `dist/replay.html` together. Open `dist/replay.html` in a browser and use Open JSON to load the file. Replay follows the recorded timing – use Pause or drag the timeline to inspect a step. The viewer runs locally without an account or model calls, while source links still open the original websites.
+
+Use Save JSON to export a finished investigation from the viewer. Review the claim, search queries, quotations and URLs before sharing. The file stores source excerpts, and the original pages can change or disappear after the run.
+
+A recording can include a circulation date for a related account. `circulation.by` gives the date by which that account was documented, `circulation.description` identifies the version, and `circulation.url` links to the evidence. That date does not establish when the rumour began or when the alleged event happened.
+
 ## Measure a run
 
 The harness records elapsed time, token counts when available, tool calls and repeated queries – identical wording after case and whitespace normalization. A search log cannot establish source independence, successful multi-hop reasoning, claim preservation, rumour origin or whether a conclusion follows from the evidence.
