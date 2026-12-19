@@ -31,3 +31,9 @@
 **Inference** – A proposed step from identified premises to a conclusion. The Fact-checker can inspect the passages, challenge the relationship or point out a missing premise.
 
 **Investigation graph** – The live view of an Investigation. Each tool result updates the graph, and selecting any node lets the Fact-checker inspect its history or give the agent an Instruction.
+
+**Claim appearance** – A specific work where a claim occurs. Several appearances can share one source.
+
+**Assessment** – A recorded judgement about how a set of premises bears on one claim. The reason and premises stay together.
+
+**Definition** – A description of a term’s meaning. It can clarify an assertion without supporting it.

@@ -13,10 +13,12 @@
       <header
         class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 md:px-6"
       >
-        <div class="flex flex-col sm:flex-row sm:items-center sm:gap-3">
-          <h1 class="flex items-center gap-2">
-            <span id="symbol"></span>Armillary
-          </h1>
+        <h1 class="flex items-center gap-2">
+          <span id="symbol"></span>Armillary
+        </h1>
+        <nav
+          class="ml-auto flex flex-wrap items-center justify-end gap-3 sm:gap-5"
+        >
           <a
             class="byline"
             href="https://simulacro.tech"
@@ -24,116 +26,161 @@
             rel="noreferrer"
             >by simulacro.tech</a
           >
-        </div>
-        <div class="flex flex-wrap items-center justify-end gap-2">
+
           <a class="method-link" href="#methodology">Methodology</a>
-          <button popovertarget="appearance">Appearance</button>
-          <div id="appearance" popover>
-            <label
-              >Theme
-              <select aria-label="Theme" id="theme">
-                <option>Polaris</option>
-                <option>Antares</option>
-              </select></label
-            ><label
-              >Logo
-              <select aria-label="Logo" id="logo">
-                <option>Horizon</option>
-                <option>Original</option>
-              </select></label
-            >
-          </div>
+          <button popovertarget="appearance">Appearance</button
+          ><button popovertarget="menu" aria-label="Menu" id="more">•••</button>
+        </nav>
+        <div id="menu" popover>
+          <button id="open-report">Open report</button
+          ><a id="download" download="springfield.jsonld">Download graph</a>
+        </div>
+        <div id="appearance" popover>
+          <label
+            >Theme
+            <select aria-label="Theme" id="theme">
+              <option>Polaris</option>
+              <option>Antares</option>
+            </select></label
+          ><label
+            >Logo
+            <select aria-label="Logo" id="logo">
+              <option>Horizon</option>
+              <option>Original</option>
+            </select></label
+          >
         </div>
       </header>
-      <div
-        class="case flex flex-wrap items-center justify-between gap-3 px-4 py-4 md:px-6"
-      >
-        <h2>Did the airport close?</h2>
-        <div class="flex items-center gap-2">
-          <small>Sample data</small><button id="replay">↻ Replay</button
-          ><button id="trace">Trace rumour</button
-          ><button id="skip" hidden>Skip</button>
+      <form id="source-form" class="case px-4 py-3 md:px-6">
+        <div class="flex flex-wrap gap-2 items-center">
+          <textarea
+            class="flex-1 min-w-0"
+            id="source-text"
+            aria-label="Source"
+            placeholder="Paste text, a social post or a link"
+            rows="2"
+          ></textarea>
+          <label class="attach"
+            >Add images<input
+              id="source-images"
+              type="file"
+              multiple
+              accept="image/*"
+          /></label>
+          <button id="add-source">Add source</button>
         </div>
-      </div>
-      <div class="grid min-[900px]:grid-cols-[minmax(0,1fr)_min(32vw,400px)]">
-        <div class="left relative min-w-0">
-          <div class="canvas">
-            <div
-              class="flex justify-center gap-1 pt-3"
-              role="group"
-              aria-label="Graph layout"
-            >
-              <button data-layout="Pyramid">
-                <span aria-hidden="true">△</span> Pyramid
-              </button>
-              <button data-layout="Radial">
-                <span aria-hidden="true">◎</span> Radial
-              </button>
-              <button data-layout="Constellation">
-                <span aria-hidden="true">✺</span> Constellation
-              </button>
-            </div>
-            <div class="map relative">
-              <svg class="absolute inset-0 size-full" aria-hidden="true"></svg>
-            </div>
+        <div id="attachments" class="flex flex-wrap gap-2"></div>
+        <details>
+          <summary>Time and place</summary>
+          <div class="flex flex-wrap gap-3 my-2">
+            <label>Time <input id="source-date" type="datetime-local" /></label
+            ><label>Place <input id="source-place" /></label>
           </div>
-          <section
-            hidden
-            id="detail"
-            aria-labelledby="detail-title"
-            class="absolute z-10 rounded-lg p-4"
-          >
-            <button type="button" id="dismiss" aria-label="Close">×</button>
-            <div id="inspector" aria-live="polite"></div>
-            <form>
-              <label id="detail-title" for="prompt"></label>
-              <div class="my-2 flex flex-wrap gap-2">
-                <input
-                  class="min-w-0 flex-1"
-                  id="prompt"
-                  required
-                  placeholder="What should the agent check next?"
-                /><button>Add instruction</button>
-              </div>
-              <small role="status" id="storage"
-                >Simulation · saved in this browser only</small
+        </details>
+        <p id="source-error" role="alert"></p>
+      </form>
+      <section id="example">
+        <div class="grid min-[900px]:grid-cols-[minmax(0,1fr)_min(32vw,400px)]">
+          <div class="left relative min-w-0 self-start">
+            <div class="canvas">
+              <div
+                class="graph-controls flex flex-wrap items-center justify-center gap-1 pt-3"
+                role="group"
+                aria-label="Graph layout"
               >
-            </form>
-          </section>
-        </div>
-        <aside class="min-w-0">
-          <h3 class="px-5 py-4">Margin notes</h3>
-          <div id="conversation"></div>
-          <div
-            id="result"
-            class="flex items-center justify-between gap-2 px-5 py-4"
-          >
-            <strong>Unconfirmed</strong
-            ><button id="open-report">Open report</button>
-          </div>
-          <dialog id="report" aria-labelledby="report-title">
-            <button id="close-report" aria-label="Close report">×</button>
-            <h3 id="report-title">Airport closure · 12 May</h3>
-            <small>Sample data</small>
-            <p>
-              <b>Unconfirmed.</b> The authority denied the closure, but the
-              flight archive has no records for 12 May. We couldn’t verify
-              whether flights stopped.
-            </p>
-            <div id="verification"></div>
-            <p>
-              The article was published at 08:12 UTC, before the post appeared
-              at 08:26. It reports a closure and cites a passenger who gives no
-              source. We couldn’t find who started the rumour.
-            </p>
-            <div id="trail"></div>
-            <div class="mt-5 flex items-center gap-3">
-              <button id="copy-report">Copy report</button
-              ><span id="copy-status" role="status"></span>
+                <button id="pan-mode" aria-pressed="false">Pan</button
+                ><button data-layout="Pyramid">
+                  <span aria-hidden="true">△</span> Pyramid
+                </button>
+                <button data-layout="Radial">
+                  <span aria-hidden="true">◎</span> Radial
+                </button>
+                <button data-layout="Constellation">
+                  <span aria-hidden="true">✺</span> Constellation
+                </button>
+                <button id="trace">Trace evidence</button
+                ><button id="skip" hidden>Skip</button
+                ><button id="center-map" title="Recenter (Home)">
+                  Recenter</button
+                ><button
+                  id="minimap"
+                  aria-label="Minimap"
+                  title="Click to navigate"
+                >
+                  <svg viewBox="0 0 100 60" aria-hidden="true">
+                    <g></g>
+                    <rect />
+                  </svg>
+                </button>
+              </div>
+              <div class="relative">
+                <div class="map relative">
+                  <div class="plane absolute inset-0">
+                    <svg
+                      class="absolute inset-0 size-full"
+                      aria-hidden="true"
+                    ></svg>
+                  </div>
+                </div>
+                <section
+                  hidden
+                  id="detail"
+                  aria-labelledby="detail-title"
+                  class="absolute z-10 rounded-lg p-4"
+                >
+                  <button type="button" id="dismiss" aria-label="Close">
+                    ×
+                  </button>
+                  <div id="inspector" aria-live="polite"></div>
+                  <div class="mt-3 flex items-center gap-4">
+                    <button id="connections">Connections</button
+                    ><button id="copy-id">Copy for agent</button
+                    ><small role="status" id="reference-status"></small>
+                  </div>
+                </section>
+              </div>
             </div>
-          </dialog>
-        </aside>
-      </div>
+          </div>
+          <aside class="min-w-0">
+            <h3 class="px-5 py-4">Margin notes</h3>
+            <div id="conversation"></div>
+            <dialog id="report" aria-labelledby="report-title">
+              <button id="close-report" aria-label="Close report">×</button>
+              <h3 id="report-title">The Springfield pet rumour</h3>
+              <small>September 2024</small>
+              <p>
+                <b>Baseless.</b> Springfield officials received no credible
+                reports supporting the allegation.
+              </p>
+              <div id="verification"></div>
+              <p>
+                A widely shared video showed an incident in Canton, Ohio. It
+                provides no evidence for the claim about Springfield.
+              </p>
+              <div id="trail"></div>
+              <div class="mt-5 flex items-center gap-3">
+                <button id="copy-report">Copy report</button
+                ><span id="copy-status" role="status"></span>
+              </div>
+            </dialog>
+          </aside>
+        </div>
+      </section>
+      <section hidden id="custom-source" class="mx-auto max-w-3xl p-6">
+        <div class="flex flex-wrap items-center gap-4">
+          <h2>Source · S1</h2>
+          <small id="source-context"></small
+          ><button id="back-example">Back to Springfield</button>
+        </div>
+        <p id="source-copy" class="my-5 whitespace-pre-wrap"></p>
+        <div id="source-links" class="grid gap-2"></div>
+        <div id="source-photos" class="my-4 grid gap-2"></div>
+        <p>
+          This source stays in this tab. Armillary won’t open links, read text
+          from images or check it automatically.
+        </p>
+        <a id="source-download" download="source.jsonld">Download source</a>
+      </section>
     </main>
     <main
       id="methodology"
@@ -141,19 +188,15 @@
       class="mx-auto max-w-[760px] px-6 py-10 md:py-16"
     >
       <a href="#workbench">← Back to investigation</a>
-      <p class="intro">
-        The airport case is fictional. Replay follows a fixed sequence, and
-        instructions stay in this browser. The agent below is a proposal.
-      </p>
+
       <!-- Methodology -->
     </main>
-    <dialog id="reader" aria-labelledby="reader-title">
-      <button id="close" aria-label="Close">×</button
-      ><small>Sample data · 12 May · 08:32 UTC</small>
-      <h3 id="reader-title">Bulletin</h3>
-      <p>§1 · The post is dated 12 May.</p>
-      <p>§2 · <mark>The airport authority denied the closure.</mark></p>
+    <dialog id="relations" aria-labelledby="relations-title">
+      <button aria-label="Close connections" id="close-relations">×</button>
+      <h3 id="relations-title"></h3>
+      <div id="relationships"></div>
     </dialog>
+
     <script>
       /* SCRIPT */
     </script>

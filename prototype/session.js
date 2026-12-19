@@ -1,122 +1,127 @@
-// Fictional fixture. Only explicit attribution is traversable in the closing sequence.
+import examples from "../examples/veritrace.json" with { type: "json" };
+const debate = examples.find((e) => e.id === "springfield");
+const transcript =
+  "https://www.presidency.ucsb.edu/documents/presidential-debate-philadelphia-pennsylvania";
+const reports =
+  "https://politifact.com/factchecks/2024/sep/09/social-media/authorities-rebut-claims-that-haitian-immigrants-a/";
+const footage =
+  "https://politifact.com/factchecks/2024/sep/12/instagram-posts/arrest-of-a-canton-ohio-woman-unrelated-to-baseles/";
+
+// This teaching example replays published reporting. Only the input is verbatim.
 export const records = {
-  post: {
-    label: "Post",
+  debate: {
+    place: "Philadelphia, PA",
+    code: "S1",
+    label: "Debate",
     kind: "Source",
-    cites: "article",
-    detail: "“Airport closed. Local news just reported it.”",
-    note: "The post links to a local news article.",
-    time: "08:26",
+    date: "10 Sep 2024",
+    url: transcript,
+    summary: "US presidential debate",
+    detail: debate.text,
+    note: "Donald Trump repeated a baseless rumour at the US presidential debate.",
   },
   main: {
+    place: "Springfield, OH",
+    date: "Unknown date",
+    code: "C1",
     label: "Main claim",
     kind: "Main claim",
-    parent: "post",
+    parent: "debate",
     edge: "states",
-    detail: "The airport closed, and local news just reported the closure.",
-    note: "The post makes two claims. Each needs its own evidence.",
-    time: "08:30",
+    detail:
+      "Baseless claim that Haitian immigrants ate residents’ pets in Springfield, Ohio",
+    note: "The speaker named dogs and cats. Each allegation needs evidence.",
   },
-  claim: {
-    label: "Closure",
+  dogs: {
+    place: "Springfield, OH",
+    date: "Unknown date",
+    code: "C2",
+    label: "Dogs",
     kind: "Subclaim",
-    summary: "Airport closed.",
-    edge: "includes",
-    parent: "main",
-    detail: "“Airport closed.”",
-    note: "The post is dated 12 May but gives no date for the closure.",
-    time: "08:30",
-  },
-  reporting: {
-    label: "News report",
-    kind: "Subclaim",
-    summary: "Local news just reported it.",
     parent: "main",
     edge: "includes",
-    detail: "“Local news just reported it.”",
-    note: "The linked article, published at 08:12 UTC, reports a closure. Whether the airport closed remains open.",
-    time: "08:30",
+    detail: "they're eating the dogs",
+    note: "The speaker gave no verifiable case involving a dog.",
   },
-  search: {
+  cats: {
+    place: "Springfield, OH",
+    date: "Unknown date",
+    code: "C3",
+    label: "Cats",
+    kind: "Subclaim",
+    parent: "main",
+    edge: "includes",
+    detail: "they're eating the cats",
+    note: "A video circulated as evidence about a cat. Where was it filmed?",
+  },
+  question: {
+    place: "Springfield, OH",
+    date: "Unknown date",
+    code: "Q1",
     label: "Question",
     kind: "Question",
-    summary: "Did flights stop on 12 May?",
+    parent: "dogs",
     edge: "raises",
-    parent: "claim",
-    detail: 'search("airport closure 12 May")',
-    note: "Search returned one bulletin and a link to the flight log.",
-    time: "08:31",
+    detail: "Did Springfield receive credible reports?",
+    note: "PolitiFact checked the city’s response and the local police account.",
   },
-  bulletin: {
-    label: "Bulletin",
+  city: {
+    place: "Springfield, OH",
+    code: "E1",
+    label: "City",
     kind: "Evidence",
-    summary: "The authority denied the closure.",
-    edge: "found",
-    parent: "search",
-    detail: "“The airport authority denied the closure.”",
-    note: "The bulletin confirms a denial. It does not show whether flights stopped.",
-    time: "08:32",
+    parent: "question",
+    edge: "checked",
+    date: "9 Sep 2024",
+    url: reports,
+    detail: "No credible reports of harm to pets",
+    note: "A Springfield spokesperson told PolitiFact the city had received no credible reports of such harm.",
   },
-  archive: {
-    label: "Flight log",
+  police: {
+    place: "Springfield, OH",
+    code: "E2",
+    label: "Police",
     kind: "Evidence",
-    summary: "No records for 12 May",
-    edge: "found",
-    parent: "search",
-    detail: 'lookup("flights/12-may")',
-    note: "The flight archive has no records for that day.",
-    time: "08:33",
+    parent: "question",
+    edge: "checked",
+    date: "9 Sep 2024",
+    url: reports,
+    detail: "No reports of stolen pets being eaten",
+    note: "PolitiFact cites what police told the local newspaper. Both accounts concern reports, not every possible incident.",
   },
   article: {
+    place: "Canton, OH",
+    code: "D1",
     label: "Article",
     kind: "Document",
+    parent: "cats",
     edge: "checked against",
-    parent: "reporting",
-    cites: "message",
-    detail: "“The airport is closed, according to a passenger.”",
-    note: "The article cites a passenger’s message.",
-    time: "08:12",
+    date: "12 Sep 2024",
+    url: footage,
+    cites: "video",
+    detail: "PolitiFact traced the arrest video to another city",
+    note: "The footage circulated alongside the rumour. The debate statement does not cite it.",
   },
-  message: {
-    label: "Message",
-    kind: "Document",
-    edge: "cites",
+  video: {
+    place: "Canton, OH",
+    date: "26 Aug 2024",
+    code: "E3",
+    label: "Video",
+    kind: "Evidence",
     parent: "article",
-    detail: "“Everyone here is saying the airport is closed.”",
-    note: "Earliest mention found. The message gives no source.",
-    time: "07:48",
+    edge: "examines",
+    url: footage,
+    detail: "Police footage from Canton, Ohio",
+    note: "The arrest took place in Canton. The video cannot establish what happened in Springfield.",
   },
 };
-export function trace(items, id) {
-  const seen = new Set();
-  while (Object.hasOwn(items, id) && !seen.has(id)) {
-    seen.add(id);
-    id = items[id].cites;
-  }
-  return [...seen];
-}
-export function steps(mode) {
-  const trail = trace(records, "post");
-  const discovery = Object.keys(records).filter((id) => !trail.includes(id));
-  const [source, ...mentions] = trail;
+
+// Edges are identified by the child on each drawn link. The source and both
+// subclaims converge on the main claim in the final step.
+export function returnSteps() {
   return [
-    source,
-    ...(mode === "replay" ? discovery : []),
-    ...mentions,
-    "report",
+    ["city", "police", "video"],
+    ["question", "article"],
+    ["dogs", "cats", "main"],
   ];
-}
-export function loadNotes(raw) {
-  try {
-    const data = JSON.parse(raw);
-    if (Array.isArray(data))
-      return data.filter(
-        (n) =>
-          n &&
-          Object.hasOwn(records, n.target) &&
-          typeof n.text === "string" &&
-          typeof n.time === "string",
-      );
-  } catch {}
-  return [];
 }

@@ -1,40 +1,40 @@
 import { forceSimulation, forceX, forceY, forceCollide } from "d3-force";
 import { records } from "./session.js";
 
-// Anchor positions for the two branches of the fictional airport case.
+// Anchor positions for the two branches of the Springfield example.
 const layouts = {
   Pyramid: {
-    post: [50, 10],
+    debate: [50, 10],
     main: [50, 30],
-    claim: [33, 50],
-    reporting: [74, 50],
-    search: [33, 70],
-    bulletin: [17, 90],
-    archive: [49, 90],
+    dogs: [33, 50],
+    cats: [74, 50],
+    question: [33, 70],
+    city: [17, 90],
+    police: [49, 90],
     article: [82, 70],
-    message: [82, 90],
+    video: [82, 90],
   },
   Radial: {
-    post: [50, 50],
+    debate: [50, 50],
     main: [50, 30],
-    claim: [26, 22],
-    reporting: [74, 22],
-    search: [16, 50],
-    bulletin: [12, 78],
-    archive: [36, 78],
+    dogs: [26, 22],
+    cats: [74, 22],
+    question: [16, 50],
+    city: [12, 78],
+    police: [36, 78],
     article: [84, 50],
-    message: [78, 78],
+    video: [78, 78],
   },
   Constellation: {
-    post: [50, 50],
+    debate: [50, 50],
     main: [49, 71],
-    claim: [28, 61],
-    reporting: [73, 76],
-    search: [16, 37],
-    bulletin: [33, 14],
-    archive: [58, 16],
+    dogs: [28, 61],
+    cats: [73, 76],
+    question: [16, 37],
+    city: [33, 14],
+    police: [58, 16],
     article: [85, 45],
-    message: [81, 21],
+    video: [81, 21],
   },
 };
 const glyphs = {
@@ -46,7 +46,104 @@ const glyphs = {
   Document: "¶",
 };
 
-export function graph(map, onSelect) {
+function pan(map, plane, dismiss) {
+  const center = document.getElementById("center-map");
+  const mini = document.getElementById("minimap");
+  const frame = mini.querySelector("rect");
+  const toggle = document.getElementById("pan-mode");
+  toggle.onclick = () => {
+    const enabled = map.classList.toggle("panning");
+    toggle.setAttribute("aria-pressed", enabled);
+  };
+  let x = 0,
+    y = 0,
+    start;
+  function move(dx, dy) {
+    x = dx;
+    y = dy;
+    plane.style.translate = x + "px " + y + "px";
+    const w = map.clientWidth,
+      h = map.clientHeight;
+    if (w && h) {
+      frame.setAttribute("x", (-100 * x) / w);
+      frame.setAttribute("y", (-60 * y) / h);
+      frame.setAttribute("width", 100);
+      frame.setAttribute("height", 60);
+      mini
+        .querySelector("svg")
+        .setAttribute(
+          "viewBox",
+          [
+            -100 * Math.max(0, x / w) - 4,
+            -60 * Math.max(0, y / h) - 4,
+            108 + 100 * Math.abs(x / w),
+            68 + 60 * Math.abs(y / h),
+          ].join(" "),
+        );
+    }
+    for (const point of plane.querySelectorAll(".point")) {
+      point.dataset.below = point.offsetTop + y <= map.clientHeight / 2;
+    }
+  }
+  const reset = () => move(0, 0);
+  center.onclick = reset;
+  mini.onclick = (event) => {
+    if (!event.detail) return reset();
+    const svg = mini.querySelector("svg");
+    const target = new DOMPoint(event.clientX, event.clientY).matrixTransform(
+      svg.getScreenCTM().inverse(),
+    );
+    move(
+      (0.5 - target.x / 100) * map.clientWidth,
+      (0.5 - target.y / 60) * map.clientHeight,
+    );
+  };
+  map.closest(".canvas").addEventListener("keydown", (event) => {
+    if (event.key === "Home") {
+      event.preventDefault();
+      reset();
+    }
+  });
+  map.onpointerdown = (event) => {
+    if (
+      (event.pointerType === "touch" && !map.classList.contains("panning")) ||
+      event.button !== 0 ||
+      !event.isPrimary ||
+      event.target.closest("button")
+    )
+      return;
+    start = { x: event.clientX - x, y: event.clientY - y, moved: false };
+    map.setPointerCapture(event.pointerId);
+  };
+  map.onpointermove = (event) => {
+    if (!map.hasPointerCapture(event.pointerId)) return;
+    start.moved = true;
+    move(event.clientX - start.x, event.clientY - start.y);
+  };
+  map.onpointerup = (event) => {
+    if (map.hasPointerCapture(event.pointerId) && !start.moved) dismiss();
+  };
+  function reveal(point) {
+    if (!x && !y) return;
+    const box = point.getBoundingClientRect();
+    const bounds = map.getBoundingClientRect();
+    if (
+      box.left < bounds.left ||
+      box.top < bounds.top ||
+      box.right > bounds.right ||
+      box.bottom > bounds.bottom
+    )
+      reset();
+  }
+  map.addEventListener("focusin", (event) => {
+    if (event.target.matches(".point")) reveal(event.target);
+  });
+  return { reset, reveal };
+}
+
+export function graph(map, onSelect, dismiss) {
+  const plane = map.querySelector(".plane");
+  const viewport = pan(map, plane, dismiss);
   const svg = map.querySelector("svg");
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const points = Object.entries(records).map(([id, item]) => {
@@ -57,13 +154,21 @@ export function graph(map, onSelect) {
     const heading =
       item.kind === item.label ? item.kind : item.kind + " · " + item.label;
     el.innerHTML = `<span class="glyph" aria-hidden="true">${glyphs[item.kind]}</span>
-      <span class="metadata">${item.kind}</span><span class="summary">${item.summary ?? item.detail}</span>
-      <small>${item.label}</small><time>${item.time} UTC</time>`;
+      <span class="metadata"><b>${item.code}</b> ${item.kind}</span><span class="summary">${item.summary ?? item.detail}</span>
+      <small>${item.code} · ${item.label}</small><time>${item.date} · ${item.place}</time>`;
     el.setAttribute(
       "aria-label",
-      heading + ". " + (item.summary ?? item.detail),
+      item.code +
+        " " +
+        heading +
+        ". " +
+        (item.summary ?? item.detail) +
+        " " +
+        item.date +
+        " " +
+        item.place,
     );
-    map.append(el);
+    plane.append(el);
     const p = { id, el };
     let dragged = false;
     el.onclick = (event) => {
@@ -71,13 +176,14 @@ export function graph(map, onSelect) {
     };
     el.onpointerdown = (event) => {
       dragged = false;
-      if (map.dataset.view !== "Pyramid") return;
+      if (map.dataset.view !== "Pyramid" || event.pointerType === "touch")
+        return;
       el.setPointerCapture(event.pointerId);
     };
     el.onpointermove = (event) => {
       if (!el.hasPointerCapture(event.pointerId)) return;
       dragged = true;
-      const r = map.getBoundingClientRect();
+      const r = plane.getBoundingClientRect();
       const x = el.offsetWidth / 2,
         y = el.offsetHeight / 2;
       p.fx = Math.min(r.width - x, Math.max(x, event.clientX - r.left));
@@ -93,38 +199,44 @@ export function graph(map, onSelect) {
   });
   const byId = new Map(points.map((p) => [p.id, p]));
   const links = [];
-  function connect(source, target, label, directCitation = false) {
+  const defs = document.createElementNS(svg.namespaceURI, "defs");
+  svg.prepend(defs);
+  function connect(source, target, label) {
     const el = document.createElementNS(svg.namespaceURI, "path");
     el.setAttribute("class", "edge");
-    if (target.id === "archive") el.setAttribute("stroke-dasharray", "6 5");
+    const gradient = document.createElementNS(
+      svg.namespaceURI,
+      "linearGradient",
+    );
+    gradient.id = "fill-" + target.id;
+    gradient.setAttribute("gradientUnits", "userSpaceOnUse");
+    for (const color of ["var(--a)", "var(--muted)"]) {
+      const stop = document.createElementNS(svg.namespaceURI, "stop");
+      stop.style.stopColor = color;
+      gradient.append(stop);
+    }
+    defs.append(gradient);
     const caption = document.createElementNS(svg.namespaceURI, "text");
     caption.textContent = label;
     svg.append(el, caption);
-    links.push({ source, target, el, caption, directCitation });
+    links.push({ source, target, el, caption, gradient });
   }
   for (const p of points) {
-    const { parent, edge, cites } = records[p.id];
+    const { parent, edge } = records[p.id];
     if (parent) connect(byId.get(parent), p, edge);
-    if (cites && records[cites].parent !== p.id)
-      connect(p, byId.get(cites), "links to", true);
   }
   function draw() {
     for (const p of points) {
       p.el.style.left = p.x + "px";
       p.el.style.top = p.y + "px";
     }
-    for (const { source: s, target: t, el, caption, directCitation } of links) {
+    for (const { source: s, target: t, el, caption, gradient } of links) {
       const y = (s.y + t.y) / 2;
-      if (directCitation && map.dataset.view === "Pyramid") {
-        const x = map.clientWidth * 0.97;
-        el.setAttribute(
-          "d",
-          `M${s.x} ${s.y} C${x} ${s.y},${x} ${s.y},${x} ${y} S${x} ${t.y},${t.x} ${t.y}`,
-        );
-        caption.setAttribute("x", x - 22);
-        caption.setAttribute("y", y);
-        continue;
-      }
+      const [from, to] = t.id === "main" ? [s, t] : [t, s];
+      gradient.setAttribute("x1", from.x);
+      gradient.setAttribute("y1", from.y);
+      gradient.setAttribute("x2", to.x);
+      gradient.setAttribute("y2", to.y);
       const path =
         map.dataset.view === "Pyramid"
           ? `M${s.x} ${s.y} C${s.x} ${y},${t.x} ${y},${t.x} ${t.y}`
@@ -139,12 +251,40 @@ export function graph(map, onSelect) {
     .velocityDecay(0.75)
     .force("collide", forceCollide(32))
     .on("tick", draw);
+  const overview = document.querySelector("#minimap g");
+  function drawOverview(view) {
+    const anchors = layouts[view];
+    overview.replaceChildren();
+    for (const { source, target } of links) {
+      const line = document.createElementNS(svg.namespaceURI, "line");
+      for (const [index, p] of [source, target].entries()) {
+        const [x, y] = anchors[p.id];
+        line.setAttribute("x" + (index + 1), x);
+        line.setAttribute("y" + (index + 1), y * 0.6);
+      }
+      overview.append(line);
+    }
+    for (const p of points) {
+      const dot = document.createElementNS(svg.namespaceURI, "circle");
+      dot.id = "mini-" + p.id;
+      dot.setAttribute("cx", anchors[p.id][0]);
+      dot.setAttribute("cy", anchors[p.id][1] * 0.6);
+      dot.setAttribute("r", 3);
+      dot.classList.toggle(
+        "selected",
+        p.el.getAttribute("aria-pressed") === "true",
+      );
+      overview.append(dot);
+    }
+  }
   const controls = document.querySelectorAll("[data-layout]");
   function layout(view) {
+    viewport.reset();
     map.dataset.view = view;
+    drawOverview(view);
     for (const p of points) {
-      const [x, y] = layouts[view][p.id];
-      p.el.dataset.side = x > 50 ? "left" : "right";
+      const [, y] = layouts[view][p.id];
+
       p.el.dataset.below = y <= 50;
     }
     for (const button of controls)
@@ -171,21 +311,26 @@ export function graph(map, onSelect) {
   layout("Pyramid");
   new ResizeObserver(() => layout(map.dataset.view)).observe(map);
   motion.addEventListener("change", () => layout(map.dataset.view));
-  return (active, visible, trail, animate) => {
+  function select(active) {
     for (const p of points) {
-      p.el.hidden = !visible.includes(p.id);
       p.el.setAttribute("aria-pressed", p.id === active);
-      if (animate && p.id === active && !motion.matches)
-        p.el.animate(
-          { opacity: [0, 1] },
-          { duration: 160, easing: "ease-out" },
-        );
+      document
+        .getElementById("mini-" + p.id)
+        .classList.toggle("selected", p.id === active);
+      if (p.id === active) viewport.reveal(p.el);
     }
-    for (const { source, target, el, caption } of links) {
-      el.style.visibility = caption.style.visibility =
-        target.el.hidden || source.el.hidden ? "hidden" : "visible";
-      const lit = trail.includes(source.id) && trail.includes(target.id);
-      el.classList.toggle("lit", lit);
+  }
+  function fill(completed, current = [], progress = 0) {
+    for (const { target, el, gradient } of links) {
+      const filling = current.includes(target.id);
+      el.classList.toggle("lit", completed.includes(target.id));
+      el.classList.toggle("filling", filling);
+      if (filling) {
+        for (const stop of gradient.children)
+          stop.setAttribute("offset", progress);
+        el.style.stroke = "url(#" + gradient.id + ")";
+      } else el.style.removeProperty("stroke");
     }
-  };
+  }
+  return { select, fill, recenter: viewport.reset };
 }

@@ -1,49 +1,37 @@
+import { installConnections } from "./connections.js";
 import { graph } from "./graph.js";
-import { records, steps, loadNotes, trace } from "./session.js";
+import { installSources } from "./source.js";
+import { records, returnSteps } from "./session.js";
 import original from "./assets/original.svg";
 import horizon from "./assets/horizon.svg";
 const $ = (id) => document.getElementById(id);
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
-const prefix = "armillary-airport-instruction:";
-const savedMessage = $("storage").textContent;
-let notes = [];
-try {
-  notes = Object.keys(localStorage)
-    .filter((key) => key.startsWith(prefix))
-    .sort()
-    .flatMap((key) => loadNotes(localStorage.getItem(key)));
-} catch {
-  $("storage").textContent = "Simulation";
-}
 $("theme").onchange = () =>
   document.body.classList.toggle("antares", $("theme").value === "Antares");
 $("logo").onchange = () => {
   $("symbol").innerHTML = $("logo").value === "Original" ? original : horizon;
 };
 $("logo").onchange();
-const ids = Object.keys(records),
-  trail = trace(records, "post");
-const paint = graph(document.querySelector(".map"), followUp);
-let timer,
-  active = "main",
-  visible = ids;
-const drafts = new Map();
-const form = document.querySelector("form");
+const canvas = graph(document.querySelector(".map"), inspect, dismiss);
+let active = "main",
+  frame;
 const detail = $("detail");
 function chip(id) {
   const el = document.createElement("button");
   el.className = "chip";
-  el.textContent = records[id].label;
+  el.textContent = records[id].code + " " + records[id].label;
   el.dataset.node = id;
-  el.onclick = () => followUp(id);
+  el.onclick = () => inspect(id);
   return el;
 }
-for (const id of ["bulletin", "archive"]) $("verification").append(chip(id));
-for (const id of trail) $("trail").append(chip(id));
+for (const id of ["city", "police"]) $("verification").append(chip(id));
+for (const id of ["article", "video"]) $("trail").append(chip(id));
 
+installConnections(() => active);
 const report = $("report");
 $("open-report").onclick = () => {
   $("copy-status").textContent = "";
+  $("menu").hidePopover();
   report.showModal();
 };
 $("close-report").onclick = () => report.close();
@@ -82,169 +70,164 @@ sidebar.addEventListener("focusin", (event) =>
 sidebar.addEventListener("focusout", () => preview());
 document.querySelector(".map").addEventListener("focusin", () => preview());
 
-function renderNotes() {
-  const box = $("conversation");
-  const position = box.scrollTop;
-  const focused = box.contains(document.activeElement)
-    ? document.activeElement.dataset.entry
-    : null;
-  box.replaceChildren();
-  function entry(id, text, time, key = id) {
-    const line = document.createElement("div");
-    line.className = "entry" + (id === active ? " selected" : "");
-    line.append(
-      chip(id),
-      document.createTextNode((time ? time + " · " : "") + text),
-    );
-    line.firstChild.dataset.entry = key;
-    box.append(line);
-    if (key === focused) line.firstChild.focus({ preventScroll: true });
-  }
-  for (const id of visible) entry(id, records[id].note);
-  for (const [index, n] of notes.entries())
-    if (visible.includes(n.target))
-      entry(n.target, n.text, n.time, String(index));
-  box.scrollTop = position;
+const entries = new Map();
+for (const [id, item] of Object.entries(records)) {
+  const line = document.createElement("p");
+  line.className = "entry";
+  line.append(chip(id), document.createTextNode(" · " + item.note));
+  entries.set(id, line);
+  $("conversation").append(line);
 }
-function select(id, animate = false) {
-  drafts.set(active, $("prompt").value);
+function select(id) {
   active = id;
-  $("prompt").value = drafts.get(id) || "";
-  const item = records[id];
-  paint(
-    id,
-    visible,
-    trail.filter((k) => visible.includes(k)),
-    animate,
-  );
-  form.querySelector("label").textContent =
-    "Follow up on this node · " + item.label;
-  const prefix = id === "message" ? "Earliest mention" : item.label;
-  $("inspector").innerHTML =
-    "<code>" +
-    prefix +
-    " · 12 May · " +
-    item.time +
-    " UTC</code><blockquote>" +
-    item.detail +
-    "</blockquote>" +
-    item.note;
-  if (id === "search" || id === "bulletin")
-    $("inspector").innerHTML +=
-      ' <a href="#bulletin/12-may/section-2">Bulletin · §2 ↗</a>';
-  if (item.cites) $("inspector").append(" ", chip(item.cites));
-  renderNotes();
-  if (animate) $("conversation").scrollTop = $("conversation").scrollHeight;
+  canvas.select(id);
+  for (const [key, line] of entries)
+    line.classList.toggle("selected", key === id);
+}
+let hoverTimer,
+  hovering = false;
+function clearHover() {
+  clearTimeout(hoverTimer);
+  if (hovering) detail.hidden = true;
+  hovering = false;
+}
+for (const id of Object.keys(records)) {
+  const node = $("node-" + id);
+  node.onpointerenter = (event) => {
+    if (
+      event.pointerType === "touch" ||
+      event.buttons ||
+      !detail.hidden ||
+      !$("skip").hidden
+    )
+      return;
+    hoverTimer = setTimeout(() => {
+      hovering = true;
+      detail.dataset.above = node.dataset.below === "false";
+      renderDetail(id);
+    }, 550);
+  };
+  node.onpointerleave = clearHover;
+  node.addEventListener("pointerdown", clearHover);
 }
 function inspect(id) {
-  clearTimeout(timer);
-  visible = ids;
-  $("skip").hidden = true;
-  $("result").hidden = false;
-  select(id);
-}
-function followUp(id) {
+  clearHover();
   if (report.open) report.close();
-  inspect(id);
-  detail.hidden = false;
-  document.querySelector(".canvas").scrollIntoView({ block: "nearest" });
+  stop();
+  select(id);
+  delete detail.dataset.above;
+  renderDetail(id);
+  detail.scrollIntoView({ block: "nearest" });
   $("node-" + id).scrollIntoView({ block: "nearest" });
 }
+function renderDetail(id) {
+  detail.inert = hovering;
+  const item = records[id];
+  const title = document.createElement("code");
+  title.id = "detail-title";
+  title.textContent = [item.code, item.label, item.date, item.place].join(
+    " · ",
+  );
+  const text = document.createElement("blockquote");
+  text.textContent = item.detail;
+  const inspector = $("inspector");
+  inspector.replaceChildren(title, text, item.note);
+  if (item.url) {
+    const link = document.createElement("a");
+    link.href = item.url;
+    link.textContent = "Read the source ↗";
+    link.target = "_blank";
+    link.rel = "noreferrer";
+    inspector.append(" ", link);
+  }
+  if (item.cites) inspector.append(" ", chip(item.cites));
+  $("reference-status").textContent = "";
+  detail.hidden = false;
+  detail.scrollTop = 0;
+}
+$("copy-id").onclick = async () => {
+  const item = records[active];
+  try {
+    await navigator.clipboard.writeText(
+      [
+        "Springfield · " + item.code + " · " + item.label,
+        item.detail,
+        item.date + " · " + item.place,
+        item.url,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    );
+    $("reference-status").textContent = "Copied";
+  } catch {
+    $("reference-status").textContent =
+      "Couldn’t copy. Select the text manually.";
+  }
+};
 function dismiss() {
+  clearHover();
   if (detail.contains(document.activeElement)) $("node-" + active).focus();
   detail.hidden = true;
 }
 $("dismiss").onclick = dismiss;
-document.querySelector(".map").onclick = (event) => {
-  if (!event.target.closest(".point")) dismiss();
-};
 document.addEventListener("keydown", (event) => {
   if (
     event.key === "Escape" &&
-    !dialog.open &&
-    !report.open &&
-    !$("appearance").matches(":popover-open")
+    !document.querySelector(":modal, :popover-open")
   )
     dismiss();
 });
+const layers = returnSteps();
+function stop() {
+  cancelAnimationFrame(frame);
+  if (!$("skip").hidden) canvas.fill([]);
+  $("skip").hidden = true;
+  $("trace").hidden = false;
+}
 function finish() {
-  dismiss();
-  inspect(trail.at(-1));
-  $("inspector").querySelector("code").append(" · Source unknown");
-  if (!motion.matches)
-    $("result").animate(
-      { opacity: [0, 1] },
-      { duration: 160, easing: "ease-out" },
-    );
+  stop();
+  canvas.fill(layers.flat());
+  select("main");
 }
-function play(mode) {
+$("trace").onclick = () => {
   dismiss();
-  clearTimeout(timer);
-  if (motion.matches) {
-    finish();
-    return;
-  }
-  const queue = steps(mode);
-  visible = mode === "trace" ? ids.filter((id) => !trail.includes(id)) : [];
+  canvas.recenter();
+  if (motion.matches) return finish();
   $("skip").hidden = false;
-  $("result").hidden = true;
-  function next() {
-    const id = queue.shift();
-    if (id === "report" || motion.matches) {
-      finish();
-      return;
-    }
-    visible = [...visible, id];
-    select(id, true);
-    timer = setTimeout(next, 1300);
+  $("trace").hidden = true;
+  const duration = 850;
+  const start = performance.now();
+  function tick(now) {
+    const position = Math.max(0, now - start) / duration;
+    const step = Math.floor(position);
+    if (step >= layers.length) return finish();
+    canvas.fill(layers.slice(0, step).flat(), layers[step], position - step);
+    frame = requestAnimationFrame(tick);
   }
-  next();
-}
-$("replay").onclick = () => play("replay");
-$("trace").onclick = () => play("trace");
-$("skip").onclick = finish;
-form.onsubmit = (e) => {
-  e.preventDefault();
-  const text = $("prompt").value.trim();
-  if (!text) return;
-  const note = { target: active, time: new Date().toLocaleTimeString(), text };
-  try {
-    const key = prefix + Date.now() + ":" + crypto.randomUUID();
-    localStorage.setItem(key, JSON.stringify([note]));
-  } catch {
-    $("storage").textContent =
-      "Couldn’t save your instruction. Try again before leaving.";
-    $("prompt").focus();
-    return;
-  }
-  notes.push(note);
-  $("storage").textContent = savedMessage;
-  $("prompt").value = "";
-  drafts.delete(active);
-  renderNotes();
-  $("conversation").scrollTop = $("conversation").scrollHeight;
+  tick(start);
 };
-const dialog = $("reader");
+$("skip").onclick = finish;
+motion.addEventListener("change", () => {
+  if (motion.matches && !$("skip").hidden) finish();
+});
+installSources(() => {
+  stop();
+  dismiss();
+});
 function read() {
   const methodology = location.hash === "#methodology";
-  if (methodology) report.close();
+  if (methodology) {
+    stop();
+    report.close();
+    $("relations").close();
+    $("menu").hidePopover();
+    $("appearance").hidePopover();
+  }
   $("methodology").hidden = !methodology;
   $("workbench").hidden = methodology;
   document.title = methodology ? "Methodology · Armillary" : "Armillary";
   if (methodology) window.scrollTo(0, 0);
-  if (location.hash === "#bulletin/12-may/section-2") {
-    if (!document.querySelector("#inspector a") || !$("skip").hidden)
-      inspect("bulletin");
-    detail.hidden = false;
-    document.querySelector("#inspector a").focus({ preventScroll: true });
-    dialog.showModal();
-  } else dialog.close();
 }
-$("close").onclick = () => dialog.close();
-dialog.onclose = () => {
-  if (location.hash === "#bulletin/12-may/section-2")
-    history.replaceState(null, "", location.pathname + location.search);
-};
 window.addEventListener("hashchange", read);
-inspect("main");
+select("main");
 read();

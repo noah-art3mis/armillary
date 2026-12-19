@@ -4,7 +4,6 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { records } from "../prototype/session.js";
 
 test("airport investigation survives a client restart with typed provenance", async (t) => {
   const home = mkdtempSync(tmpdir() + "/armillary-");
@@ -29,23 +28,23 @@ test("airport investigation survives a client restart with typed provenance", as
     assert.equal(!!r.isError, error, r.content[0].text);
     if (!error) return JSON.parse(r.content[0].text);
   };
-  const source = records.post.detail;
+  const source = "Airport closed. Local news just reported it.";
   const creation = { source, session: crypto.randomUUID() };
   const { session } = await run("start_investigation", creation);
   const add = (name, args, error) => run(name, { session, ...args }, error);
-  const claim = { id: "closure", quote: records.claim.summary };
+  const claim = { id: "closure", quote: "Airport closed." };
   await add("record_claim", { ...claim, quote: "all flights stopped" }, true);
   await add("record_claim", claim);
   await add("open_thread", {
     id: "ops",
     parent: "closure",
-    question: records.search.summary,
+    question: "Did flights stop on 12 May?",
   });
   await add("record_search", {
     id: "lookup",
     parent: "ops",
     query: "airport closure 12 May",
-    result: records.search.note,
+    result: "The search returned a bulletin.",
   });
   const passage = {
     id: "bulletin",
@@ -54,7 +53,7 @@ test("airport investigation survives a client restart with typed provenance", as
     locator: "opening paragraph",
     version: null,
     retrievedAt: "2026-05-12T08:32:00Z",
-    quote: records.bulletin.detail.slice(1, -1),
+    quote: "The airport authority denied the closure.",
   };
   await add("record_passage", { ...passage, url: "javascript:alert(1)" }, true);
   await add("record_passage", passage);
@@ -65,7 +64,7 @@ test("airport investigation survives a client restart with typed provenance", as
     claim: "closure",
     premises: ["bulletin"],
     relation: "contextualizes",
-    reason: records.bulletin.note,
+    reason: "The bulletin confirms a denial.",
   };
   await add("assess", { ...assessment, premises: ["lookup"] }, true);
   await add("assess", assessment);
@@ -73,7 +72,7 @@ test("airport investigation survives a client restart with typed provenance", as
     id: "stop",
     thread: "ops",
     state: "closed",
-    reason: records.archive.note,
+    reason: "The archive has no records.",
   });
   await add(
     "open_thread",

@@ -8,6 +8,4 @@ Horizon is the opening mark, its tilted axis and brass stand suggesting a measur
 
 ## Closing sequence and motion
 
-Start with the submitted post, follow its link to the article, then follow the quotation to the passenger’s message. Highlight each connection as its date and source appear, and stop at the earliest documented mention. If there is no evidence of who began the rumour, show that gap. Keep the authority’s denial on the verification branch, because a denial does not identify the originator.
-
-Let the reader skip to the report, replay the trace or inspect any step. With reduced motion, show the completed path without movement. During discovery, new nodes gently displace their neighbours and settle so a reviewer reading a passage never loses their place.
+Fill the existing lines from each piece of evidence back through the questions and subclaims. Finish at the main claim, where the source and both subclaims meet. Keep the nodes still. Readers can skip the animation or inspect any step. With reduced motion, show the completed path immediately.

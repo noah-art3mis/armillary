@@ -84,7 +84,7 @@ select:hover {
   outline-offset: 3px;
 }
 #trace,
-form button {
+#add-source {
   background: var(--a);
   color: var(--paper);
   font-weight: 600;
@@ -115,7 +115,11 @@ select {
     18px 18px;
 }
 .map {
-  height: max(680px, calc(100dvh - 190px));
+  touch-action: pan-y pinch-zoom;
+  cursor: grab;
+  overflow: clip;
+  user-select: none;
+  height: max(710px, calc(100dvh - 242px));
 }
 .edge {
   fill: none;
@@ -144,7 +148,7 @@ select {
   width: min(29%, 266px);
   text-align: left;
   cursor: grab;
-  touch-action: none;
+  touch-action: pan-y pinch-zoom;
   padding: 11px 13px;
   border-left: 3px solid var(--muted);
 }
@@ -243,36 +247,44 @@ aside {
   border-top: 1px solid var(--line);
 }
 .entry {
-  padding: 12px 18px;
-  border-bottom: 1px solid var(--line);
-  border-left: 2px solid transparent;
+  margin: 0 20px 1.15em;
   overflow-wrap: anywhere;
   color: var(--muted);
+  line-height: 1.6;
 }
-.entry.selected,
-.entry:hover,
-.entry:focus-within {
+.entry:first-child {
+  margin-top: 18px;
+}
+.entry:is(.selected, :hover, :focus-within) {
   color: var(--ink);
-  background: color-mix(in srgb, var(--a) 6%, var(--panel));
 }
-.entry.selected {
-  border-left-color: var(--a);
+.entry .chip {
+  display: inline;
+  background: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  font:
+    600 1em Plex,
+    sans-serif;
+}
+.entry:is(.selected, :hover, :focus-within) .chip {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .chip {
   color: var(--a);
   padding: 4px 7px;
   margin: 2px 6px 2px 0;
 }
-#result {
-  border-top: 1px solid var(--line);
-}
+
 #report p {
   margin: 12px 0 6px;
 }
 #detail {
   left: 50%;
   transform: translateX(-50%);
-  bottom: 12px;
+  bottom: clamp(12px, 50% - 36dvh, 25%);
   width: min(460px, 94%);
   max-height: min(60dvh, calc(50% - 76px));
   overflow: auto;
@@ -286,18 +298,19 @@ aside {
   )
   #detail {
   bottom: auto;
-  top: 64px;
+  top: clamp(12px, 50% - 36dvh, 25%);
 }
-.byline,
-.method-link {
+header nav > :is(a, button) {
+  border: 0;
+  padding: 5px 0;
+  background: none;
   font:
     12px Mono,
     monospace;
   text-decoration: none;
   color: var(--muted);
 }
-.byline:hover,
-.method-link:hover {
+header nav > :is(a, button):hover {
   color: var(--a);
   text-decoration: underline;
 }
@@ -325,11 +338,6 @@ aside {
 #methodology a {
   text-underline-offset: 3px;
 }
-form {
-  border-top: 1px solid var(--line);
-  margin-top: 12px;
-  padding-top: 10px;
-}
 
 blockquote {
   font-size: clamp(19px, 1.5vw, 25px);
@@ -337,17 +345,13 @@ blockquote {
   overflow-wrap: anywhere;
 }
 a,
-code,
-#storage {
+code {
   color: var(--a);
 }
 a {
   text-decoration: underline;
 }
-form {
-  width: min(100%, 430px);
-  min-width: 0;
-}
+
 #dismiss {
   float: right;
   background: transparent;
@@ -357,9 +361,7 @@ form {
   margin: -10px 0 0;
   padding: 0;
 }
-form div {
-  clear: both;
-}
+
 dialog {
   max-width: min(90vw, 600px);
   margin: auto;
@@ -376,6 +378,7 @@ dialog::backdrop {
   background: transparent;
 }
 #report,
+#menu,
 #appearance {
   background: var(--panel);
   color: var(--ink);
@@ -390,6 +393,7 @@ dialog::backdrop {
   background: var(--a);
   color: var(--paper);
 }
+#menu,
 #appearance {
   position: fixed;
   inset: 60px 16px auto auto;
@@ -404,19 +408,16 @@ dialog::backdrop {
 #appearance label + label {
   margin-top: 10px;
 }
-[popovertarget] {
-  font: 12px Mono;
-  color: var(--muted);
-}
+
 #conversation {
-  max-height: max(315px, calc(100dvh - 295px));
+  max-height: max(315px, calc(100dvh - 205px));
 }
 dialog h3 {
   margin-top: 18px;
 }
 @media (max-width: 1100px) {
   .map {
-    height: 675px;
+    height: 780px;
   }
   .map[data-view="Pyramid"] .point {
     padding: 8px;
@@ -426,9 +427,6 @@ dialog h3 {
   }
   .metadata {
     font-size: 9px;
-  }
-  time {
-    display: none;
   }
 }
 @media (max-width: 640px) {
@@ -451,23 +449,14 @@ dialog h3 {
     padding: 9px 6px;
     font-size: 11px;
   }
-  .byline {
-    font-size: 10px;
-    margin-left: 34px;
-  }
-  .method-link {
-    width: 100%;
-    text-align: right;
+  header nav > :is(a, button) {
     font-size: 11px;
-  }
-  header > div:last-child {
-    max-width: 162px;
   }
   .map {
     height: 630px;
   }
   .map[data-view="Pyramid"] {
-    height: 705px;
+    height: 890px;
   }
   .map[data-view="Pyramid"] .point {
     width: 30%;
@@ -503,37 +492,236 @@ dialog h3 {
   #detail blockquote {
     font-size: 17px;
   }
-  #detail input {
-    flex-basis: 100%;
-  }
 }
 .map:not([data-view="Pyramid"]) .point:is(:hover, :focus-visible, .preview) {
   z-index: 2;
 }
-.map:not([data-view="Pyramid"])
-  .point:is(:hover, :focus-visible, .preview)
-  .summary {
+.map:active {
+  cursor: grabbing;
+}
+#close,
+#dismiss,
+#close-report,
+#close-relations {
+  border: 0;
+  float: right;
+  background: transparent;
+  font-size: 21px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+#close:hover,
+#dismiss:hover,
+#close-report:hover,
+#close-relations:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+#menu #open-report,
+#menu a {
   display: block;
-  position: absolute;
-  bottom: 100%;
+  margin-bottom: 6px;
+}
+#menu #open-report[hidden] {
+  display: none;
+}
+#relations {
   background: var(--panel);
-  width: min(200px, 40vw);
-  padding: 10px;
+  color: var(--ink);
+  width: min(92vw, 550px);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+#relations h3 {
+  margin: 6px 0 20px;
+}
+#relations h4 {
+  font: 12px Mono;
+  color: var(--a);
+  margin: 18px 0 6px;
+}
+#relations p {
+  margin-bottom: 8px;
+}
+#connections {
+  padding: 0;
+  border: 0;
+  color: var(--a);
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.graph-controls {
+  padding-inline: 8px;
+}
+.graph-controls button {
+  font: 12px Mono;
+  padding: 8px 10px;
+}
+#pan-mode {
+  display: none;
+}
+#pan-mode[aria-pressed="true"] {
+  border-color: var(--a);
+  color: var(--a);
+}
+@media (any-pointer: coarse) {
+  #pan-mode {
+    display: block;
+  }
+}
+.map.panning,
+.map.panning .point {
+  touch-action: none;
+}
+#source-form textarea,
+.attach {
+  background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 6px;
-  font-size: 14px;
-  pointer-events: none;
-  box-shadow: 0 5px 20px #0006;
+  padding: 10px 14px;
 }
-.point[data-side="left"] .summary {
+#source-text {
+  resize: vertical;
+  font:
+    16px/1.4 Plex,
+    sans-serif;
+}
+.attach {
+  cursor: pointer;
+  position: relative;
+}
+.attach input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.attach:focus-within {
+  outline: 2px solid var(--a);
+}
+#source-form summary {
+  cursor: pointer;
+  font: 12px Mono;
+  color: var(--muted);
+  margin-top: 8px;
+  width: fit-content;
+}
+#source-error {
+  color: var(--a);
+}
+#custom-source {
+  overflow-wrap: anywhere;
+}
+#attachments figure {
+  position: relative;
+  margin-top: 8px;
+}
+#attachments img {
+  height: 80px;
+  max-width: 100%;
+}
+#attachments button {
+  position: absolute;
+  top: 0;
   right: 0;
+  border: 0;
 }
-.point[data-side="right"] .summary {
-  left: 0;
+#copy-id {
+  padding: 4px 8px;
 }
-.map:not([data-view="Pyramid"])
-  .point[data-below="true"]:is(:hover, :focus-visible, .preview)
-  .summary {
+#detail {
+  z-index: 10;
+}
+.map .metadata b {
+  color: var(--a);
+}
+#conversation {
+  max-height: max(450px, calc(100dvh - 250px));
+}
+#detail blockquote {
+  font-size: 19px;
+}
+@media (max-width: 640px) {
+  #source-text {
+    flex-basis: 100%;
+  }
+  .attach,
+  #add-source {
+    font-size: 14px;
+    padding: 6px 10px;
+  }
+  .graph-controls button {
+    padding: 7px 6px;
+    font-size: 11px;
+  }
+  .graph-controls [data-layout] span {
+    display: none;
+  }
+  .point time {
+    font-size: 9px;
+    text-transform: none;
+    letter-spacing: normal;
+  }
+  .point small {
+    font-size: 9px;
+  }
+  .point[data-kind="Main claim"] .summary {
+    font-size: 13px;
+  }
+  .map[data-view="Pyramid"] .summary {
+    font-size: 12px;
+  }
+}
+
+.point time {
+  display: none;
+}
+#minimap {
+  width: 90px;
+  height: 52px;
+  padding: 2px;
+  cursor: crosshair;
+  background: var(--paper);
+}
+#minimap svg {
+  width: 100%;
+  height: 100%;
+}
+#minimap line {
+  stroke: var(--muted);
+}
+#minimap circle {
+  fill: var(--muted);
+}
+#minimap circle.selected {
+  fill: var(--a);
+}
+#minimap rect {
+  stroke: var(--a);
+  stroke-width: 1.5;
+  fill: color-mix(in srgb, var(--a) 8%, transparent);
+}
+#detail[data-above] {
+  pointer-events: none;
+}
+.left #detail[data-above="false"] {
+  top: auto;
+  bottom: 12px;
+}
+.left #detail[data-above="true"] {
   bottom: auto;
-  top: calc(100% + 24px);
+  top: clamp(12px, 50% - 36dvh, 25%);
+}
+.graph-controls:has(#pan-mode[aria-pressed="true"]) {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  background: var(--paper);
+  padding-bottom: 8px;
+}
+#detail[inert] :is(button, a, #inspector + div) {
+  display: none;
 }
