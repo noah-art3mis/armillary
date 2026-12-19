@@ -227,6 +227,7 @@ form.onsubmit = (e) => {
 const dialog = $("reader");
 function read() {
   const methodology = location.hash === "#methodology";
+  if (methodology) report.close();
   $("methodology").hidden = !methodology;
   $("workbench").hidden = methodology;
   document.title = methodology ? "Methodology · Armillary" : "Armillary";

@@ -128,6 +128,15 @@ async (page) => {
       (await prompt.inputValue()) === "Article draft",
     "return to pinned draft",
   );
+  await page.click("#open-report");
+  await page.goBack();
+  await page.locator("#methodology h1").waitFor();
+  test(
+    (await page.locator(":modal").count()) === 0,
+    "history navigation closes report",
+  );
+  await page.getByRole("link", { name: "Back to investigation" }).click();
+  await prompt.waitFor();
   for (const name of ["Constellation", "Radial", "Pyramid"]) {
     const view = page.getByRole("button", { name, exact: true });
     await view.click();
