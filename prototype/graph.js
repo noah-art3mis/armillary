@@ -12,6 +12,7 @@ export function graph(map, onSelect) {
   const points = Object.entries(records).map(([id, r], j) => {
     const el = document.createElement("button");
     el.className = "point";
+    el.id = "node-" + id;
     el.dataset.kind = j;
     el.innerHTML =
       "<strong>0" + (j + 1) + "</strong><small>" + r.label + "</small>";

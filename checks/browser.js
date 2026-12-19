@@ -5,6 +5,40 @@ async (page) => {
     if (!condition) failures.push(name);
   };
   await page.reload();
+  const prompt = page.locator("#prompt");
+  const article = page.locator(".point").filter({ hasText: "Article" });
+  const entry = page
+    .locator(".entry")
+    .filter({ has: page.getByRole("button", { name: "Article" }) })
+    .first();
+  test(!(await prompt.isVisible()), "no follow-up before selection");
+  await entry.hover();
+  test(
+    await article.evaluate(
+      (el) => getComputedStyle(el).outlineStyle !== "none",
+    ),
+    "preview sidebar node",
+  );
+  test(!(await prompt.isVisible()), "preview leaves form closed");
+  await entry.getByRole("button").focus();
+  await page.keyboard.press("Tab");
+  test(
+    await page.locator("#node-message").evaluate(
+      (el) => getComputedStyle(el).outlineStyle !== "none",
+    ),
+    "keyboard preview overrides stationary pointer",
+  );
+  await entry.getByRole("button").click();
+  test(
+    (await article.getAttribute("aria-pressed")) === "true" &&
+      (await prompt.isVisible()),
+    "select sidebar node",
+  );
+  await prompt.fill("Article draft");
+  await page.keyboard.press("Escape");
+  test(!(await prompt.isVisible()), "dismiss follow-up");
+  await article.click();
+  test((await prompt.inputValue()) === "Article draft", "reopen node draft");
   const chip = page.locator("#conversation button").first();
   await chip.focus();
   await page.keyboard.press("Enter");
@@ -24,6 +58,8 @@ async (page) => {
     "source focus",
   );
   const submit = async (tab, text) => {
+    if (!(await tab.isVisible("#prompt")))
+      await tab.click(".point[aria-pressed=true]");
     await tab.fill("#prompt", text);
     await tab.press("#prompt", "Enter");
   };

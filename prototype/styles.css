@@ -152,6 +152,15 @@ path.edge.lit {
   padding: 1px 3px;
   background: var(--paper);
 }
+.map .point.preview {
+  outline: 2px solid var(--a);
+  outline-offset: 4px;
+  z-index: 1;
+}
+.point.preview small {
+  color: var(--paper);
+  background: var(--a);
+}
 .point strong {
   display: grid;
   place-items: center;
@@ -262,10 +271,21 @@ small#storage,
   min-height: 152px;
 }
 form {
-  border-top: 1px solid var(--line);
-  padding: 16px 0;
+  border: 1px solid var(--line);
+  padding: 16px;
+  margin-bottom: 16px;
+}
+#dismiss {
+  float: right;
+  background: transparent;
+  color: var(--ink);
+  width: 44px;
+  height: 44px;
+  margin: -10px -10px 0 0;
+  padding: 0;
 }
 form div {
+  clear: both;
   margin: 8px 0;
 }
 input {
@@ -290,6 +310,9 @@ dialog h3 {
   margin-top: 18px;
 }
 @media (max-width: 800px) {
+  form input {
+    flex-basis: 100%;
+  }
   .work {
     display: block;
   }

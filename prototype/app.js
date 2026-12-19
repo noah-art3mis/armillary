@@ -23,7 +23,7 @@ $("logo").onchange = () => {
 $("logo").onchange();
 const ids = Object.keys(records),
   trail = trace(records, "post");
-const paint = graph(document.querySelector(".map"), inspect);
+const paint = graph(document.querySelector(".map"), followUp);
 let timer,
   active = "claim",
   visible = ids;
@@ -33,14 +33,30 @@ function chip(id) {
   const el = document.createElement("button");
   el.className = "chip";
   el.textContent = records[id].label;
-  el.onclick = () => {
-    inspect(id);
-    $("inspector").scrollIntoView({ block: "nearest" });
-  };
+  el.dataset.node = id;
+  el.onclick = () => followUp(id);
   return el;
 }
 for (const id of ["bulletin", "archive"]) $("verification").append(chip(id));
 for (const id of trail) $("trail").append(chip(id));
+
+const sidebar = document.querySelector("aside");
+function preview(chip) {
+  document.querySelector(".point.preview")?.classList.remove("preview");
+  if (chip) $("node-" + chip.dataset.node).classList.add("preview");
+}
+sidebar.onpointerover = (event) => {
+  const target = event.target;
+  preview(
+    target.closest(".chip") || target.closest(".entry")?.querySelector(".chip"),
+  );
+};
+sidebar.onpointerleave = () =>
+  preview(sidebar.querySelector(".chip:focus-visible"));
+sidebar.addEventListener("focusin", (event) =>
+  preview(event.target.closest(".chip")),
+);
+sidebar.addEventListener("focusout", () => preview());
 
 function renderNotes() {
   const box = $("conversation");
@@ -103,7 +119,21 @@ function inspect(id) {
   $("report").hidden = false;
   select(id);
 }
+function followUp(id) {
+  inspect(id);
+  form.hidden = false;
+  document.querySelector(".left").scrollIntoView({ block: "nearest" });
+}
+function dismiss() {
+  if (form.contains(document.activeElement)) $("node-" + active).focus();
+  form.hidden = true;
+}
+$("dismiss").onclick = dismiss;
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !dialog.open) dismiss();
+});
 function finish() {
+  dismiss();
   inspect(trail.at(-1));
   $("inspector").querySelector("code").append(" · Source unknown");
   if (!motion.matches)
@@ -116,6 +146,7 @@ function finish() {
     );
 }
 function play(mode) {
+  dismiss();
   clearTimeout(timer);
   if (motion.matches) {
     finish();
@@ -140,9 +171,6 @@ function play(mode) {
 $("replay").onclick = () => play("replay");
 $("trace").onclick = () => play("trace");
 $("skip").onclick = finish;
-$("prompt").onfocus = () => {
-  if (!$("skip").hidden) inspect(active);
-};
 form.onsubmit = (e) => {
   e.preventDefault();
   const text = $("prompt").value.trim();
