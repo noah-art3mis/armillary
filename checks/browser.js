@@ -39,7 +39,8 @@ async (page) => {
     "preserve failed draft",
   );
   test(
-    (await page.locator("#storage").innerText()) !== "Simulation",
+    (await page.locator("#storage").innerText()) ===
+      "Couldn’t save your instruction. Try again before leaving.",
     "explain failure",
   );
   await page.reload();
