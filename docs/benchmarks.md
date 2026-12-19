@@ -27,18 +27,31 @@ node bench/grade.js averitec "$DATA/dev.json" > "$DATA/tasks.jsonl"
 node bench/grade.js fever "$DATA/fever.jsonl" > "$DATA/fever-tasks.jsonl"
 ```
 
-FEVER supports scoring only. For an AVeriTeC run, save one task line as `case.json`, prepare a frozen corpus and choose a fresh output path, then run the command below as the benchmark host's only MCP server. Use a clean agent session without the ordinary Armillary skill, web access, shell, file tools or access to the answer key. The server cannot disable other host tools or remove prior model knowledge.
+## Compare open and closed book
+
+Run both modes on the same investigator, model settings and blind AVeriTeC cases (FEVER supports scoring only). Closed book gives only the claim, date and country – the investigator can propose a verdict from memory and must leave citations empty. Open book adds search over a frozen collection you select and requires a retrieved quotation for every verdict except Not Enough Evidence.
+
+Run the pair from the repository root with an executable driver for your agent host and a fresh output directory. The driver receives the MCP server command and its arguments as separate command-line arguments. It must start a clean host session with that server alone, ask the agent to check the case and submit its verdict, and exit successfully. Keep the driver and output directory outside the agent's reach, and disable web, shell, file access, shared memory and all other tools – the harness cannot enforce host isolation or remove prior model knowledge.
+
+To use the included Ollama driver, start Ollama locally with a tool-capable model installed, then set `ARMILLARY_MODEL` to its local name and `DRIVER` to `"$PWD/bench/ollama.js"`. The driver connects to `127.0.0.1` on Ollama's default port – set `ARMILLARY_PORT` if Ollama uses another port. For offline runs, choose a local model and disable cloud access. Each trial starts with a fresh conversation.
 
 ```sh
-node bench/server.js "$DATA/case.json" "$DATA/corpus.json" "$DATA/prediction.json"
+node bench/pair.js "$DATA/tasks.jsonl" "$DATA/corpus.sqlite" "$DATA/run" "$DRIVER"
+node bench/grade.js averitec "$DATA/dev.json" "$DATA/run/predictions.json"
 ```
 
-The frozen corpus is a JSON array of independently collected snapshots. Each needs a unique string id, original url, country relevant to the evidence, verified published and captured dates in `YYYY-MM-DD` format, and only the text preserved in that capture. Exclude fact-checks and derived answers. The server trusts this metadata. Search matches literal text in the same country and requires publication and capture before the estimated claim day – unknown dates, missing locations and same-day captures cannot establish eligibility, and cases without a country cannot start.
+Supply the collection as a JSON array of snapshots or a SQLite file ending in `.sqlite` with a `documents` table. Each entry needs a unique string id, original url, text preserved at capture, country relevant to the evidence, and verified published and captured dates in `YYYY-MM-DD` format. Exclude fact-checks and derived answers – the server trusts this metadata. Search matches literal text within the same country and requires publication and capture before the estimated claim day. Cases without a country are listed as skipped in the paired run.
 
-Ask the agent to use `get_case`, `search` and `submit`. The output records queries, returned IDs, quoted passages and answers. Grade predictions separately.
+For a single case, save one task line as `case.json` and use one of these MCP commands with a fresh output path.
 
 ```sh
-node bench/grade.js averitec "$DATA/dev.json" "$DATA/prediction.json"
+node bench/server.js closed "$DATA/case.json" "$DATA/closed.json"
+node bench/server.js open "$DATA/case.json" "$DATA/open.json" "$DATA/corpus.sqlite"
+```
+
+Compare verdict accuracy on matched cases – only open book has evidence scores. Check where search corrected a wrong answer and where it led the investigator away from a correct one. Keep the answer key with the grader until both runs finish.
+
+```sh
 node bench/grade.js fever "$DATA/fever.jsonl" "$DATA/fever-predictions.json"
 ```
 
