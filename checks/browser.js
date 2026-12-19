@@ -496,12 +496,33 @@ async (page) => {
   await page.keyboard.press("Escape");
   await page.click("#more");
   await page.click("#new-case");
+  await page.click("#source-toggle");
+  await input.fill("Second source");
+  await page.click("#add-source");
+  await page.waitForSelector("#custom-source");
+  await page.goBack();
+  await page.waitForSelector("#start");
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        window.addEventListener("hashchange", () => resolve(), { once: true });
+        history.back();
+      }),
+  );
+  test(
+    (await page.isVisible("#start")) &&
+      !(await page.isVisible("#custom-source")),
+    "history never substitutes a different source",
+  );
   await page.click("#show-example");
   await article.waitFor();
   test(await article.isVisible(), "return to example");
-  await page.goto(page.url().split("#")[0] + "#source");
+  await page.goto(page.url().split("#")[0] + "#source/expired");
   await page.reload();
-  if ((await page.isVisible("#start")) && page.url().endsWith("#source"))
+  if (
+    (await page.isVisible("#start")) &&
+    page.url().endsWith("#source/expired")
+  )
     throw Error("Stale source URL blocks next submission");
   if (failures.length) throw Error(failures.join(", "));
   return "Browser checks passed";

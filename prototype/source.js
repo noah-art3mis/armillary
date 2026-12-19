@@ -125,6 +125,7 @@ export function installSources() {
     dialog.close();
     editor.reset();
     attachments.replaceChildren();
-    location.hash = "source";
+    $("custom-source").dataset.route = "#source/" + crypto.randomUUID();
+    location.hash = $("custom-source").dataset.route;
   };
 }

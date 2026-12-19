@@ -254,9 +254,8 @@ installSources();
 function read() {
   const methodology = location.hash === "#methodology";
   const example = location.hash === "#springfield";
-  const custom =
-    location.hash === "#source" && $("source-download").hasAttribute("href");
-  if (location.hash === "#source" && !custom)
+  const custom = location.hash === $("custom-source").dataset.route;
+  if (location.hash.startsWith("#source") && !custom)
     history.replaceState(null, "", "#start");
   $("menu").hidePopover();
   $("source-dialog").close();
@@ -269,7 +268,7 @@ function read() {
     document.querySelector("#methodology > a").hash = example
       ? "springfield"
       : custom
-        ? "source"
+        ? location.hash
         : "start";
     if (!example) dismiss();
   }
