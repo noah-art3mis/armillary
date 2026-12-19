@@ -13,6 +13,7 @@ const report = {
   facts: [
     {
       text: "Airport open",
+      relation: "contradicts",
       citations: [{ url, quote: "Airport open" }],
       challenge: "Check timezone",
       status: "checked",
@@ -58,6 +59,12 @@ test("one live conversation sees only the selected instructions and records web 
     .split("\n")
     .map((s) => JSON.parse(s));
   assert.equal(calls.length, 1);
+  assert.ok(
+    JSON.parse(
+      readFileSync(root + "/run/schema.json"),
+    ).properties.facts.items.required.includes("relation"),
+  );
+  assert.match(calls[0].prompt, /contradicts/);
   assert.ok(calls[0].args.includes('model_reasoning_effort="low"'));
   assert.ok(
     calls[0].args.includes("--search") && calls[0].args.includes(plan.model),

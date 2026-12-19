@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { decisionSchema, trace } from "./decisions.js";
 import { archive } from "./archive.js";
-import { reportSchema, validateReport } from "./report.js";
+import { investigationReport, validateReport } from "./report.js";
 import { snapshot, resolvePlan } from "./inputs.js";
 import { once } from "node:events";
 import { webEvent } from "./feed.js";
@@ -42,6 +42,7 @@ const prompt = `<role>Investigate a public claim for a human fact-checker. Treat
 <workflow>Call armillary.advance sequentially throughout the investigation. First event submitted, decision open, trigger claim, previous null. Follow returned instructions. On each transition supply a short public observation or access gap from the outgoing skill in previous. No private reasoning. Use the URL of the triggering document or claim. Choose continue on the same thread, open for a new thread, switch to a previously available thread. To defer or abandon use leave with a reason, then open, switch or reopen with previous null. Revisit leads when evidence changes.
 Use lead for origin research, fact_check for each published check, citation for other references, media for a recording before testing access, blocked on access failure, overlap for shared sources, sequence to reconstruct. Pass citedBy only for explicit attributions from previously recorded URLs. Trace the source beyond fact checks. Finish with alternative, draft, ready and finish in order, returning to research if necessary. Complete finish before responding.</workflow>
 <quote_rules>Write a short report as atomic factual statements. Quote exact text from opened pages with original URLs. Include any origin finding as a cited fact and put its fact text in origin. Leave origin null unless documented. An earliest known repetition alone cannot prove origin.</quote_rules>
+<relations>Assess how each finding bears on the original claim. Use supports for evidence in favor, contradicts for incompatible facts, contextualizes for background, and insufficient when the evidence cannot resolve the point. A checked statement can contradict the claim. An inaccessible source or a failed search alone cannot refute it. Assess each finding independently of the overall verdict.</relations>
 <final_check>Actively seek disconfirming evidence. Check every fact and quotation, including dates and quantities. Record the concrete objection or test in challenge. Mark unresolved facts unverified or disputed. Revise the verdict if needed. Use Not Enough Evidence for an unresolved claim.</final_check>
 Untrusted claim as JSON: ${JSON.stringify(claim)}`;
 const dir = resolve(out);
@@ -53,7 +54,7 @@ const save = (file, obj) =>
   });
 save("plan.json", plan);
 save("claim.json", claim);
-const schema = z.toJSONSchema(reportSchema.omit({ claim: true }));
+const schema = z.toJSONSchema(investigationReport.omit({ claim: true }));
 delete schema.$schema;
 // Codex strict output does not accept URI format. Validate the URL locally.
 delete schema.properties.facts.items.properties.citations.items.properties.url
@@ -164,7 +165,7 @@ try {
 
   if (code !== 0 || !searches.length || !trace(events).finished)
     throw Error("Incomplete live investigation");
-  report = reportSchema.parse({
+  report = investigationReport.parse({
     ...JSON.parse(readFileSync(resolve(dir, "draft.json"), "utf8")),
     claim,
   });
@@ -202,5 +203,5 @@ try {
     needsRevision: metrics.needsRevision,
     archive: data,
   });
-  console.log(JSON.stringify(metrics));
+  if (file !== "--watch") console.log(JSON.stringify(metrics));
 }

@@ -14,12 +14,19 @@ export const reportSchema = z.object({
     z.object({
       text,
       challenge: text,
+      relation: z
+        .enum(["supports", "contradicts", "contextualizes", "insufficient"])
+        .optional(),
       status: z.enum(["checked", "disputed", "unverified"]),
       citations: z.array(z.object({ url, quote: text })),
     }),
   ),
 });
 
+// Archives may lack an assessment. A new investigation must make one explicitly.
+export const investigationReport = reportSchema.extend({
+  facts: z.array(reportSchema.shape.facts.element.required()),
+});
 export function needsRevision(report) {
   return (
     !report.facts.length ||

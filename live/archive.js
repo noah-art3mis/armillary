@@ -117,6 +117,7 @@ export function graphData(events, report) {
   report?.facts.forEach((f, i) => {
     const id = "fact-" + i;
     add(id, "fact", f.text, "claim", "addresses");
+    if (f.relation) edges.at(-1).stance = f.relation;
     f.citations.forEach((c, j) => {
       add("citation-" + i + "-" + j, "citation", c.quote, id, "cites");
       nodes.at(-1).url = c.url;
