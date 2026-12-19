@@ -1,14 +1,9 @@
+import { installDrawers } from "./drawers.js";
 import { installConnections } from "./connections.js";
 import { graph } from "./graph.js";
 import { installSources } from "./source.js";
-import { records, returnSteps } from "./session.js";
-import {
-  sidebar,
-  compact,
-  showNotes,
-  report,
-  notesToggle,
-} from "./workbench.js";
+import { records, relations, returnSteps } from "./session.js";
+import { report } from "./workbench.js";
 const $ = (id) => document.getElementById(id);
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
 const canvas = graph(document.querySelector(".map"), inspect, dismiss);
@@ -21,10 +16,7 @@ function chip(id) {
   el.textContent = records[id].code + " " + records[id].label;
   el.dataset.node = id;
   el.onclick = () => {
-    if (compact.matches && sidebar.contains(el)) {
-      showNotes(false);
-      $("node-" + id).focus({ preventScroll: true });
-    }
+    drawers.reveal(id);
     inspect(id);
   };
   return el;
@@ -33,19 +25,11 @@ for (const id of ["city", "police"]) $("verification").append(chip(id));
 for (const id of ["article", "video"]) $("trail").append(chip(id));
 
 installConnections(() => active);
-const entries = new Map();
-for (const [id, item] of Object.entries(records)) {
-  const line = document.createElement("p");
-  line.className = "entry";
-  line.append(chip(id), document.createTextNode(" · " + item.note));
-  entries.set(id, line);
-  $("conversation").append(line);
-}
+const drawers = installDrawers(chip);
 function select(id) {
   active = id;
   canvas.select(id);
-  for (const [key, line] of entries)
-    line.classList.toggle("selected", key === id);
+  drawers.select(id);
 }
 let hoverTimer,
   hovering = false;
@@ -103,7 +87,12 @@ function renderDetail(id) {
     link.rel = "noreferrer";
     inspector.append(" ", link);
   }
-  if (item.cites) inspector.append(" ", chip(item.cites));
+  for (const { predicate, to } of relations[id]) {
+    const row = document.createElement("div");
+    row.className = "relation";
+    row.append(predicate, chip(to));
+    inspector.append(row);
+  }
   $("reference-status").textContent = "";
   detail.hidden = false;
   detail.scrollTop = 0;
@@ -138,14 +127,7 @@ document.addEventListener("keydown", (event) => {
     event.key === "Escape" &&
     !document.querySelector(":modal, :popover-open")
   ) {
-    if (
-      !sidebar.hidden &&
-      (compact.matches ||
-        sidebar.contains(document.activeElement) ||
-        detail.hidden)
-    )
-      showNotes(false, true);
-    else dismiss();
+    if (!drawers.escape(detail.hidden)) dismiss();
   }
 });
 const layers = returnSteps();
@@ -204,7 +186,7 @@ function read() {
     if (!example) dismiss();
   }
   if (!example) {
-    showNotes(false);
+    drawers.hideAll();
     stop();
     report.close();
     $("relations").close();

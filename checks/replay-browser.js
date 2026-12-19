@@ -17,7 +17,7 @@ async (page) => {
     report: null,
   };
   await page.evaluate((data) => {
-    const control = document.querySelector("input[type=file]");
+    const control = document.querySelector("#archive-file");
     const transfer = new DataTransfer();
     transfer.items.add(new File([JSON.stringify(data)], "test.json"));
     control.files = transfer.files;
@@ -27,4 +27,4 @@ async (page) => {
   const status = await page.locator(".case [role=status]").textContent();
   if (status !== "Investigation failed") throw Error(status);
   return "passed";
-}
+};

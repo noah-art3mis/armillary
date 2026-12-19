@@ -30,7 +30,9 @@ export function presentation({ nodes, edges }, history, report) {
     if (
       !parents.has(to) ||
       type === "uses" ||
-      type === "cites" ||
+      (type === "cites" &&
+        (to.startsWith("citation-") ||
+          Number(from.split("-")[1]) < Number(to.split("-")[1]))) ||
       (type === "triggers" && from !== "claim")
     )
       parents.set(to, edge);
@@ -91,9 +93,7 @@ export function positions(rows, columns) {
   for (const group of rows)
     for (let i = 0; i < group.length; i += columns)
       layers.push(group.slice(i, i + columns));
-  const Pyramid = {},
-    Radial = { claim: [50, 50] },
-    Constellation = { claim: [50, 50] };
+  const Pyramid = {};
   layers.forEach((layer, i) =>
     layer.forEach(
       (id, j) =>
@@ -103,15 +103,5 @@ export function positions(rows, columns) {
         ]),
     ),
   );
-  const rest = layers.slice(1).flat();
-  rest.forEach((id, i) => {
-    const angle = (i * 2 * Math.PI) / rest.length - Math.PI / 2;
-    const radius = 10 + 31 * Math.sqrt((i + 1) / rest.length);
-    Radial[id] = [50 + 40 * Math.cos(angle), 50 + 40 * Math.sin(angle)];
-    Constellation[id] = [
-      50 + radius * Math.cos(i * 2.4),
-      50 + radius * Math.sin(i * 2.4),
-    ];
-  });
-  return { layouts: { Pyramid, Radial, Constellation }, levels: layers.length };
+  return { layouts: { Pyramid }, levels: layers.length };
 }

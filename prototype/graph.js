@@ -1,50 +1,16 @@
 import { forceSimulation, forceX, forceY, forceCollide } from "d3-force";
-import { records as sample } from "./session.js";
+import { records as sample, relations } from "./session.js";
 
-// Anchor positions for the two branches of the Springfield example.
-const sampleLayouts = {
-  Pyramid: {
-    debate: [50, 10],
-    main: [50, 30],
-    dogs: [33, 50],
-    cats: [74, 50],
-    question: [33, 70],
-    city: [17, 90],
-    police: [49, 90],
-    article: [82, 70],
-    video: [82, 90],
-  },
-  Radial: {
-    debate: [50, 50],
-    main: [50, 30],
-    dogs: [26, 22],
-    cats: [74, 22],
-    question: [16, 50],
-    city: [12, 78],
-    police: [36, 78],
-    article: [84, 50],
-    video: [78, 78],
-  },
-  Constellation: {
-    debate: [50, 50],
-    main: [49, 71],
-    dogs: [28, 61],
-    cats: [73, 76],
-    question: [16, 37],
-    city: [33, 14],
-    police: [58, 16],
-    article: [85, 45],
-    video: [81, 21],
-  },
-};
+import { positions } from "./layout.js";
 const glyphs = {
-  Search: "⌕",
   Action: "↗",
   Finding: "◆",
   Source: "✦",
   "Main claim": "“",
   Subclaim: "”",
   Question: "?",
+  Search:
+    '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg>',
   Evidence: "≡",
   "Fact-check":
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M13 21H4V3h10l5 5v2M14 3v5h5M8 8h2M8 12h3"/><circle cx="16" cy="16" r="4"/><path d="m19 19 3 3"/></svg>',
@@ -62,6 +28,17 @@ function pan(map, plane, dismiss, signal) {
   let x = 0,
     y = 0,
     start;
+  let extent;
+  function measure(anchors) {
+    const coords = Object.values(anchors);
+    extent = {
+      left: Math.min(0, ...coords.map(([x]) => x - 5)),
+      right: Math.max(100, ...coords.map(([x]) => x + 5)),
+      top: Math.min(0, ...coords.map(([, y]) => y * 0.6 - 4)),
+      bottom: Math.max(60, ...coords.map(([, y]) => y * 0.6 + 4)),
+    };
+    reset();
+  }
   function move(dx, dy) {
     x = dx;
     y = dy;
@@ -73,15 +50,19 @@ function pan(map, plane, dismiss, signal) {
       frame.setAttribute("y", (-60 * y) / h);
       frame.setAttribute("width", 100);
       frame.setAttribute("height", 60);
+      const vx = (-100 * x) / w,
+        vy = (-60 * y) / h;
+      const left = Math.min(extent.left, vx) - 4,
+        top = Math.min(extent.top, vy) - 4;
       mini
         .querySelector("svg")
         .setAttribute(
           "viewBox",
           [
-            -100 * Math.max(0, x / w) - 4,
-            -60 * Math.max(0, y / h) - 4,
-            108 + 100 * Math.abs(x / w),
-            68 + 60 * Math.abs(y / h),
+            left,
+            top,
+            Math.max(extent.right, vx + 100) + 4 - left,
+            Math.max(extent.bottom, vy + 60) + 4 - top,
           ].join(" "),
         );
     }
@@ -132,7 +113,6 @@ function pan(map, plane, dismiss, signal) {
     if (map.hasPointerCapture(event.pointerId) && !start.moved) dismiss();
   };
   function reveal(point) {
-    if (!x && !y) return;
     const box = point.getBoundingClientRect();
     const bounds = map.getBoundingClientRect();
     if (
@@ -141,7 +121,10 @@ function pan(map, plane, dismiss, signal) {
       box.right > bounds.right ||
       box.bottom > bounds.bottom
     )
-      reset();
+      move(
+        bounds.width / 2 - point.offsetLeft,
+        bounds.height / 2 - point.offsetTop,
+      );
   }
   map.addEventListener(
     "focusin",
@@ -150,16 +133,10 @@ function pan(map, plane, dismiss, signal) {
     },
     { signal },
   );
-  return { reset, reveal };
+  return { reset, reveal, measure };
 }
 
-export function graph(
-  map,
-  onSelect,
-  dismiss,
-  records = sample,
-  layouts = sampleLayouts,
-) {
+export function graph(map, onSelect, dismiss, records = sample, layouts) {
   const lifecycle = new AbortController();
   const plane = map.querySelector(".plane");
   const viewport = pan(map, plane, dismiss, lifecycle.signal);
@@ -178,7 +155,10 @@ export function graph(
     el.querySelector("b").textContent = item.code;
     el.querySelector(".metadata").append(" " + item.kind);
     el.querySelector(".summary").textContent = item.summary ?? item.detail;
-    el.querySelector("small").textContent = item.code + " · " + item.label;
+    el.querySelector("small").textContent =
+      item.code +
+      " · " +
+      (["Search", "Source"].includes(item.kind) ? item.kind : item.label);
     el.querySelector("time").textContent = [item.date, item.place]
       .filter(Boolean)
       .join(" · ");
@@ -188,6 +168,19 @@ export function graph(
       tag.textContent = item.skills.join(" · ");
       el.append(tag);
       el.title = tag.textContent;
+    }
+    if (records === sample) {
+      const pairs = document.createElement("span");
+      pairs.className = "pairs";
+      const outgoing = relations[id].filter((edge) => !edge.reverse);
+      for (const { predicate, to } of outgoing.length
+        ? outgoing
+        : relations[id]) {
+        const pair = document.createElement("span");
+        pair.textContent = predicate + " " + records[to].code;
+        pairs.append(pair);
+      }
+      el.append(pairs);
     }
     el.setAttribute(
       "aria-label",
@@ -234,9 +227,10 @@ export function graph(
   const links = [];
   const defs = document.createElementNS(svg.namespaceURI, "defs");
   svg.prepend(defs);
-  function connect(source, target, label) {
+  function connect(source, target) {
     const el = document.createElementNS(svg.namespaceURI, "path");
     el.setAttribute("class", "edge");
+    el.dataset.target = target.id;
     const gradient = document.createElementNS(
       svg.namespaceURI,
       "linearGradient",
@@ -249,22 +243,21 @@ export function graph(
       gradient.append(stop);
     }
     defs.append(gradient);
-    const caption = document.createElementNS(svg.namespaceURI, "text");
-    caption.textContent = label;
-    if (label === "cites") el.dataset.relation = "cites";
-    svg.append(el, caption);
-    links.push({ source, target, el, caption, gradient });
+    if (records[target.id].edge === "cites") el.dataset.relation = "cites";
+    svg.append(el);
+    source.children = (source.children ?? 0) + 1;
+    links.push({ source, target, el, gradient });
   }
   for (const p of points) {
-    const { parent, edge } = records[p.id];
-    if (parent) connect(byId.get(parent), p, edge);
+    const { parent } = records[p.id];
+    if (parent) connect(byId.get(parent), p);
   }
   function draw() {
     for (const p of points) {
       p.el.style.left = p.x + "px";
       p.el.style.top = p.y + "px";
     }
-    for (const { source: s, target: t, el, caption, gradient } of links) {
+    for (const { source: s, target: t, el, gradient } of links) {
       const y = (s.y + t.y) / 2;
       const [from, to] = t.id === "main" ? [s, t] : [t, s];
       gradient.setAttribute("x1", from.x);
@@ -274,10 +267,13 @@ export function graph(
       const path =
         map.dataset.view === "Pyramid"
           ? `M${s.x} ${s.y} C${s.x} ${y},${t.x} ${y},${t.x} ${t.y}`
-          : `M${s.x} ${s.y} L${t.x} ${t.y}`;
+          : map.dataset.view === "Constellation" &&
+              s.children === 1 &&
+              records[s.id].kind !== "Source" &&
+              records[s.id].kind !== "Main claim"
+            ? `M${s.x} ${s.y} Q${(s.x + t.x) / 2 + (t.y - s.y) * 0.2} ${y - (t.x - s.x) * 0.2} ${t.x} ${t.y}`
+            : `M${s.x} ${s.y} L${t.x} ${t.y}`;
       el.setAttribute("d", path);
-      caption.setAttribute("x", (s.x + t.x) / 2);
-      caption.setAttribute("y", y);
     }
   }
   const sim = forceSimulation(points)
@@ -286,8 +282,7 @@ export function graph(
     .force("collide", forceCollide(32))
     .on("tick", draw);
   const overview = document.querySelector("#minimap g");
-  function drawOverview(view) {
-    const anchors = layouts[view];
+  function drawOverview(anchors) {
     overview.replaceChildren();
     for (const { source, target } of links) {
       const line = document.createElementNS(svg.namespaceURI, "line");
@@ -313,17 +308,23 @@ export function graph(
   }
   const controls = document.querySelectorAll("[data-layout]");
   function layout(view) {
-    viewport.reset();
     map.dataset.view = view;
-    drawOverview(view);
+    const { anchors, minHeight, cardWidth } =
+      layouts && view === "Pyramid"
+        ? { anchors: layouts.Pyramid, minHeight: 0 }
+        : positions(records, view, map.clientWidth, map.clientHeight);
+    map.style.minHeight = minHeight ? minHeight + "px" : "";
+    if (cardWidth) map.style.setProperty("--card-width", cardWidth + "px");
+    viewport.measure(anchors);
+    drawOverview(anchors);
     for (const p of points) {
-      const [, y] = layouts[view][p.id];
+      const [, y] = anchors[p.id];
 
       p.el.dataset.below = y <= 50;
     }
     for (const button of controls)
       button.setAttribute("aria-pressed", button.dataset.layout === view);
-    const anchors = layouts[view];
+
     const width = map.clientWidth,
       height = map.clientHeight;
     sim

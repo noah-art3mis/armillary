@@ -59,6 +59,21 @@ test("airport investigation survives a client restart with typed provenance", as
   await add("record_passage", passage);
   await add("record_passage", passage);
   await add("record_passage", { ...passage, quote: "changed" }, true);
+  const followUp = {
+    id: "cargo",
+    query: "cargo flight records",
+    result: "Found the cargo log.",
+  };
+  await add("record_search", followUp, true);
+  await add("record_search", { ...followUp, parent: "missing" }, true);
+  await add("record_search", { ...followUp, parent: "bulletin" });
+  await add("record_passage", {
+    ...passage,
+    id: "cargo-log",
+    parent: "cargo",
+    url: "https://example.org/log",
+    quote: "Cargo flight departed.",
+  });
   const assessment = {
     id: "denial",
     claim: "closure",
@@ -77,6 +92,11 @@ test("airport investigation survives a client restart with typed provenance", as
   await add(
     "open_thread",
     { id: "later", parent: "bulletin", question: "Cargo?" },
+    true,
+  );
+  await add(
+    "record_search",
+    { ...followUp, id: "closed", parent: "cargo-log" },
     true,
   );
   await add("pause", { id: "break" });
@@ -104,6 +124,8 @@ test("airport investigation survives a client restart with typed provenance", as
   await add("write_report", { ...report, id: "no-evidence", assessments: [] });
   await add("write_report", report);
   const state = await add("read_session", {});
+  assert.equal(state.events.find((e) => e.id === "cargo").parent, "bulletin");
+  assert.equal(state.events.find((e) => e.id === "cargo-log").parent, "cargo");
   assert.equal(state.source, source);
   const saved = state.events.find((e) => e.id === "bulletin");
   for (const key of ["locator", "version", "retrievedAt"])

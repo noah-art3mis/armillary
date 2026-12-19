@@ -1,6 +1,8 @@
 import { loadArchive, timeline, graphData } from "./archive.js";
 import { graph } from "../prototype/graph.js";
-import { compact, showNotes, report, sidebar } from "../prototype/workbench.js";
+import { report } from "../prototype/workbench.js";
+import { installDrawers } from "../prototype/drawers.js";
+const compact = matchMedia("(max-width: 959px)");
 import { presentation, positions } from "./layout.js";
 const $ = (s) => document.querySelector(s);
 const el = (tag, text, cls) => {
@@ -38,7 +40,8 @@ const range = $("#position"),
   follow = bar.querySelector("button");
 let canvas,
   records = {};
-showNotes(!compact.matches);
+const drawers = installDrawers(chip, {}, []);
+if (!compact.matches) $("#notes-toggle").click();
 function dismiss() {
   detail.hidden = true;
   selected = null;
@@ -47,7 +50,7 @@ function dismiss() {
 $("#dismiss").onclick = dismiss;
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !document.querySelector(":modal,:popover-open")) {
-    if (compact.matches && !sidebar.hidden) showNotes(false);
+    if (drawers.escape(detail.hidden)) return;
     else dismiss();
   }
 });
@@ -61,7 +64,8 @@ function chip(id) {
 function inspect(id, manual = true) {
   if (manual) pause();
   if (report.open) report.close();
-  if (manual && compact.matches) showNotes(false);
+  if (manual) drawers.reveal(id);
+  drawers.select(id);
   selected = id;
   canvas.select(id);
   const item = records[id],
@@ -162,6 +166,7 @@ function render() {
       : status[last.type];
   const view = presentation(graphData(history, result), history, result);
   records = view.records;
+  drawers.index(records);
   const { layouts, levels } = positions(view.rows, compact.matches ? 2 : 3);
   map.style.setProperty("--depth", levels * 178 + "px");
   canvas?.destroy();
@@ -211,7 +216,7 @@ function render() {
   }
 }
 compact.addEventListener("change", () => {
-  showNotes(!compact.matches);
+  drawers.hideAll();
   if (events.length) render();
 });
 const offline = document.body.hasAttribute("data-offline");
@@ -219,6 +224,7 @@ const controls = bar;
 const open = el("button", "Open JSON");
 const download = el("button", "Save JSON");
 const file = el("input");
+file.id = "archive-file";
 file.type = "file";
 file.accept = ".json,application/json";
 file.hidden = true;
