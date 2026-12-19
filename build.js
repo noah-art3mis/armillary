@@ -1,7 +1,15 @@
 import { build } from "esbuild";
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { marked } from "marked";
+import postcss from "postcss";
+import tailwind from "@tailwindcss/postcss";
 const read = (file) => readFileSync(file, "utf8");
+const stylesheet = "prototype/styles.css";
+const { css } = await postcss([tailwind({ optimize: true })]).process(
+  read(stylesheet),
+  { from: stylesheet },
+);
 const bundle = await build({
   entryPoints: ["prototype/app.js"],
   bundle: true,
@@ -63,7 +71,10 @@ const licenses = [
   .join("\n");
 const html =
   read("prototype/index.html")
-    .replace("/* STYLE */", () => fonts + read("prototype/styles.css"))
+    .replace("<!-- Methodology -->", () =>
+      marked.parse(read("docs/methodology.md"), { async: false }),
+    )
+    .replace("/* STYLE */", () => fonts + css)
     .replace("/* SCRIPT */", () => bundle.outputFiles[0].text) +
   "\n<!--\n" +
   licenses +

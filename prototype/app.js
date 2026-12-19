@@ -29,6 +29,7 @@ let timer,
   visible = ids;
 const drafts = new Map();
 const form = document.querySelector("form");
+const detail = $("detail");
 function chip(id) {
   const el = document.createElement("button");
   el.className = "chip";
@@ -42,10 +43,12 @@ for (const id of trail) $("trail").append(chip(id));
 
 const sidebar = document.querySelector("aside");
 function preview(chip) {
-  document.querySelector(".point.preview")?.classList.remove("preview");
+  const last = document.querySelector(".point.preview");
+  if (chip && last === $("node-" + chip.dataset.node)) return;
+  last?.classList.remove("preview");
   if (chip) $("node-" + chip.dataset.node).classList.add("preview");
 }
-sidebar.onpointerover = (event) => {
+sidebar.onpointermove = sidebar.onpointerover = (event) => {
   const target = event.target;
   preview(
     target.closest(".chip") || target.closest(".entry")?.querySelector(".chip"),
@@ -121,14 +124,18 @@ function inspect(id) {
 }
 function followUp(id) {
   inspect(id);
-  form.hidden = false;
-  document.querySelector(".left").scrollIntoView({ block: "nearest" });
+  detail.hidden = false;
+  document.querySelector(".canvas").scrollIntoView({ block: "nearest" });
+  $("node-" + id).scrollIntoView({ block: "nearest" });
 }
 function dismiss() {
-  if (form.contains(document.activeElement)) $("node-" + active).focus();
-  form.hidden = true;
+  if (detail.contains(document.activeElement)) $("node-" + active).focus();
+  detail.hidden = true;
 }
 $("dismiss").onclick = dismiss;
+document.querySelector(".map").onclick = (event) => {
+  if (!event.target.closest(".point")) dismiss();
+};
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !dialog.open) dismiss();
 });
@@ -138,11 +145,8 @@ function finish() {
   $("inspector").querySelector("code").append(" · Source unknown");
   if (!motion.matches)
     $("report").animate(
-      [
-        { opacity: 0, transform: "translateY(8px)" },
-        { opacity: 1, transform: "none" },
-      ],
-      { duration: 330 },
+      { opacity: [0, 1] },
+      { duration: 160, easing: "ease-out" },
     );
 }
 function play(mode) {
@@ -194,16 +198,24 @@ form.onsubmit = (e) => {
 };
 const dialog = document.querySelector("dialog");
 function read() {
+  const methodology = location.hash === "#methodology";
+  $("methodology").hidden = !methodology;
+  $("workbench").hidden = methodology;
+  document.title = methodology ? "Methodology · Armillary" : "Armillary";
+  if (methodology) window.scrollTo(0, 0);
   if (location.hash === "#bulletin/12-may/section-2") {
     if (!document.querySelector("#inspector a") || !$("skip").hidden)
       inspect("bulletin");
+    detail.hidden = false;
     document.querySelector("#inspector a").focus({ preventScroll: true });
     dialog.showModal();
   } else dialog.close();
 }
 $("close").onclick = () => dialog.close();
-dialog.onclose = () =>
-  history.replaceState(null, "", location.pathname + location.search);
+dialog.onclose = () => {
+  if (location.hash === "#bulletin/12-may/section-2")
+    history.replaceState(null, "", location.pathname + location.search);
+};
 window.addEventListener("hashchange", read);
 inspect("claim");
 read();

@@ -29,17 +29,17 @@ test("airport investigation survives a client restart with typed provenance", as
     assert.equal(!!r.isError, error, r.content[0].text);
     if (!error) return JSON.parse(r.content[0].text);
   };
-  const source = records.claim.note;
+  const source = records.post.detail;
   const creation = { source, session: crypto.randomUUID() };
   const { session } = await run("start_investigation", creation);
   const add = (name, args, error) => run(name, { session, ...args }, error);
-  const claim = { id: "closure", quote: "the airport closed on 12 May" };
+  const claim = { id: "closure", quote: records.claim.summary };
   await add("record_claim", { ...claim, quote: "all flights stopped" }, true);
   await add("record_claim", claim);
   await add("open_thread", {
     id: "ops",
     parent: "closure",
-    question: records.claim.detail,
+    question: records.search.summary,
   });
   await add("record_search", {
     id: "lookup",

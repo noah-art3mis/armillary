@@ -1,17 +1,28 @@
 // Fictional fixture. Only explicit attribution is traversable in the closing sequence.
 export const records = {
+  post: {
+    label: "Post",
+    kind: "Source",
+    cites: "article",
+    detail: "“Airport closed. Local news just reported it.”",
+    note: "The post links to a local news article.",
+    time: "08:26",
+  },
   claim: {
     label: "Claim",
-    x: 76,
-    y: 152,
-    detail: "Did the airport close on 12 May?",
-    note: "A post claims the airport closed on 12 May.",
+    kind: "Claim",
+    summary: "Airport closed.",
+    edge: "states",
+    parent: "post",
+    detail: "“Airport closed.”",
+    note: "The post is dated 12 May but gives no date for the closure.",
     time: "08:30",
   },
   search: {
-    label: "Search",
-    x: 238,
-    y: 83,
+    label: "Question",
+    kind: "Question",
+    summary: "Did flights stop on 12 May?",
+    edge: "raises",
     parent: "claim",
     detail: 'search("airport closure 12 May")',
     note: "Search returned one bulletin and a link to the flight log.",
@@ -19,8 +30,9 @@ export const records = {
   },
   bulletin: {
     label: "Bulletin",
-    x: 419,
-    y: 48,
+    kind: "Evidence",
+    summary: "The authority denied the closure.",
+    edge: "found",
     parent: "search",
     detail: "“The airport authority denied the closure.”",
     note: "The bulletin confirms a denial. It does not show whether flights stopped.",
@@ -28,37 +40,28 @@ export const records = {
   },
   archive: {
     label: "Flight log",
-    x: 419,
-    y: 155,
+    kind: "Evidence",
+    summary: "No records for 12 May",
+    edge: "found",
     parent: "search",
     detail: 'lookup("flights/12-may")',
     note: "The flight archive has no records for that day.",
     time: "08:33",
   },
-  post: {
-    label: "Post",
-    x: 76,
-    y: 275,
-    parent: "claim",
-    cites: "article",
-    detail: "“Airport closed. Local news just reported it.”",
-    note: "The post links to a local news article.",
-    time: "08:26",
-  },
   article: {
     label: "Article",
-    x: 238,
-    y: 275,
+    kind: "Document",
+    edge: "links to",
     parent: "post",
     cites: "message",
     detail: "“The airport is closed, according to a passenger.”",
-    note: "The article quotes a passenger’s message.",
+    note: "The article cites a passenger’s message.",
     time: "08:12",
   },
   message: {
     label: "Message",
-    x: 419,
-    y: 275,
+    kind: "Document",
+    edge: "cites",
     parent: "article",
     detail: "“Everyone here is saying the airport is closed.”",
     note: "Earliest mention found. The message gives no source.",
@@ -76,7 +79,13 @@ export function trace(items, id) {
 export function steps(mode) {
   const trail = trace(records, "post");
   const discovery = Object.keys(records).filter((id) => !trail.includes(id));
-  return [...(mode === "replay" ? discovery : []), ...trail, "report"];
+  const [source, ...mentions] = trail;
+  return [
+    source,
+    ...(mode === "replay" ? discovery : []),
+    ...mentions,
+    "report",
+  ];
 }
 export function loadNotes(raw) {
   try {

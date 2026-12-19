@@ -24,10 +24,30 @@ test("a stored instruction keeps its target and user text", () => {
 test("replay distinguishes tracing a rumour from checking a claim", () => {
   assert.deepEqual(steps("trace"), ["post", "article", "message", "report"]);
   assert.deepEqual(steps("replay"), [
+    "post",
     "claim",
     "search",
     "bulletin",
     "archive",
-    ...steps("trace"),
+    ...steps("trace").slice(1),
   ]);
+});
+test("verification starts at the post and keeps quoted documents separate", () => {
+  assert.deepEqual(
+    Object.fromEntries(
+      Object.entries(records).map(([id, r]) => [id, [r.kind, r.parent]]),
+    ),
+    {
+      post: ["Source", undefined],
+      claim: ["Claim", "post"],
+      search: ["Question", "claim"],
+      bulletin: ["Evidence", "search"],
+      archive: ["Evidence", "search"],
+      article: ["Document", "post"],
+      message: ["Document", "article"],
+    },
+  );
+  assert.equal(records.message.edge, "cites");
+  assert.ok(records.post.detail.includes(records.claim.summary));
+  assert.match(records.search.summary, /\?$/);
 });

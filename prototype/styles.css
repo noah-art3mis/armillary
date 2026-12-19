@@ -1,16 +1,18 @@
-* {
-  box-sizing: border-box;
-}
+@import "tailwindcss" source(none);
+@source "./index.html";
+
 body {
-  margin: 0;
   --paper: #080a0f;
   --ink: #eceff5;
   --a: #3ad6e6;
-  --line: color-mix(in srgb, var(--ink) 22%, transparent);
+  --muted: color-mix(in srgb, var(--ink) 70%, var(--paper));
+  --panel: color-mix(in srgb, var(--paper) 96%, var(--ink));
+  --line: color-mix(in srgb, var(--ink) 17%, var(--paper));
+  --grid: color-mix(in srgb, var(--ink) 9%, var(--paper));
   background: var(--paper);
   color: var(--ink);
   font:
-    16px/1.45 Plex,
+    15px/1.45 Plex,
     sans-serif;
 }
 body.antares {
@@ -18,71 +20,56 @@ body.antares {
   --ink: #faf4db;
   --a: #eed197;
 }
-main {
-  max-width: 1470px;
-  margin: auto;
-  padding: 2.5vw 4vw;
-}
 header,
 .case,
-.controls,
-form div,
-h1 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-header,
-.case {
-  justify-content: space-between;
-  padding: 16px 0 22px;
-}
-header {
+aside,
+#detail {
+  background: var(--panel);
   border-bottom: 1px solid var(--line);
 }
-.antares header {
-  border-bottom: 4px double var(--line);
+header {
+  border-top: 2px solid var(--a);
 }
 h1,
 h2,
 h3,
 blockquote {
   font:
-    640 clamp(28px, 3vw, 44px)/1.08 Fraunces,
+    600 24px/1.12 Fraunces,
     serif;
-  letter-spacing: -0.04em;
-  margin: 0;
+  letter-spacing: -0.035em;
 }
 h1 svg {
-  display: block;
-  width: 1.58em;
-  height: 1.58em;
+  width: 34px;
+  height: 34px;
+}
+h2 {
+  font-size: clamp(26px, 2.35vw, 38px);
+}
+h3 {
+  font-size: 21px;
 }
 .antares h1 {
   font-style: italic;
 }
-h2 {
-  font-size: clamp(32px, 4vw, 60px);
-}
-h3 {
-  font-size: 23px;
-}
+code,
 small,
-code {
+.metadata,
+time,
+.chip,
+[data-layout],
+select {
   font:
-    12px Mono,
+    12px/1.4 Mono,
     monospace;
 }
 button,
-input,
-select {
+select,
+input {
   background: var(--paper);
-  color: inherit;
-  padding: 9px 12px;
-  font: inherit;
   border: 1px solid var(--line);
-  border-radius: 3px;
+  padding: 8px 12px;
+  border-radius: 6px;
 }
 button,
 select {
@@ -96,184 +83,266 @@ select:hover {
   outline: 2px solid var(--a);
   outline-offset: 3px;
 }
-button#trace,
+#trace,
 form button {
   background: var(--a);
   color: var(--paper);
   font-weight: 600;
 }
-.work {
-  display: grid;
-  grid-template-columns: 1.5fr 1fr;
-  gap: 30px;
+small,
+select {
+  color: var(--muted);
 }
-.left,
-.work aside {
-  min-width: 0;
+[data-layout] {
+  color: var(--muted);
+  background: var(--panel);
+}
+[data-layout][aria-pressed="true"] {
+  color: var(--a);
+  border-color: var(--a);
+  background: color-mix(in srgb, var(--a) 9%, var(--panel));
+}
+.canvas {
+  background-image:
+    radial-gradient(
+      ellipse at top,
+      color-mix(in srgb, var(--a) 5%, transparent),
+      transparent 75%
+    ),
+    radial-gradient(var(--grid) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    18px 18px;
 }
 .map {
-  position: relative;
-  height: clamp(330px, 43vh, 510px);
-  border: 1px solid var(--line);
-  background: radial-gradient(var(--line) 0.7px, transparent 1px) 0 0/18px 18px;
+  height: max(540px, calc(100dvh - 190px));
 }
-.antares .map {
-  border: 5px double var(--line);
-}
-.map > svg {
-  width: 100%;
-  height: 100%;
-  position: absolute;
-  inset: 0;
-}
-path.edge {
-  stroke: var(--line);
-  stroke-width: 2;
+.edge {
   fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.4;
 }
-path.edge.lit {
+.edge.lit {
   stroke: var(--a);
-  stroke-width: 3;
+}
+.map text {
+  font: 11px Mono;
+  fill: var(--muted);
+  paint-order: stroke;
+  stroke: var(--paper);
+  stroke-width: 6px;
+  text-anchor: middle;
+  dominant-baseline: central;
 }
 .point {
   position: absolute;
   transform: translate(-50%, -50%);
-  touch-action: none;
-  cursor: grab;
-  border: 0;
-  padding: 0;
-  white-space: nowrap;
+  background: var(--panel);
+  box-shadow: 0 4px 14px #0003;
 }
-.point small {
-  position: absolute;
-  top: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 1px 3px;
-  background: var(--paper);
+.map[data-view="Pyramid"] .point {
+  width: min(29%, 266px);
+  text-align: left;
+  cursor: grab;
+  touch-action: none;
+  padding: 11px 13px;
+  border-left: 3px solid var(--muted);
+}
+.metadata,
+time {
+  display: block;
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+}
+.summary {
+  display: block;
+  margin: 5px 0;
+  font:
+    500 15px/1.25 Fraunces,
+    serif;
+}
+.point[data-kind="Claim"] .summary {
+  font:
+    600 16px Plex,
+    sans-serif;
+}
+.point[data-kind="Question"] .summary {
+  font:
+    13px/1.35 Mono,
+    monospace;
+}
+.point[data-kind="Source"] {
+  border-style: double;
+}
+.point[data-kind="Document"] .summary {
+  font-style: italic;
+}
+.point[aria-pressed="true"],
+.map .point:hover,
+.map .point.preview {
+  border-color: var(--a);
+}
+.map .point[aria-pressed="true"] {
+  border-left-color: var(--a);
+  background: color-mix(in srgb, var(--a) 9%, var(--panel));
+}
+.point[aria-pressed="true"] .metadata,
+.point.preview .metadata {
+  color: var(--a);
 }
 .map .point.preview {
   outline: 2px solid var(--a);
   outline-offset: 4px;
   z-index: 1;
 }
-.point.preview small {
-  color: var(--paper);
-  background: var(--a);
+.map[data-view="Pyramid"] :is(.glyph, small),
+.map:not([data-view="Pyramid"]) :is(.metadata, .summary, time, text) {
+  display: none;
 }
-.point strong {
+.map:not([data-view="Pyramid"]) .point {
   display: grid;
   place-items: center;
+  width: var(--size, 48px);
+  height: var(--size, 48px);
+  border-radius: 50%;
+  padding: 0;
+  border-width: 2px;
 }
-.point[data-kind] {
-  --shape: circle(47% at center);
+.map:not([data-view="Pyramid"]) .point[data-kind="Source"] {
+  --size: 72px;
+  border-width: 4px;
 }
-.point[data-kind="0"] {
-  --shape: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+.map:not([data-view="Pyramid"]) .point[data-kind="Claim"] {
+  --size: 58px;
 }
-.point[data-kind="2"] {
-  --shape: polygon(12% 4%, 60% 4%, 88% 32%, 88% 96%, 12% 96%);
+.map:not([data-view="Pyramid"]) .point[data-kind="Evidence"] {
+  outline: 1px solid var(--line);
+  outline-offset: 3px;
 }
-.point[data-kind="3"] {
-  --shape: polygon(0 18%, 100% 18%, 100% 82%, 0 82%);
+.map:not([data-view="Pyramid"]) .point.preview {
+  outline: 2px solid var(--a);
 }
-.map .point strong {
-  width: 50px;
-  height: 50px;
-  isolation: isolate;
-  position: relative;
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-  color: var(--ink);
-  font-size: 15px;
+.glyph {
+  font: 600 25px Fraunces;
 }
-.map .point strong:before,
-.map .point strong:after {
+.point small {
   position: absolute;
-  content: "";
-  clip-path: var(--shape);
-  background: var(--a);
-  inset: 0;
-  z-index: -2;
-}
-.map .point strong:after {
+  top: calc(100% + 5px);
   background: var(--paper);
-  inset: 3px;
-  z-index: -1;
-}
-.map .point[aria-pressed="true"] strong,
-.map .point:hover strong {
-  color: var(--paper);
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--a) 40%, transparent));
-}
-.map .point[aria-pressed="true"] strong:after,
-.map .point:hover strong:after {
-  background: var(--a);
-}
-.point[data-kind="4"] {
-  --shape: polygon(25% 6%, 75% 6%, 100% 50%, 75% 94%, 25% 94%, 0 50%);
-}
-.point[data-kind="5"] {
-  --shape: polygon(0 6%, 100% 6%, 100% 94%, 0 94%);
-}
-.point[data-kind="6"] {
-  --shape: polygon(0 8%, 100% 8%, 100% 80%, 43% 80%, 17% 100%, 17% 80%, 0 80%);
-}
-.point.traced strong:after {
-  background: color-mix(in srgb, var(--a) 18%, var(--paper));
+  white-space: nowrap;
+  padding: 1px 3px;
+  color: var(--ink);
 }
 aside {
-  border-top: 3px solid var(--a);
-  padding: 16px 0;
+  border-left: 1px solid var(--line);
 }
 #conversation {
-  max-height: 335px;
+  max-height: max(315px, calc(100dvh - 520px));
   overflow: auto;
-  margin: 12px 0 18px;
+  border-top: 1px solid var(--line);
 }
 .entry {
-  padding: 10px 8px 10px 0;
-  overflow-wrap: anywhere;
+  padding: 12px 18px;
   border-bottom: 1px solid var(--line);
+  border-left: 2px solid transparent;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+.entry.selected,
+.entry:hover,
+.entry:focus-within {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--a) 6%, var(--panel));
 }
 .entry.selected {
-  border-left: 2px solid var(--a);
-  padding-left: 10px;
+  border-left-color: var(--a);
 }
 .chip {
   color: var(--a);
-  font: 13px Mono;
   padding: 4px 7px;
-  margin: 3px 6px 3px 0;
+  margin: 2px 6px 2px 0;
 }
 #report {
-  padding: 16px;
-  background: color-mix(in srgb, var(--a) 6%, var(--paper));
+  border-top: 1px solid var(--line);
 }
 #report p {
-  margin: 12px 0 5px;
+  margin: 12px 0 6px;
 }
+#detail {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 12px;
+  width: min(460px, 94%);
+  max-height: min(60dvh, 52%);
+  overflow: auto;
+  border: 1px solid var(--muted);
+  box-shadow: 0 10px 30px #0007;
+}
+.left:has(.point[aria-pressed="true"][data-below="false"]) #detail {
+  bottom: auto;
+  top: 64px;
+}
+.byline,
+.method-link {
+  font:
+    12px Mono,
+    monospace;
+  text-decoration: none;
+  color: var(--muted);
+}
+.byline:hover,
+.method-link:hover {
+  color: var(--a);
+  text-decoration: underline;
+}
+#methodology {
+  font-size: 17px;
+  line-height: 1.7;
+}
+#methodology h1 {
+  font-size: clamp(32px, 5vw, 52px);
+  margin: 32px 0 14px;
+}
+#methodology h2 {
+  font-size: 27px;
+  margin: 36px 0 12px;
+}
+#methodology p {
+  margin: 16px 0;
+}
+#methodology .intro {
+  border-left: 2px solid var(--a);
+  padding-left: 16px;
+  color: var(--muted);
+  font-size: 15px;
+}
+#methodology a {
+  text-underline-offset: 3px;
+}
+form {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 10px;
+}
+
 blockquote {
-  font-size: clamp(20px, 2vw, 28px);
-  font-weight: 500;
-  margin: 9px 0;
+  font-size: clamp(19px, 1.5vw, 25px);
+  margin: 6px 0;
   overflow-wrap: anywhere;
 }
 a,
 code,
-small#storage,
-#report b {
+#storage {
   color: var(--a);
 }
-#inspector {
-  padding: 15px 0;
-  min-height: 152px;
+a {
+  text-decoration: underline;
 }
 form {
-  border: 1px solid var(--line);
-  padding: 16px;
-  margin-bottom: 16px;
+  width: min(100%, 430px);
+  min-width: 0;
 }
 #dismiss {
   float: right;
@@ -281,23 +350,18 @@ form {
   color: var(--ink);
   width: 44px;
   height: 44px;
-  margin: -10px -10px 0 0;
+  margin: -10px 0 0;
   padding: 0;
 }
 form div {
   clear: both;
-  margin: 8px 0;
-}
-input {
-  flex: 1;
-  min-width: 0;
 }
 dialog {
   max-width: min(90vw, 600px);
+  margin: auto;
   color: #171d23;
   background: #fffbef;
   padding: 28px;
-  border: 0;
 }
 dialog::backdrop {
   background: #000a;
@@ -309,38 +373,122 @@ dialog button {
 dialog h3 {
   margin-top: 18px;
 }
-@media (max-width: 800px) {
-  form input {
-    flex-basis: 100%;
-  }
-  .work {
-    display: block;
-  }
+@media (max-width: 1100px) {
   .map {
-    height: 355px;
+    height: 580px;
   }
-  .point small {
+  .map[data-view="Pyramid"] .point {
+    padding: 8px;
+  }
+  .summary {
+    font-size: 14px;
+  }
+  .metadata {
+    font-size: 9px;
+  }
+  time {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  h1 {
+    font-size: 20px;
+  }
+  h1 svg {
+    width: 26px;
+    height: 26px;
+  }
+  select {
+    padding: 7px 3px;
     font-size: 11px;
   }
-  .map .point strong {
-    width: 43px;
-    height: 43px;
-  }
-  button,
-  select {
+  button {
     padding: 8px;
     font-size: 14px;
   }
-  .controls {
-    gap: 6px;
+  [data-layout] {
+    padding: 9px 6px;
+    font-size: 11px;
   }
-  header {
-    gap: 12px;
+  .byline {
+    font-size: 10px;
+    margin-left: 34px;
   }
-  main {
-    padding: 2vw 4vw;
+  .method-link {
+    width: 100%;
+    text-align: right;
+    font-size: 11px;
   }
-  #conversation {
-    max-height: 235px;
+  header > div:last-child {
+    max-width: 162px;
   }
+  .map {
+    height: 535px;
+  }
+  .map[data-view="Pyramid"] {
+    height: 595px;
+  }
+  .map[data-view="Pyramid"] .point {
+    width: 30%;
+    padding: 7px 4px;
+  }
+  .map[data-view="Pyramid"] .summary {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  .metadata {
+    font-size: 9px;
+    overflow-wrap: anywhere;
+  }
+  .map:not([data-view="Pyramid"]) .point {
+    max-width: 44px;
+    max-height: 44px;
+  }
+  .map:not([data-view="Pyramid"]) .point[data-kind="Source"] {
+    max-width: 52px;
+    max-height: 52px;
+  }
+  .point small {
+    font-size: 10px;
+  }
+  #detail {
+    font-size: 14px;
+    padding: 12px;
+  }
+  #detail blockquote {
+    font-size: 17px;
+  }
+  #detail input {
+    flex-basis: 100%;
+  }
+}
+.map:not([data-view="Pyramid"]) .point:is(:hover, :focus-visible, .preview) {
+  z-index: 2;
+}
+.map:not([data-view="Pyramid"])
+  .point:is(:hover, :focus-visible, .preview)
+  .summary {
+  display: block;
+  position: absolute;
+  bottom: 100%;
+  background: var(--panel);
+  width: min(200px, 40vw);
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 14px;
+  pointer-events: none;
+  box-shadow: 0 5px 20px #0006;
+}
+.point[data-side="left"] .summary {
+  right: 0;
+}
+.point[data-side="right"] .summary {
+  left: 0;
+}
+.map:not([data-view="Pyramid"])
+  .point[data-below="true"]:is(:hover, :focus-visible, .preview)
+  .summary {
+  bottom: auto;
+  top: calc(100% + 24px);
 }

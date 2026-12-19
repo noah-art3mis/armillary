@@ -1,122 +1,174 @@
-import {
-  forceSimulation,
-  forceX,
-  forceY,
-  forceLink,
-  forceCollide,
-} from "d3-force";
+import { forceSimulation, forceX, forceY, forceCollide } from "d3-force";
 import { records } from "./session.js";
+
+// Anchor positions for the two branches of the fictional airport case.
+const layouts = {
+  Pyramid: {
+    post: [50, 13],
+    claim: [33, 38],
+    search: [33, 62],
+    bulletin: [17, 87],
+    archive: [49, 87],
+    article: [82, 38],
+    message: [82, 62],
+  },
+  Radial: {
+    post: [50, 50],
+    claim: [35, 37],
+    search: [20, 50],
+    bulletin: [11, 23],
+    archive: [11, 77],
+    article: [67, 37],
+    message: [86, 50],
+  },
+  Constellation: {
+    post: [50, 50],
+    claim: [32, 64],
+    search: [18, 39],
+    bulletin: [35, 17],
+    archive: [64, 15],
+    article: [76, 62],
+    message: [56, 84],
+  },
+};
+const glyphs = {
+  Source: "✦",
+  Claim: "“",
+  Question: "?",
+  Evidence: "≡",
+  Document: "¶",
+};
 
 export function graph(map, onSelect) {
   const svg = map.querySelector("svg");
-  const points = Object.entries(records).map(([id, r], j) => {
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const points = Object.entries(records).map(([id, item]) => {
     const el = document.createElement("button");
     el.className = "point";
     el.id = "node-" + id;
-    el.dataset.kind = j;
-    el.innerHTML =
-      "<strong>0" + (j + 1) + "</strong><small>" + r.label + "</small>";
+    el.dataset.kind = item.kind;
+    const heading =
+      item.kind === item.label ? item.kind : item.kind + " · " + item.label;
+    el.innerHTML = `<span class="glyph" aria-hidden="true">${glyphs[item.kind]}</span>
+      <span class="metadata">${item.kind}</span><span class="summary">${item.summary ?? item.detail}</span>
+      <small>${item.label}</small><time>${item.time} UTC</time>`;
+    el.setAttribute(
+      "aria-label",
+      heading + ". " + (item.summary ?? item.detail),
+    );
     map.append(el);
-    const p = { id, x: r.x, y: r.y, tx: r.x, ty: r.y, el };
-    el.onclick = () => onSelect(id);
-    el.onpointerdown = (e) => {
-      el.setPointerCapture(e.pointerId);
+    const p = { id, el };
+    let dragged = false;
+    el.onclick = (event) => {
+      if (!dragged || event.detail === 0) onSelect(id);
+    };
+    el.onpointerdown = (event) => {
+      dragged = false;
+      if (map.dataset.view !== "Pyramid") return;
+      el.setPointerCapture(event.pointerId);
+    };
+    el.onpointermove = (event) => {
+      if (!el.hasPointerCapture(event.pointerId)) return;
+      dragged = true;
+      const r = map.getBoundingClientRect();
+      const x = el.offsetWidth / 2,
+        y = el.offsetHeight / 2;
+      p.fx = Math.min(r.width - x, Math.max(x, event.clientX - r.left));
+      p.fy = Math.min(r.height - y, Math.max(y, event.clientY - r.top));
       sim.alphaTarget(0.35).restart();
     };
-    el.onpointermove = (e) => {
-      if (!el.hasPointerCapture(e.pointerId)) return;
-      const r = map.getBoundingClientRect();
-      p.fx = Math.min(
-        425,
-        Math.max(75, ((e.clientX - r.left) / r.width) * 500),
-      );
-      p.fy = Math.min(
-        282,
-        Math.max(40, ((e.clientY - r.top) / r.height) * 340),
-      );
-    };
     el.onlostpointercapture = () => {
-      p.tx = p.fx ?? p.tx;
-      p.ty = p.fy ?? p.ty;
       p.fx = p.fy = null;
-      sim.force("x").x((d) => d.tx);
-      sim.force("y").y((d) => d.ty);
-      sim.alphaTarget(0);
+      if (motion.matches) layout(map.dataset.view);
+      else sim.alphaTarget(0);
     };
     return p;
   });
   const links = points
     .filter((p) => records[p.id].parent)
     .map((p) => {
+      const item = records[p.id];
       const el = document.createElementNS(svg.namespaceURI, "path");
       el.setAttribute("class", "edge");
       if (p.id === "archive") el.setAttribute("stroke-dasharray", "6 5");
-      svg.append(el);
-      return { source: records[p.id].parent, target: p.id, el };
+      const caption = document.createElementNS(svg.namespaceURI, "text");
+      caption.textContent = item.edge;
+      svg.append(el, caption);
+      return {
+        source: points.find((parent) => parent.id === item.parent),
+        target: p,
+        el,
+        caption,
+      };
     });
   function draw() {
     for (const p of points) {
-      p.el.style.left = p.x / 5 + "%";
-      p.el.style.top = p.y / 3.4 + "%";
+      p.el.style.left = p.x + "px";
+      p.el.style.top = p.y + "px";
     }
-    for (const { source: s, target: t, el } of links)
-      el.setAttribute("d", "M" + s.x + " " + s.y + "L" + t.x + " " + t.y);
+    for (const { source: s, target: t, el, caption } of links) {
+      const y = (s.y + t.y) / 2;
+      const path =
+        map.dataset.view === "Pyramid"
+          ? `M${s.x} ${s.y} C${s.x} ${y},${t.x} ${y},${t.x} ${t.y}`
+          : `M${s.x} ${s.y} L${t.x} ${t.y}`;
+      el.setAttribute("d", path);
+      caption.setAttribute("x", (s.x + t.x) / 2);
+      caption.setAttribute("y", y);
+    }
   }
   const sim = forceSimulation(points)
-    .force("x", forceX((p) => p.tx).strength(0.55))
-    .force("y", forceY((p) => p.ty).strength(0.55))
-    .force(
-      "link",
-      forceLink(links)
-        .id((p) => p.id)
-        .distance(155)
-        .strength(0.1),
-    )
-    .force("collide", forceCollide(52))
+    .stop()
+    .velocityDecay(0.75)
+    .force("collide", forceCollide(32))
     .on("tick", draw);
-  sim.stop().tick(100);
-  draw();
+  const controls = document.querySelectorAll("[data-layout]");
+  function layout(view) {
+    map.dataset.view = view;
+    for (const p of points) {
+      const [x, y] = layouts[view][p.id];
+      p.el.dataset.side = x > 50 ? "left" : "right";
+      p.el.dataset.below = y < 50;
+    }
+    for (const button of controls)
+      button.setAttribute("aria-pressed", button.dataset.layout === view);
+    const anchors = layouts[view];
+    const width = map.clientWidth,
+      height = map.clientHeight;
+    sim
+      .force("x", forceX((p) => (anchors[p.id][0] * width) / 100).strength(0.5))
+      .force(
+        "y",
+        forceY((p) => (anchors[p.id][1] * height) / 100).strength(0.5),
+      );
+    sim.stop().alphaTarget(0);
+    for (const p of points) {
+      p.x = (anchors[p.id][0] * width) / 100;
+      p.y = (anchors[p.id][1] * height) / 100;
+      p.vx = p.vy = 0;
+    }
+    draw();
+  }
+  for (const button of controls)
+    button.onclick = () => layout(button.dataset.layout);
+  layout("Pyramid");
+  new ResizeObserver(() => layout(map.dataset.view)).observe(map);
+  motion.addEventListener("change", () => layout(map.dataset.view));
   return (active, visible, trail, animate) => {
     for (const p of points) {
       p.el.hidden = !visible.includes(p.id);
       p.el.setAttribute("aria-pressed", p.id === active);
-      p.el.classList.toggle("traced", trail.includes(p.id));
-      if (animate && p.id === active)
-        p.el
-          .querySelector("strong")
-          .animate(
-            [
-              { scale: 0.65, opacity: 0 },
-              { scale: 1.12, offset: 0.6 },
-              { scale: 1 },
-            ],
-            { duration: 420 },
-          );
+      if (animate && p.id === active && !motion.matches)
+        p.el.animate(
+          { opacity: [0, 1] },
+          { duration: 160, easing: "ease-out" },
+        );
     }
-    for (const { source, target, el } of links) {
-      el.style.visibility = target.el.hidden ? "hidden" : "visible";
+    for (const { source, target, el, caption } of links) {
+      el.style.visibility = caption.style.visibility =
+        target.el.hidden || source.el.hidden ? "hidden" : "visible";
       const lit = trail.includes(source.id) && trail.includes(target.id);
       el.classList.toggle("lit", lit);
-      el.getAnimations().forEach((a) => a.cancel());
-      if (!animate || target.id !== active) continue;
-      if (lit) {
-        const length = el.getTotalLength();
-        el.animate(
-          [
-            { strokeDasharray: length, strokeDashoffset: length },
-            { strokeDasharray: length, strokeDashoffset: 0 },
-          ],
-          { duration: 600, easing: "ease-out" },
-        );
-      }
-      const dx = target.x - source.x,
-        dy = target.y - source.y,
-        len = Math.hypot(dx, dy) || 1;
-      source.vx -= (dx / len) * 9;
-      source.vy -= (dy / len) * 9;
-      target.vx += (dx / len) * 5;
-      target.vy += (dy / len) * 5;
-      sim.alpha(0.55).restart();
     }
   };
 }

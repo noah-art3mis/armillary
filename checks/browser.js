@@ -5,6 +5,29 @@ async (page) => {
     if (!condition) failures.push(name);
   };
   await page.reload();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const fadesOnly = () =>
+    page.evaluate(() =>
+      document
+        .getAnimations()
+        .every((animation) =>
+          animation.effect
+            .getKeyframes()
+            .every(
+              (frame) =>
+                !(
+                  "scale" in frame ||
+                  "transform" in frame ||
+                  "strokeDashoffset" in frame
+                ),
+            ),
+        ),
+    );
+  await page.click("#replay");
+  test(await fadesOnly(), "static replay positions");
+  await page.click("#skip");
+  test(await fadesOnly(), "static report");
+  await page.reload();
   const prompt = page.locator("#prompt");
   const article = page.locator(".point").filter({ hasText: "Article" });
   const entry = page
@@ -12,6 +35,24 @@ async (page) => {
     .filter({ has: page.getByRole("button", { name: "Article" }) })
     .first();
   test(!(await prompt.isVisible()), "no follow-up before selection");
+  test(
+    await page
+      .locator(".point")
+      .evaluateAll((nodes) =>
+        nodes.every(
+          (el) => el.querySelector(".metadata").textContent === el.dataset.kind,
+        ),
+      ),
+    "card headings only show node type",
+  );
+  await article.scrollIntoViewIfNeeded();
+  const card = await article.boundingBox();
+  await page.mouse.move(card.x + card.width / 2, card.y + card.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(card.x, card.y + card.height);
+  await page.mouse.up();
+  test(!(await prompt.isVisible()), "drag does not select");
+  await page.reload();
   await entry.hover();
   test(
     await article.evaluate(
@@ -23,10 +64,16 @@ async (page) => {
   await entry.getByRole("button").focus();
   await page.keyboard.press("Tab");
   test(
-    await page.locator("#node-message").evaluate(
-      (el) => getComputedStyle(el).outlineStyle !== "none",
-    ),
+    await page
+      .locator("#node-message")
+      .evaluate((el) => getComputedStyle(el).outlineStyle !== "none"),
     "keyboard preview overrides stationary pointer",
+  );
+  const box = await entry.boundingBox();
+  await page.mouse.move(box.x + box.width / 2 + 1, box.y + box.height / 2);
+  test(
+    await article.evaluate((el) => el.classList.contains("preview")),
+    "resume pointer preview within same note",
   );
   await entry.getByRole("button").click();
   test(
@@ -34,7 +81,57 @@ async (page) => {
       (await prompt.isVisible()),
     "select sidebar node",
   );
+  test(
+    await article.evaluate(
+      (el) =>
+        el.getBoundingClientRect().top >= 0 &&
+        el.getBoundingClientRect().bottom <= innerHeight,
+    ),
+    "selected sidebar node in view",
+  );
+  test(
+    await page.locator("#inspector").evaluate((el) => {
+      const map = document.querySelector(".map").getBoundingClientRect(),
+        box = el.getBoundingClientRect();
+      return box.top >= map.top && box.bottom <= map.bottom;
+    }),
+    "floating detail over graph",
+  );
+  await page.locator(".map").click({ position: { x: 3, y: 3 } });
+  test(!(await prompt.isVisible()), "canvas dismisses detail");
+  await entry.getByRole("button").click();
   await prompt.fill("Article draft");
+  await page.getByRole("link", { name: "Methodology" }).click();
+  await page.locator("#methodology h1").waitFor();
+  test(
+    (await page.locator("#methodology h1").isVisible()) &&
+      !(await article.isVisible()),
+    "methodology page",
+  );
+  await page.getByRole("link", { name: "Back to investigation" }).click();
+  await prompt.waitFor();
+  test(
+    (await prompt.isVisible()) &&
+      (await prompt.inputValue()) === "Article draft",
+    "return to pinned draft",
+  );
+  for (const name of ["Constellation", "Radial", "Pyramid"]) {
+    const view = page.getByRole("button", { name, exact: true });
+    await view.click();
+    if (name === "Constellation") {
+      await article.hover();
+      test(
+        await article.locator(".summary").isVisible(),
+        "circle shows its passage on hover",
+      );
+    }
+    test(
+      (await view.getAttribute("aria-pressed")) === "true" &&
+        (await article.getAttribute("aria-pressed")) === "true" &&
+        (await prompt.inputValue()) === "Article draft",
+      "preserve selection and draft in " + name,
+    );
+  }
   await page.keyboard.press("Escape");
   test(!(await prompt.isVisible()), "dismiss follow-up");
   await article.click();
