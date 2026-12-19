@@ -1,90 +1,108 @@
-.case {
-  align-items: start;
-  flex-wrap: nowrap;
-  gap: 24px;
+.case,
+.timeline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 12px auto;
+  padding-inline: 14px;
 }
 .case h2 {
-  font-size: clamp(20px, 2vw, 30px);
-  line-height: 1.2;
-  font-weight: 500;
-  letter-spacing: -0.02em;
+  font: 500 clamp(16px, 1.5vw, 22px)/1.3 Fraunces;
+  max-width: 72ch;
   overflow-wrap: anywhere;
 }
-.case small {
+.case small,
+.circulation,
+.skill-tag {
   color: var(--a);
-  flex-shrink: 0;
-  max-width: 22%;
-  padding-top: 6px;
+  font: 12px Mono;
 }
-.map line {
-  stroke: var(--line);
-  stroke-width: 2;
-}
-.map line[data-kind="1"] {
-  stroke-dasharray: 4 4;
-}
-.map line[data-kind="2"] {
-  stroke: #cba364;
-}
-.map line[data-kind="4"] {
-  stroke: var(--a);
-}
-.point small {
-  max-width: clamp(68px, 9vw, 145px);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.map .point {
-  cursor: pointer;
+.circulation,
+.skill-tag {
+  display: block;
+  overflow-wrap: anywhere;
+  margin: 5px 0;
 }
 .timeline {
-  padding-top: 15px;
   font: 13px Mono;
 }
 .timeline input {
-  width: 0;
   accent-color: var(--a);
+  width: min(34vw, 460px);
 }
-.timeline button:disabled {
-  opacity: 0.65;
+.investigation .map[data-view="Pyramid"] {
+  min-height: var(--depth);
 }
-#inspector,
-#report {
+.investigation .summary {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   overflow-wrap: anywhere;
 }
-#conversation .entry > div {
-  white-space: pre-line;
+.investigation .map[data-view="Pyramid"] .point .skill-tag {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
 }
-.chip[aria-pressed="true"] {
-  background: var(--a);
-  color: var(--paper);
+.investigation .map:not([data-view="Pyramid"]) .point .skill-tag {
+  display: none;
 }
-@media (max-width: 800px) {
-  .case {
-    display: block;
+.investigation .map[data-view="Pyramid"] .point {
+  width: min(30%, 270px);
+}
+.investigation #report {
+  max-height: 85dvh;
+  overflow: auto;
+}
+.investigation .edge[data-relation="cites"] {
+  stroke: var(--a);
+}
+.investigation #inspector,
+.investigation .entry,
+.investigation #report {
+  overflow-wrap: anywhere;
+}
+.investigation .chip {
+  max-width: 100%;
+  white-space: normal;
+}
+@media (max-width: 959px) {
+  .investigation .map[data-view="Pyramid"] .point {
+    width: 44%;
   }
-  .case small {
-    display: block;
-    max-width: none;
+}
+#node-claim[aria-busy="true"] {
+  border-color: var(--a);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--a) 20%, transparent);
+}
+#node-claim[aria-busy="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(
+      108deg,
+      transparent 31%,
+      color-mix(in srgb, var(--a) 6%, transparent) 40%,
+      color-mix(in srgb, var(--a) 26%, transparent) 50%,
+      transparent 66%
+    )
+    50% 0 / 280% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #node-claim[aria-busy="true"]::after {
+    animation: source-sweep 2.6s ease-in-out infinite;
   }
-  .map .point strong {
-    width: 37px;
-    height: 37px;
+}
+@keyframes source-sweep {
+  from {
+    background-position: 100% 0;
   }
-}
-[hidden],
-[role="alert"]:empty {
-  display: none !important;
-}
-[role="alert"] {
-  color: #f5bc89;
-}
-.timeline {
-  flex-wrap: wrap;
-}
-.circulation {
-  display: block;
-  margin-top: 10px;
-  font: 13px Mono;
-  letter-spacing: normal;
+  to {
+    background-position: 0 0;
+  }
 }

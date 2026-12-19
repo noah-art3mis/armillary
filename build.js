@@ -72,11 +72,11 @@ const licenses = [
   .map((pkg) => pkg + "\n" + read("node_modules/" + pkg + "/LICENSE"))
   .join("\n");
 const page = (name, style = "") =>
-  read(name === "app" ? "prototype/index.html" : "live/index.html")
+  read("prototype/index.html")
     .replace("<!-- Methodology -->", () =>
       marked.parse(read("docs/methodology.md"), { async: false }),
     )
-    .replace("/* STYLE */", () => fonts + (name === "app" ? css : read("live/base.css") + style))
+    .replace("/* STYLE */", () => fonts + css + style)
     .replace(
       "/* SCRIPT */",
       () =>
