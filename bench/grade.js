@@ -1,3 +1,4 @@
+import { validatePrediction } from "./submission.js";
 import { modes } from "./access.js";
 import { z } from "zod";
 import { readFileSync } from "node:fs";
@@ -81,9 +82,8 @@ export function compare(gold, pred) {
     id: p.id,
     correct: p.label === gold.label,
   };
+  if (!gold.groups && !external) validatePrediction(p);
   if (result.mode === "closed") {
-    if (p.evidence.length || p.searches.length)
-      throw Error("Unexpected closed-book retrieval");
     return { ...result, matches: null };
   }
   if (gold.groups)

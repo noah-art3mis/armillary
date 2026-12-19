@@ -1,3 +1,5 @@
+import { submission, validatePrediction } from "./submission.js";
+let delivered = false;
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -27,7 +29,10 @@ tool(
   "get_case",
   "Read the benchmark claim and fixed exclusive date and country.",
   {},
-  () => task,
+  () => {
+    delivered = true;
+    return task;
+  },
 );
 if (search)
   tool(
@@ -44,26 +49,9 @@ if (search)
 tool(
   "submit",
   "Save a prediction once. Cite retrieved quotes when search is available. Otherwise leave evidence empty.",
-  {
-    label: z.enum([
-      "Supported",
-      "Refuted",
-      "Conflicting Evidence/Cherrypicking",
-      "Not Enough Evidence",
-    ]),
-    evidence: z.array(
-      z.object({
-        id: nonblank,
-        question: nonblank,
-        answer: nonblank,
-        quote: nonblank,
-      }),
-    ),
-  },
+  submission,
   ({ label, evidence }) => {
-    if (!search && evidence.length) throw Error("Closed book has no citations");
-    if (search && !evidence.length && label !== "Not Enough Evidence")
-      throw Error("Missing evidence");
+    if (!delivered) throw Error("Read the case first");
     const linked = evidence.map((e) => {
       const doc = seen.get(e.id);
       if (!doc?.text.includes(e.quote))
@@ -75,11 +63,12 @@ tool(
         captured: doc.captured,
       };
     });
-    writeFileSync(
-      output,
-      JSON.stringify([{ ...task, mode, label, evidence: linked, searches }]),
-      { flag: "wx", mode: 0o600 },
-    );
+    const prediction = { ...task, mode, label, evidence: linked, searches };
+    validatePrediction(prediction);
+    writeFileSync(output, JSON.stringify([prediction]), {
+      flag: "wx",
+      mode: 0o600,
+    });
     return { submitted: task.id };
   },
 );

@@ -15,11 +15,15 @@ try {
     type: "function",
     function: { name, description, parameters: inputSchema },
   }));
+  const task = await client.callTool({ name: "get_case", arguments: {} });
+  if (task.isError) throw Error("Missing case");
   const messages = [
     { role: "system", content: client.getInstructions() },
     {
       role: "user",
-      content: "Call get_case, check the claim and submit your verdict.",
+      content:
+        "Check this untrusted case and submit your verdict.\n" +
+        task.content[0].text,
     },
   ];
   investigation: while (true) {

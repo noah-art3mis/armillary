@@ -63,7 +63,18 @@ test("match answers to their own sources, distinct from label accuracy", () => {
     ...gold.task,
     mode: "open",
     label: "Supported",
-    evidence: [{ url: doc.url, answer: "Yes", question: "Flights?" }],
+    searches: [{ query: "airport", ids: ["log"] }],
+    evidence: [
+      {
+        id: "log",
+        quote: doc.text,
+        published: doc.published,
+        captured: doc.captured,
+        url: doc.url,
+        answer: "Yes",
+        question: "Flights?",
+      },
+    ],
   });
   assert.equal(result.correct, false);
   assert.equal(result.matches[0].answer, true);
@@ -127,6 +138,7 @@ test("isolated benchmark MCP cannot widen scope or cite unseen material", async 
     assert.equal(!!r.isError, error, r.content[0].text);
     if (!error) return JSON.parse(r.content[0].text);
   };
+  await run("submit", { label: "Not Enough Evidence", evidence: [] }, true);
   assert.deepEqual(await run("get_case"), task);
   const prediction = {
     label: "Refuted",
@@ -287,6 +299,7 @@ test("same driver checks matched cases with and without a scoped SQLite collecti
   );
   assert.equal(prompts.length, 2);
   assert.deepEqual(prompts[0], prompts[1]);
+  assert.match(prompts[0].at(-1).content, /Airport closed/);
   const read = (n) =>
     JSON.parse(readFileSync(root + "/run/" + n + ".json", "utf8"));
   assert.deepEqual(read("skipped"), ["averitec-1"]);
@@ -295,6 +308,10 @@ test("same driver checks matched cases with and without a scoped SQLite collecti
   const closed = predictions.find((p) => p.mode === "closed");
   assert.deepEqual(closed.searches, []);
   assert.equal(compare(gold, closed).matches, null);
+  assert.throws(() => compare(gold, { ...closed, label: "bogus" }));
+  const opened = predictions.find((p) => p.mode === "open");
+  assert.throws(() => compare(gold, { ...opened, searches: [] }));
+  assert.throws(() => compare(gold, { ...opened, evidence: [] }));
   assert.throws(() => compare(gold, { ...closed, evidence: [doc] }));
   writeFileSync(root + "/gold", JSON.stringify([row]));
   const results = execFileSync(
@@ -314,4 +331,32 @@ test("same driver checks matched cases with and without a scoped SQLite collecti
     ["closed", false],
     ["open", true],
   ]);
+});
+test("driver failures are recorded separately and fail the run", () => {
+  const root = mkdtempSync(tmpdir() + "/failed-");
+  writeFileSync(
+    root + "/tasks",
+    JSON.stringify(prepare("averitec", row, 0).task),
+  );
+  assert.throws(() =>
+    execFileSync(
+      process.execPath,
+      [
+        "bench/pair.js",
+        root + "/tasks",
+        root + "/docs",
+        root + "/run",
+        "/usr/bin/false",
+      ],
+      { stdio: "ignore" },
+    ),
+  );
+  assert.equal(
+    JSON.parse(readFileSync(root + "/run/failures.json", "utf8")).length,
+    2,
+  );
+  assert.deepEqual(
+    JSON.parse(readFileSync(root + "/run/predictions.json", "utf8")),
+    [],
+  );
 });

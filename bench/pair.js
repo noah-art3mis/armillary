@@ -24,6 +24,7 @@ for (const line of readFileSync(tasks, "utf8").trim().split("\n")) {
 mkdirSync(output, { mode: 0o700 });
 save(resolve(output, "skipped.json"), skipped);
 const predictions = [];
+const failures = [];
 for (const [i, task] of cases.entries()) {
   const file = resolve(output, task.id + ".json");
   save(file, task);
@@ -32,15 +33,23 @@ for (const [i, task] of cases.entries()) {
     const result = resolve(output, task.id + "-" + mode + ".json");
     const args = [process.execPath, server, mode, file, result];
     if (mode === "open") args.push(resolve(collection));
-    execFileSync(resolve(driver), args, { stdio: "inherit" });
-    const rows = JSON.parse(readFileSync(result, "utf8"));
-    if (
-      rows.length !== 1 ||
-      rows[0].mode !== mode ||
-      Object.entries(task).some(([key, value]) => rows[0][key] !== value)
-    )
-      throw Error("Unexpected prediction");
-    predictions.push(rows[0]);
+    try {
+      execFileSync(resolve(driver), args, { stdio: "inherit" });
+      const rows = JSON.parse(readFileSync(result, "utf8"));
+      if (
+        rows.length !== 1 ||
+        rows[0].mode !== mode ||
+        Object.entries(task).some(([key, value]) => rows[0][key] !== value)
+      )
+        throw Error("Unexpected prediction");
+      predictions.push(rows[0]);
+    } catch (error) {
+      if (error.signal === "SIGINT" || error.signal === "SIGTERM") throw error;
+      failures.push({ id: task.id, mode, message: error.message });
+      process.exitCode = 1;
+    }
   }
 }
 save(resolve(output, "predictions.json"), predictions);
+
+save(resolve(output, "failures.json"), failures);
