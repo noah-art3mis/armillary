@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { taskSchema } from "./access.js";
@@ -34,7 +34,12 @@ for (const [i, task] of cases.entries()) {
     const args = [process.execPath, server, mode, file, result];
     if (mode === "open") args.push(resolve(collection));
     try {
-      execFileSync(resolve(driver), args, { stdio: "inherit" });
+      const metrics = result + ".metrics";
+      const start = performance.now();
+      execFileSync(resolve(driver), args, {
+        stdio: "inherit",
+        env: { ...process.env, ARMILLARY_METRICS: metrics },
+      });
       const rows = JSON.parse(readFileSync(result, "utf8"));
       if (
         rows.length !== 1 ||
@@ -42,7 +47,12 @@ for (const [i, task] of cases.entries()) {
         Object.entries(task).some(([key, value]) => rows[0][key] !== value)
       )
         throw Error("Unexpected prediction");
-      predictions.push(rows[0]);
+      predictions.push({
+        ...rows[0],
+        metrics: existsSync(metrics)
+          ? JSON.parse(readFileSync(metrics, "utf8"))
+          : { elapsedMs: performance.now() - start },
+      });
     } catch (error) {
       if (error.signal === "SIGINT" || error.signal === "SIGTERM") throw error;
       failures.push({ id: task.id, mode, message: error.message });

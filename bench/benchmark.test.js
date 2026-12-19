@@ -299,6 +299,10 @@ test("same driver checks matched cases with and without a scoped SQLite collecti
   );
   assert.equal(prompts.length, 2);
   assert.deepEqual(prompts[0], prompts[1]);
+  assert.doesNotMatch(
+    prompts[0][0].content,
+    /With search|Without search|frozen corpus/,
+  );
   assert.match(prompts[0].at(-1).content, /Airport closed/);
   const read = (n) =>
     JSON.parse(readFileSync(root + "/run/" + n + ".json", "utf8"));
@@ -307,6 +311,9 @@ test("same driver checks matched cases with and without a scoped SQLite collecti
   assert.equal(predictions.length, 2);
   const closed = predictions.find((p) => p.mode === "closed");
   assert.deepEqual(closed.searches, []);
+  assert.ok(closed.metrics.elapsedMs >= 0);
+  assert.equal(closed.metrics.tokens.input, null);
+  assert.equal(closed.metrics.toolCalls, 3);
   assert.equal(compare(gold, closed).matches, null);
   assert.throws(() => compare(gold, { ...closed, label: "bogus" }));
   const opened = predictions.find((p) => p.mode === "open");

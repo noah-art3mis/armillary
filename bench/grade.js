@@ -155,6 +155,7 @@ if (import.meta.main) {
       console.log(
         JSON.stringify({
           ...score,
+          metrics: p.metrics,
           prediction: p.label,
           expected: gold.label,
         }),

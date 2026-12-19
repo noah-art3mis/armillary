@@ -1,0 +1,112 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { execFileSync } from "node:child_process";
+import { score } from "./score.js";
+const url = "https://example.org/log";
+const report = {
+  claim: "Airport closed",
+  verdict: "Refuted",
+  initialVerdict: "Supported",
+  origin: null,
+  facts: [
+    {
+      text: "Airport open",
+      citations: [{ url, quote: "Airport open" }],
+      challenge: "Check timezone",
+      status: "checked",
+    },
+  ],
+};
+test("one live conversation sees only the selected instructions and records web use", () => {
+  const root = mkdtempSync(tmpdir() + "/armillary-live-");
+  const plan = {
+    model: "fixture-model",
+    strategy: "primary-first",
+    evidence: "live-web",
+  };
+  writeFileSync(root + "/plan", JSON.stringify(plan));
+  writeFileSync(root + "/claim", report.claim);
+  writeFileSync(
+    root + "/codex",
+    `#!/usr/bin/env node
+ const fs=require("node:fs"),args=process.argv.slice(2)
+ fs.appendFileSync("${root}/calls",JSON.stringify({args,prompt:fs.readFileSync(0,"utf8")})+"\\n")
+ fs.writeFileSync(args[args.indexOf("--output-last-message")+1],JSON.stringify(${JSON.stringify(report)}))
+ for(const query of ["Airport open"," airport  OPEN "])console.log(JSON.stringify({type:"item.completed",item:{type:"web_search",query,action:{type:"search",query}}}))
+ console.log(JSON.stringify({type:"turn.completed",usage:{input_tokens:42,cached_input_tokens:4,output_tokens:9}}))
+`,
+    { mode: 0o700 },
+  );
+  execFileSync(
+    process.execPath,
+    ["live/run.js", root + "/plan", root + "/claim", root + "/run"],
+    { env: { ...process.env, PATH: root + ":" + process.env.PATH } },
+  );
+  assert.doesNotMatch(
+    readFileSync(root + "/run/schema.json", "utf8"),
+    /"format": "uri"/,
+  );
+  const calls = readFileSync(root + "/calls", "utf8")
+    .trim()
+    .split("\n")
+    .map((s) => JSON.parse(s));
+  assert.equal(calls.length, 1);
+  assert.ok(
+    calls[0].args.includes("--search") && calls[0].args.includes(plan.model),
+  );
+  assert.match(calls[0].prompt, /Airport closed/);
+  assert.doesNotMatch(
+    calls[0].prompt,
+    /challenge-first|fixture-model|benchmark|primary-first/,
+  );
+  const m = JSON.parse(readFileSync(root + "/run/metrics.json"));
+  assert.equal(m.toolCalls, 2);
+  assert.equal(m.repeatedQueries, 1);
+  assert.equal(m.tokens.input, 42);
+  assert.equal(m.tokens.output, 9);
+  assert.equal(m.verdictChanged, true);
+  assert.equal(m.correct, null);
+});
+test("human grades stay separate from self checks and missing labels", () => {
+  const m = score(report, {
+    expected: "Refuted",
+    relevant: [url, "https://example.org/second"],
+    groups: [[url]],
+    multiHop: [0],
+    originCorrect: false,
+    claimPreserved: true,
+    unsupported: [],
+    beforeIntervention: "Supported",
+  });
+  assert.equal(m.precision, 1);
+  assert.equal(m.recall, 0.5);
+  assert.equal(m.independentGroupsCovered, 1);
+  assert.equal(m.successfulMultiHop, 1);
+  assert.equal(m.originCorrect, false);
+  assert.equal(m.claimPreserved, true);
+  assert.equal(m.unsupportedFacts, 0);
+  assert.equal(m.interventionDelta, 1);
+  assert.equal(score(report).unsupportedFacts, null);
+  assert.equal(
+    score(
+      { ...report, verdict: "Not Enough Evidence" },
+      { expected: "Not Enough Evidence" },
+    ).appropriateAbstention,
+    true,
+  );
+  assert.throws(() => score(report, { unsupported: [4] }));
+  assert.equal(
+    score({ ...report, facts: [{ ...report.facts[0], status: "disputed" }] })
+      .needsRevision,
+    true,
+  );
+});
+test("unknown human judgements stay null even when explicitly left blank", () => {
+  assert.equal(
+    score(report, { unsupported: null, expected: null }).correct,
+    null,
+  );
+  assert.throws(() => score(report, { groups: [[url], [url]] }));
+});

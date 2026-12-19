@@ -1,7 +1,13 @@
 #!/usr/bin/env node
+import { writeFileSync } from "node:fs";
+import { telemetry } from "../live/score.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
+const start = performance.now();
+const tokens = { input: null, output: null };
+const queries = [];
+let toolCalls = 1;
 const [command, ...args] = process.argv.slice(2);
 const model = process.env.ARMILLARY_MODEL;
 const port = process.env.ARMILLARY_PORT ?? "11434";
@@ -34,11 +40,16 @@ try {
       body: JSON.stringify({ model, stream: false, messages, tools }),
     });
     if (!response.ok) throw Error("Ollama HTTP " + response.status);
-    const { message } = await response.json();
+    const { message, prompt_eval_count, eval_count } = await response.json();
+    if (Number.isFinite(prompt_eval_count)) tokens.input += prompt_eval_count;
+    if (Number.isFinite(eval_count)) tokens.output += eval_count;
     if (!message?.tool_calls?.length)
       throw Error("Model stopped without submitting");
     messages.push(message);
     for (const { function: call } of message.tool_calls) {
+      toolCalls++;
+      if (call.name === "search" && typeof call.arguments?.query === "string")
+        queries.push(call.arguments.query);
       const result = await client.callTool({
         name: call.name,
         arguments: call.arguments,
@@ -51,6 +62,14 @@ try {
       });
     }
   }
+  if (process.env.ARMILLARY_METRICS)
+    writeFileSync(
+      process.env.ARMILLARY_METRICS,
+      JSON.stringify(
+        telemetry(performance.now() - start, toolCalls, queries, tokens),
+      ),
+      { flag: "wx", mode: 0o600 },
+    );
 } finally {
   await client.close();
 }
