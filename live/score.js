@@ -51,7 +51,7 @@ export function score(input, reference = {}) {
   const abstained = r.verdict === "Not Enough Evidence";
   return {
     correct,
-    verdictChanged: r.initialVerdict !== r.verdict,
+    selfReportedVerdictChanged: r.initialVerdict !== r.verdict,
     abstained,
     appropriateAbstention: abstained ? correct : null,
     precision: a.relevant && cited.size ? hits / cited.size : null,
@@ -77,13 +77,21 @@ export function score(input, reference = {}) {
       correct === false,
   };
 }
+export function addUsage(totals, usage) {
+  for (const [field, value] of Object.entries(usage)) {
+    totals[field] =
+      totals[field] === null || !Number.isFinite(value)
+        ? null
+        : (totals[field] ?? 0) + value;
+  }
+}
 export function telemetry(elapsedMs, toolCalls, queries, tokens) {
   const normalized = queries
     .map((s) => s.trim().toLowerCase().replace(/\s+/g, " "))
     .filter(Boolean);
   return {
     elapsedMs,
-    tokens,
+    tokens: { input: null, output: null, ...tokens },
     toolCalls,
     queries: normalized.length,
     repeatedQueries: normalized.length - new Set(normalized).size,

@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 import { writeFileSync } from "node:fs";
-import { telemetry } from "../live/score.js";
+import { telemetry, addUsage } from "../live/score.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
 const start = performance.now();
-const tokens = { input: null, output: null };
+const tokens = {};
 const queries = [];
 let toolCalls = 1;
 const [command, ...args] = process.argv.slice(2);
@@ -41,8 +41,7 @@ try {
     });
     if (!response.ok) throw Error("Ollama HTTP " + response.status);
     const { message, prompt_eval_count, eval_count } = await response.json();
-    if (Number.isFinite(prompt_eval_count)) tokens.input += prompt_eval_count;
-    if (Number.isFinite(eval_count)) tokens.output += eval_count;
+    addUsage(tokens, { input: prompt_eval_count, output: eval_count });
     if (!message?.tool_calls?.length)
       throw Error("Model stopped without submitting");
     messages.push(message);

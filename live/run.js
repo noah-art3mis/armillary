@@ -4,7 +4,7 @@ import { readFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { z } from "zod";
-import { reportSchema, score, telemetry } from "./score.js";
+import { reportSchema, score, telemetry, addUsage } from "./score.js";
 
 const strategies = {
   "primary-first":
@@ -79,7 +79,7 @@ const done = new Promise((ok, fail) => {
 });
 child.stdin.end(prompt);
 const searches = [];
-const tokens = { input: null, output: null, cached: null };
+const tokens = {};
 async function collect() {
   for await (const line of createInterface({ input: child.stdout })) {
     const { type, item, usage, message, error } = JSON.parse(line);
@@ -87,38 +87,45 @@ async function collect() {
       console.error(message ?? error?.message);
     if (type === "item.completed" && item.type === "web_search")
       searches.push({ query: item.query, action: item.action });
-    if (type === "turn.completed" && usage)
-      for (const [key, field] of Object.entries({
-        input: "input_tokens",
-        output: "output_tokens",
-        cached: "cached_input_tokens",
-      }))
-        if (Number.isFinite(usage[field])) tokens[key] += usage[field];
+    if (type === "turn.completed")
+      addUsage(tokens, {
+        input: usage?.input_tokens,
+        output: usage?.output_tokens,
+        cached: usage?.cached_input_tokens,
+      });
   }
 }
-const [code] = await Promise.all([done, collect()]);
-save("searches.json", searches);
-if (code !== 0 || !searches.length)
-  throw Error("Incomplete live investigation");
-const report = reportSchema.parse(
-  JSON.parse(readFileSync(resolve(dir, "draft.json"), "utf8")),
-);
-if (report.claim !== claim) throw Error("Claim changed");
-if (
-  report.origin !== null &&
-  !report.facts.some((f) => f.text === report.origin && f.citations.length)
-)
-  throw Error("Unlinked origin");
-const queries = searches
-  .flatMap(
-    ({ query, action }) =>
-      action?.queries ?? (action?.type === "search" || !action ? [query] : []),
+let summary = { status: "failed" };
+try {
+  const [code] = await Promise.all([done, collect()]);
+
+  if (code !== 0 || !searches.length)
+    throw Error("Incomplete live investigation");
+  const report = reportSchema.parse(
+    JSON.parse(readFileSync(resolve(dir, "draft.json"), "utf8")),
+  );
+  if (report.claim !== claim) throw Error("Claim changed");
+  if (
+    report.origin !== null &&
+    !report.facts.some((f) => f.text === report.origin && f.citations.length)
   )
-  .filter(Boolean);
-const metrics = {
-  ...telemetry(performance.now() - start, searches.length, queries, tokens),
-  ...score(report),
-};
-save("report.json", report);
-save("metrics.json", metrics);
-console.log(JSON.stringify(metrics));
+    throw Error("Unlinked origin");
+  save("report.json", report);
+  summary = { status: "completed", citationsVerified: null, ...score(report) };
+} finally {
+  save("searches.json", searches);
+  const queries = searches
+    .flatMap(
+      ({ query, action }) =>
+        action?.queries ??
+        (action?.type === "search" || !action ? [query] : []),
+    )
+    .filter(Boolean);
+  const metrics = {
+    ...telemetry(performance.now() - start, searches.length, queries, tokens),
+    ...summary,
+  };
+
+  save("metrics.json", metrics);
+  console.log(JSON.stringify(metrics));
+}

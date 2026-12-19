@@ -36,6 +36,7 @@ test("one live conversation sees only the selected instructions and records web 
  fs.writeFileSync(args[args.indexOf("--output-last-message")+1],JSON.stringify(${JSON.stringify(report)}))
  for(const query of ["Airport open"," airport  OPEN "])console.log(JSON.stringify({type:"item.completed",item:{type:"web_search",query,action:{type:"search",query}}}))
  console.log(JSON.stringify({type:"turn.completed",usage:{input_tokens:42,cached_input_tokens:4,output_tokens:9}}))
+ if(process.env.FAIL_TEST){console.log(JSON.stringify({type:"turn.completed",usage:{output_tokens:1}}));process.exitCode=1}
 `,
     { mode: 0o700 },
   );
@@ -66,8 +67,28 @@ test("one live conversation sees only the selected instructions and records web 
   assert.equal(m.repeatedQueries, 1);
   assert.equal(m.tokens.input, 42);
   assert.equal(m.tokens.output, 9);
-  assert.equal(m.verdictChanged, true);
+  assert.equal(m.selfReportedVerdictChanged, true);
   assert.equal(m.correct, null);
+  assert.equal(m.citationsVerified, null);
+  assert.equal(m.status, "completed");
+  assert.throws(() =>
+    execFileSync(
+      process.execPath,
+      ["live/run.js", root + "/plan", root + "/claim", root + "/failed"],
+      {
+        stdio: "ignore",
+        env: {
+          ...process.env,
+          FAIL_TEST: "1",
+          PATH: root + ":" + process.env.PATH,
+        },
+      },
+    ),
+  );
+  const failed = JSON.parse(readFileSync(root + "/failed/metrics.json"));
+  assert.equal(failed.status, "failed");
+  assert.equal(failed.tokens.input, null);
+  assert.equal(failed.tokens.output, 10);
 });
 test("human grades stay separate from self checks and missing labels", () => {
   const m = score(report, {

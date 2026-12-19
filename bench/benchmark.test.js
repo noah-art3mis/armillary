@@ -270,6 +270,7 @@ test("same driver checks matched cases with and without a scoped SQLite collecti
     }
     res.end(
       JSON.stringify({
+        prompt_eval_count: last.role === "user" ? 50 : undefined,
         message: {
           role: "assistant",
           content: "",
