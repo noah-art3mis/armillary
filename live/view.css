@@ -72,3 +72,19 @@
     height: 37px;
   }
 }
+[hidden],
+[role="alert"]:empty {
+  display: none !important;
+}
+[role="alert"] {
+  color: #f5bc89;
+}
+.timeline {
+  flex-wrap: wrap;
+}
+.circulation {
+  display: block;
+  margin-top: 10px;
+  font: 13px Mono;
+  letter-spacing: normal;
+}

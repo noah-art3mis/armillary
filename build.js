@@ -55,6 +55,7 @@ const licenses = [
   "@fontsource-variable/fraunces",
   "@fontsource/ibm-plex-mono",
   "@fontsource/ibm-plex-sans",
+  "zod",
   "d3-force",
   "d3-timer",
   "d3-dispatch",
@@ -77,7 +78,20 @@ const page = (name, style = "") =>
 mkdirSync("dist", { recursive: true });
 const html = page("app");
 writeFileSync("dist/index.html", html);
-writeFileSync("dist/live.html", page("view", read("live/view.css")));
+const live = page("view", read("live/view.css"));
+writeFileSync("dist/live.html", live);
+writeFileSync(
+  "dist/replay.html",
+  live
+    .replace("<body>", "<body data-offline>")
+    .replace(
+      /<script>([\s\S]*?)<\/script>/,
+      (_, js) =>
+        '<script src="data:text/javascript;base64,' +
+        Buffer.from(js).toString("base64") +
+        '"></script>',
+    ),
+);
 if (process.argv.includes("--serve")) {
   const server = createServer((req, res) => {
     res.setHeader("Content-Type", "text/html; charset=utf-8");

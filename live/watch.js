@@ -9,7 +9,7 @@ const { url, publish } = await feed(
   readFileSync(new URL("../dist/live.html", import.meta.url), "utf8"),
 );
 function emit(event) {
-  const at = new Date().toISOString();
+  const at = event.at ?? new Date().toISOString();
   publish({ ...event, at });
   console.log(
     at.slice(11, 19),
@@ -24,22 +24,26 @@ function emit(event) {
       );
 }
 console.log(url);
-emit({ type: "claim", text: input.claim });
+input.claimAt = new Date().toISOString();
+emit({ type: "claim", text: input.claim, at: input.claimAt });
 const terminal = createInterface({
   input: process.stdin,
   output: process.stdout,
 });
 await terminal.question("Open the link and press Enter here to start. ");
 terminal.close();
-emit({ type: "start" });
+let received = false;
 const runner = fork(new URL("./run.js", import.meta.url), [
   "--watch",
   "-",
   output,
 ]);
-runner.on("message", emit);
+runner.on("message", (event) => {
+  if (event.archive) received = true;
+  emit(event);
+});
 runner.send(input);
-runner.on("exit", (code) => {
-  if (code !== 0) emit({ type: "failed" });
+runner.on("close", () => {
+  if (!received) emit({ type: "failed" });
   console.log("View", url);
 });

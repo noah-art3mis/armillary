@@ -1,3 +1,4 @@
+import { loadArchive, timeline } from "./archive.js";
 import original from "../prototype/assets/original.svg";
 import horizon from "../prototype/assets/horizon.svg";
 const $ = (selector) => document.querySelector(selector);
@@ -27,15 +28,17 @@ bar.innerHTML =
 map.after(bar);
 const range = $("#position"),
   follow = bar.querySelector("button");
-const events = [];
+let events = [];
 let following = true,
   selected = null;
 range.oninput = () => {
+  pause();
   following = false;
   selected = null;
   render();
 };
 follow.onclick = () => {
+  pause();
   following = true;
   selected = null;
   render();
@@ -59,11 +62,26 @@ function render() {
   const result = last.report;
   follow.disabled = following;
   $("h2").textContent = events[0].text;
+  if (data?.circulation) {
+    const { by, description, url } = data.circulation;
+    const date = new Intl.DateTimeFormat("en-GB", {
+      dateStyle: "medium",
+      timeZone: "UTC",
+    }).format(new Date(by));
+    const link = el("a", description + " · Circulating by " + date);
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noreferrer";
+    link.className = "circulation";
+    $("h2").append(link);
+  }
   $(".case [role=status]").textContent = result
     ? result.verdict +
       " · " +
       (last.needsRevision ? "Needs review" : "Self-checked")
-    : status[last.type];
+    : data
+      ? "Saved investigation"
+      : status[last.type];
   const items = [];
   function add(label, text, kind, parent, time, extra) {
     const item = { id: items.length, label, text, kind, parent, time, extra };
@@ -223,14 +241,118 @@ function render() {
       .querySelector('[data-node="' + focusId + '"]')
       ?.focus({ preventScroll: true });
 }
-const stream = new EventSource("events");
-stream.onmessage = ({ data }) => {
-  const event = JSON.parse(data);
-  events.push(event);
-  if (following) render();
-  else range.max = events.length - 1;
-  if (event.type === "report" || event.type === "failed") stream.close();
+const offline = document.body.hasAttribute("data-offline");
+const controls = $("header .controls");
+const open = el("button", "Open JSON");
+const download = el("button", "Save JSON");
+const file = el("input");
+file.type = "file";
+file.accept = ".json,application/json";
+file.hidden = true;
+const play = el("button", "Replay");
+const error = el("p");
+error.setAttribute("role", "alert");
+$(".case").after(error);
+let data = null,
+  frame = null;
+function pause() {
+  cancelAnimationFrame(frame);
+  frame = null;
+  play.textContent = "Replay";
+}
+function load(input) {
+  const restored = loadArchive(input);
+  pause();
+  data = restored;
+  events = timeline(data);
+  following = true;
+  selected = null;
+  error.textContent = "";
+  $(".work").hidden = false;
+  download.hidden = false;
+  play.hidden = false;
+  follow.textContent = "End";
+  render();
+}
+open.onclick = () => file.click();
+file.onchange = async () => {
+  const chosen = file.files[0];
+  if (!chosen) return;
+  file.value = "";
+  try {
+    load(JSON.parse(await chosen.text()));
+  } catch {
+    error.textContent =
+      "Couldn’t open this investigation. Check the file and its version.";
+  }
 };
-stream.onerror = () => {
-  $(".case [role=status]").textContent = "Reconnecting…";
+download.onclick = () => {
+  const blob = new Blob([JSON.stringify(data, null, 2)], {
+    type: "application/json",
+  });
+  const link = el("a");
+  link.download = "investigation.json";
+  link.href = URL.createObjectURL(blob);
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href));
 };
+play.onclick = () => {
+  if (frame !== null) {
+    pause();
+    return;
+  }
+  following = false;
+  selected = null;
+  if (range.value === range.max)
+    range.value = events.findIndex((e) => e.type === "start");
+  const offset = Date.parse(events[Number(range.value)].at) - performance.now();
+  play.textContent = "Pause";
+  render();
+  function step(now) {
+    let i = Number(range.value);
+    while (events[i + 1] && Date.parse(events[i + 1].at) <= now + offset) i++;
+    if (i !== Number(range.value)) {
+      range.value = i;
+      render();
+    }
+    if (i === events.length - 1) pause();
+    else frame = requestAnimationFrame(step);
+  }
+  frame = requestAnimationFrame(step);
+};
+download.hidden = true;
+play.hidden = true;
+controls.prepend(download);
+bar.insertBefore(play, follow);
+if (offline) {
+  controls.prepend(open, file);
+  $(".work").hidden = true;
+  $("h2").textContent =
+    "Open an Armillary investigation JSON file to replay it.";
+  const embedded = $("#recording");
+  if (embedded) load(JSON.parse(embedded.textContent));
+} else {
+  const stream = new EventSource("events");
+  stream.onmessage = ({ data: raw }) => {
+    const event = JSON.parse(raw);
+    if (event.archive) {
+      const pinned = following ? null : Number(range.value);
+      const previous = selected;
+      load(event.archive);
+      selected = previous;
+      if (pinned !== null) {
+        following = false;
+        range.value = pinned;
+      }
+      render();
+    } else {
+      events.push(event);
+      if (following) render();
+      else range.max = events.length - 1;
+    }
+    if (event.type === "report" || event.type === "failed") stream.close();
+  };
+  stream.onerror = () => {
+    $(".case [role=status]").textContent = "Reconnecting…";
+  };
+}

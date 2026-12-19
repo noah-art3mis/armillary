@@ -1,0 +1,84 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { archive, loadArchive, timeline } from "./archive.js";
+const at = "2026-12-19T02:00:00.000Z";
+const claim = "Airport closed";
+const report = {
+  claim,
+  initialVerdict: "Supported",
+  verdict: "Refuted",
+  origin: null,
+  facts: [
+    {
+      status: "checked",
+      challenge: "Which day?",
+      text: "Flights continued",
+      citations: [
+        { url: "https://example.org/#flight", quote: "Airport open" },
+      ],
+    },
+  ],
+};
+const sample = () =>
+  archive({
+    plan: { model: "fixture", strategy: "primary-first", evidence: "live-web" },
+    events: [
+      { type: "claim", at, text: claim },
+      { type: "start", at },
+      { type: "web", at, text: "airport", search: true },
+      { type: "report", at },
+    ],
+    report,
+    metrics: { status: "completed", needsRevision: false, toolCalls: 1 },
+  });
+test("portable JSON rehydrates the graph and the final report with no local files", () => {
+  const saved = sample();
+  const restored = loadArchive(JSON.parse(JSON.stringify(saved)));
+  assert.deepEqual(restored, saved);
+  assert.equal(
+    timeline(restored).at(-1).report.facts[0].citations[0].quote,
+    "Airport open",
+  );
+  assert.deepEqual(
+    saved.graph.nodes.map((n) => n.id),
+    ["claim", "web-0", "fact-0", "citation-0-0"],
+  );
+});
+test("a corrupt or unsafe file cannot replace an investigation", () => {
+  for (const edit of [
+    (a) => a.version++,
+    (a) => a.events.reverse(),
+    (a) => (a.report.claim = "other"),
+    (a) => (a.events[1].at = "yesterday"),
+    (a) => a.graph.edges.pop(),
+    (a) => (a.report.facts[0].citations[0].url = "javascript:alert(1)"),
+    (a) => (a.events[2].at = "2027-01-01T00:00:00.000Z"),
+  ]) {
+    const a = sample();
+    edit(a);
+    assert.throws(() => loadArchive(a));
+  }
+});
+
+test("a documented circulation bound survives transfer without establishing an origin", () => {
+  const circulation = {
+    by: "2026-02-22",
+    description: "English account",
+    url: "https://example.org/story",
+  };
+  const restored = loadArchive({ ...sample(), circulation });
+  assert.deepEqual(restored.circulation, circulation);
+  assert.equal(restored.report.origin, null);
+  assert.throws(() =>
+    loadArchive({
+      ...sample(),
+      circulation: { ...circulation, by: "2026-02-30" },
+    }),
+  );
+  assert.throws(() =>
+    loadArchive({
+      ...sample(),
+      circulation: { ...circulation, url: "javascript:bad()" },
+    }),
+  );
+});

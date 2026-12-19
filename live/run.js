@@ -1,3 +1,5 @@
+import { archive } from "./archive.js";
+import { reportSchema } from "./report.js";
 import { snapshot } from "./inputs.js";
 import { once } from "node:events";
 import { webEvent } from "./feed.js";
@@ -7,7 +9,7 @@ import { readFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { z } from "zod";
-import { reportSchema, score, telemetry, addUsage } from "./score.js";
+import { score, telemetry, addUsage } from "./score.js";
 
 const strategies = {
   "primary-first":
@@ -49,6 +51,15 @@ delete schema.$schema;
 delete schema.properties.facts.items.properties.citations.items.properties.url
   .format;
 save("schema.json", schema);
+const events = [
+  { type: "claim", at: input.claimAt ?? new Date().toISOString(), text: claim },
+];
+function record(event) {
+  const step = { ...event, at: new Date().toISOString() };
+  events.push(step);
+  if (!["report", "failed"].includes(event.type)) process.send?.(step);
+}
+record({ type: "start" });
 const start = performance.now();
 const child = spawn(
   "codex",
@@ -93,10 +104,10 @@ async function collect() {
     if (type === "error" || type === "turn.failed")
       console.error(message ?? error?.message);
     if (type === "item.started" && item.type === "web_search")
-      process.send?.({ type: "working" });
+      record({ type: "working" });
     if (type === "item.completed" && item.type === "web_search") {
       searches.push({ query: item.query, action: item.action });
-      process.send?.(webEvent(item));
+      record({ ...webEvent(item), action: item.action });
     }
     if (type === "turn.completed")
       addUsage(tokens, {
@@ -106,13 +117,14 @@ async function collect() {
       });
   }
 }
+let report = null;
 let summary = { status: "failed" };
 try {
   const [code] = await Promise.all([done, collect()]);
 
   if (code !== 0 || !searches.length)
     throw Error("Incomplete live investigation");
-  const report = reportSchema.parse(
+  report = reportSchema.parse(
     JSON.parse(readFileSync(resolve(dir, "draft.json"), "utf8")),
   );
   if (report.claim !== claim) throw Error("Claim changed");
@@ -123,11 +135,6 @@ try {
     throw Error("Unlinked origin");
   save("report.json", report);
   summary = { status: "completed", citationsVerified: null, ...score(report) };
-  process.send?.({
-    type: "report",
-    report,
-    needsRevision: summary.needsRevision,
-  });
 } finally {
   save("searches.json", searches);
   const queries = searches
@@ -143,5 +150,20 @@ try {
   };
 
   save("metrics.json", metrics);
+  const completed = metrics.status === "completed";
+  record({ type: completed ? "report" : "failed" });
+  const data = archive({
+    plan,
+    events,
+    report: completed ? report : null,
+    metrics,
+  });
+  save("investigation.json", data);
+  process.send?.({
+    ...events.at(-1),
+    report: data.report,
+    needsRevision: metrics.needsRevision,
+    archive: data,
+  });
   console.log(JSON.stringify(metrics));
 }
