@@ -4,8 +4,112 @@ async (page) => {
   const test = (condition, name) => {
     if (!condition) failures.push(name);
   };
-  await page.reload();
+  await page.goto(page.url().split("#")[0]);
   await page.emulateMedia({ reducedMotion: "no-preference" });
+  if (
+    !(await page.locator(".point").evaluateAll((nodes) =>
+      nodes.every((el) => {
+        const style = getComputedStyle(el);
+        return (
+          style.borderLeftWidth === style.borderRightWidth &&
+          style.borderLeftColor === style.borderRightColor
+        );
+      }),
+    ))
+  )
+    throw Error("Uneven card borders");
+
+  const aligned = async (id) =>
+    page.locator("#" + id).evaluate(async (el) => {
+      const panel = el.closest("#notes,#detail,dialog");
+      await Promise.allSettled(panel.getAnimations().map((a) => a.finished));
+      const box = panel.getBoundingClientRect(),
+        b = el.getBoundingClientRect();
+      return (
+        b.width === b.height &&
+        Math.abs(box.right - b.right - (b.top - box.top)) < 1
+      );
+    });
+  if (!(await page.isVisible("#start")) || (await page.isVisible("#example")))
+    throw Error("Missing empty graph");
+  await page.click("#source-toggle");
+  if (
+    !(await page.isVisible("#source-dialog:modal")) ||
+    !(await aligned("source-close"))
+  )
+    throw Error("Source dialog");
+  const input = page.locator("#source-text");
+  await input.fill("Article draft");
+  await page.keyboard.press("Escape");
+  await input.waitFor({ state: "hidden" });
+  await page.click("#source-toggle");
+  test((await input.inputValue()) === "Article draft", "reopen draft");
+  await page.click("#source-form summary");
+  await page.fill("#source-place", "Springfield");
+  test(
+    await page
+      .locator("#source-date")
+      .evaluate(
+        (el) =>
+          el.getBoundingClientRect().right <= innerWidth &&
+          document.documentElement.scrollWidth === innerWidth,
+      ),
+    "time fields fit",
+  );
+
+  await page.click("#source-close");
+  await page.click("#show-example");
+  await page.waitForSelector("#node-main");
+  const toggle = page.locator("#notes-toggle"),
+    notes = page.locator("#notes");
+  const compact = await page.evaluate(
+    () => matchMedia("(max-width: 959px)").matches,
+  );
+  if (!(await toggle.isVisible()) || (await notes.isVisible()))
+    throw Error("Missing collapsed margin notes");
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  if (
+    compact &&
+    !(await page
+      .locator("#notes-close")
+      .evaluate(
+        (el) =>
+          document.activeElement === el &&
+          document.querySelector(".left").inert,
+      ))
+  )
+    throw Error("Keyboard focus behind drawer");
+  if (
+    (await page.isVisible(".method-link")) ||
+    !(await page.isVisible("#more svg"))
+  )
+    throw Error("Menu missing");
+  if (!(await aligned("notes-close")))
+    throw Error("Unequal close button insets");
+  test(
+    (await notes.isVisible()) &&
+      (await toggle.getAttribute("aria-expanded")) === "true",
+    "drawer opens",
+  );
+  test(
+    await notes.evaluate(
+      (el) =>
+        el.getBoundingClientRect().right < innerWidth &&
+        el.getBoundingClientRect().left > 0,
+    ),
+    "inset drawer",
+  );
+  await page.keyboard.press("Escape");
+  test(
+    await toggle.evaluate(
+      (el) =>
+        el === document.activeElement &&
+        el.getAttribute("aria-expanded") === "false",
+    ),
+    "escape returns focus",
+  );
+  await notes.waitFor({ state: "hidden" });
   if (
     (await page.isVisible("#node-city time")) ||
     !(await page.innerText("#node-main .summary")).includes("Springfield")
@@ -58,7 +162,8 @@ async (page) => {
   const fadesOnly = () =>
     page.evaluate(() =>
       document
-        .getAnimations()
+        .querySelector(".plane")
+        .getAnimations({ subtree: true })
         .every((animation) =>
           animation.effect
             .getKeyframes()
@@ -93,8 +198,7 @@ async (page) => {
   );
   test(await fadesOnly(), "static report");
   await page.reload();
-  const detail = page.locator("#detail"),
-    input = page.locator("#source-text");
+  const detail = page.locator("#detail");
   const article = page.locator(".point").filter({ hasText: "Article" });
   const entry = page
     .locator(".entry")
@@ -145,7 +249,9 @@ async (page) => {
   await page.click("#center-map");
   test((await point.boundingBox()).x === before.x, "recenter graph");
   await page.click("#node-dogs");
+  test(await aligned("dismiss"), "detail close inset");
   await page.click("#connections");
+  test(await aligned("close-relations"), "connections close inset");
   const info = await page.innerText("#relations");
   test(
     info.includes("Animal") && info.includes("Police") && info.includes("City"),
@@ -162,6 +268,7 @@ async (page) => {
   await page.mouse.up();
   test(!(await detail.isVisible()), "drag does not select");
   await page.reload();
+  await toggle.click();
   await entry.hover();
   test(
     await article.evaluate(
@@ -211,6 +318,7 @@ async (page) => {
   );
   await page.locator(".map").click({ position: { x: 3, y: 3 } });
   test(!(await detail.isVisible()), "canvas dismisses detail");
+  if (compact) await toggle.click();
   await entry.getByRole("button").click();
   for (const id of ["police", "debate"]) {
     const node = page.locator("#node-" + id);
@@ -225,7 +333,11 @@ async (page) => {
       "focused node visible over popover " + id,
     );
   }
-  await input.fill("Article draft");
+  await page.click("#more");
+  await page.click("#appearance summary");
+  await page.selectOption("#theme", "Antares");
+  test((await page.locator("body.antares").count()) === 1, "menu appearance");
+  await page.selectOption("#theme", "Polaris");
   await page.getByRole("link", { name: "Methodology" }).click();
   await page.locator("#methodology h1").waitFor();
   test(
@@ -235,11 +347,7 @@ async (page) => {
   );
   await page.getByRole("link", { name: "Back to investigation" }).click();
   await detail.waitFor();
-  test(
-    (await detail.isVisible()) &&
-      (await input.inputValue()) === "Article draft",
-    "return to pinned draft",
-  );
+  test(await detail.isVisible(), "return to pinned card");
   await page.click("[popovertarget=menu]");
   await page.click("#open-report");
   await page.goBack();
@@ -256,20 +364,24 @@ async (page) => {
 
     test(
       (await view.getAttribute("aria-pressed")) === "true" &&
-        (await article.getAttribute("aria-pressed")) === "true" &&
-        (await input.inputValue()) === "Article draft",
-      "preserve selection and draft in " + name,
+        (await article.getAttribute("aria-pressed")) === "true",
+      "preserve selection in " + name,
     );
   }
   await page.keyboard.press("Escape");
-  test(!(await detail.isVisible()), "dismiss follow-up");
+  test(!(await detail.isVisible()), "dismiss card");
   await article.click();
-  test((await input.inputValue()) === "Article draft", "reopen node draft");
+
+  if (!(await notes.isVisible())) await toggle.click();
   const chip = page.locator("#conversation button").first();
   await chip.focus();
   await page.keyboard.press("Enter");
   test(
-    await chip.evaluate((b) => b === document.activeElement),
+    compact
+      ? await page
+          .locator("#node-debate")
+          .evaluate((el) => el === document.activeElement)
+      : await chip.evaluate((b) => b === document.activeElement),
     "margin chip focus",
   );
   test(
@@ -292,6 +404,7 @@ async (page) => {
       },
     }),
   );
+  test(await aligned("close-report"), "report close inset");
   await page.click("#copy-report");
   test(
     await page.evaluate(
@@ -322,6 +435,12 @@ async (page) => {
     "source after reload",
   );
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await toggle.click();
+  test(
+    await notes.evaluate((el) => !el.getAnimations().length),
+    "reduced motion drawer",
+  );
+  await page.click("#notes-close");
   await page.click("#trace");
   test(
     (await page.locator(".edge.lit").count()) === 8 &&
@@ -331,6 +450,9 @@ async (page) => {
   const graph = async (selector) =>
     page.locator(selector).evaluate(async (a) => (await fetch(a.href)).json());
   test((await graph("#download"))["@graph"].length > 9, "export reasoning");
+  await page.click("#more");
+  await page.click("#new-case");
+  await page.click("#source-toggle");
   await input.fill("");
   await page.evaluate(async () => {
     const dt = new DataTransfer();
@@ -339,20 +461,22 @@ async (page) => {
     );
     dt.items.add(new File([blob], "image.png", { type: "image/png" }));
     dt.setData("text/plain", "Post https://example.org/post");
-    document
-      .querySelector("#source-text")
-      .dispatchEvent(
-        new ClipboardEvent("paste", {
-          clipboardData: dt,
-          bubbles: true,
-          cancelable: true,
-        }),
-      );
+    document.querySelector("#source-text").dispatchEvent(
+      new ClipboardEvent("paste", {
+        clipboardData: dt,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
   });
+  await page.click("#source-close");
+  await page.click("#source-toggle");
   await page.click("#add-source");
+  await page.waitForSelector("#custom-source");
+  test(!(await input.isVisible()), "collapse after add");
   test(
     !(await page.isVisible("#example")) &&
-      !(await page.isVisible("#more")) &&
+      (await page.isVisible("#more")) &&
       (await page.isVisible("#source-photos img")) &&
       (await page.getAttribute("#source-links a", "href")) ===
         "https://example.org/post",
@@ -362,8 +486,23 @@ async (page) => {
     (await graph("#source-download"))["@graph"].length === 1,
     "export source only",
   );
-  await page.click("#back-example");
+  await page.click("#more");
+  test(
+    (await page.isVisible(".method-link")) &&
+      !(await page.isVisible("#open-report")) &&
+      !(await page.isVisible("#download")),
+    "custom source menu",
+  );
+  await page.keyboard.press("Escape");
+  await page.click("#more");
+  await page.click("#new-case");
+  await page.click("#show-example");
+  await article.waitFor();
   test(await article.isVisible(), "return to example");
+  await page.goto(page.url().split("#")[0] + "#source");
+  await page.reload();
+  if ((await page.isVisible("#start")) && page.url().endsWith("#source"))
+    throw Error("Stale source URL blocks next submission");
   if (failures.length) throw Error(failures.join(", "));
   return "Browser checks passed";
 }

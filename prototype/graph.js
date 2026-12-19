@@ -43,7 +43,8 @@ const glyphs = {
   Subclaim: "”",
   Question: "?",
   Evidence: "≡",
-  Document: "¶",
+  "Fact-check":
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M13 21H4V3h10l5 5v2M14 3v5h5M8 8h2M8 12h3"/><circle cx="16" cy="16" r="4"/><path d="m19 19 3 3"/></svg>',
 };
 
 function pan(map, plane, dismiss) {

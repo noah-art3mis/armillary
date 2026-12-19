@@ -24,11 +24,14 @@ export function sourceGraph(text, images, { date, place } = {}) {
   return graph;
 }
 
-export function installSources(stop) {
+export function installSources() {
   const $ = (id) => document.getElementById(id);
   const input = $("source-text"),
     editor = $("source-form"),
     attachments = $("attachments");
+  const dialog = $("source-dialog");
+  $("source-toggle").onclick = () => dialog.showModal();
+  $("source-close").onclick = () => dialog.close();
   const pending = new Set();
   let download;
   function attach(file) {
@@ -37,7 +40,7 @@ export function installSources(stop) {
     image.alt = file.name;
     const remove = document.createElement("button");
     remove.type = "button";
-    remove.textContent = "×";
+    remove.className = "close";
     remove.setAttribute("aria-label", "Remove image");
     const figure = document.createElement("figure");
     figure.append(image, remove);
@@ -83,14 +86,7 @@ export function installSources(stop) {
     if (text)
       input.setRangeText(text, input.selectionStart, input.selectionEnd, "end");
   }
-  function showCustom(custom) {
-    $("example").hidden = custom;
-    $("custom-source").hidden = !custom;
-    $("menu").hidePopover();
-    $("more").hidden = custom;
-  }
-  $("back-example").onclick = () => showCustom(false);
-  $("source-form").onsubmit = (event) => {
+  editor.onsubmit = (event) => {
     event.preventDefault();
     const images = [...attachments.querySelectorAll("img")];
     const date = $("source-date").value,
@@ -104,7 +100,7 @@ export function installSources(stop) {
       $("source-error").textContent = "Add text, a link or an image.";
       return;
     }
-    stop();
+
     $("source-copy").textContent = input.value;
     $("source-links").replaceChildren();
     for (const url of graph["@graph"][0]["schema:url"]) {
@@ -126,6 +122,9 @@ export function installSources(stop) {
     $("source-context").textContent =
       (date || "Unknown date") + " · " + (place || "Unknown place");
     $("source-error").textContent = "";
-    showCustom(true);
+    dialog.close();
+    editor.reset();
+    attachments.replaceChildren();
+    location.hash = "source";
   };
 }

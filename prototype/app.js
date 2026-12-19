@@ -21,7 +21,13 @@ function chip(id) {
   el.className = "chip";
   el.textContent = records[id].code + " " + records[id].label;
   el.dataset.node = id;
-  el.onclick = () => inspect(id);
+  el.onclick = () => {
+    if (compact.matches && sidebar.contains(el)) {
+      showNotes(false);
+      $("node-" + id).focus({ preventScroll: true });
+    }
+    inspect(id);
+  };
   return el;
 }
 for (const id of ["city", "police"]) $("verification").append(chip(id));
@@ -49,7 +55,33 @@ $("copy-report").onclick = async () => {
   }
 };
 
-const sidebar = document.querySelector("aside");
+const sidebar = $("notes");
+const notesToggle = $("notes-toggle");
+const compact = matchMedia("(max-width: 959px)");
+function syncNotesFocus() {
+  const covered = compact.matches && !sidebar.hidden;
+  document.querySelector(".left").inert = covered;
+  if (covered) $("notes-close").focus({ preventScroll: true });
+}
+compact.addEventListener("change", syncNotesFocus);
+function showNotes(open, restoreFocus = false) {
+  sidebar.hidden = sidebar.inert = !open;
+  notesToggle.setAttribute("aria-expanded", open);
+  syncNotesFocus();
+  if (!open) preview();
+  if (restoreFocus) notesToggle.focus();
+}
+notesToggle.onclick = () => showNotes(sidebar.hidden);
+$("notes-close").onclick = () => showNotes(false, true);
+document.addEventListener("pointerdown", (event) => {
+  if (
+    compact.matches &&
+    !sidebar.hidden &&
+    !sidebar.contains(event.target) &&
+    !notesToggle.contains(event.target)
+  )
+    showNotes(false);
+});
 function preview(chip) {
   const last = document.querySelector(".point.preview");
   if (chip && last === $("node-" + chip.dataset.node)) return;
@@ -174,8 +206,16 @@ document.addEventListener("keydown", (event) => {
   if (
     event.key === "Escape" &&
     !document.querySelector(":modal, :popover-open")
-  )
-    dismiss();
+  ) {
+    if (
+      !sidebar.hidden &&
+      (compact.matches ||
+        sidebar.contains(document.activeElement) ||
+        detail.hidden)
+    )
+      showNotes(false, true);
+    else dismiss();
+  }
 });
 const layers = returnSteps();
 function stop() {
@@ -210,23 +250,40 @@ $("skip").onclick = finish;
 motion.addEventListener("change", () => {
   if (motion.matches && !$("skip").hidden) finish();
 });
-installSources(() => {
-  stop();
-  dismiss();
-});
+installSources();
 function read() {
   const methodology = location.hash === "#methodology";
-  if (methodology) {
+  const example = location.hash === "#springfield";
+  const custom =
+    location.hash === "#source" && $("source-download").hasAttribute("href");
+  if (location.hash === "#source" && !custom)
+    history.replaceState(null, "", "#start");
+  $("menu").hidePopover();
+  $("source-dialog").close();
+  if (!methodology) {
+    $("example").hidden = !example;
+    $("custom-source").hidden = !custom;
+    $("start").hidden = example || custom;
+    $("new-case").hidden = !example && !custom;
+    $("download").hidden = $("open-report").hidden = !example;
+    document.querySelector("#methodology > a").hash = example
+      ? "springfield"
+      : custom
+        ? "source"
+        : "start";
+    if (!example) dismiss();
+  }
+  if (!example) {
+    showNotes(false);
     stop();
     report.close();
     $("relations").close();
-    $("menu").hidePopover();
-    $("appearance").hidePopover();
+    $("appearance").open = false;
   }
   $("methodology").hidden = !methodology;
   $("workbench").hidden = methodology;
   document.title = methodology ? "Methodology · Armillary" : "Armillary";
-  if (methodology) window.scrollTo(0, 0);
+  window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", read);
 select("main");

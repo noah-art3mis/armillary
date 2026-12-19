@@ -95,6 +95,7 @@ test("one assessment groups all premises, preserving context and absent support"
 });
 test("the debate is separate from later fact checking and the meaning of a pet", () => {
   const node = index(caseGraph);
+  assert.ok(node("article")["@type"].includes("schema:ClaimReview"));
   assert.deepEqual(node("article")["schema:citation"], [ref(node("video"))]);
   assert.equal(node("debate")["schema:citation"], undefined);
   assert.doesNotMatch(node("main")["schema:text"], /baseless|Haitian/i);

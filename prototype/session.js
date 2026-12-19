@@ -92,7 +92,7 @@ export const records = {
     place: "Canton, OH",
     code: "D1",
     label: "Article",
-    kind: "Document",
+    kind: "Fact-check",
     parent: "cats",
     edge: "checked against",
     date: "12 Sep 2024",

@@ -23,7 +23,7 @@ function evidence(id, type) {
 const city = evidence("city", "schema:CreativeWork");
 const police = evidence("police", "schema:CreativeWork");
 city["arm:discoveredVia"] = police["arm:discoveredVia"] = ref(lookup);
-const article = evidence("article", "schema:NewsArticle");
+const article = evidence("article", "schema:ClaimReview");
 const video = evidence("video", "schema:VideoObject");
 const cards = {
   debate: root,
@@ -55,6 +55,7 @@ for (const [id, item] of Object.entries(records)) {
 const location = add("springfieldVideo", "schema:Claim", {
   "schema:text": "The video shows Springfield.",
 });
+article["schema:itemReviewed"] = ref(location);
 assess(
   "location",
   location,

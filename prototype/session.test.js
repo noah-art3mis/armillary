@@ -14,6 +14,7 @@ test("VeriTrace's Springfield wording remains distinguishable from the verificat
     assert.equal(records[id].parent, "main");
     assert.ok(records.debate.detail.includes(records[id].detail));
   }
+  assert.equal(records.article.kind, "Fact-check");
   assert.equal(records.article.cites, "video");
 });
 test("the closing sequence fills every existing branch back to the main claim", () => {
