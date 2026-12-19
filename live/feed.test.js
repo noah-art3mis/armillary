@@ -38,3 +38,17 @@ test("find-in-page is distinct from a search even if Codex includes a query", ()
     { type: "web", search: true, text: "a\nb" },
   );
 });
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+test("the runner receives the claim and plan as previewed even after a file edit", async () => {
+  const { snapshot } = await import("./inputs.js");
+  const root = mkdtempSync(tmpdir() + "/preview-");
+  const file = root + "/claim",
+    plan = root + "/plan";
+  writeFileSync(file, "claim A");
+  writeFileSync(plan, '{"model":"a"}');
+  const prepared = snapshot(plan, file);
+  writeFileSync(file, "claim B");
+  writeFileSync(plan, '{"model":"b"}');
+  assert.deepEqual(prepared, { claim: "claim A", plan: { model: "a" } });
+});

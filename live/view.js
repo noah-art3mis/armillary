@@ -48,6 +48,9 @@ const status = {
   failed: "Investigation failed",
 };
 function render() {
+  const focus = document.activeElement;
+  const region = focus.closest(".map, #conversation");
+  const focusId = focus.dataset.node;
   range.max = events.length - 1;
   if (following) range.value = range.max;
   const history = events.slice(0, Number(range.value) + 1);
@@ -126,12 +129,18 @@ function render() {
       el("small", item.label + " · " + item.time.slice(11, 19) + " UTC"),
       el("blockquote", item.text),
     );
-    if (item.kind === 4) inspector.append(el("p", item.extra.challenge));
+    if (item.kind === 4)
+      inspector.append(
+        el("b", item.extra.status),
+        el("p", item.extra.challenge),
+      );
     if (item.kind === 2) {
       const link = el("a", item.extra.url);
       const url = new URL(item.extra.url);
       url.hash =
-        ":~:text=" + encodeURIComponent(item.text).replaceAll("-", "%2D");
+        url.hash.split(":~:")[0] +
+        ":~:text=" +
+        encodeURIComponent(item.text).replaceAll("-", "%2D");
       link.href = url.href;
       link.target = "_blank";
       link.rel = "noreferrer";
@@ -200,11 +209,19 @@ function render() {
     report.replaceChildren(el("h3", result.verdict));
     for (const f of facts) {
       const p = el("p");
-      p.append(chip(f), document.createTextNode(f.text));
+      p.append(
+        chip(f),
+        el("small", f.extra.status + " "),
+        document.createTextNode(f.text),
+      );
       report.append(p);
     }
   }
   select(current, false);
+  if (region && focusId)
+    region
+      .querySelector('[data-node="' + focusId + '"]')
+      ?.focus({ preventScroll: true });
 }
 const stream = new EventSource("events");
 stream.onmessage = ({ data }) => {
