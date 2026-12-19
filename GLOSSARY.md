@@ -1,0 +1,33 @@
+# Armillary glossary
+
+**Source** – The original text someone submits for checking. A publication the investigator finds later is a document.
+
+**Claim** – An assertion that can be checked. Preserve its exact wording and where it appeared, even when adding context such as dates or names.
+
+**Question** – What the investigator needs to establish. A search query is one way to look for an answer.
+
+**Passage** – The exact part of a document under review, with its location, version and retrieval time.
+
+**Evidence** – A passage or observation assessed against a claim. A search hit alone shows only that a document was found.
+
+**Rumour trail** – The documented chain of quotations, citations and reposts. The earliest mention found may still be a repetition. Establishing an origin requires evidence of how the claim began.
+
+**Chip** – A link from a note or report to a specific graph item.
+
+**Verdict** – The investigator’s proposed assessment of a claim, which the fact-checker can accept, correct or reject.
+
+**Investigation** – The saved history of a fact-check, including instructions, actions, evidence, changes of judgment and unanswered questions. The Fact-checker can return to any item and direct further work.
+
+**Investigator** – The agent responsible for all Claims in an Investigation. It chooses which Thread to pursue next and when to stop. The Fact-checker can interrupt or redirect it from any node and makes the final decision.
+
+**Margin note** – A message beside the graph that links an action or a reviewer's comment to the item it concerns. The saved conversation keeps the note and any replies.
+
+**Thread** – A line of inquiry the agent can pursue, set aside or reopen. Ending a Thread records why work stopped and leaves the Claim's Verdict separate.
+
+**Instruction** – A request from the Fact-checker attached to a selected node. The Investigation links the request to the actions it prompted.
+
+**Action** – A named operation the agent runs with a supplied tool. Its record shows what it used, what it returned or why it failed, and what changed in the Investigation.
+
+**Inference** – A proposed step from identified premises to a conclusion. The Fact-checker can inspect the passages, challenge the relationship or point out a missing premise.
+
+**Investigation graph** – The live view of an Investigation. Each tool result updates the graph, and selecting any node lets the Fact-checker inspect its history or give the agent an Instruction.

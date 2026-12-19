@@ -1,0 +1,94 @@
+// Fictional fixture. Only explicit attribution is traversable in the closing sequence.
+export const records = {
+  claim: {
+    label: "Claim",
+    x: 76,
+    y: 152,
+    detail: "Did the airport close on 12 May?",
+    note: "A post claims the airport closed on 12 May.",
+    time: "08:30",
+  },
+  search: {
+    label: "Search",
+    x: 238,
+    y: 83,
+    parent: "claim",
+    detail: 'search("airport closure 12 May")',
+    note: "Search returned one bulletin and a link to the flight log.",
+    time: "08:31",
+  },
+  bulletin: {
+    label: "Bulletin",
+    x: 419,
+    y: 48,
+    parent: "search",
+    detail: "“The airport authority denied the closure.”",
+    note: "The bulletin confirms a denial. It does not show whether flights stopped.",
+    time: "08:32",
+  },
+  archive: {
+    label: "Flight log",
+    x: 419,
+    y: 155,
+    parent: "search",
+    detail: 'lookup("flights/12-may")',
+    note: "The flight archive has no records for that day.",
+    time: "08:33",
+  },
+  post: {
+    label: "Post",
+    x: 76,
+    y: 275,
+    parent: "claim",
+    cites: "article",
+    detail: "“Airport closed. Local news just reported it.”",
+    note: "The post links to a local news article.",
+    time: "08:26",
+  },
+  article: {
+    label: "Article",
+    x: 238,
+    y: 275,
+    parent: "post",
+    cites: "message",
+    detail: "“The airport is closed, according to a passenger.”",
+    note: "The article quotes a passenger’s message.",
+    time: "08:12",
+  },
+  message: {
+    label: "Message",
+    x: 419,
+    y: 275,
+    parent: "article",
+    detail: "“Everyone here is saying the airport is closed.”",
+    note: "Earliest mention found. The message gives no source.",
+    time: "07:48",
+  },
+};
+export function trace(items, id) {
+  const seen = new Set();
+  while (Object.hasOwn(items, id) && !seen.has(id)) {
+    seen.add(id);
+    id = items[id].cites;
+  }
+  return [...seen];
+}
+export function steps(mode) {
+  const trail = trace(records, "post");
+  const discovery = Object.keys(records).filter((id) => !trail.includes(id));
+  return [...(mode === "replay" ? discovery : []), ...trail, "report"];
+}
+export function loadNotes(raw) {
+  try {
+    const data = JSON.parse(raw);
+    if (Array.isArray(data))
+      return data.filter(
+        (n) =>
+          n &&
+          Object.hasOwn(records, n.target) &&
+          typeof n.text === "string" &&
+          typeof n.time === "string",
+      );
+  } catch {}
+  return [];
+}

@@ -1,2 +1,86 @@
-# armillary
-An interactive fact-checking workbench for tracing claims, inspecting evidence and directing an investigation.
+# Armillary
+
+Follow a rumour back through the articles and messages that repeated it. Inspect the evidence for the claim itself. The two trails can end in different places.
+
+## Try the prototype
+
+Requires Node.js 24. Run `npm ci` and `npm run dev`, then open the local address printed in the terminal. Run `npm test` for checks and `npm run build` to produce a standalone page in `dist/index.html`.
+
+The airport case is fictional, using sample data with no live searches or model calls. Select Replay to watch the graph grow, or Trace rumour to jump to the closing sequence. Select a chip in the report to inspect the passage or lookup behind it, or a node to leave an instruction saved locally in your browser.
+
+## Investigate with your coding agent
+
+Run `npm ci` from the checkout with Node.js 24, then register the server for your client.
+
+```sh
+npm ci
+# Codex
+codex mcp add armillary -- node "$PWD/mcp/server.js"
+# Claude Code
+claude mcp add --transport stdio armillary -- node "$PWD/mcp/server.js"
+```
+
+Open a new session in this checkout and type `$armillary` in Codex or `/armillary` in Claude Code followed by the text you want to check. To return later, follow the same command with `resume` and the investigation ID. Leave the checkout in place because the client saves its path.
+
+Your agent uses its own search and reading tools, so its normal usage limits and charges apply. The local MCP server saves the source, searches, passages, assessments and report as plain text in a SQLite database at `~/.armillary/sessions.sqlite`, and anyone with access to the server through your client can read saved cases by ID. Keep sensitive material out. The airport demo is separate and cannot display these sessions yet.
+
+## Check a live claim
+
+Live checks require a signed-in Codex CLI with live search and structured output. Save the exact claim in a text file and put the strategy, evidence source and Codex model in a local JSON file.
+
+```json
+{"strategy":"primary-first","evidence":"live-web","model":"YOUR_MODEL"}
+```
+
+Use `primary-first` to start with the original record or `challenge-first` to look for counterevidence first.
+
+```sh
+node live/run.js "$DATA/plan.json" "$DATA/claim.txt" "$DATA/new-run"
+```
+
+This sends the claim to Codex with web search enabled and counts against your plan, so use public material only. The output directory holds the plan, report, search log and measurements.
+
+A single agent checks its own draft without an independent reviewer, and any disputed or unverified statement holds the report for revision. A human still needs to verify quotations and judge whether the evidence is adequate.
+
+## Measure a run
+
+The harness records elapsed time, token counts when available, tool calls and repeated queries – identical wording after case and whitespace normalization. A search log cannot establish source independence, successful multi-hop reasoning, claim preservation, rumour origin or whether a conclusion follows from the evidence.
+
+Grade a live run against a separate human annotation file that indexes each report fact starting at zero. Supply the expected verdict, relevant evidence URLs, independent source groups, successful multi-hop findings, origin accuracy, claim preservation and unsupported facts only where you can verify them, and leave missing judgments null. Add the verdict before human intervention to measure whether intervention helped.
+
+```sh
+node live/score.js "$DATA/new-run" "$DATA/annotations.json"
+```
+
+```json
+{
+  "expected": null,
+  "relevant": [
+    "https://example.org/log"
+  ],
+  "groups": [
+    [
+      "https://example.org/log"
+    ]
+  ],
+  "multiHop": [
+    0
+  ],
+  "originCorrect": null,
+  "claimPreserved": true,
+  "unsupported": [],
+  "beforeIntervention": null
+}
+```
+
+## The investigation we want to support
+
+One investigator can pursue several claims, follow a lead across threads and stop when further work is unlikely to help. The fact-checker can redirect it from any node and has the final say. Tool results update the graph and margin notes together, and leaving pauses work until you choose to resume.
+
+## Documentation
+
+Read the [glossary](GLOSSARY.md), [design guide](DESIGN.md), [session specification](docs/session.md), [methodology](docs/methodology.md), [research notes](docs/research.md), [benchmarks](docs/benchmarks.md) and [architecture](docs/architecture.md). Contributors should also read [AGENTS.md](AGENTS.md) and [REVIEW.md](REVIEW.md).
+
+## License
+
+[MIT](LICENSE). The prototype uses D3 Force, Fraunces, IBM Plex Sans and IBM Plex Mono, each under its own license.
