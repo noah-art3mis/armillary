@@ -879,8 +879,24 @@ button.quiet:is(:hover, :focus-visible, [aria-expanded="true"]) {
   max-height: calc(100dvh - 80px);
   overflow: auto;
 }
+#menu svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--muted);
+}
+#menu :is(a, button, summary):is(:hover, :focus-visible) svg {
+  color: var(--a);
+}
 #menu :is(button, a, summary):not([hidden]) {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 11px;
   width: 100%;
   padding: 10px 12px;
   cursor: pointer;
@@ -895,7 +911,7 @@ button.quiet:is(:hover, :focus-visible, [aria-expanded="true"]) {
   background: transparent;
 }
 #appearance label {
-  padding: 4px 12px;
+  padding: 4px 12px 4px 40px;
   font-size: 14px;
   color: var(--muted);
 }
@@ -923,8 +939,7 @@ details[open] > summary::after {
   margin-bottom: 0;
 }
 #appearance summary::after {
-  float: right;
-  margin-top: 5px;
+  margin-inline-start: auto;
 }
 #source-dialog {
   width: min(570px, calc(100vw - 32px));
