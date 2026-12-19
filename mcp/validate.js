@@ -1,3 +1,4 @@
+import { initial, transition } from "../live/decisions.js";
 import { isDeepStrictEqual } from "node:util";
 
 export function validate({ events, paused, source }, event) {
@@ -35,6 +36,13 @@ export function validate({ events, paused, source }, event) {
     }
   }
   switch (event.action) {
+    case "advance": {
+      const state = initial();
+      for (const prior of events)
+        if (prior.action === "advance") transition(state, prior);
+      transition(state, event);
+      break;
+    }
     case "record_claim":
       if (!source.includes(event.quote))
         throw Error("Quote must occur in Source");

@@ -1,3 +1,4 @@
+import { describe } from "./decisions.js";
 import { snapshot } from "./inputs.js";
 import { fork } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -14,7 +15,11 @@ function emit(event) {
   console.log(
     at.slice(11, 19),
     event.type,
-    JSON.stringify(event.text ?? event.report?.verdict ?? ""),
+    JSON.stringify(
+      event.type === "skill"
+        ? describe(event)
+        : (event.text ?? event.report?.verdict ?? ""),
+    ),
   );
   if (event.report)
     for (const fact of event.report.facts)

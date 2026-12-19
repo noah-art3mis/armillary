@@ -23,6 +23,7 @@ test("one live conversation sees only the selected instructions and records web 
   const root = mkdtempSync(tmpdir() + "/armillary-live-");
   const plan = {
     model: "fixture-model",
+    effort: "low",
     strategy: "primary-first",
     evidence: "live-web",
   };
@@ -33,8 +34,11 @@ test("one live conversation sees only the selected instructions and records web 
     `#!/usr/bin/env node
  const fs=require("node:fs"),args=process.argv.slice(2)
  fs.appendFileSync("${root}/calls",JSON.stringify({args,prompt:fs.readFileSync(0,"utf8")})+"\\n")
- fs.writeFileSync(args[args.indexOf("--output-last-message")+1],JSON.stringify(${JSON.stringify(report)}))
+ fs.writeFileSync(args[args.indexOf("--output-last-message")+1],JSON.stringify(${JSON.stringify({ ...report, claim: undefined })}))
+ const advance=event=>console.log(JSON.stringify({type:"item.completed",item:{type:"mcp_tool_call",server:"armillary",tool:"advance",status:"completed",arguments:{decision:event==="submitted"?"open":"continue",event,thread:"flights",reason:"Check airport",trigger:"claim",previous:event==="submitted"?null:"Observed"}}}))
+ advance("submitted")
  for(const query of ["Airport open"," airport  OPEN "])console.log(JSON.stringify({type:"item.completed",item:{type:"web_search",query,action:{type:"search",query}}}))
+ for(const event of ["alternative","draft","ready","finish"])advance(event)
  console.log(JSON.stringify({type:"turn.completed",usage:{input_tokens:42,cached_input_tokens:4,output_tokens:9}}))
  if(process.env.FAIL_TEST){console.log(JSON.stringify({type:"turn.completed",usage:{output_tokens:1}}));process.exitCode=1}
 `,
@@ -54,6 +58,7 @@ test("one live conversation sees only the selected instructions and records web 
     .split("\n")
     .map((s) => JSON.parse(s));
   assert.equal(calls.length, 1);
+  assert.ok(calls[0].args.includes('model_reasoning_effort="low"'));
   assert.ok(
     calls[0].args.includes("--search") && calls[0].args.includes(plan.model),
   );
@@ -63,6 +68,7 @@ test("one live conversation sees only the selected instructions and records web 
     /challenge-first|fixture-model|benchmark|primary-first/,
   );
   const m = JSON.parse(readFileSync(root + "/run/metrics.json"));
+  assert.equal(m.activations[0].webCalls, 2);
   assert.equal(m.toolCalls, 2);
   assert.equal(m.repeatedQueries, 1);
   assert.equal(m.tokens.input, 42);
@@ -73,12 +79,32 @@ test("one live conversation sees only the selected instructions and records web 
   assert.equal(m.status, "completed");
   const file = JSON.parse(readFileSync(root + "/run/investigation.json"));
   assert.equal(file.version, 1);
+  assert.ok(
+    !Object.hasOwn(
+      JSON.parse(readFileSync(root + "/run/schema.json")).properties,
+      "claim",
+    ),
+  );
+  assert.deepEqual(file.graph.nodes.find((n) => n.id === "web-0").skills, [
+    "decompose",
+  ]);
   assert.deepEqual(file.report, report);
   assert.deepEqual(file.metrics, m);
   assert.deepEqual(file.plan, plan);
   assert.deepEqual(
     file.events.map((e) => e.type),
-    ["claim", "start", "web", "web", "report"],
+    [
+      "claim",
+      "start",
+      "skill",
+      "web",
+      "web",
+      "skill",
+      "skill",
+      "skill",
+      "skill",
+      "report",
+    ],
   );
   assert.ok(file.events.every((e) => Number.isFinite(Date.parse(e.at))));
   assert.deepEqual(file.graph.edges.at(-1), {
@@ -148,4 +174,23 @@ test("unknown human judgements stay null even when explicitly left blank", () =>
     null,
   );
   assert.throws(() => score(report, { groups: [[url], [url]] }));
+});
+test("model presets resolve before launch and preserve explicit research plans", async () => {
+  const { resolvePlan } = await import("./inputs.js");
+  const base = { strategy: "primary-first", evidence: "live-web" };
+  assert.deepEqual(resolvePlan({ ...base, model: "light" }), {
+    ...base,
+    model: "gpt-6-luna",
+    effort: "high",
+  });
+  assert.deepEqual(resolvePlan({ ...base, model: "heavy" }), {
+    ...base,
+    model: "gpt-6.3-astra",
+    effort: "low",
+  });
+  assert.throws(() => resolvePlan({ ...base, model: "heavy", effort: "high" }));
+  assert.deepEqual(resolvePlan({ ...base, model: "fixture-model" }), {
+    ...base,
+    model: "fixture-model",
+  });
 });

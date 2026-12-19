@@ -1,8 +1,10 @@
+import { decisionSchema, trace, describe, routes } from "./decisions.js";
 import { z } from "zod";
 import { reportSchema, url, needsRevision, validateReport } from "./report.js";
 
 const timed = z.object({ at: z.iso.datetime() });
 const event = z.discriminatedUnion("type", [
+  decisionSchema.extend({ type: z.literal("skill"), at: z.iso.datetime() }),
   timed.extend({ type: z.literal("claim"), text: z.string().nonempty() }),
   timed.extend({
     type: z.literal("web"),
@@ -24,6 +26,10 @@ const payload = z.object({
     .optional(),
   plan: z.object({
     model: z.string(),
+    effort: z
+      .string()
+      .regex(/^[a-z]+$/)
+      .optional(),
     strategy: z.string(),
     evidence: z.literal("live-web"),
   }),
@@ -37,7 +43,7 @@ const payload = z.object({
     })
     .catchall(z.json()),
 });
-function graph(events, report) {
+export function graphData(events, report) {
   const nodes = [],
     edges = [];
   function add(id, type, text, parent, relation) {
@@ -56,14 +62,100 @@ function graph(events, report) {
         "investigates",
       ),
     );
+  const checks = new Set(
+    events
+      .filter((e) => e.type === "skill" && e.event === "fact_check")
+      .map((e) => e.trigger),
+  );
+  const documents = new Map(),
+    threads = new Map(),
+    prior = new Map();
+  let current,
+    webIndex = 0;
+  for (const [i, e] of events.entries()) {
+    if (e.type === "web") {
+      if (current)
+        edges.push({ from: current, to: "web-" + webIndex, type: "uses" });
+      webIndex++;
+    }
+    if (e.type !== "skill") continue;
+    if (!threads.has(e.thread)) {
+      const id = "thread-" + i;
+      threads.set(e.thread, id);
+      add(id, "thread", e.thread, "claim", "investigates");
+    }
+    if (e.trigger !== "claim" && !documents.has(e.trigger)) {
+      const id = "document-" + i;
+      documents.set(e.trigger, id);
+      add(
+        id,
+        checks.has(e.trigger) ? "fact_check" : "document",
+        e.trigger,
+        "claim",
+        "references",
+      );
+      nodes.at(-1).url = e.trigger;
+    }
+    if (e.citedBy)
+      edges.push({
+        from: documents.get(e.citedBy),
+        to: documents.get(e.trigger),
+        type: "cites",
+      });
+    const id = "decision-" + i;
+    current = routes[e.event] ? id : null;
+    if (prior.has(e.thread))
+      edges.push({ from: prior.get(e.thread), to: id, type: "next" });
+    prior.set(e.thread, id);
+    add(id, "skill", describe(e), threads.get(e.thread), "decision");
+    edges.push({
+      from: documents.get(e.trigger) ?? "claim",
+      to: id,
+      type: "triggers",
+    });
+  }
   report?.facts.forEach((f, i) => {
     const id = "fact-" + i;
     add(id, "fact", f.text, "claim", "addresses");
     f.citations.forEach((c, j) => {
       add("citation-" + i + "-" + j, "citation", c.quote, id, "cites");
       nodes.at(-1).url = c.url;
+      if (documents.has(c.url))
+        edges.push({
+          from: documents.get(c.url),
+          to: "citation-" + i + "-" + j,
+          type: "quoted_in",
+        });
     });
   });
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  function tag(id, skill) {
+    if (!skill) return;
+    const node = byId.get(id);
+    node.skills ??= [];
+    if (!node.skills.includes(skill)) node.skills.push(skill);
+  }
+  let skill,
+    web = 0;
+  for (const [i, e] of events.entries()) {
+    if (e.type === "web") tag("web-" + web++, skill);
+    if (e.type !== "skill") continue;
+    skill = routes[e.event];
+    tag("decision-" + i, skill);
+    tag(threads.get(e.thread), skill);
+    tag(documents.get(e.trigger) ?? "claim", skill);
+  }
+  if (
+    report &&
+    events.some((e) => e.type === "skill" && e.event === "finish")
+  ) {
+    for (const n of nodes) {
+      if (n.type === "fact" || n.type === "citation") tag(n.id, "report");
+      if (n.type === "citation" && documents.has(n.url))
+        for (const name of byId.get(documents.get(n.url)).skills ?? [])
+          tag(n.id, name);
+    }
+  }
   return { nodes, edges };
 }
 export function archive(input) {
@@ -74,7 +166,9 @@ export function archive(input) {
     events[1]?.type !== "start" ||
     events.at(-1)?.type !== (completed ? "report" : "failed") ||
     !!report !== completed ||
-    events.slice(2, -1).some((e) => e.type !== "working" && e.type !== "web") ||
+    events
+      .slice(2, -1)
+      .some((e) => !["working", "web", "skill"].includes(e.type)) ||
     events.some(
       (e, i) => i && Date.parse(e.at) < Date.parse(events[i - 1].at),
     ) ||
@@ -82,6 +176,11 @@ export function archive(input) {
     (report && metrics.needsRevision !== needsRevision(report))
   )
     throw Error("Inconsistent investigation");
+  const { activations, finished } = trace(events);
+  if (activations.length) {
+    if (completed && !finished) throw Error("Incomplete skill trace");
+    metrics.activations = activations;
+  }
   if (report) validateReport(report, events[0].text, metrics.toolCalls);
   return {
     format: "armillary",
@@ -89,7 +188,7 @@ export function archive(input) {
     ...(circulation ? { circulation } : {}),
     plan,
     events,
-    graph: graph(events, report),
+    graph: graphData(events, report),
     report,
     metrics,
   };
@@ -105,7 +204,9 @@ export function loadArchive(input) {
       !Array.isArray(saved) ||
       saved.length !== expected.length ||
       expected.some((r, i) =>
-        Object.keys(r).some((k) => r[k] !== saved[i]?.[k]),
+        Object.keys(r).some(
+          (k) => JSON.stringify(r[k]) !== JSON.stringify(saved[i]?.[k]),
+        ),
       )
     )
       throw Error("Inconsistent graph");

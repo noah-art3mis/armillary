@@ -1,0 +1,160 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { archive, loadArchive } from "./archive.js";
+test("one agent can switch leads, abandon, revisit, and replay actual tool outcomes", async (t) => {
+  const client = new Client({ name: "fixture", version: "1" });
+  await client.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: ["live/skills.js"],
+    }),
+  );
+  t.after(() => client.close());
+  const events = [],
+    at = new Date().toISOString();
+  async function step(
+    event,
+    thread,
+    decision,
+    trigger,
+    previous,
+    fail = false,
+  ) {
+    const args = {
+      event,
+      thread,
+      decision,
+      trigger,
+      previous,
+      reason: "Check the airport record",
+    };
+    const r = await client.callTool({ name: "advance", arguments: args });
+    assert.equal(!!r.isError, fail, r.content[0].text);
+    if (fail) return;
+    events.push({ type: "skill", at, ...args });
+    return r.content[0].text;
+  }
+  const link = "https://example.org/correction";
+  const first = await step("submitted", "flights", "open", "claim", null);
+  assert.match(first, /decompose/);
+  assert.doesNotMatch(first, /frame timestamp/);
+  await step("ready", "flights", "continue", "claim", "skip", true);
+  await step("citation", "copy", "switch", link, "bad switch", true);
+  assert.match(
+    await step("citation", "copy", "open", link, "Found correction"),
+    /follow-citations/,
+  );
+  await step("blocked", "copy", "continue", link, "Paywall");
+  await step("media", "copy", "continue", link, "Found broadcast");
+  await step("leave", "copy", "abandon", link, "Footage unavailable");
+  await step("lead", "copy", "switch", link, null, true);
+  await step("lead", "flights", "switch", "claim", null);
+  await step("leave", "flights", "defer", "claim", "Await timetable");
+  await step("lead", "copy", "reopen", link, null);
+  await step("alternative", "copy", "continue", link, "Check original");
+  await step("draft", "copy", "continue", "claim", "Counterexample");
+  await step("ready", "copy", "continue", "claim", "Reviewed");
+  await step("finish", "copy", "continue", "claim", "Unresolved");
+  const saved = archive({
+    events: [
+      { type: "claim", at, text: "Airport closed" },
+      { type: "start", at },
+      ...events,
+      { type: "failed", at },
+    ],
+    plan: { model: "fixture", strategy: "primary-first", evidence: "live-web" },
+    report: null,
+    metrics: { status: "failed", toolCalls: 0 },
+  });
+  assert.deepEqual(loadArchive(saved), saved);
+  assert.ok(saved.graph.nodes.some((n) => n.url === link));
+  assert.ok(
+    saved.graph.nodes.some(
+      (n) => n.type === "skill" && n.text.includes("Footage unavailable"),
+    ),
+  );
+  assert.equal(saved.metrics.activations[0].webCalls, 0);
+  assert.equal(saved.metrics.activations[0].elapsedMs, 0);
+});
+test("links between documents require attribution and are distinct from research steps", () => {
+  const at = new Date().toISOString(),
+    url = "https://example.org/article",
+    video = "https://example.org/clip";
+  const step = {
+    type: "skill",
+    at,
+    event: "submitted",
+    thread: "airport",
+    decision: "open",
+    trigger: "claim",
+    reason: "check",
+    previous: null,
+  };
+  const next = {
+    ...step,
+    decision: "continue",
+    event: "fact_check",
+    trigger: url,
+    previous: "Found a check",
+  };
+  const input = {
+    plan: { model: "fixture", strategy: "primary-first", evidence: "live-web" },
+    events: [
+      { type: "claim", at, text: "Airport closed" },
+      { type: "start", at },
+      step,
+      next,
+      { ...next, event: "media", trigger: video, citedBy: url },
+      { ...next, event: "blocked", trigger: video },
+      { type: "failed", at },
+    ],
+    report: null,
+    metrics: { status: "failed", toolCalls: 0 },
+  };
+  const saved = archive(input);
+  const docs = saved.graph.nodes.filter((n) => n.url);
+  assert.equal(docs.length, 2);
+  assert.deepEqual(docs[0].skills, ["follow-citations"]);
+  assert.deepEqual(docs[1].skills, ["verify-media", "recover-source"]);
+  assert.equal(docs[0].type, "fact_check");
+  assert.deepEqual(
+    saved.graph.edges.filter((e) => e.type === "cites"),
+    [{ from: docs[0].id, to: docs[1].id, type: "cites" }],
+  );
+  input.events[4].citedBy = "https://example.org/missing";
+  assert.throws(() => archive(input));
+});
+test("the workbench shows the outcome on the skill which produced it and hides future data", async () => {
+  const { presentation, positions } = await import("./layout.js");
+  const { graphData } = await import("./archive.js");
+  const at = new Date().toISOString(),
+    history = [
+      { type: "claim", text: "<b>Airport</b>", at },
+      { type: "start", at },
+      {
+        type: "skill",
+        event: "submitted",
+        decision: "open",
+        trigger: "claim",
+        thread: "closure",
+        reason: "Identify event",
+        previous: null,
+        at,
+      },
+    ];
+  const view = () => presentation(graphData(history, null), history, null);
+  assert.equal(view().records["decision-2"].note, undefined);
+  history.push({
+    ...history[2],
+    decision: "continue",
+    event: "lead",
+    previous: "Checked date",
+  });
+  const { records, rows } = view();
+  assert.equal(records["decision-2"].note, "Checked date");
+  assert.equal(records["decision-3"].note, undefined);
+  for (const layout of Object.values(positions(rows, 2).layouts))
+    assert.deepEqual(Object.keys(layout).sort(), Object.keys(records).sort());
+});
