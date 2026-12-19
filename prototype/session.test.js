@@ -25,7 +25,9 @@ test("replay distinguishes tracing a rumour from checking a claim", () => {
   assert.deepEqual(steps("trace"), ["post", "article", "message", "report"]);
   assert.deepEqual(steps("replay"), [
     "post",
+    "main",
     "claim",
+    "reporting",
     "search",
     "bulletin",
     "archive",
@@ -39,15 +41,18 @@ test("verification starts at the post and keeps quoted documents separate", () =
     ),
     {
       post: ["Source", undefined],
-      claim: ["Claim", "post"],
+      main: ["Main claim", "post"],
+      claim: ["Subclaim", "main"],
+      reporting: ["Subclaim", "main"],
       search: ["Question", "claim"],
       bulletin: ["Evidence", "search"],
       archive: ["Evidence", "search"],
-      article: ["Document", "post"],
+      article: ["Document", "reporting"],
       message: ["Document", "article"],
     },
   );
   assert.equal(records.message.edge, "cites");
-  assert.ok(records.post.detail.includes(records.claim.summary));
+  for (const part of [records.claim, records.reporting])
+    assert.ok(records.post.detail.includes(part.summary));
   assert.match(records.search.summary, /\?$/);
 });

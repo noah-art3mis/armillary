@@ -25,7 +25,7 @@ const ids = Object.keys(records),
   trail = trace(records, "post");
 const paint = graph(document.querySelector(".map"), followUp);
 let timer,
-  active = "claim",
+  active = "main",
   visible = ids;
 const drafts = new Map();
 const form = document.querySelector("form");
@@ -40,6 +40,26 @@ function chip(id) {
 }
 for (const id of ["bulletin", "archive"]) $("verification").append(chip(id));
 for (const id of trail) $("trail").append(chip(id));
+
+const report = $("report");
+$("open-report").onclick = () => {
+  $("copy-status").textContent = "";
+  report.showModal();
+};
+$("close-report").onclick = () => report.close();
+$("copy-report").onclick = async () => {
+  const text = Array.from(
+    report.querySelectorAll("h3, small, p"),
+    (el) => el.innerText,
+  ).join("\n\n");
+  try {
+    await navigator.clipboard.writeText(text);
+    $("copy-status").textContent = "Copied";
+  } catch {
+    $("copy-status").textContent =
+      "Couldn’t copy. Select and copy the report text manually.";
+  }
+};
 
 const sidebar = document.querySelector("aside");
 function preview(chip) {
@@ -60,6 +80,7 @@ sidebar.addEventListener("focusin", (event) =>
   preview(event.target.closest(".chip")),
 );
 sidebar.addEventListener("focusout", () => preview());
+document.querySelector(".map").addEventListener("focusin", () => preview());
 
 function renderNotes() {
   const box = $("conversation");
@@ -119,10 +140,11 @@ function inspect(id) {
   clearTimeout(timer);
   visible = ids;
   $("skip").hidden = true;
-  $("report").hidden = false;
+  $("result").hidden = false;
   select(id);
 }
 function followUp(id) {
+  if (report.open) report.close();
   inspect(id);
   detail.hidden = false;
   document.querySelector(".canvas").scrollIntoView({ block: "nearest" });
@@ -137,14 +159,20 @@ document.querySelector(".map").onclick = (event) => {
   if (!event.target.closest(".point")) dismiss();
 };
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !dialog.open) dismiss();
+  if (
+    event.key === "Escape" &&
+    !dialog.open &&
+    !report.open &&
+    !$("appearance").matches(":popover-open")
+  )
+    dismiss();
 });
 function finish() {
   dismiss();
   inspect(trail.at(-1));
   $("inspector").querySelector("code").append(" · Source unknown");
   if (!motion.matches)
-    $("report").animate(
+    $("result").animate(
       { opacity: [0, 1] },
       { duration: 160, easing: "ease-out" },
     );
@@ -159,7 +187,7 @@ function play(mode) {
   const queue = steps(mode);
   visible = mode === "trace" ? ids.filter((id) => !trail.includes(id)) : [];
   $("skip").hidden = false;
-  $("report").hidden = true;
+  $("result").hidden = true;
   function next() {
     const id = queue.shift();
     if (id === "report" || motion.matches) {
@@ -196,7 +224,7 @@ form.onsubmit = (e) => {
   renderNotes();
   $("conversation").scrollTop = $("conversation").scrollHeight;
 };
-const dialog = document.querySelector("dialog");
+const dialog = $("reader");
 function read() {
   const methodology = location.hash === "#methodology";
   $("methodology").hidden = !methodology;
@@ -217,5 +245,5 @@ dialog.onclose = () => {
     history.replaceState(null, "", location.pathname + location.search);
 };
 window.addEventListener("hashchange", read);
-inspect("claim");
+inspect("main");
 read();

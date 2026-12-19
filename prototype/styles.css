@@ -115,7 +115,7 @@ select {
     18px 18px;
 }
 .map {
-  height: max(540px, calc(100dvh - 190px));
+  height: max(680px, calc(100dvh - 190px));
 }
 .edge {
   fill: none;
@@ -163,7 +163,7 @@ time {
     500 15px/1.25 Fraunces,
     serif;
 }
-.point[data-kind="Claim"] .summary {
+.point[data-kind="Main claim"] .summary {
   font:
     600 16px Plex,
     sans-serif;
@@ -214,7 +214,7 @@ time {
   --size: 72px;
   border-width: 4px;
 }
-.map:not([data-view="Pyramid"]) .point[data-kind="Claim"] {
+.map:not([data-view="Pyramid"]) .point[data-kind="Main claim"] {
   --size: 58px;
 }
 .map:not([data-view="Pyramid"]) .point[data-kind="Evidence"] {
@@ -239,7 +239,6 @@ aside {
   border-left: 1px solid var(--line);
 }
 #conversation {
-  max-height: max(315px, calc(100dvh - 520px));
   overflow: auto;
   border-top: 1px solid var(--line);
 }
@@ -264,7 +263,7 @@ aside {
   padding: 4px 7px;
   margin: 2px 6px 2px 0;
 }
-#report {
+#result {
   border-top: 1px solid var(--line);
 }
 #report p {
@@ -275,12 +274,17 @@ aside {
   transform: translateX(-50%);
   bottom: 12px;
   width: min(460px, 94%);
-  max-height: min(60dvh, 52%);
+  max-height: min(60dvh, calc(50% - 76px));
   overflow: auto;
   border: 1px solid var(--muted);
   box-shadow: 0 10px 30px #0007;
 }
-.left:has(.point[aria-pressed="true"][data-below="false"]) #detail {
+.left:has(.point.preview[data-below="false"]) #detail,
+.left:not(:has(.point.preview)):has(.point:focus[data-below="false"]) #detail,
+.left:not(:has(.point:is(:focus, .preview))):has(
+    .point[aria-pressed="true"][data-below="false"]
+  )
+  #detail {
   bottom: auto;
   top: 64px;
 }
@@ -366,16 +370,53 @@ dialog {
 dialog::backdrop {
   background: #000a;
 }
-dialog button {
+#close,
+#close-report {
   float: right;
   background: transparent;
+}
+#report,
+#appearance {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+#report h3 {
+  margin-top: 0;
+}
+#copy-report {
+  flex: none;
+  background: var(--a);
+  color: var(--paper);
+}
+#appearance {
+  position: fixed;
+  inset: 60px 16px auto auto;
+  padding: 14px;
+}
+#appearance label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+}
+#appearance label + label {
+  margin-top: 10px;
+}
+[popovertarget] {
+  font: 12px Mono;
+  color: var(--muted);
+}
+#conversation {
+  max-height: max(315px, calc(100dvh - 295px));
 }
 dialog h3 {
   margin-top: 18px;
 }
 @media (max-width: 1100px) {
   .map {
-    height: 580px;
+    height: 675px;
   }
   .map[data-view="Pyramid"] .point {
     padding: 8px;
@@ -423,14 +464,18 @@ dialog h3 {
     max-width: 162px;
   }
   .map {
-    height: 535px;
+    height: 630px;
   }
   .map[data-view="Pyramid"] {
-    height: 595px;
+    height: 705px;
   }
   .map[data-view="Pyramid"] .point {
     width: 30%;
     padding: 7px 4px;
+  }
+  .map[data-view="Pyramid"]
+    .point:is([data-kind="Main claim"], [data-kind="Source"]) {
+    width: 58%;
   }
   .map[data-view="Pyramid"] .summary {
     font-size: 12px;

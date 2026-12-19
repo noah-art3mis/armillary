@@ -27,14 +27,22 @@
         </div>
         <div class="flex flex-wrap items-center justify-end gap-2">
           <a class="method-link" href="#methodology">Methodology</a>
-          <select aria-label="Theme" id="theme">
-            <option>Polaris</option>
-            <option>Antares</option>
-          </select>
-          <select aria-label="Logo" id="logo">
-            <option>Horizon</option>
-            <option>Original</option>
-          </select>
+          <button popovertarget="appearance">Appearance</button>
+          <div id="appearance" popover>
+            <label
+              >Theme
+              <select aria-label="Theme" id="theme">
+                <option>Polaris</option>
+                <option>Antares</option>
+              </select></label
+            ><label
+              >Logo
+              <select aria-label="Logo" id="logo">
+                <option>Horizon</option>
+                <option>Original</option>
+              </select></label
+            >
+          </div>
         </div>
       </header>
       <div
@@ -96,8 +104,17 @@
         <aside class="min-w-0">
           <h3 class="px-5 py-4">Margin notes</h3>
           <div id="conversation"></div>
-          <div id="report" class="p-5">
-            <h3>Report</h3>
+          <div
+            id="result"
+            class="flex items-center justify-between gap-2 px-5 py-4"
+          >
+            <strong>Unconfirmed</strong
+            ><button id="open-report">Open report</button>
+          </div>
+          <dialog id="report" aria-labelledby="report-title">
+            <button id="close-report" aria-label="Close report">×</button>
+            <h3 id="report-title">Airport closure · 12 May</h3>
+            <small>Sample data</small>
             <p>
               <b>Unconfirmed.</b> The authority denied the closure, but the
               flight archive has no records for 12 May. We couldn’t verify
@@ -105,11 +122,16 @@
             </p>
             <div id="verification"></div>
             <p>
-              Both the post and the article repeat a single passenger’s message.
-              We couldn’t find who started the rumour.
+              The article was published at 08:12 UTC, before the post appeared
+              at 08:26. It reports a closure and cites a passenger who gives no
+              source. We couldn’t find who started the rumour.
             </p>
             <div id="trail"></div>
-          </div>
+            <div class="mt-5 flex items-center gap-3">
+              <button id="copy-report">Copy report</button
+              ><span id="copy-status" role="status"></span>
+            </div>
+          </dialog>
         </aside>
       </div>
     </main>
@@ -125,7 +147,7 @@
       </p>
       <!-- Methodology -->
     </main>
-    <dialog aria-labelledby="reader-title">
+    <dialog id="reader" aria-labelledby="reader-title">
       <button id="close" aria-label="Close">×</button
       ><small>Sample data · 12 May · 08:32 UTC</small>
       <h3 id="reader-title">Bulletin</h3>

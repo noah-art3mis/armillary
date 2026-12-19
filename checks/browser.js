@@ -100,6 +100,19 @@ async (page) => {
   await page.locator(".map").click({ position: { x: 3, y: 3 } });
   test(!(await prompt.isVisible()), "canvas dismisses detail");
   await entry.getByRole("button").click();
+  for (const id of ["archive", "post"]) {
+    const node = page.locator("#node-" + id);
+    await node.focus();
+    test(
+      await node.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return el.contains(
+          document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+        );
+      }),
+      "focused node visible over popover " + id,
+    );
+  }
   await prompt.fill("Article draft");
   await page.getByRole("link", { name: "Methodology" }).click();
   await page.locator("#methodology h1").waitFor();
@@ -142,6 +155,45 @@ async (page) => {
   test(
     await chip.evaluate((b) => b === document.activeElement),
     "margin chip focus",
+  );
+  test(
+    !(await page.locator("#report").isVisible()),
+    "full report initially closed",
+  );
+  await page.click("#open-report");
+  test(
+    await page.locator("#report:modal").isVisible(),
+    "report opens as modal",
+  );
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text) => {
+          window.copied = text;
+        },
+      },
+    }),
+  );
+  await page.click("#copy-report");
+  test(
+    await page.evaluate(
+      () =>
+        window.copied.includes("Unconfirmed") &&
+        window.copied.includes("08:12") &&
+        !window.copied.includes("Copy report"),
+    ),
+    "copy the report without controls",
+  );
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async () => {
+      throw Error("denied");
+    };
+  });
+  await page.click("#copy-report");
+  test(
+    (await page.innerText("#copy-status")).includes("Couldn’t"),
+    "copy failure",
   );
   await page.click("#verification button");
   const link = page.locator("#inspector a");

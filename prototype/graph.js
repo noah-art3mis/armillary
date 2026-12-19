@@ -4,36 +4,43 @@ import { records } from "./session.js";
 // Anchor positions for the two branches of the fictional airport case.
 const layouts = {
   Pyramid: {
-    post: [50, 13],
-    claim: [33, 38],
-    search: [33, 62],
-    bulletin: [17, 87],
-    archive: [49, 87],
-    article: [82, 38],
-    message: [82, 62],
+    post: [50, 10],
+    main: [50, 30],
+    claim: [33, 50],
+    reporting: [74, 50],
+    search: [33, 70],
+    bulletin: [17, 90],
+    archive: [49, 90],
+    article: [82, 70],
+    message: [82, 90],
   },
   Radial: {
     post: [50, 50],
-    claim: [35, 37],
-    search: [20, 50],
-    bulletin: [11, 23],
-    archive: [11, 77],
-    article: [67, 37],
-    message: [86, 50],
+    main: [50, 30],
+    claim: [26, 22],
+    reporting: [74, 22],
+    search: [16, 50],
+    bulletin: [12, 78],
+    archive: [36, 78],
+    article: [84, 50],
+    message: [78, 78],
   },
   Constellation: {
     post: [50, 50],
-    claim: [32, 64],
-    search: [18, 39],
-    bulletin: [35, 17],
-    archive: [64, 15],
-    article: [76, 62],
-    message: [56, 84],
+    main: [49, 71],
+    claim: [28, 61],
+    reporting: [73, 76],
+    search: [16, 37],
+    bulletin: [33, 14],
+    archive: [58, 16],
+    article: [85, 45],
+    message: [81, 21],
   },
 };
 const glyphs = {
   Source: "✦",
-  Claim: "“",
+  "Main claim": "“",
+  Subclaim: "”",
   Question: "?",
   Evidence: "≡",
   Document: "¶",
@@ -84,30 +91,40 @@ export function graph(map, onSelect) {
     };
     return p;
   });
-  const links = points
-    .filter((p) => records[p.id].parent)
-    .map((p) => {
-      const item = records[p.id];
-      const el = document.createElementNS(svg.namespaceURI, "path");
-      el.setAttribute("class", "edge");
-      if (p.id === "archive") el.setAttribute("stroke-dasharray", "6 5");
-      const caption = document.createElementNS(svg.namespaceURI, "text");
-      caption.textContent = item.edge;
-      svg.append(el, caption);
-      return {
-        source: points.find((parent) => parent.id === item.parent),
-        target: p,
-        el,
-        caption,
-      };
-    });
+  const byId = new Map(points.map((p) => [p.id, p]));
+  const links = [];
+  function connect(source, target, label, directCitation = false) {
+    const el = document.createElementNS(svg.namespaceURI, "path");
+    el.setAttribute("class", "edge");
+    if (target.id === "archive") el.setAttribute("stroke-dasharray", "6 5");
+    const caption = document.createElementNS(svg.namespaceURI, "text");
+    caption.textContent = label;
+    svg.append(el, caption);
+    links.push({ source, target, el, caption, directCitation });
+  }
+  for (const p of points) {
+    const { parent, edge, cites } = records[p.id];
+    if (parent) connect(byId.get(parent), p, edge);
+    if (cites && records[cites].parent !== p.id)
+      connect(p, byId.get(cites), "links to", true);
+  }
   function draw() {
     for (const p of points) {
       p.el.style.left = p.x + "px";
       p.el.style.top = p.y + "px";
     }
-    for (const { source: s, target: t, el, caption } of links) {
+    for (const { source: s, target: t, el, caption, directCitation } of links) {
       const y = (s.y + t.y) / 2;
+      if (directCitation && map.dataset.view === "Pyramid") {
+        const x = map.clientWidth * 0.97;
+        el.setAttribute(
+          "d",
+          `M${s.x} ${s.y} C${x} ${s.y},${x} ${s.y},${x} ${y} S${x} ${t.y},${t.x} ${t.y}`,
+        );
+        caption.setAttribute("x", x - 22);
+        caption.setAttribute("y", y);
+        continue;
+      }
       const path =
         map.dataset.view === "Pyramid"
           ? `M${s.x} ${s.y} C${s.x} ${y},${t.x} ${y},${t.x} ${t.y}`
@@ -128,7 +145,7 @@ export function graph(map, onSelect) {
     for (const p of points) {
       const [x, y] = layouts[view][p.id];
       p.el.dataset.side = x > 50 ? "left" : "right";
-      p.el.dataset.below = y < 50;
+      p.el.dataset.below = y <= 50;
     }
     for (const button of controls)
       button.setAttribute("aria-pressed", button.dataset.layout === view);
