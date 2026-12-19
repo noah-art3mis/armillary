@@ -79,7 +79,7 @@ function render() {
     ? result.verdict +
       " · " +
       (last.needsRevision ? "Needs review" : "Self-checked")
-    : data
+    : data && last.type !== "failed"
       ? "Saved investigation"
       : status[last.type];
   const items = [];

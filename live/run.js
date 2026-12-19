@@ -1,5 +1,5 @@
 import { archive } from "./archive.js";
-import { reportSchema } from "./report.js";
+import { reportSchema, validateReport } from "./report.js";
 import { snapshot } from "./inputs.js";
 import { once } from "node:events";
 import { webEvent } from "./feed.js";
@@ -127,12 +127,7 @@ try {
   report = reportSchema.parse(
     JSON.parse(readFileSync(resolve(dir, "draft.json"), "utf8")),
   );
-  if (report.claim !== claim) throw Error("Claim changed");
-  if (
-    report.origin !== null &&
-    !report.facts.some((f) => f.text === report.origin && f.citations.length)
-  )
-    throw Error("Unlinked origin");
+  validateReport(report, claim, searches.length);
   save("report.json", report);
   summary = { status: "completed", citationsVerified: null, ...score(report) };
 } finally {

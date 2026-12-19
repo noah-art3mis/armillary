@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { reportSchema, url } from "./report.js";
+import { reportSchema, url, needsRevision, validateReport } from "./report.js";
 
 const timed = z.object({ at: z.iso.datetime() });
 const event = z.discriminatedUnion("type", [
@@ -79,11 +79,10 @@ export function archive(input) {
       (e, i) => i && Date.parse(e.at) < Date.parse(events[i - 1].at),
     ) ||
     events.filter((e) => e.type === "web").length !== metrics.toolCalls ||
-    (report &&
-      (report.claim !== events[0].text ||
-        typeof metrics.needsRevision !== "boolean"))
+    (report && metrics.needsRevision !== needsRevision(report))
   )
     throw Error("Inconsistent investigation");
+  if (report) validateReport(report, events[0].text, metrics.toolCalls);
   return {
     format: "armillary",
     version: 1,

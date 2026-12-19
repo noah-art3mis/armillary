@@ -82,3 +82,19 @@ test("a documented circulation bound survives transfer without establishing an o
     }),
   );
 });
+test("replay rejects a completed investigation that could never pass live validation", () => {
+  const saved = sample();
+  assert.throws(() =>
+    archive({
+      ...saved,
+      events: saved.events.filter((e) => e.type !== "web"),
+      metrics: { ...saved.metrics, toolCalls: 0 },
+    }),
+  );
+  assert.throws(() =>
+    archive({ ...saved, report: { ...saved.report, origin: "invented" } }),
+  );
+  const changed = structuredClone(saved);
+  changed.report.facts[0].status = "unverified";
+  assert.throws(() => loadArchive(changed));
+});

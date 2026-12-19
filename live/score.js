@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { z } from "zod";
 import { submission } from "../bench/submission.js";
-import { reportSchema, url } from "./report.js";
+import { reportSchema, url, needsRevision } from "./report.js";
 const indices = z.array(z.number().int().nonnegative());
 const annotation = z
   .strictObject({
@@ -51,8 +51,7 @@ export function score(input, reference = {}) {
         ? Number(correct) - Number(a.beforeIntervention === a.expected)
         : null,
     needsRevision:
-      !r.facts.length ||
-      r.facts.some((f) => f.status !== "checked" || !f.citations.length) ||
+      needsRevision(r) ||
       !!a.unsupported?.length ||
       a.claimPreserved === false ||
       a.originCorrect === false ||
