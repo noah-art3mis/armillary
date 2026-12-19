@@ -11,3 +11,5 @@ Use Node.js 24 and npm ci. For behaviour changes, reproduce the failure in a tes
 Keep fixtures fictional. Never commit real investigations, personal notes, provider keys or workstation files. Keep the prototype independent of live services.
 
 Pass the path to REVIEW.md to the independent reviewer. The reviewer opens that file and checks the proposed revision against it.
+
+Run the browser regression scenarios against a fresh local prototype with playwright-cli. Open the URL printed by npm run dev and pass the contents of checks/browser.js to playwright-cli run-code. Use a disposable browser profile because the scenarios write synthetic notes.

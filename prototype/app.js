@@ -4,10 +4,14 @@ import original from "./assets/original.svg";
 import horizon from "./assets/horizon.svg";
 const $ = (id) => document.getElementById(id);
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
-const key = "armillary-airport-instructions";
+const prefix = "armillary-airport-instruction:";
+const savedMessage = $("storage").textContent;
 let notes = [];
 try {
-  notes = loadNotes(localStorage.getItem(key));
+  notes = Object.keys(localStorage)
+    .filter((key) => key.startsWith(prefix))
+    .sort()
+    .flatMap((key) => loadNotes(localStorage.getItem(key)));
 } catch {
   $("storage").textContent = "Simulation";
 }
@@ -41,19 +45,25 @@ for (const id of trail) $("trail").append(chip(id));
 function renderNotes() {
   const box = $("conversation");
   const position = box.scrollTop;
+  const focused = box.contains(document.activeElement)
+    ? document.activeElement.dataset.entry
+    : null;
   box.replaceChildren();
-  function entry(id, text, time) {
+  function entry(id, text, time, key = id) {
     const line = document.createElement("div");
     line.className = "entry" + (id === active ? " selected" : "");
     line.append(
       chip(id),
       document.createTextNode((time ? time + " · " : "") + text),
     );
+    line.firstChild.dataset.entry = key;
     box.append(line);
+    if (key === focused) line.firstChild.focus({ preventScroll: true });
   }
   for (const id of visible) entry(id, records[id].note);
-  for (const n of notes)
-    if (visible.includes(n.target)) entry(n.target, n.text, n.time);
+  for (const [index, n] of notes.entries())
+    if (visible.includes(n.target))
+      entry(n.target, n.text, n.time, String(index));
   box.scrollTop = position;
 }
 function select(id, animate = false) {
@@ -137,12 +147,18 @@ form.onsubmit = (e) => {
   e.preventDefault();
   const text = $("prompt").value.trim();
   if (!text) return;
-  notes.push({ target: active, time: new Date().toLocaleTimeString(), text });
+  const note = { target: active, time: new Date().toLocaleTimeString(), text };
   try {
-    localStorage.setItem(key, JSON.stringify(notes));
+    const key = prefix + Date.now() + ":" + crypto.randomUUID();
+    localStorage.setItem(key, JSON.stringify([note]));
   } catch {
-    $("storage").textContent = "Simulation";
+    $("storage").textContent =
+      "Couldn’t save your instruction. Try again before leaving.";
+    $("prompt").focus();
+    return;
   }
+  notes.push(note);
+  $("storage").textContent = savedMessage;
   $("prompt").value = "";
   drafts.delete(active);
   renderNotes();
@@ -151,7 +167,9 @@ form.onsubmit = (e) => {
 const dialog = document.querySelector("dialog");
 function read() {
   if (location.hash === "#bulletin/12-may/section-2") {
-    inspect("bulletin");
+    if (!document.querySelector("#inspector a") || !$("skip").hidden)
+      inspect("bulletin");
+    document.querySelector("#inspector a").focus({ preventScroll: true });
     dialog.showModal();
   } else dialog.close();
 }
