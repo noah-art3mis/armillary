@@ -13,16 +13,13 @@ const question = add("question", ["schema:Question", "prov:Entity"], {
   "schema:about": ref(dogs),
   "schema:text": records.question.detail,
 });
-const lookup = add("lookup", "prov:Activity", {
-  "prov:used": ref(question),
-  "schema:name": "Review of published reporting",
-});
+
 function evidence(id, type) {
   return add(id, [type, "prov:Entity"], { "schema:text": records[id].detail });
 }
 const city = evidence("city", "schema:CreativeWork");
 const police = evidence("police", "schema:CreativeWork");
-city["arm:discoveredVia"] = police["arm:discoveredVia"] = ref(lookup);
+
 const article = evidence("article", "schema:ClaimReview");
 const video = evidence("video", "schema:VideoObject");
 const cards = {
@@ -37,6 +34,16 @@ const cards = {
   video,
 };
 for (const [id, item] of Object.entries(records)) {
+  if (item.kind === "Search")
+    cards[id] = add(id, "prov:Activity", {
+      "prov:used": ref(cards[item.parent]),
+      "arm:query": item.detail,
+      "schema:description": item.note,
+    });
+}
+for (const [id, item] of Object.entries(records)) {
+  if (records[item.parent]?.kind === "Search")
+    cards[id]["arm:discoveredVia"] = ref(cards[item.parent]);
   cards[id]["schema:name"] = item.label;
   cards[id]["schema:alternateName"] = item.code;
   cards[id]["schema:spatialCoverage"] = {
@@ -116,14 +123,14 @@ export function installConnections(selection) {
       sections.get(section).push(text);
     }
     const related = new Set([selected]);
-    if (selected === question) related.add(lookup);
+
     for (const node of nodes) {
       for (const [predicate, section, label] of [
         ["schema:appearance", "Claim wording", "appears in"],
         ["schema:hasPart", "Claim wording", "includes"],
         ["schema:about", "Discovery", "asks about"],
         ["schema:citation", "Attribution", "cites"],
-        ["prov:used", "Discovery", "uses"],
+        ["prov:used", "Discovery", "prompted by"],
         ["arm:discoveredVia", "Discovery", "found through"],
         ["prov:wasGeneratedBy", "Discovery", "recorded by"],
       ]) {

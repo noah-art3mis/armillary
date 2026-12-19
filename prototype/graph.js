@@ -1,47 +1,14 @@
 import { forceSimulation, forceX, forceY, forceCollide } from "d3-force";
 import { records } from "./session.js";
 
-// Anchor positions for the two branches of the Springfield example.
-const layouts = {
-  Pyramid: {
-    debate: [50, 10],
-    main: [50, 30],
-    dogs: [33, 50],
-    cats: [74, 50],
-    question: [33, 70],
-    city: [17, 90],
-    police: [49, 90],
-    article: [82, 70],
-    video: [82, 90],
-  },
-  Radial: {
-    debate: [50, 50],
-    main: [50, 30],
-    dogs: [26, 22],
-    cats: [74, 22],
-    question: [16, 50],
-    city: [12, 78],
-    police: [36, 78],
-    article: [84, 50],
-    video: [78, 78],
-  },
-  Constellation: {
-    debate: [50, 50],
-    main: [49, 71],
-    dogs: [28, 61],
-    cats: [73, 76],
-    question: [16, 37],
-    city: [33, 14],
-    police: [58, 16],
-    article: [85, 45],
-    video: [81, 21],
-  },
-};
+import { positions } from "./layout.js";
 const glyphs = {
   Source: "✦",
   "Main claim": "“",
   Subclaim: "”",
   Question: "?",
+  Search:
+    '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg>',
   Evidence: "≡",
   "Fact-check":
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M13 21H4V3h10l5 5v2M14 3v5h5M8 8h2M8 12h3"/><circle cx="16" cy="16" r="4"/><path d="m19 19 3 3"/></svg>',
@@ -156,7 +123,7 @@ export function graph(map, onSelect, dismiss) {
       item.kind === item.label ? item.kind : item.kind + " · " + item.label;
     el.innerHTML = `<span class="glyph" aria-hidden="true">${glyphs[item.kind]}</span>
       <span class="metadata"><b>${item.code}</b> ${item.kind}</span><span class="summary">${item.summary ?? item.detail}</span>
-      <small>${item.code} · ${item.label}</small><time>${item.date} · ${item.place}</time>`;
+      <small>${item.code} · ${item.kind === "Search" || item.kind === "Source" ? item.kind : item.label}</small><time>${item.date} · ${item.place}</time>`;
     el.setAttribute(
       "aria-label",
       item.code +
@@ -253,8 +220,7 @@ export function graph(map, onSelect, dismiss) {
     .force("collide", forceCollide(32))
     .on("tick", draw);
   const overview = document.querySelector("#minimap g");
-  function drawOverview(view) {
-    const anchors = layouts[view];
+  function drawOverview(anchors) {
     overview.replaceChildren();
     for (const { source, target } of links) {
       const line = document.createElementNS(svg.namespaceURI, "line");
@@ -282,15 +248,22 @@ export function graph(map, onSelect, dismiss) {
   function layout(view) {
     viewport.reset();
     map.dataset.view = view;
-    drawOverview(view);
+    const { anchors, minHeight } = positions(
+      records,
+      view,
+      map.clientWidth,
+      map.clientHeight,
+    );
+    map.style.minHeight = minHeight + "px";
+    drawOverview(anchors);
     for (const p of points) {
-      const [, y] = layouts[view][p.id];
+      const [, y] = anchors[p.id];
 
       p.el.dataset.below = y <= 50;
     }
     for (const button of controls)
       button.setAttribute("aria-pressed", button.dataset.layout === view);
-    const anchors = layouts[view];
+
     const width = map.clientWidth,
       height = map.clientHeight;
     sim

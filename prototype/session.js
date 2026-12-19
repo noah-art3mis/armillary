@@ -4,7 +4,7 @@ const transcript =
   "https://www.presidency.ucsb.edu/documents/presidential-debate-philadelphia-pennsylvania";
 const reports =
   "https://politifact.com/factchecks/2024/sep/09/social-media/authorities-rebut-claims-that-haitian-immigrants-a/";
-const footage =
+const footageUrl =
   "https://politifact.com/factchecks/2024/sep/12/instagram-posts/arrest-of-a-canton-ohio-woman-unrelated-to-baseles/";
 
 // This teaching example replays published reporting. The source is an abridged excerpt.
@@ -64,13 +64,24 @@ export const records = {
     detail: "Did Springfield receive credible reports?",
     note: "PolitiFact checked the city’s response and the local police account.",
   },
+  lookup: {
+    code: "Q2",
+    label: "Example search",
+    kind: "Search",
+    parent: "question",
+    edge: "prompts",
+    place: "Springfield, OH",
+    date: "Unknown date",
+    detail: "Springfield city and police statements",
+    note: "Follows up on the question about credible reports. Both statements appear in the same PolitiFact article.",
+  },
   city: {
     place: "Springfield, OH",
     code: "E1",
     label: "City",
     kind: "Evidence",
-    parent: "question",
-    edge: "checked",
+    parent: "lookup",
+    edge: "finds",
     date: "9 Sep 2024",
     url: reports,
     detail: "No credible reports of harm to pets",
@@ -81,8 +92,8 @@ export const records = {
     code: "E2",
     label: "Police",
     kind: "Evidence",
-    parent: "question",
-    edge: "checked",
+    parent: "lookup",
+    edge: "finds",
     date: "9 Sep 2024",
     url: reports,
     detail: "No reports of stolen pets being eaten",
@@ -96,10 +107,21 @@ export const records = {
     parent: "cats",
     edge: "checked against",
     date: "12 Sep 2024",
-    url: footage,
+    url: footageUrl,
     cites: "video",
     detail: "PolitiFact traced the arrest video to another city",
     note: "The footage circulated alongside the rumour. The debate statement does not cite it.",
+  },
+  footage: {
+    code: "Q3",
+    label: "Example search",
+    kind: "Search",
+    parent: "article",
+    edge: "prompts",
+    place: "Canton, OH",
+    date: "Unknown date",
+    detail: "Canton police video",
+    note: "Follows up on the location named in the fact-check. The article links the footage to Canton.",
   },
   video: {
     place: "Canton, OH",
@@ -107,9 +129,9 @@ export const records = {
     code: "E3",
     label: "Video",
     kind: "Evidence",
-    parent: "article",
-    edge: "examines",
-    url: footage,
+    parent: "footage",
+    edge: "finds",
+    url: footageUrl,
     detail: "Police footage from Canton, Ohio",
     note: "The arrest took place in Canton. The video cannot establish what happened in Springfield.",
   },
@@ -117,10 +139,20 @@ export const records = {
 
 // Edges are identified by the child on each drawn link. The source and both
 // subclaims converge on the main claim in the final step.
-export function returnSteps() {
-  return [
-    ["city", "police", "video"],
-    ["question", "article"],
-    ["dogs", "cats", "main"],
-  ];
+export function returnSteps(items = records) {
+  const layers = [];
+  const depths = new Map();
+  function depth(id) {
+    const item = items[id];
+    if (!item.parent || item.kind === "Main claim") return 0;
+    if (!depths.has(id)) depths.set(id, depth(item.parent) + 1);
+    return depths.get(id);
+  }
+  for (const id of Object.keys(items)) {
+    const d = depth(id);
+    if (d) (layers[d - 1] ??= []).push(id);
+  }
+  for (const [id, item] of Object.entries(items))
+    if (item.kind === "Main claim" && item.parent) (layers[0] ??= []).push(id);
+  return layers.reverse();
 }

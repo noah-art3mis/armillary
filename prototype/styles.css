@@ -1074,11 +1074,13 @@ select:hover {
       box-shadow var(--feedback);
   }
 }
-.point[data-kind="Fact-check"] .glyph svg {
+.point:is([data-kind="Fact-check"], [data-kind="Search"]) .glyph svg {
   width: 23px;
   height: 23px;
 }
-.map[data-view="Pyramid"] .point[data-kind="Fact-check"] .glyph {
+.map[data-view="Pyramid"]
+  .point:is([data-kind="Fact-check"], [data-kind="Search"])
+  .glyph {
   display: block;
   float: right;
   color: var(--muted);
@@ -1088,7 +1090,9 @@ select:hover {
   height: 16px;
 }
 @media (max-width: 640px) {
-  .map[data-view="Pyramid"] .point[data-kind="Fact-check"] .metadata {
+  .map[data-view="Pyramid"]
+    .point:is([data-kind="Fact-check"], [data-kind="Search"])
+    .metadata {
     font-size: 8px;
     letter-spacing: 0;
   }

@@ -172,6 +172,10 @@ function renderDetail(id) {
     link.rel = "noreferrer";
     inspector.append(" ", link);
   }
+  if (item.kind === "Search")
+    inspector.append(" Prompted by ", chip(item.parent));
+  if (records[item.parent]?.kind === "Search")
+    inspector.append(" Found through ", chip(item.parent));
   if (item.cites) inspector.append(" ", chip(item.cites));
   $("reference-status").textContent = "";
   detail.hidden = false;

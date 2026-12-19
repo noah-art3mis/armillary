@@ -130,6 +130,35 @@ async (page) => {
   await page.evaluate(() => document.querySelector("#pan-mode").click());
   for (const layout of ["Radial", "Constellation", "Pyramid"]) {
     await page.click("[data-layout=" + layout + "]");
+    const collisions = await page.locator(".map").evaluate((map) => {
+      const bounds = map.getBoundingClientRect();
+      const boxes = Array.from(
+        map.querySelectorAll(".point,.point small"),
+        (el) => ({
+          id: el.closest(".point").id,
+          r: el.getBoundingClientRect(),
+        }),
+      ).filter(({ r }) => r.width);
+      return boxes
+        .filter(
+          ({ id, r }) =>
+            r.left < bounds.left ||
+            r.right > bounds.right ||
+            r.bottom > bounds.bottom ||
+            r.top < bounds.top ||
+            boxes.some(
+              (b) =>
+                b.id !== id &&
+                r.left < b.r.right &&
+                r.right > b.r.left &&
+                r.top < b.r.bottom &&
+                r.bottom > b.r.top,
+            ),
+        )
+        .map((b) => b.id);
+    });
+    if (collisions.length)
+      throw Error(layout + " clipped or overlapping " + collisions);
     await page.click("#node-main");
     await page.keyboard.press("Escape");
     const city = page.locator("#node-city");
@@ -181,7 +210,8 @@ async (page) => {
   test(await fadesOnly(), "static trace positions");
   await page.click("#skip");
   test(
-    (await page.locator(".edge.lit").count()) === 8,
+    (await page.locator(".edge.lit").count()) ===
+      (await page.locator(".edge").count()),
     "skip completes every connection",
   );
   await page.click("#trace");
@@ -193,7 +223,8 @@ async (page) => {
   await page.waitForSelector("#skip", { state: "hidden" });
   test(
     (await page.locator("#node-main[aria-pressed=true]").count()) === 1 &&
-      (await page.locator(".edge.lit").count()) === 8,
+      (await page.locator(".edge.lit").count()) ===
+        (await page.locator(".edge").count()),
     "trace ends at main claim",
   );
   test(await fadesOnly(), "static report");
@@ -281,7 +312,7 @@ async (page) => {
   await page.keyboard.press("Tab");
   test(
     await page
-      .locator("#node-video")
+      .locator("#node-footage")
       .evaluate((el) => getComputedStyle(el).outlineStyle !== "none"),
     "keyboard preview overrides stationary pointer",
   );
@@ -429,6 +460,13 @@ async (page) => {
   const link = page.locator("#inspector a");
   const url = await link.getAttribute("href");
   await page.reload();
+  await page.click("#node-footage");
+  await page.click("#inspector [data-node=article]");
+  test(
+    await page.isVisible("#node-article[aria-pressed=true]"),
+    "follow search trigger",
+  );
+  await page.keyboard.press("Escape");
   await page.click("#node-city");
   test(
     url.includes("politifact.com") && (await link.getAttribute("href")) === url,
@@ -443,8 +481,8 @@ async (page) => {
   await page.click("#notes-close");
   await page.click("#trace");
   test(
-    (await page.locator(".edge.lit").count()) === 8 &&
-      !(await page.isVisible("#skip")),
+    (await page.locator(".edge.lit").count()) ===
+      (await page.locator(".edge").count()) && !(await page.isVisible("#skip")),
     "reduced motion",
   );
   const graph = async (selector) =>
