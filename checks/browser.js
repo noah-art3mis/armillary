@@ -4,58 +4,526 @@ async (page) => {
   const test = (condition, name) => {
     if (!condition) failures.push(name);
   };
+  await page.goto(page.url().split("#")[0]);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  if (
+    !(await page.locator(".point").evaluateAll((nodes) =>
+      nodes.every((el) => {
+        const style = getComputedStyle(el);
+        return (
+          style.borderLeftWidth === style.borderRightWidth &&
+          style.borderLeftColor === style.borderRightColor
+        );
+      }),
+    ))
+  )
+    throw Error("Uneven card borders");
+
+  const aligned = async (id) =>
+    page.locator("#" + id).evaluate(async (el) => {
+      const panel = el.closest("#notes,#detail,dialog");
+      await Promise.allSettled(panel.getAnimations().map((a) => a.finished));
+      const box = panel.getBoundingClientRect(),
+        b = el.getBoundingClientRect();
+      return (
+        b.width === b.height &&
+        Math.abs(box.right - b.right - (b.top - box.top)) < 1
+      );
+    });
+  if (!(await page.isVisible("#start")) || (await page.isVisible("#example")))
+    throw Error("Missing empty graph");
+  await page.click("#source-toggle");
+  if (
+    !(await page.isVisible("#source-dialog:modal")) ||
+    !(await aligned("source-close"))
+  )
+    throw Error("Source dialog");
+  const input = page.locator("#source-text");
+  await input.fill("Article draft");
+  await page.keyboard.press("Escape");
+  await input.waitFor({ state: "hidden" });
+  await page.click("#source-toggle");
+  test((await input.inputValue()) === "Article draft", "reopen draft");
+  await page.click("#source-form summary");
+  await page.fill("#source-place", "Springfield");
+  test(
+    await page
+      .locator("#source-date")
+      .evaluate(
+        (el) =>
+          el.getBoundingClientRect().right <= innerWidth &&
+          document.documentElement.scrollWidth === innerWidth,
+      ),
+    "time fields fit",
+  );
+
+  await page.click("#source-close");
+  await page.click("#show-example");
+  await page.waitForSelector("#node-main");
+  const toggle = page.locator("#notes-toggle"),
+    notes = page.locator("#notes");
+  const compact = await page.evaluate(
+    () => matchMedia("(max-width: 959px)").matches,
+  );
+  if (!(await toggle.isVisible()) || (await notes.isVisible()))
+    throw Error("Missing collapsed margin notes");
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  if (
+    compact &&
+    !(await page
+      .locator("#notes-close")
+      .evaluate(
+        (el) =>
+          document.activeElement === el &&
+          document.querySelector(".left").inert,
+      ))
+  )
+    throw Error("Keyboard focus behind drawer");
+  if (
+    (await page.isVisible(".method-link")) ||
+    !(await page.isVisible("#more svg"))
+  )
+    throw Error("Menu missing");
+  if (!(await aligned("notes-close")))
+    throw Error("Unequal close button insets");
+  test(
+    (await notes.isVisible()) &&
+      (await toggle.getAttribute("aria-expanded")) === "true",
+    "drawer opens",
+  );
+  test(
+    await notes.evaluate(
+      (el) =>
+        el.getBoundingClientRect().right < innerWidth &&
+        el.getBoundingClientRect().left > 0,
+    ),
+    "inset drawer",
+  );
+  await page.keyboard.press("Escape");
+  test(
+    await toggle.evaluate(
+      (el) =>
+        el === document.activeElement &&
+        el.getAttribute("aria-expanded") === "false",
+    ),
+    "escape returns focus",
+  );
+  await notes.waitFor({ state: "hidden" });
+  if (
+    (await page.isVisible("#node-city time")) ||
+    !(await page.innerText("#node-main .summary")).includes("Springfield")
+  )
+    throw Error("Keep context in claim and evidence details");
+  if (
+    !(await page.isVisible("#center-map")) ||
+    !(await page.isVisible("#minimap"))
+  )
+    throw Error("Missing map controls");
+  await page.evaluate(() => document.querySelector("#pan-mode").click());
+  test(
+    await page
+      .locator(".graph-controls")
+      .evaluate((el) => getComputedStyle(el).position === "sticky"),
+    "Pan remains reachable",
+  );
+  await page.evaluate(() => document.querySelector("#pan-mode").click());
+  for (const layout of ["Radial", "Constellation", "Pyramid"]) {
+    await page.click("[data-layout=" + layout + "]");
+    await page.click("#node-main");
+    await page.keyboard.press("Escape");
+    const city = page.locator("#node-city");
+    await city.hover();
+    test(!(await page.isVisible("#detail")), "hover delay");
+    await page.waitForSelector("#detail", { timeout: 2500 });
+    if (!(await page.locator("#detail").evaluate((el) => el.inert)))
+      throw Error(failures.concat("Preview must be inert").join(", "));
+    test(
+      (await page.innerText("#inspector")).includes(
+        "Springfield spokesperson",
+      ) && (await page.isVisible("#node-main[aria-pressed=true]")),
+      "full preview preserves selection " + layout,
+    );
+    await city.click();
+    await page.mouse.move(0, 0);
+    test(
+      (await page.isVisible("#detail")) &&
+        (await page.isVisible("#node-city[aria-pressed=true]")),
+      "pin " + layout,
+    );
+    await page.keyboard.press("Escape");
+  }
+  await page.click("#minimap", { position: { x: 8, y: 8 } });
+  test(
+    await page.locator(".plane").evaluate((el) => el.style.translate !== "0px"),
+    "minimap navigation",
+  );
+  await page.click("#center-map");
+  const fadesOnly = () =>
+    page.evaluate(() =>
+      document
+        .querySelector(".plane")
+        .getAnimations({ subtree: true })
+        .every((animation) =>
+          animation.effect
+            .getKeyframes()
+            .every(
+              (frame) =>
+                !(
+                  "scale" in frame ||
+                  "transform" in frame ||
+                  "strokeDashoffset" in frame
+                ),
+            ),
+        ),
+    );
+  await page.click("#trace");
+  test(await fadesOnly(), "static trace positions");
+  await page.click("#skip");
+  test(
+    (await page.locator(".edge.lit").count()) === 8,
+    "skip completes every connection",
+  );
+  await page.click("#trace");
+  await page.waitForSelector(".edge.filling");
+  test(
+    (await page.locator(".edge.filling").count()) === 3,
+    "trace starts at evidence",
+  );
+  await page.waitForSelector("#skip", { state: "hidden" });
+  test(
+    (await page.locator("#node-main[aria-pressed=true]").count()) === 1 &&
+      (await page.locator(".edge.lit").count()) === 8,
+    "trace ends at main claim",
+  );
+  test(await fadesOnly(), "static report");
   await page.reload();
+  const detail = page.locator("#detail");
+  const article = page.locator(".point").filter({ hasText: "Article" });
+  const entry = page
+    .locator(".entry")
+    .filter({ has: page.getByRole("button", { name: /Article/ }) })
+    .first();
+  test(!(await detail.isVisible()), "no follow-up before selection");
+  test(
+    await page
+      .locator(".point")
+      .evaluateAll((nodes) =>
+        nodes.every(
+          (el) =>
+            el.querySelector(".metadata").textContent ===
+            el.querySelector("b").textContent + " " + el.dataset.kind,
+        ),
+      ),
+    "card headings show ID and type",
+  );
+  test(
+    !(await page.isVisible("#open-report")) &&
+      (await page.locator("p.entry").count()) > 0,
+    "notes only in sidebar",
+  );
+  const map = await page.locator(".map").boundingBox();
+  const point = page.locator("#node-main");
+  const before = await point.boundingBox();
+  await page.mouse.move(map.x + 12, map.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(map.x + 65, map.y + 90);
+  await page.mouse.up();
+  const after = await point.boundingBox();
+  test(after.x - before.x === 53 && after.y - before.y === 30, "pan canvas");
+  await point.click();
+  test((await point.boundingBox()).x === after.x, "selection preserves pan");
+  await page.keyboard.press("Escape");
+  await page.click("#node-dogs");
+  await page.locator("#center-map").scrollIntoViewIfNeeded();
+  test(
+    await page.locator("#center-map").evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return el.contains(
+        document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+      );
+    }),
+    "recenter clear of popover",
+  );
+  await page.keyboard.press("Escape");
+  await page.click("#center-map");
+  test((await point.boundingBox()).x === before.x, "recenter graph");
+  await page.click("#node-dogs");
+  test(await aligned("dismiss"), "detail close inset");
+  await page.click("#connections");
+  test(await aligned("close-relations"), "connections close inset");
+  const info = await page.innerText("#relations");
+  test(
+    info.includes("Animal") && info.includes("Police") && info.includes("City"),
+    "claim reasoning and meaning",
+  );
+  await page.keyboard.press("Escape");
+  test(await detail.isVisible(), "retain selection on closing connections");
+  await page.keyboard.press("Escape");
+  await article.scrollIntoViewIfNeeded();
+  const card = await article.boundingBox();
+  await page.mouse.move(card.x + card.width / 2, card.y + card.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(card.x, card.y + card.height);
+  await page.mouse.up();
+  test(!(await detail.isVisible()), "drag does not select");
+  await page.reload();
+  await toggle.click();
+  await entry.hover();
+  test(
+    await article.evaluate(
+      (el) => getComputedStyle(el).outlineStyle !== "none",
+    ),
+    "preview sidebar node",
+  );
+  test(!(await detail.isVisible()), "preview leaves form closed");
+  await entry.getByRole("button").focus();
+  await page.keyboard.press("Tab");
+  test(
+    await page
+      .locator("#node-video")
+      .evaluate((el) => getComputedStyle(el).outlineStyle !== "none"),
+    "keyboard preview overrides stationary pointer",
+  );
+  const box = await entry.boundingBox();
+  await page.mouse.move(box.x + box.width / 2 + 1, box.y + box.height / 2);
+  test(
+    await article.evaluate((el) => el.classList.contains("preview")),
+    "resume pointer preview within same note",
+  );
+  await entry.getByRole("button").click();
+  test(
+    (await article.getAttribute("aria-pressed")) === "true" &&
+      (await detail.isVisible()),
+    "select sidebar node",
+  );
+  test(
+    await article.evaluate(
+      (el) =>
+        el.getBoundingClientRect().top >= 0 &&
+        el.getBoundingClientRect().bottom <= innerHeight,
+    ),
+    "selected sidebar node in view",
+  );
+  test(
+    await page.locator("#inspector").evaluate((el) => {
+      const map = document.querySelector(".map").getBoundingClientRect(),
+        box = el.getBoundingClientRect();
+      return (
+        box.top >= Math.max(map.top, 0) &&
+        box.bottom <= Math.min(map.bottom, innerHeight)
+      );
+    }),
+    "floating detail over graph",
+  );
+  await page.locator(".map").click({ position: { x: 3, y: 3 } });
+  test(!(await detail.isVisible()), "canvas dismisses detail");
+  if (compact) await toggle.click();
+  await entry.getByRole("button").click();
+  for (const id of ["police", "debate"]) {
+    const node = page.locator("#node-" + id);
+    await node.focus();
+    test(
+      await node.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return el.contains(
+          document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+        );
+      }),
+      "focused node visible over popover " + id,
+    );
+  }
+  await page.click("#more");
+  await page.click("#appearance summary");
+  await page.selectOption("#theme", "Antares");
+  test((await page.locator("body.antares").count()) === 1, "menu appearance");
+  await page.selectOption("#theme", "Polaris");
+  await page.getByRole("link", { name: "Methodology" }).click();
+  await page.locator("#methodology h1").waitFor();
+  test(
+    (await page.locator("#methodology h1").isVisible()) &&
+      !(await article.isVisible()),
+    "methodology page",
+  );
+  await page.getByRole("link", { name: "Back to investigation" }).click();
+  await detail.waitFor();
+  test(await detail.isVisible(), "return to pinned card");
+  await page.click("[popovertarget=menu]");
+  await page.click("#open-report");
+  await page.goBack();
+  await page.locator("#methodology h1").waitFor();
+  test(
+    (await page.locator(":modal").count()) === 0,
+    "history navigation closes report",
+  );
+  await page.getByRole("link", { name: "Back to investigation" }).click();
+  await detail.waitFor();
+  for (const name of ["Constellation", "Radial", "Pyramid"]) {
+    const view = page.getByRole("button", { name, exact: true });
+    await view.click();
+
+    test(
+      (await view.getAttribute("aria-pressed")) === "true" &&
+        (await article.getAttribute("aria-pressed")) === "true",
+      "preserve selection in " + name,
+    );
+  }
+  await page.keyboard.press("Escape");
+  test(!(await detail.isVisible()), "dismiss card");
+  await article.click();
+
+  if (!(await notes.isVisible())) await toggle.click();
   const chip = page.locator("#conversation button").first();
   await chip.focus();
   await page.keyboard.press("Enter");
   test(
-    await chip.evaluate((b) => b === document.activeElement),
+    compact
+      ? await page
+          .locator("#node-debate")
+          .evaluate((el) => el === document.activeElement)
+      : await chip.evaluate((b) => b === document.activeElement),
     "margin chip focus",
+  );
+  test(
+    !(await page.locator("#report").isVisible()),
+    "full report initially closed",
+  );
+  await page.click("[popovertarget=menu]");
+  await page.click("#open-report");
+  test(
+    await page.locator("#report:modal").isVisible(),
+    "report opens as modal",
+  );
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text) => {
+          window.copied = text;
+        },
+      },
+    }),
+  );
+  test(await aligned("close-report"), "report close inset");
+  await page.click("#copy-report");
+  test(
+    await page.evaluate(
+      () =>
+        window.copied.includes("Baseless") &&
+        window.copied.includes("Canton") &&
+        !window.copied.includes("Copy report"),
+    ),
+    "copy the report without controls",
+  );
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async () => {
+      throw Error("denied");
+    };
+  });
+  await page.click("#copy-report");
+  test(
+    (await page.innerText("#copy-status")).includes("Couldn’t"),
+    "copy failure",
   );
   await page.click("#verification button");
   const link = page.locator("#inspector a");
-  await link.focus();
-  await page.keyboard.press("Enter");
-  await page.locator("dialog[open]").waitFor();
-  await page.keyboard.press("Escape");
-  await page.locator("dialog[open]").waitFor({ state: "detached" });
-  test(
-    await link.evaluate((a) => a === document.activeElement),
-    "source focus",
-  );
-  const submit = async (tab, text) => {
-    await tab.fill("#prompt", text);
-    await tab.press("#prompt", "Enter");
-  };
-  const unique = Date.now();
-  await page.evaluate(() => {
-    Storage.prototype.setItem = () => {
-      throw new Error("Quota");
-    };
-  });
-  await submit(page, "retry " + unique);
-  test(
-    (await page.inputValue("#prompt")) === "retry " + unique,
-    "preserve failed draft",
-  );
-  test(
-    (await page.locator("#storage").innerText()) ===
-      "Couldn’t save your instruction. Try again before leaving.",
-    "explain failure",
-  );
+  const url = await link.getAttribute("href");
   await page.reload();
-  const other = await page.context().newPage();
-  try {
-    await other.goto(page.url());
-    await submit(page, "A " + unique);
-    await submit(other, "B " + unique);
-    await page.reload();
-    const history = await page.innerText("#conversation");
-    for (const tab of ["A", "B"])
-      test(history.includes(tab + " " + unique), "stored note from " + tab);
-  } finally {
-    await other.close();
-  }
+  await page.click("#node-city");
+  test(
+    url.includes("politifact.com") && (await link.getAttribute("href")) === url,
+    "source after reload",
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await toggle.click();
+  test(
+    await notes.evaluate((el) => !el.getAnimations().length),
+    "reduced motion drawer",
+  );
+  await page.click("#notes-close");
+  await page.click("#trace");
+  test(
+    (await page.locator(".edge.lit").count()) === 8 &&
+      !(await page.isVisible("#skip")),
+    "reduced motion",
+  );
+  const graph = async (selector) =>
+    page.locator(selector).evaluate(async (a) => (await fetch(a.href)).json());
+  test((await graph("#download"))["@graph"].length > 9, "export reasoning");
+  await page.click("#more");
+  await page.click("#new-case");
+  await page.click("#source-toggle");
+  await input.fill("");
+  await page.evaluate(async () => {
+    const dt = new DataTransfer();
+    const blob = await new Promise((resolve) =>
+      document.createElement("canvas").toBlob(resolve),
+    );
+    dt.items.add(new File([blob], "image.png", { type: "image/png" }));
+    dt.setData("text/plain", "Post https://example.org/post");
+    document.querySelector("#source-text").dispatchEvent(
+      new ClipboardEvent("paste", {
+        clipboardData: dt,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  });
+  await page.click("#source-close");
+  await page.click("#source-toggle");
+  await page.click("#add-source");
+  await page.waitForSelector("#custom-source");
+  test(!(await input.isVisible()), "collapse after add");
+  test(
+    !(await page.isVisible("#example")) &&
+      (await page.isVisible("#more")) &&
+      (await page.isVisible("#source-photos img")) &&
+      (await page.getAttribute("#source-links a", "href")) ===
+        "https://example.org/post",
+    "separate source",
+  );
+  test(
+    (await graph("#source-download"))["@graph"].length === 1,
+    "export source only",
+  );
+  await page.click("#more");
+  test(
+    (await page.isVisible(".method-link")) &&
+      !(await page.isVisible("#open-report")) &&
+      !(await page.isVisible("#download")),
+    "custom source menu",
+  );
+  await page.keyboard.press("Escape");
+  await page.click("#more");
+  await page.click("#new-case");
+  await page.click("#source-toggle");
+  await input.fill("Second source");
+  await page.click("#add-source");
+  await page.waitForSelector("#custom-source");
+  await page.goBack();
+  await page.waitForSelector("#start");
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        window.addEventListener("hashchange", () => resolve(), { once: true });
+        history.back();
+      }),
+  );
+  test(
+    (await page.isVisible("#start")) &&
+      !(await page.isVisible("#custom-source")),
+    "history never substitutes a different source",
+  );
+  await page.click("#show-example");
+  await article.waitFor();
+  test(await article.isVisible(), "return to example");
+  await page.goto(page.url().split("#")[0] + "#source/expired");
+  await page.reload();
+  if (
+    (await page.isVisible("#start")) &&
+    page.url().endsWith("#source/expired")
+  )
+    throw Error("Stale source URL blocks next submission");
   if (failures.length) throw Error(failures.join(", "));
   return "Browser checks passed";
 }

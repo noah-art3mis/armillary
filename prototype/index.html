@@ -9,79 +9,297 @@
     </style>
   </head>
   <body>
-    <main>
-      <header>
-        <h1><span id="symbol"></span>Armillary</h1>
-        <div class="controls">
-          <select aria-label="Theme" id="theme">
-            <option>Polaris</option>
-            <option>Antares</option>
-          </select>
-          <select aria-label="Logo" id="logo">
-            <option>Horizon</option>
-            <option>Original</option>
-          </select>
-        </div>
-      </header>
-      <div class="case">
-        <h2>Did the airport close?</h2>
-        <div class="controls">
-          <small>Sample data</small><button id="replay">↻ Replay</button
-          ><button id="trace">Trace rumour</button
-          ><button id="skip" hidden>Skip</button>
-        </div>
-      </div>
-      <div class="work">
-        <div class="left">
-          <div class="map">
+    <main id="workbench">
+      <header
+        class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 md:px-6"
+      >
+        <h1 class="flex items-center gap-2">
+          <span id="symbol"></span>Armillary
+        </h1>
+
+        <nav
+          class="ml-auto flex flex-wrap items-center justify-end gap-3 sm:gap-5"
+        >
+          <a
+            class="byline"
+            href="https://simulacro.tech"
+            target="_blank"
+            rel="noreferrer"
+            >by simulacro.tech</a
+          >
+
+          <button popovertarget="menu" aria-label="Menu" id="more">
             <svg
-              viewBox="0 0 500 340"
-              preserveAspectRatio="none"
               aria-hidden="true"
-            ></svg>
-          </div>
-          <div id="inspector" aria-live="polite"></div>
-          <form>
-            <label for="prompt"></label>
-            <div>
-              <input
-                id="prompt"
-                required
-                placeholder="What should the agent check next?"
-              /><button>Add instruction</button>
-            </div>
-            <small role="status" id="storage"
-              >Simulation · saved in this browser only</small
+              width="20"
+              height="20"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
             >
-          </form>
+              <path d="M2 4h16M2 10h16M2 16h16" />
+            </svg>
+          </button>
+        </nav>
+        <nav id="menu" popover>
+          <a hidden id="new-case" href="#start"
+            ><svg aria-hidden="true" viewBox="0 0 24 24">
+              <path
+                d="M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M8.5 12h7M12 8.5v7"
+              /></svg
+            >New investigation</a
+          >
+          <button id="open-report">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M5 3h9l5 5v13H5zM14 3v5h5M9 12h6M9 16h5" /></svg
+            >Open report
+          </button>
+          <a id="download" download="springfield.jsonld"
+            ><svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></svg
+            >Download graph</a
+          >
+          <a class="method-link" href="#methodology"
+            ><svg aria-hidden="true" viewBox="0 0 24 24">
+              <path
+                d="M12 6Q8 3 2.5 4.5v14Q8 17 12 20q4-3 9.5-1.5v-14Q16 3 12 6v14"
+              /></svg
+            >Methodology</a
+          >
+          <details id="appearance">
+            <summary>
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path
+                  d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 3v18M15 6v12M18 8v8"
+                /></svg
+              >Appearance
+            </summary>
+            <label
+              >Theme
+              <select aria-label="Theme" id="theme">
+                <option>Polaris</option>
+                <option>Antares</option>
+              </select></label
+            ><label
+              >Logo
+              <select aria-label="Logo" id="logo">
+                <option>Horizon</option>
+                <option>Original</option>
+              </select></label
+            >
+          </details>
+        </nav>
+      </header>
+      <section id="start" class="canvas">
+        <div class="flex flex-col items-center gap-3">
+          <button id="source-toggle" aria-haspopup="dialog">
+            <svg
+              aria-hidden="true"
+              width="18"
+              height="18"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+            >
+              <path d="M3 10h14M10 3v14" /></svg
+            >Submit source
+          </button>
+          <a id="show-example" href="#springfield">Open Springfield example</a>
         </div>
-        <aside>
-          <h3>Margin notes</h3>
-          <div id="conversation"></div>
-          <div id="report">
-            <h3>Report</h3>
+      </section>
+      <dialog id="source-dialog" aria-labelledby="source-title">
+        <button class="close" id="source-close" aria-label="Close"></button>
+        <h3 id="source-title">Add source</h3>
+        <form id="source-form">
+          <div class="source-editor">
+            <textarea
+              id="source-text"
+              autofocus
+              aria-label="Source"
+              placeholder="Paste text or a link"
+              rows="3"
+            ></textarea>
+            <div id="attachments" class="flex flex-wrap gap-2"></div>
+            <div class="source-actions">
+              <details>
+                <summary>Time and place</summary>
+                <div class="context-fields">
+                  <label
+                    >Time
+                    <input id="source-date" type="datetime-local" /></label
+                  ><label>Place <input id="source-place" /></label>
+                </div>
+              </details>
+
+              <label class="attach"
+                >Add images<input
+                  id="source-images"
+                  type="file"
+                  multiple
+                  accept="image/*"
+              /></label>
+              <button id="add-source">Add source</button>
+            </div>
+          </div>
+          <p id="source-error" role="alert"></p>
+        </form>
+      </dialog>
+      <section id="example" hidden>
+        <div class="canvas">
+          <div
+            class="graph-controls flex flex-wrap items-center justify-center gap-1 pt-3"
+            role="group"
+            aria-label="Graph layout"
+          >
+            <button id="pan-mode" aria-pressed="false">Pan</button
+            ><button data-layout="Pyramid">
+              <span aria-hidden="true">△</span> Pyramid
+            </button>
+            <button data-layout="Radial">
+              <span aria-hidden="true">◎</span> Radial
+            </button>
+            <button data-layout="Constellation">
+              <span aria-hidden="true">✺</span> Constellation
+            </button>
+            <button id="trace">Trace evidence</button
+            ><button id="skip" hidden>Skip</button
+            ><button id="center-map" title="Recenter (Home)">Recenter</button
+            ><button
+              id="minimap"
+              aria-label="Minimap"
+              title="Click to navigate"
+            >
+              <svg viewBox="0 0 100 60" aria-hidden="true">
+                <g></g>
+                <rect />
+              </svg>
+            </button>
+            <button
+              id="notes-toggle"
+              class="quiet"
+              aria-expanded="false"
+              aria-controls="notes"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linejoin="round"
+              >
+                <path d="M4 5h6v8l-4 6H3l3-6H3V5zm11 0h6v8l-4 6h-3l3-6h-3V5z" />
+              </svg>
+              Margin notes
+            </button>
+          </div>
+          <div class="relative">
+            <div class="left relative min-w-0">
+              <div class="map relative">
+                <div class="plane absolute inset-0">
+                  <svg
+                    class="absolute inset-0 size-full"
+                    aria-hidden="true"
+                  ></svg>
+                </div>
+              </div>
+              <section
+                hidden
+                id="detail"
+                aria-labelledby="detail-title"
+                class="absolute z-10 rounded-lg p-4"
+              >
+                <button
+                  class="close"
+                  type="button"
+                  id="dismiss"
+                  aria-label="Close"
+                ></button>
+                <div id="inspector" aria-live="polite"></div>
+                <div class="mt-3 flex items-center gap-4">
+                  <button id="connections">Connections</button
+                  ><button id="copy-id">Copy for agent</button
+                  ><small role="status" id="reference-status"></small>
+                </div>
+              </section>
+            </div>
+            <div class="notes-slot">
+              <aside id="notes" hidden inert aria-labelledby="notes-title">
+                <div class="flex items-center justify-between pl-4 pr-14 py-4">
+                  <h3 id="notes-title">Margin notes</h3>
+                  <button
+                    class="close"
+                    id="notes-close"
+                    aria-label="Close"
+                  ></button>
+                </div>
+                <div id="conversation"></div>
+              </aside>
+            </div>
+          </div>
+          <dialog id="report" aria-labelledby="report-title">
+            <button
+              class="close"
+              id="close-report"
+              aria-label="Close report"
+            ></button>
+            <h3 id="report-title">The Springfield pet rumour</h3>
+            <small>September 2024</small>
             <p>
-              <b>Unconfirmed.</b> The authority denied the closure, but the
-              flight archive has no records for 12 May. We couldn’t verify
-              whether flights stopped.
+              <b>Baseless.</b> Springfield officials received no credible
+              reports supporting the allegation.
             </p>
             <div id="verification"></div>
             <p>
-              Both the post and the article repeat a single passenger’s message.
-              We couldn’t find who started the rumour.
+              A widely shared video showed an incident in Canton, Ohio. It
+              provides no evidence for the claim about Springfield.
             </p>
             <div id="trail"></div>
-          </div>
-        </aside>
-      </div>
+            <div class="mt-5 flex items-center gap-3">
+              <button id="copy-report">Copy report</button
+              ><span id="copy-status" role="status"></span>
+            </div>
+          </dialog>
+        </div>
+      </section>
+      <section hidden id="custom-source" class="mx-auto max-w-3xl p-6">
+        <div class="flex flex-wrap items-center gap-4">
+          <h2>Source · S1</h2>
+          <small id="source-context"></small>
+        </div>
+        <p id="source-copy" class="my-5 whitespace-pre-wrap"></p>
+        <div id="source-links" class="grid gap-2"></div>
+        <div id="source-photos" class="my-4 grid gap-2"></div>
+        <p>
+          This source stays in this tab. Armillary won’t open links, read text
+          from images or check it automatically.
+        </p>
+        <a id="source-download" download="source.jsonld">Download source</a>
+      </section>
     </main>
-    <dialog aria-labelledby="reader-title">
-      <button id="close" aria-label="Close">×</button
-      ><small>Sample data · 12 May · 08:32 UTC</small>
-      <h3 id="reader-title">Bulletin</h3>
-      <p>§1 · The post claims the airport closed on 12 May.</p>
-      <p>§2 · <mark>The airport authority denied the closure.</mark></p>
+    <main
+      id="methodology"
+      hidden
+      class="mx-auto max-w-[760px] px-6 py-10 md:py-16"
+    >
+      <a href="#start">← Back to investigation</a>
+
+      <!-- Methodology -->
+    </main>
+    <dialog id="relations" aria-labelledby="relations-title">
+      <button
+        aria-label="Close connections"
+        class="close"
+        id="close-relations"
+      ></button>
+      <h3 id="relations-title"></h3>
+      <div id="relationships"></div>
     </dialog>
+
     <script>
       /* SCRIPT */
     </script>

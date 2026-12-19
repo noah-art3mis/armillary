@@ -1,33 +1,39 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { trace, records, loadNotes, steps } from "./session.js";
-test("the rumour follows explicit references and ends at an unattributed message", () => {
-  assert.deepEqual(trace(records, "post"), ["post", "article", "message"]);
-  assert.deepEqual(trace(records, "bulletin"), ["bulletin"]);
-  assert.deepEqual(trace({ ...records, article: { cites: "post" } }, "post"), [
-    "post",
-    "article",
-  ]);
-  assert.deepEqual(
-    trace({ ...records, article: { cites: "missing" } }, "post"),
-    ["post", "article"],
+import { records, returnSteps } from "./session.js";
+import examples from "../examples/veritrace.json" with { type: "json" };
+
+test("VeriTrace's Springfield wording remains distinguishable from the verification record", () => {
+  assert.equal(
+    records.debate.detail,
+    examples.find((e) => e.id === "springfield").text,
   );
+  assert.equal(records.main.parent, "debate");
+  assert.ok(!records.debate.cites);
+  for (const id of ["dogs", "cats"]) {
+    assert.equal(records[id].parent, "main");
+    assert.ok(records.debate.detail.includes(records[id].detail));
+  }
+  assert.equal(records.article.kind, "Fact-check");
+  assert.equal(records.article.cites, "video");
 });
-test("a stored instruction keeps its target and user text", () => {
-  const notes = [
-    { target: "message", text: "<check passenger>", time: "15:32" },
-  ];
-  assert.deepEqual(loadNotes(JSON.stringify(notes)), notes);
-  for (const raw of ["oops", "{}", "null", '[{"target":"toString"}]'])
-    assert.deepEqual(loadNotes(raw), []);
-});
-test("replay distinguishes tracing a rumour from checking a claim", () => {
-  assert.deepEqual(steps("trace"), ["post", "article", "message", "report"]);
-  assert.deepEqual(steps("replay"), [
-    "claim",
-    "search",
-    "bulletin",
-    "archive",
-    ...steps("trace"),
+test("the closing sequence fills every existing branch back to the main claim", () => {
+  assert.deepEqual(returnSteps(), [
+    ["city", "police", "video"],
+    ["question", "article"],
+    ["dogs", "cats", "main"],
   ]);
+});
+test("each example item has its own stable reference for the agent", () => {
+  const codes = Object.values(records).map((item) => item.code);
+  assert.ok(codes.every(Boolean));
+  assert.equal(new Set(codes).size, codes.length);
+  assert.equal(records.city.code, "E1");
+});
+test("time and place distinguish the debate, alleged events and the actual footage", () => {
+  for (const record of Object.values(records))
+    assert.ok(record.date && record.place);
+  assert.equal(records.debate.place, "Philadelphia, PA");
+  assert.equal(records.dogs.date, "Unknown date");
+  assert.equal(records.video.place, "Canton, OH");
 });
