@@ -60,6 +60,59 @@ async (page) => {
   await page.click("#source-close");
   await page.click("#show-example");
   await page.waitForSelector("#node-main");
+  if (
+    !(await page
+      .locator("#minimap")
+      .evaluate(
+        (el) =>
+          el.getBoundingClientRect().top >=
+            document.querySelector(".map").getBoundingClientRect().bottom &&
+          el.getBoundingClientRect().right > innerWidth * 0.9 &&
+          el.getBoundingClientRect().bottom > innerHeight * 0.8,
+      ))
+  )
+    throw Error("Minimap not anchored bottom right");
+  if (!(await page.isVisible("#nodes-toggle"))) throw Error("No grouped index");
+  if (
+    !(await page
+      .locator("#node-main")
+      .evaluate(
+        (el) =>
+          el.textContent.includes("includes") &&
+          el.textContent.includes("C2") &&
+          el.textContent.includes("C3"),
+      ))
+  )
+    throw Error("No relation pairs on main claim");
+  await page.click("#nodes-toggle");
+  const nodeIndex = page.locator("#node-index");
+  test(
+    (await nodeIndex.locator("h4").count()) ===
+      (await page
+        .locator(".point")
+        .evaluateAll((els) => new Set(els.map((el) => el.dataset.kind)).size)),
+    "one heading per type",
+  );
+  test(
+    (await nodeIndex.locator("button").count()) ===
+      (await page.locator(".point").count()),
+    "all nodes indexed",
+  );
+  await nodeIndex.locator("[data-node=lookup]").hover();
+  test(await page.isVisible("#node-lookup.preview"), "highlight from index");
+  await nodeIndex.locator("[data-node=lookup]").click();
+  test(
+    (await page.innerText("#inspector")).includes("returns") &&
+      (await page.locator("#inspector [data-node=police]").count()) === 1,
+    "search lists its results",
+  );
+  await page.click("#inspector [data-node=police]");
+  test(
+    await page.isVisible("#node-police[aria-pressed=true]"),
+    "follow predicate to its object",
+  );
+  await page.click("#dismiss");
+  if (await page.isVisible("#nodes-close")) await page.click("#nodes-close");
   const toggle = page.locator("#notes-toggle"),
     notes = page.locator("#notes");
   const compact = await page.evaluate(
@@ -99,6 +152,11 @@ async (page) => {
         el.getBoundingClientRect().left > 0,
     ),
     "inset drawer",
+  );
+  test(
+    (await page.locator("#conversation .entry").count()) <
+      (await page.locator(".point").count()),
+    "updates group related nodes",
   );
   await page.keyboard.press("Escape");
   test(
@@ -157,6 +215,35 @@ async (page) => {
         )
         .map((b) => b.id);
     });
+    if (layout === "Constellation") {
+      const clear = await page
+        .locator(".edge[data-target=police]")
+        .evaluate((edge) => {
+          const origin = edge.ownerSVGElement.getBoundingClientRect();
+          const city = document.getElementById("node-city");
+          const boxes = [city, city.querySelector("small")].map((el) =>
+            el.getBoundingClientRect(),
+          );
+          const length = edge.getTotalLength();
+          for (let i = 0; i < length; i++) {
+            const point = edge.getPointAtLength(i);
+            const x = origin.x + point.x,
+              y = origin.y + point.y;
+            if (
+              boxes.some(
+                (box) =>
+                  x > box.left &&
+                  x < box.right &&
+                  y > box.top &&
+                  y < box.bottom,
+              )
+            )
+              return false;
+          }
+          return true;
+        });
+      test(clear, "Police connection clears City and its label");
+    }
     if (collisions.length)
       throw Error(layout + " clipped or overlapping " + collisions);
     await page.click("#node-main");
@@ -231,10 +318,7 @@ async (page) => {
   await page.reload();
   const detail = page.locator("#detail");
   const article = page.locator(".point").filter({ hasText: "Article" });
-  const entry = page
-    .locator(".entry")
-    .filter({ has: page.getByRole("button", { name: /Article/ }) })
-    .first();
+  const entry = page.locator("#conversation [data-node=article]");
   test(!(await detail.isVisible()), "no follow-up before selection");
   test(
     await page
@@ -308,7 +392,7 @@ async (page) => {
     "preview sidebar node",
   );
   test(!(await detail.isVisible()), "preview leaves form closed");
-  await entry.getByRole("button").focus();
+  await entry.focus();
   await page.keyboard.press("Tab");
   test(
     await page
@@ -322,7 +406,7 @@ async (page) => {
     await article.evaluate((el) => el.classList.contains("preview")),
     "resume pointer preview within same note",
   );
-  await entry.getByRole("button").click();
+  await entry.click();
   test(
     (await article.getAttribute("aria-pressed")) === "true" &&
       (await detail.isVisible()),
@@ -350,7 +434,7 @@ async (page) => {
   await page.locator(".map").click({ position: { x: 3, y: 3 } });
   test(!(await detail.isVisible()), "canvas dismisses detail");
   if (compact) await toggle.click();
-  await entry.getByRole("button").click();
+  await entry.click();
   for (const id of ["police", "debate"]) {
     const node = page.locator("#node-" + id);
     await node.focus();

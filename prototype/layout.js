@@ -32,6 +32,7 @@ function pyramid({ nodes, leaves, depth }, width) {
         [(100 * n.lane) / leaves, (100 * (n.depth + 0.5)) / (depth + 1)],
       ]),
     ),
+    cardWidth: (width * 0.9) / leaves,
     minHeight: (depth + 1) * (width <= 640 ? 166 : 140),
   };
 }
@@ -84,30 +85,34 @@ function radial({ root, depth }) {
   return { anchors, minHeight: steps * 170 };
 }
 
-// Unfold chains along the long side of the viewport. Each fork gets its own
-// interval across that axis. The source sits off the main claim's spine.
-function constellation({ root }, width, height) {
-  const { points, pivot } = strands(root);
-  const raw = new Map([
-    [root.id, [0, -1.4]],
-    [pivot.id, [0, 0]],
-  ]);
-  for (const { id, direction, step, offset } of points)
-    raw.set(id, [step * direction, step * 0.24 + offset * 1.55]);
-  const coords = [...raw.values()];
-  const min = Math.min(...coords.map((p) => p[0])),
-    max = Math.max(...coords.map((p) => p[0]));
-  const low = Math.min(...coords.map((p) => p[1])),
-    high = Math.max(...coords.map((p) => p[1]));
-  const slots = max - min + 1;
-  const vertical = height > width || width < slots * 110;
-  const anchors = {};
-  for (const [id, [along, cross]] of raw) {
-    const a = (along - min + 0.5) / slots;
-    const b = (cross - low + 0.55) / (high - low + 1.1);
-    anchors[id] = vertical ? [9 + 82 * b, 100 * a] : [100 * a, 100 * b];
-  }
-  return { anchors, minHeight: vertical ? slots * 84 : 0 };
+// The main claim is the pivot. Each subclaim starts an arm, and every
+// discovery hop winds it outwards. Forks share the arm's angular sector.
+function constellation({ root }) {
+  const pivot = root.children.length === 1 ? root.children[0] : root;
+  const anchors = { [pivot.id]: [50, 50] };
+  if (pivot !== root) anchors[root.id] = [50, 33];
+  const arms = pivot.children.length;
+  const spacing = (2 * Math.PI) / arms;
+
+  pivot.children.forEach((arm, i) => {
+    function place(node) {
+      const step = node.depth - pivot.depth;
+      const spread = (node.lane - arm.lane) / arm.span;
+      const angle =
+        -0.42 +
+        (i + 1) * spacing +
+        0.89 * (step - 1) +
+        spread * Math.min(1.2, spacing * 0.75);
+      const radius = 16 + step * 6;
+      anchors[node.id] = [
+        50 + radius * Math.cos(angle),
+        50 + radius * Math.sin(angle),
+      ];
+      node.children.forEach(place);
+    }
+    place(arm);
+  });
+  return { anchors, minHeight: 672 };
 }
 
 export function positions(records, view, width, height) {

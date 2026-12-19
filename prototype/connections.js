@@ -130,8 +130,8 @@ export function installConnections(selection) {
         ["schema:hasPart", "Claim wording", "includes"],
         ["schema:about", "Discovery", "asks about"],
         ["schema:citation", "Attribution", "cites"],
-        ["prov:used", "Discovery", "prompted by"],
-        ["arm:discoveredVia", "Discovery", "found through"],
+        ["prov:used", "Discovery", "triggered by"],
+        ["arm:discoveredVia", "Discovery", "returned by"],
         ["prov:wasGeneratedBy", "Discovery", "recorded by"],
       ]) {
         for (const link of [node[predicate] ?? []].flat()) {

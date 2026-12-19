@@ -1,7 +1,8 @@
+import { installDrawers } from "./drawers.js";
 import { installConnections } from "./connections.js";
 import { graph } from "./graph.js";
 import { installSources } from "./source.js";
-import { records, returnSteps } from "./session.js";
+import { records, relations, returnSteps } from "./session.js";
 import original from "./assets/original.svg";
 import horizon from "./assets/horizon.svg";
 const $ = (id) => document.getElementById(id);
@@ -22,10 +23,7 @@ function chip(id) {
   el.textContent = records[id].code + " " + records[id].label;
   el.dataset.node = id;
   el.onclick = () => {
-    if (compact.matches && sidebar.contains(el)) {
-      showNotes(false);
-      $("node-" + id).focus({ preventScroll: true });
-    }
+    drawers.reveal(id);
     inspect(id);
   };
   return el;
@@ -55,66 +53,11 @@ $("copy-report").onclick = async () => {
   }
 };
 
-const sidebar = $("notes");
-const notesToggle = $("notes-toggle");
-const compact = matchMedia("(max-width: 959px)");
-function syncNotesFocus() {
-  const covered = compact.matches && !sidebar.hidden;
-  document.querySelector(".left").inert = covered;
-  if (covered) $("notes-close").focus({ preventScroll: true });
-}
-compact.addEventListener("change", syncNotesFocus);
-function showNotes(open, restoreFocus = false) {
-  sidebar.hidden = sidebar.inert = !open;
-  notesToggle.setAttribute("aria-expanded", open);
-  syncNotesFocus();
-  if (!open) preview();
-  if (restoreFocus) notesToggle.focus();
-}
-notesToggle.onclick = () => showNotes(sidebar.hidden);
-$("notes-close").onclick = () => showNotes(false, true);
-document.addEventListener("pointerdown", (event) => {
-  if (
-    compact.matches &&
-    !sidebar.hidden &&
-    !sidebar.contains(event.target) &&
-    !notesToggle.contains(event.target)
-  )
-    showNotes(false);
-});
-function preview(chip) {
-  const last = document.querySelector(".point.preview");
-  if (chip && last === $("node-" + chip.dataset.node)) return;
-  last?.classList.remove("preview");
-  if (chip) $("node-" + chip.dataset.node).classList.add("preview");
-}
-sidebar.onpointermove = sidebar.onpointerover = (event) => {
-  const target = event.target;
-  preview(
-    target.closest(".chip") || target.closest(".entry")?.querySelector(".chip"),
-  );
-};
-sidebar.onpointerleave = () =>
-  preview(sidebar.querySelector(".chip:focus-visible"));
-sidebar.addEventListener("focusin", (event) =>
-  preview(event.target.closest(".chip")),
-);
-sidebar.addEventListener("focusout", () => preview());
-document.querySelector(".map").addEventListener("focusin", () => preview());
-
-const entries = new Map();
-for (const [id, item] of Object.entries(records)) {
-  const line = document.createElement("p");
-  line.className = "entry";
-  line.append(chip(id), document.createTextNode(" · " + item.note));
-  entries.set(id, line);
-  $("conversation").append(line);
-}
+const drawers = installDrawers(chip);
 function select(id) {
   active = id;
   canvas.select(id);
-  for (const [key, line] of entries)
-    line.classList.toggle("selected", key === id);
+  drawers.select(id);
 }
 let hoverTimer,
   hovering = false;
@@ -172,11 +115,12 @@ function renderDetail(id) {
     link.rel = "noreferrer";
     inspector.append(" ", link);
   }
-  if (item.kind === "Search")
-    inspector.append(" Prompted by ", chip(item.parent));
-  if (records[item.parent]?.kind === "Search")
-    inspector.append(" Found through ", chip(item.parent));
-  if (item.cites) inspector.append(" ", chip(item.cites));
+  for (const { predicate, to } of relations[id]) {
+    const row = document.createElement("div");
+    row.className = "relation";
+    row.append(predicate, chip(to));
+    inspector.append(row);
+  }
   $("reference-status").textContent = "";
   detail.hidden = false;
   detail.scrollTop = 0;
@@ -211,14 +155,7 @@ document.addEventListener("keydown", (event) => {
     event.key === "Escape" &&
     !document.querySelector(":modal, :popover-open")
   ) {
-    if (
-      !sidebar.hidden &&
-      (compact.matches ||
-        sidebar.contains(document.activeElement) ||
-        detail.hidden)
-    )
-      showNotes(false, true);
-    else dismiss();
+    if (!drawers.escape(detail.hidden)) dismiss();
   }
 });
 const layers = returnSteps();
@@ -277,7 +214,7 @@ function read() {
     if (!example) dismiss();
   }
   if (!example) {
-    showNotes(false);
+    drawers.hideAll();
     stop();
     report.close();
     $("relations").close();

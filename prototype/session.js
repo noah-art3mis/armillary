@@ -69,7 +69,7 @@ export const records = {
     label: "Example search",
     kind: "Search",
     parent: "question",
-    edge: "prompts",
+    edge: "triggers",
     place: "Springfield, OH",
     date: "Unknown date",
     detail: "Springfield city and police statements",
@@ -81,7 +81,7 @@ export const records = {
     label: "City",
     kind: "Evidence",
     parent: "lookup",
-    edge: "finds",
+    edge: "returns",
     date: "9 Sep 2024",
     url: reports,
     detail: "No credible reports of harm to pets",
@@ -93,7 +93,7 @@ export const records = {
     label: "Police",
     kind: "Evidence",
     parent: "lookup",
-    edge: "finds",
+    edge: "returns",
     date: "9 Sep 2024",
     url: reports,
     detail: "No reports of stolen pets being eaten",
@@ -105,7 +105,7 @@ export const records = {
     label: "Article",
     kind: "Fact-check",
     parent: "cats",
-    edge: "checked against",
+    edge: "checked by",
     date: "12 Sep 2024",
     url: footageUrl,
     cites: "video",
@@ -117,7 +117,7 @@ export const records = {
     label: "Example search",
     kind: "Search",
     parent: "article",
-    edge: "prompts",
+    edge: "triggers",
     place: "Canton, OH",
     date: "Unknown date",
     detail: "Canton police video",
@@ -130,7 +130,7 @@ export const records = {
     label: "Video",
     kind: "Evidence",
     parent: "footage",
-    edge: "finds",
+    edge: "returns",
     url: footageUrl,
     detail: "Police footage from Canton, Ohio",
     note: "The arrest took place in Canton. The video cannot establish what happened in Springfield.",
@@ -155,4 +155,59 @@ export function returnSteps(items = records) {
   for (const [id, item] of Object.entries(items))
     if (item.kind === "Main claim" && item.parent) (layers[0] ??= []).push(id);
   return layers.reverse();
+}
+
+export const updates = [
+  {
+    text: "I’ll start with the debate transcript. It shows what Donald Trump said in Philadelphia, though the claim is about Springfield, Ohio.",
+    refs: ["debate"],
+  },
+  {
+    text: "He mentions dogs and cats. I’ll check each claim separately.",
+    refs: ["main"],
+  },
+  {
+    text: "For dogs, I’ll look for a verifiable incident. Did the city receive any credible reports?",
+    refs: ["dogs", "question", "lookup"],
+  },
+  {
+    text: "The city found no credible reports of harm to pets, and police reported none either. PolitiFact covers both in one article.",
+    refs: ["city", "police"],
+  },
+  {
+    text: "For cats, I’ll check where the arrest video was filmed. It circulated alongside the rumour, though Trump didn’t cite it.",
+    refs: ["cats"],
+  },
+  {
+    text: "The fact-check names Canton. I’ll check that location against the police footage.",
+    refs: ["article", "footage"],
+  },
+  {
+    text: "The footage shows Canton, not Springfield, so it doesn’t support the claim.",
+    refs: ["video"],
+  },
+];
+const inverse = {
+  states: "stated in",
+  includes: "part of",
+  raises: "raised by",
+  "checked by": "checks",
+  triggers: "triggered by",
+  returns: "returned by",
+  cites: "cited by",
+};
+export const relations = Object.fromEntries(
+  Object.keys(records).map((id) => [id, []]),
+);
+function link(from, predicate, to) {
+  relations[from].push({ predicate, to });
+  relations[to].push({
+    predicate: inverse[predicate],
+    to: from,
+    reverse: true,
+  });
+}
+for (const [id, item] of Object.entries(records)) {
+  if (item.parent) link(item.parent, item.edge, id);
+  if (item.cites) link(id, "cites", item.cites);
 }

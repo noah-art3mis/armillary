@@ -1,5 +1,5 @@
 import { forceSimulation, forceX, forceY, forceCollide } from "d3-force";
-import { records } from "./session.js";
+import { records, relations } from "./session.js";
 
 import { positions } from "./layout.js";
 const glyphs = {
@@ -26,6 +26,17 @@ function pan(map, plane, dismiss) {
   let x = 0,
     y = 0,
     start;
+  let extent;
+  function measure(anchors) {
+    const coords = Object.values(anchors);
+    extent = {
+      left: Math.min(0, ...coords.map(([x]) => x - 5)),
+      right: Math.max(100, ...coords.map(([x]) => x + 5)),
+      top: Math.min(0, ...coords.map(([, y]) => y * 0.6 - 4)),
+      bottom: Math.max(60, ...coords.map(([, y]) => y * 0.6 + 4)),
+    };
+    reset();
+  }
   function move(dx, dy) {
     x = dx;
     y = dy;
@@ -37,15 +48,19 @@ function pan(map, plane, dismiss) {
       frame.setAttribute("y", (-60 * y) / h);
       frame.setAttribute("width", 100);
       frame.setAttribute("height", 60);
+      const vx = (-100 * x) / w,
+        vy = (-60 * y) / h;
+      const left = Math.min(extent.left, vx) - 4,
+        top = Math.min(extent.top, vy) - 4;
       mini
         .querySelector("svg")
         .setAttribute(
           "viewBox",
           [
-            -100 * Math.max(0, x / w) - 4,
-            -60 * Math.max(0, y / h) - 4,
-            108 + 100 * Math.abs(x / w),
-            68 + 60 * Math.abs(y / h),
+            left,
+            top,
+            Math.max(extent.right, vx + 100) + 4 - left,
+            Math.max(extent.bottom, vy + 60) + 4 - top,
           ].join(" "),
         );
     }
@@ -92,7 +107,6 @@ function pan(map, plane, dismiss) {
     if (map.hasPointerCapture(event.pointerId) && !start.moved) dismiss();
   };
   function reveal(point) {
-    if (!x && !y) return;
     const box = point.getBoundingClientRect();
     const bounds = map.getBoundingClientRect();
     if (
@@ -101,12 +115,15 @@ function pan(map, plane, dismiss) {
       box.right > bounds.right ||
       box.bottom > bounds.bottom
     )
-      reset();
+      move(
+        bounds.width / 2 - point.offsetLeft,
+        bounds.height / 2 - point.offsetTop,
+      );
   }
   map.addEventListener("focusin", (event) => {
     if (event.target.matches(".point")) reveal(event.target);
   });
-  return { reset, reveal };
+  return { reset, reveal, measure };
 }
 
 export function graph(map, onSelect, dismiss) {
@@ -124,6 +141,17 @@ export function graph(map, onSelect, dismiss) {
     el.innerHTML = `<span class="glyph" aria-hidden="true">${glyphs[item.kind]}</span>
       <span class="metadata"><b>${item.code}</b> ${item.kind}</span><span class="summary">${item.summary ?? item.detail}</span>
       <small>${item.code} · ${item.kind === "Search" || item.kind === "Source" ? item.kind : item.label}</small><time>${item.date} · ${item.place}</time>`;
+    const pairs = document.createElement("span");
+    pairs.className = "pairs";
+    const outgoing = relations[id].filter((edge) => !edge.reverse);
+    for (const { predicate, to } of outgoing.length
+      ? outgoing
+      : relations[id]) {
+      const pair = document.createElement("span");
+      pair.textContent = predicate + " " + records[to].code;
+      pairs.append(pair);
+    }
+    el.append(pairs);
     el.setAttribute(
       "aria-label",
       item.code +
@@ -169,9 +197,10 @@ export function graph(map, onSelect, dismiss) {
   const links = [];
   const defs = document.createElementNS(svg.namespaceURI, "defs");
   svg.prepend(defs);
-  function connect(source, target, label) {
+  function connect(source, target) {
     const el = document.createElementNS(svg.namespaceURI, "path");
     el.setAttribute("class", "edge");
+    el.dataset.target = target.id;
     const gradient = document.createElementNS(
       svg.namespaceURI,
       "linearGradient",
@@ -184,21 +213,20 @@ export function graph(map, onSelect, dismiss) {
       gradient.append(stop);
     }
     defs.append(gradient);
-    const caption = document.createElementNS(svg.namespaceURI, "text");
-    caption.textContent = label;
-    svg.append(el, caption);
-    links.push({ source, target, el, caption, gradient });
+    svg.append(el);
+    source.children = (source.children ?? 0) + 1;
+    links.push({ source, target, el, gradient });
   }
   for (const p of points) {
-    const { parent, edge } = records[p.id];
-    if (parent) connect(byId.get(parent), p, edge);
+    const { parent } = records[p.id];
+    if (parent) connect(byId.get(parent), p);
   }
   function draw() {
     for (const p of points) {
       p.el.style.left = p.x + "px";
       p.el.style.top = p.y + "px";
     }
-    for (const { source: s, target: t, el, caption, gradient } of links) {
+    for (const { source: s, target: t, el, gradient } of links) {
       const y = (s.y + t.y) / 2;
       const [from, to] = t.id === "main" ? [s, t] : [t, s];
       gradient.setAttribute("x1", from.x);
@@ -208,10 +236,13 @@ export function graph(map, onSelect, dismiss) {
       const path =
         map.dataset.view === "Pyramid"
           ? `M${s.x} ${s.y} C${s.x} ${y},${t.x} ${y},${t.x} ${t.y}`
-          : `M${s.x} ${s.y} L${t.x} ${t.y}`;
+          : map.dataset.view === "Constellation" &&
+              s.children === 1 &&
+              records[s.id].kind !== "Source" &&
+              records[s.id].kind !== "Main claim"
+            ? `M${s.x} ${s.y} Q${(s.x + t.x) / 2 + (t.y - s.y) * 0.2} ${y - (t.x - s.x) * 0.2} ${t.x} ${t.y}`
+            : `M${s.x} ${s.y} L${t.x} ${t.y}`;
       el.setAttribute("d", path);
-      caption.setAttribute("x", (s.x + t.x) / 2);
-      caption.setAttribute("y", y);
     }
   }
   const sim = forceSimulation(points)
@@ -246,15 +277,16 @@ export function graph(map, onSelect, dismiss) {
   }
   const controls = document.querySelectorAll("[data-layout]");
   function layout(view) {
-    viewport.reset();
     map.dataset.view = view;
-    const { anchors, minHeight } = positions(
+    const { anchors, minHeight, cardWidth } = positions(
       records,
       view,
       map.clientWidth,
       map.clientHeight,
     );
     map.style.minHeight = minHeight + "px";
+    if (cardWidth) map.style.setProperty("--card-width", cardWidth + "px");
+    viewport.measure(anchors);
     drawOverview(anchors);
     for (const p of points) {
       const [, y] = anchors[p.id];
