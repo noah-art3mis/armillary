@@ -1,0 +1,19 @@
+# What an investigation agent could borrow from fact-checking research
+
+## Two AVeriTeC winners
+
+[TUDA_MAI won in 2024](https://aclanthology.org/2024.fever-1.1/) with its [InFact pipeline](https://aclanthology.org/2024.fever-1.12.pdf#page=2), which interprets the claim, poses questions, searches the supplied collection for each, answers them, predicts a verdict and writes a justification. While the model proposes queries, the system removes duplicate results, records the first usable answer with its URL and drops unanswered questions. Armillary could keep unanswered questions visible so a reader can see where an investigation stalled.
+
+[CTU AIC won in 2025](https://aclanthology.org/2025.fever-1.15/), when the organizers required open weights, limited hardware and a precompiled collection. [Its long-context RAG system](https://aclanthology.org/2025.fever-1.22.pdf#page=2) retrieves passages by embedding similarity, uses maximal marginal relevance to cut repetition and generates question, answer and source triples alongside verdict scores. A search tool could offer that diversification step, though two different passages can still repeat the same original report.
+
+Neither result establishes when an agent should follow another link on the open web. [Veritrace's existing depth mode](https://github.com/noah-art3mis/veritrace/blob/6e139c4/docs/adr/0011-depth-mode-and-spiral-view.md) already lets the model follow links and search for leads within a question. The new decision is whether to pursue, revisit or abandon an entire line of inquiry.
+
+## Checking agreement
+
+[Google Research's VeriHarness](https://github.com/google-research/veriharness#how-it-works) compares independent attempts by the same model – one verifier checks disputed claims against the environment, another challenges shared assumptions and omissions, and an adjudicator uses the evidence from both checks. In a fact-check, running several searches inside one investigation still counts as one attempt, so a useful adaptation could be a deliberate search for counterevidence.
+
+## What a passage establishes
+
+[Silva, Freitas and Handschuh's XTE](https://arxiv.org/pdf/2009.12431) chooses between syntactic and semantic matching for a text and hypothesis, and can explain semantic links with external knowledge. UFRJ's [faculty directory](https://www.ppgi.ufrj.br/corpo-docente/) and [research profile](https://conecta.parque.ufrj.br/id/6480849016794725) link Vivian dos Santos Silva to UFRJ and her doctoral work at Passau. That makes XTE a plausible match for the UFRJ reference, though these sources do not confirm that a trained model is available to download.
+
+For example, a bulletin saying "The airport authority denied the closure." establishes that the authority issued a denial, while the airport's actual status remains a separate question. A tool could record the exact passage, its origin and the statement being tested so the interface can distinguish a recorded retrieval from a model's interpretation of what the passage entails.
