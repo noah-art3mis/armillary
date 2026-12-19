@@ -1,0 +1,74 @@
+.case {
+  align-items: start;
+  flex-wrap: nowrap;
+  gap: 24px;
+}
+.case h2 {
+  font-size: clamp(20px, 2vw, 30px);
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.case small {
+  color: var(--a);
+  flex-shrink: 0;
+  max-width: 22%;
+  padding-top: 6px;
+}
+.map line {
+  stroke: var(--line);
+  stroke-width: 2;
+}
+.map line[data-kind="1"] {
+  stroke-dasharray: 4 4;
+}
+.map line[data-kind="2"] {
+  stroke: #cba364;
+}
+.map line[data-kind="4"] {
+  stroke: var(--a);
+}
+.point small {
+  max-width: clamp(68px, 9vw, 145px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.map .point {
+  cursor: pointer;
+}
+.timeline {
+  padding-top: 15px;
+  font: 13px Mono;
+}
+.timeline input {
+  width: 0;
+  accent-color: var(--a);
+}
+.timeline button:disabled {
+  opacity: 0.65;
+}
+#inspector,
+#report {
+  overflow-wrap: anywhere;
+}
+#conversation .entry > div {
+  white-space: pre-line;
+}
+.chip[aria-pressed="true"] {
+  background: var(--a);
+  color: var(--paper);
+}
+@media (max-width: 800px) {
+  .case {
+    display: block;
+  }
+  .case small {
+    display: block;
+    max-width: none;
+  }
+  .map .point strong {
+    width: 37px;
+    height: 37px;
+  }
+}

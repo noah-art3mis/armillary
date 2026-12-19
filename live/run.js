@@ -1,3 +1,4 @@
+import { webEvent } from "./feed.js";
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { readFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -85,8 +86,12 @@ async function collect() {
     const { type, item, usage, message, error } = JSON.parse(line);
     if (type === "error" || type === "turn.failed")
       console.error(message ?? error?.message);
-    if (type === "item.completed" && item.type === "web_search")
+    if (type === "item.started" && item.type === "web_search")
+      process.send?.({ type: "working" });
+    if (type === "item.completed" && item.type === "web_search") {
       searches.push({ query: item.query, action: item.action });
+      process.send?.(webEvent(item));
+    }
     if (type === "turn.completed")
       addUsage(tokens, {
         input: usage?.input_tokens,
@@ -112,6 +117,11 @@ try {
     throw Error("Unlinked origin");
   save("report.json", report);
   summary = { status: "completed", citationsVerified: null, ...score(report) };
+  process.send?.({
+    type: "report",
+    report,
+    needsRevision: summary.needsRevision,
+  });
 } finally {
   save("searches.json", searches);
   const queries = searches

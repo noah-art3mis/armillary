@@ -3,7 +3,8 @@ import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 const read = (file) => readFileSync(file, "utf8");
 const bundle = await build({
-  entryPoints: ["prototype/app.js"],
+  entryPoints: ["prototype/app.js", "live/view.js"],
+  outdir: "dist",
   bundle: true,
   write: false,
   loader: { ".svg": "text" },
@@ -61,15 +62,22 @@ const licenses = [
 ]
   .map((pkg) => pkg + "\n" + read("node_modules/" + pkg + "/LICENSE"))
   .join("\n");
-const html =
+const page = (name, style = "") =>
   read("prototype/index.html")
-    .replace("/* STYLE */", () => fonts + read("prototype/styles.css"))
-    .replace("/* SCRIPT */", () => bundle.outputFiles[0].text) +
+    .replace("/* STYLE */", () => fonts + read("prototype/styles.css") + style)
+    .replace(
+      "/* SCRIPT */",
+      () =>
+        bundle.outputFiles.find((f) => f.path.endsWith("/" + name + ".js"))
+          .text,
+    ) +
   "\n<!--\n" +
   licenses +
   "\n-->";
 mkdirSync("dist", { recursive: true });
+const html = page("app");
 writeFileSync("dist/index.html", html);
+writeFileSync("dist/live.html", page("view", read("live/view.css")));
 if (process.argv.includes("--serve")) {
   const server = createServer((req, res) => {
     res.setHeader("Content-Type", "text/html; charset=utf-8");

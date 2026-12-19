@@ -42,6 +42,12 @@ This sends the claim to Codex with web search enabled and counts against your pl
 
 A single agent checks its own draft without an independent reviewer, and any disputed or unverified statement holds the report for revision. A human still needs to verify quotations and judge whether the evidence is adequate.
 
+## Watch an investigation
+
+Run `npm run build`, then `node live/watch.js "$DATA/plan.json" "$DATA/claim.txt" "$DATA/new-run"`. Open the private local link from the terminal before pressing Enter there. Keep the terminal running – closing the browser leaves the run active.
+
+The browser mirrors the searches Codex reports in the terminal, though some web actions have no visible details. Facts and source links appear when the structured report arrives. Select a node to inspect it, and use the timeline to revisit earlier steps without another model call.
+
 ## Measure a run
 
 The harness records elapsed time, token counts when available, tool calls and repeated queries – identical wording after case and whitespace normalization. A search log cannot establish source independence, successful multi-hop reasoning, claim preservation, rumour origin or whether a conclusion follows from the evidence.
