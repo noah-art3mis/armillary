@@ -1,3 +1,5 @@
+import { validatePrediction } from "./submission.js";
+import { modes } from "./access.js";
 import { z } from "zod";
 import { readFileSync } from "node:fs";
 const labels = {
@@ -72,10 +74,18 @@ export function compare(gold, pred) {
       throw Error("Changed case scope");
   if (p.id !== gold.task.id) throw Error("Wrong case");
   const result = {
-    mode: external ? "external" : gold.groups ? "snapshot" : "scoped",
+    mode: external
+      ? "external"
+      : gold.groups
+        ? "snapshot"
+        : modes.parse(p.mode),
     id: p.id,
     correct: p.label === gold.label,
   };
+  if (!gold.groups && !external) validatePrediction(p);
+  if (result.mode === "closed") {
+    return { ...result, matches: null };
+  }
   if (gold.groups)
     return {
       ...result,
@@ -123,27 +133,48 @@ if (import.meta.main) {
   } else {
     const map = new Map(cases.map((c) => [c.task.id, c]));
     const seen = new Set();
+    const paired = new Map();
     const data = JSON.parse(read(predictions));
     for (const pred of data) {
       const p = normalize(pred);
       const gold = map.get(p.id);
+      if (!gold) throw Error("Unknown case");
+      const score = compare(gold, p);
+      const key = score.mode + ":" + p.id;
       if (
-        !gold ||
-        seen.has(p.id) ||
+        seen.has(key) ||
         (pred.claim !== undefined && gold.task.claim !== pred.claim)
       )
         throw Error("Invalid prediction " + p.id);
-      seen.add(p.id);
+      seen.add(key);
+      if (["open", "closed"].includes(score.mode)) {
+        const pair = paired.get(p.id) ?? {};
+        pair[score.mode] = score.correct;
+        paired.set(p.id, pair);
+      }
       console.log(
         JSON.stringify({
-          ...compare(gold, pred),
+          ...score,
+          metrics: p.metrics,
           prediction: p.label,
           expected: gold.label,
         }),
       );
     }
+    const matched = [...paired.values()].filter(
+      (p) => "open" in p && "closed" in p,
+    );
+    const count = (fn) => matched.filter(fn).length;
     console.error(
-      JSON.stringify({ predictions: seen.size, cases: cases.length }),
+      JSON.stringify({
+        predictions: seen.size,
+        cases: cases.length,
+        matched: matched.length,
+        openCorrect: count((p) => p.open),
+        closedCorrect: count((p) => p.closed),
+        corrected: count((p) => p.open && !p.closed),
+        regressed: count((p) => p.closed && !p.open),
+      }),
     );
   }
 }

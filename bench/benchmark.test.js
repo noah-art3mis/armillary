@@ -61,8 +61,20 @@ test("match answers to their own sources, distinct from label accuracy", () => {
   const gold = prepare("averitec", row, 0);
   const result = compare(gold, {
     ...gold.task,
+    mode: "open",
     label: "Supported",
-    evidence: [{ url: doc.url, answer: "Yes", question: "Flights?" }],
+    searches: [{ query: "airport", ids: ["log"] }],
+    evidence: [
+      {
+        id: "log",
+        quote: doc.text,
+        published: doc.published,
+        captured: doc.captured,
+        url: doc.url,
+        answer: "Yes",
+        question: "Flights?",
+      },
+    ],
   });
   assert.equal(result.correct, false);
   assert.equal(result.matches[0].answer, true);
@@ -113,9 +125,10 @@ test("isolated benchmark MCP cannot widen scope or cite unseen material", async 
       command: process.execPath,
       args: [
         "bench/server.js",
+        "open",
         root + "/case",
-        root + "/docs",
         root + "/prediction",
+        root + "/docs",
       ],
     }),
   );
@@ -125,6 +138,7 @@ test("isolated benchmark MCP cannot widen scope or cite unseen material", async 
     assert.equal(!!r.isError, error, r.content[0].text);
     if (!error) return JSON.parse(r.content[0].text);
   };
+  await run("submit", { label: "Not Enough Evidence", evidence: [] }, true);
   assert.deepEqual(await run("get_case"), task);
   const prediction = {
     label: "Refuted",
@@ -163,6 +177,7 @@ test("reject ambiguous document IDs and predictions made under a changed scope",
   assert.throws(() =>
     compare(gold, {
       ...gold.task,
+      mode: "open",
       before: "2025-01-01",
       label: "Refuted",
       evidence: [],
@@ -171,6 +186,7 @@ test("reject ambiguous document IDs and predictions made under a changed scope",
   assert.throws(() =>
     compare(gold, {
       ...gold.task,
+      mode: "open",
       country: "GB",
       label: "Refuted",
       evidence: [],
@@ -190,4 +206,165 @@ test("unscoped data only counts as external diagnostics", () => {
   );
   assert.throws(() => compare(gold, { ...baseline, country: "GB" }));
   assert.equal(compare(gold, baseline).mode, "external");
+});
+
+import { DatabaseSync } from "node:sqlite";
+import { execFileSync, execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { createServer } from "node:http";
+test("same driver checks matched cases with and without a scoped SQLite collection", async (t) => {
+  const root = mkdtempSync(tmpdir() + "/paired-");
+  const gold = prepare("averitec", row, 0);
+  const db = new DatabaseSync(root + "/corpus.sqlite");
+  db.exec(
+    "create table documents(id, country, published, captured, url, text)",
+  );
+  for (const d of [
+    doc,
+    { ...doc, id: "late", captured: "2020-05-05" },
+    { ...doc, id: "other", country: "US" },
+  ])
+    db.prepare("insert into documents values(?,?,?,?,?,?)").run(
+      ...Object.values(d),
+    );
+  db.close();
+  writeFileSync(
+    root + "/tasks",
+    [gold.task, { ...gold.task, id: "averitec-1", country: null }]
+      .map((t) => JSON.stringify(t))
+      .join("\n"),
+  );
+  const prompts = [];
+  const model = createServer(async (req, res) => {
+    let raw = "";
+    for await (const chunk of req) raw += chunk;
+    const { tools, messages } = JSON.parse(raw);
+    const open = tools.some((tool) => tool.function.name === "search");
+    const last = messages.at(-1);
+    let name = "submit",
+      args = { label: "Supported", evidence: [] };
+    if (last.role === "user") {
+      prompts.push(messages);
+      name = "get_case";
+      args = {};
+    } else if (last.tool_name === "get_case" && open) {
+      name = "search";
+      args = { query: "airport" };
+    } else if (last.tool_name === "search") {
+      const hits = JSON.parse(last.content);
+      assert.deepEqual(
+        hits.map((d) => d.id),
+        ["log"],
+      );
+      args = {
+        label: "Refuted",
+        evidence: [
+          {
+            id: "log",
+            question: "Flights?",
+            answer: "Yes",
+            quote: "Airport open",
+          },
+        ],
+      };
+    }
+    res.end(
+      JSON.stringify({
+        prompt_eval_count: last.role === "user" ? 50 : undefined,
+        message: {
+          role: "assistant",
+          content: "",
+          tool_calls: [{ function: { name, arguments: args } }],
+        },
+      }),
+    );
+  });
+  await new Promise((ok) => model.listen(0, "127.0.0.1", ok));
+  t.after(() => model.close());
+  await promisify(execFile)(
+    process.execPath,
+    [
+      "bench/pair.js",
+      root + "/tasks",
+      root + "/corpus.sqlite",
+      root + "/run",
+      "bench/ollama.js",
+    ],
+    {
+      env: {
+        ...process.env,
+        ARMILLARY_MODEL: "fixture",
+        ARMILLARY_PORT: String(model.address().port),
+      },
+    },
+  );
+  assert.equal(prompts.length, 2);
+  assert.deepEqual(prompts[0], prompts[1]);
+  assert.doesNotMatch(
+    prompts[0][0].content,
+    /With search|Without search|frozen corpus/,
+  );
+  assert.match(prompts[0].at(-1).content, /Airport closed/);
+  const read = (n) =>
+    JSON.parse(readFileSync(root + "/run/" + n + ".json", "utf8"));
+  assert.deepEqual(read("skipped"), ["averitec-1"]);
+  const predictions = read("predictions");
+  assert.equal(predictions.length, 2);
+  const closed = predictions.find((p) => p.mode === "closed");
+  assert.deepEqual(closed.searches, []);
+  assert.ok(closed.metrics.elapsedMs >= 0);
+  assert.equal(closed.metrics.tokens.input, null);
+  assert.equal(closed.metrics.toolCalls, 3);
+  assert.equal(compare(gold, closed).matches, null);
+  assert.throws(() => compare(gold, { ...closed, label: "bogus" }));
+  const opened = predictions.find((p) => p.mode === "open");
+  assert.throws(() => compare(gold, { ...opened, searches: [] }));
+  assert.throws(() => compare(gold, { ...opened, evidence: [] }));
+  assert.throws(() => compare(gold, { ...closed, evidence: [doc] }));
+  writeFileSync(root + "/gold", JSON.stringify([row]));
+  const results = execFileSync(
+    process.execPath,
+    [
+      "bench/grade.js",
+      "averitec",
+      root + "/gold",
+      root + "/run/predictions.json",
+    ],
+    { encoding: "utf8" },
+  )
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line));
+  assert.deepEqual(results.map((r) => [r.mode, r.correct]).sort(), [
+    ["closed", false],
+    ["open", true],
+  ]);
+});
+test("driver failures are recorded separately and fail the run", () => {
+  const root = mkdtempSync(tmpdir() + "/failed-");
+  writeFileSync(
+    root + "/tasks",
+    JSON.stringify(prepare("averitec", row, 0).task),
+  );
+  assert.throws(() =>
+    execFileSync(
+      process.execPath,
+      [
+        "bench/pair.js",
+        root + "/tasks",
+        root + "/docs",
+        root + "/run",
+        "/usr/bin/false",
+      ],
+      { stdio: "ignore" },
+    ),
+  );
+  assert.equal(
+    JSON.parse(readFileSync(root + "/run/failures.json", "utf8")).length,
+    2,
+  );
+  assert.deepEqual(
+    JSON.parse(readFileSync(root + "/run/predictions.json", "utf8")),
+    [],
+  );
 });
