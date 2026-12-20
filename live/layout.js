@@ -9,6 +9,8 @@ const kinds = {
   fact_check: "Fact-check",
   skill: "Action",
   fact: "Finding",
+  assessment: "Finding",
+  refinement: "Subclaim",
   citation: "Evidence",
   search: "Search",
   web: "Evidence",
@@ -104,7 +106,11 @@ export function presentation(
     const purpose = n.type === "thread" ? names.get(step.thread) : null;
     const fact = n.type === "fact" ? report.facts[index] : null;
     const assessment = n.type === "citation" ? report.facts[index] : fact;
-    const stance = assessment ? findingStance(assessment) : undefined;
+    const stance = assessment
+      ? findingStance(assessment)
+      : n.type === "assessment" && !n.inactive
+        ? event.finding.relation
+        : undefined;
     const parent = parents.get(n.id);
     const candidate = event.action?.url ?? n.text;
     const url =
@@ -136,6 +142,9 @@ export function presentation(
         : purpose || page || n.text || t(kinds[n.type]);
     records[n.id] = {
       thread,
+      inactive:
+        n.inactive &&
+        t(n.inactive.state === "dead_end" ? "Dead end" : "Superseded"),
       kind: kinds[n.type],
       kindName: t(kinds[n.type]),
       review: fact
@@ -157,7 +166,7 @@ export function presentation(
       note:
         n.type === "skill"
           ? (outcomes.get(index) ?? undefined)
-          : fact?.challenge,
+          : (n.inactive?.reason ?? fact?.challenge),
       url,
       skills: n.skills?.map(t),
       date: event.at.slice(11, 19) + " UTC",

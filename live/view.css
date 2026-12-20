@@ -310,3 +310,45 @@
 #open-report[data-ready]::before {
   content: "→ ";
 }
+
+.investigation .point[data-inactive] {
+  --strike: color-mix(in srgb, #c6bde2 80%, var(--paper));
+}
+.investigation
+  .point[data-inactive]:not(
+    :hover,
+    :focus-visible,
+    .preview,
+    [aria-pressed="true"]
+  ) {
+  background: color-mix(in srgb, var(--panel) 55%, transparent);
+  border-color: color-mix(in srgb, var(--line) 60%, transparent);
+  & > * {
+    opacity: 0.52;
+  }
+}
+.investigation
+  .point[data-inactive]:is(
+    :hover,
+    :focus-visible,
+    .preview,
+    [aria-pressed="true"]
+  ) {
+  border-color: var(--ink);
+}
+.investigation .point[data-inactive]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: scale(1.09);
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom right,
+    transparent calc(50% - 1.5px),
+    var(--strike) calc(50% - 0.6px) calc(50% + 0.6px),
+    transparent calc(50% + 1.5px)
+  );
+}
+.investigation .map:not([data-view="Pyramid"]) .point[data-inactive]::after {
+  transform: scale(0.86);
+}

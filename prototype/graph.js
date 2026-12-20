@@ -37,6 +37,10 @@ export function graph(
     el.className = "point";
     el.id = "node-" + id;
     el.dataset.kind = item.kind;
+    if (item.inactive) {
+      el.dataset.inactive = "";
+      el.setAttribute("aria-description", item.inactive);
+    }
     const assessment = item.verdict ?? item.stance;
     if (assessment) el.dataset.assessment = assessment;
     const kind = item.kindName ?? item.kind;
@@ -156,7 +160,8 @@ export function graph(
     const el = document.createElementNS(svg.namespaceURI, "path");
     el.setAttribute("class", "edge");
     el.dataset.target = target.id;
-    const assessment = target.el.dataset.assessment;
+    const assessment =
+      records[target.id].edgeStance ?? target.el.dataset.assessment;
     if (assessment) {
       el.dataset.assessment = assessment;
       el.setAttribute("aria-label", assessment);
@@ -175,7 +180,8 @@ export function graph(
     }
     defs.append(gradient);
     if (records[target.id].edge === "cites") el.dataset.relation = "cites";
-    svg.append(el);
+    if (assessment) svg.append(el);
+    else svg.prepend(el);
 
     links.push({ source, target, el, gradient });
   }

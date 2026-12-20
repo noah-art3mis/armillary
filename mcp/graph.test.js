@@ -4,7 +4,9 @@ import { mkdtempSync, writeFileSync, readFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { loadArchive } from "../live/archive.js";
+import { presentation } from "../live/layout.js";
+import { trail } from "../live/trail.js";
+import { graphData, loadArchive } from "../live/archive.js";
 test("the chat agent opens a private graph before searching, then leaves a portable replay", async (t) => {
   const home = mkdtempSync(tmpdir() + "/armillary-launch-");
   const dir = home + "/.armillary";
@@ -120,9 +122,45 @@ test("the chat agent opens a private graph before searching, then leaves a porta
     query: "find record",
   });
   await hop("record", "next");
+  const part = {
+    parent: "claim",
+    passage: "record",
+    reason: "Distinguish service from infrastructure.",
+  };
+  await call("refine_claim", {
+    ...part,
+    id: "old",
+    proposition: "All terminals closed.",
+  });
+  await call("assess", {
+    id: "prior",
+    claim: "old",
+    premises: ["record"],
+    relation: "insufficient",
+    reason: "No terminal data.",
+  });
+  await call("refine_claim", {
+    ...part,
+    id: "current",
+    proposition: "All runways closed.",
+  });
+  const change = {
+    target: "old",
+    state: "superseded",
+    replacement: "current",
+    reason: "The record covers runways.",
+  };
+  await call("set_finding", { ...change, id: "replace" });
+  await call("set_finding", {
+    id: "restore",
+    target: "old",
+    state: "active",
+    reason: "Recheck terminal data.",
+  });
+  await call("set_finding", { ...change, id: "replace-again" });
   await call("assess", {
     id: "result",
-    claim: "claim",
+    claim: "current",
     premises: ["record"],
     relation: "contradicts",
     reason: "The airport remained open.",
@@ -149,6 +187,42 @@ test("the chat agent opens a private graph before searching, then leaves a porta
     data.graph.edges.some(
       (e) => e.type === "led_to" && e.from === "web-2" && e.to === "web-4",
     ),
+  );
+  function cards(events, report) {
+    const model = graphData(events, report);
+    return Object.values(
+      trail(presentation(model, events, report).records, model.edges, !!report)
+        .cards,
+    );
+  }
+  const final = cards(data.events, data.report);
+  assert.deepEqual(
+    final.filter((c) => c.inactive).map((c) => c.summary),
+    ["All terminals closed.", "No terminal data."],
+  );
+  assert.ok(
+    final.some((c) => c.summary === "All runways closed." && !c.inactive),
+  );
+  assert.equal(
+    final.filter((c) => c.summary === "The airport remained open.").length,
+    1,
+  );
+  const runway = (c) => c.summary === "All runways closed.";
+  assert.equal(final.find(runway).edgeStance, "contradicts");
+  assert.equal(final.find((c) => c.inactive).edgeStance, undefined);
+  const assessed = data.events.findIndex((e) => e.finding?.id === "result");
+  assert.equal(
+    cards(data.events.slice(0, assessed + 1)).find(runway).edgeStance,
+    "contradicts",
+  );
+  const restored = data.events.findIndex((e) => e.finding?.id === "restore");
+  assert.equal(
+    cards(data.events.slice(0, restored)).filter((c) => c.inactive).length,
+    2,
+  );
+  assert.equal(
+    cards(data.events.slice(0, restored + 1)).filter((c) => c.inactive).length,
+    0,
   );
   assert.equal(data.report.verdict, "Refuted");
   assert.equal(data.report.facts[0].citations[0].quote, "All runways open");
@@ -185,6 +259,7 @@ for (const scenario of [
   "thread switch",
   "second client",
   "claim scope",
+  "refined scope",
 ]) {
   test("replay after " + scenario, async (t) => {
     const home = mkdtempSync(tmpdir() + "/armillary-case-"),
@@ -274,10 +349,28 @@ for (const scenario of [
         query: "airport",
         result: "No records",
       });
+    if (scenario === "refined scope") {
+      await write("record_passage", {
+        id: "bulletin",
+        parent: thread,
+        quote: "Check the runway log.",
+        url: "https://example.org/log",
+        locator: "notice",
+        retrievedAt: null,
+        version: null,
+      });
+      await write("refine_claim", {
+        id: "runway",
+        parent: "claim",
+        passage: "bulletin",
+        proposition: "Runways closed.",
+        reason: "Separate services.",
+      });
+    }
     for (const e of ["alternative", "draft", "ready"]) await step(e);
     await write("write_report", {
       id: "report",
-      claim: "claim",
+      claim: scenario === "refined scope" ? "runway" : "claim",
       outcome: "unresolved",
       assessments: [],
       text: "Missing records.",
@@ -288,6 +381,8 @@ for (const scenario of [
     assert.ok(files.json);
     const data = loadArchive(JSON.parse(readFileSync(files.json, "utf8")));
     assert.equal(data.report.verdict, "Not Enough Evidence");
+    if (scenario === "refined scope")
+      assert.equal(data.report.claim, "Runways closed.");
     if (scenario === "claim scope") {
       assert.equal(data.report.claim, quote);
       assert.equal(data.events[0].text, quote);

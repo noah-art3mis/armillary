@@ -6,11 +6,18 @@ export function trail(records, edges, finished) {
     keep = new Set(["claim"]),
     incoming = new Map();
   for (const [id, item] of Object.entries(records)) {
-    if (id === "claim" || item.kind === "Finding") {
+    if (id === "claim" || item.kind === "Finding" || item.kind === "Subclaim") {
       cards[id] = {
         ...item,
-        parent: id === "claim" ? undefined : "claim",
+        parent:
+          id === "claim"
+            ? undefined
+            : cards[item.parent]?.kind === "Subclaim"
+              ? item.parent
+              : "claim",
         sources: [],
+        target:
+          cards[item.parent]?.kind === "Subclaim" ? item.parent : undefined,
       };
       keep.add(id);
     } else if (item.url && item.kind !== "Action") {
@@ -30,7 +37,7 @@ export function trail(records, edges, finished) {
         cards[key].quotes.push(id);
         keep.add(key);
         if (!cards[fact].sources.includes(key)) cards[fact].sources.push(key);
-        if (cards[fact].parent === "claim") cards[fact].parent = key;
+        if (cards[fact].sources.length === 1) cards[fact].parent = key;
       }
     }
   }
@@ -59,8 +66,14 @@ export function trail(records, edges, finished) {
     }
   }
   if (finished && Object.values(cards).some((c) => c.quotes?.length)) {
-    for (const id of keep)
-      for (const parent of incoming.get(id)?.keys() ?? []) keep.add(parent);
+    const pending = [...keep];
+    while (pending.length) {
+      for (const parent of incoming.get(pending.pop())?.keys() ?? []) {
+        if (keep.has(parent)) continue;
+        keep.add(parent);
+        pending.push(parent);
+      }
+    }
     for (const id of Object.keys(cards)) if (!keep.has(id)) delete cards[id];
   }
   // Keep each source trail together even when one agent thread found several leads.
@@ -69,6 +82,28 @@ export function trail(records, edges, finished) {
     let root = id;
     while (cards[root].parent !== "claim") root = cards[root].parent;
     card.thread = root;
+  }
+  // Colour connectors only. A publication is not itself a verdict.
+  const paths = new Map();
+  for (const [id, card] of Object.entries(cards)) {
+    if (card.kind !== "Finding" || !card.stance || card.inactive) continue;
+    for (let key of [id, card.target, ...card.sources]) {
+      while (key && key !== "claim" && !cards[key].inactive) {
+        if (!paths.has(key)) paths.set(key, new Set());
+        const stances = paths.get(key);
+        if (stances.has(card.stance)) break;
+        stances.add(card.stance);
+        key = cards[key].parent;
+      }
+    }
+  }
+  for (const [id, stances] of paths) {
+    cards[id].edgeStance =
+      stances.has("supports") && stances.has("contradicts")
+        ? "Conflicting"
+        : ["supports", "contradicts", "contextualizes", "insufficient"].find(
+            (value) => stances.has(value),
+          );
   }
   return { cards, focus };
 }

@@ -6,24 +6,11 @@ import {
 } from "../live/decisions.js";
 import { isDeepStrictEqual } from "node:util";
 
-const claimTypes = ["record_claim", "refine_claim"];
+import { inactiveDecisions } from "../live/findings.js";
 
-// Replay explicit decisions first so restoring a parent respects later child decisions.
+const claimTypes = ["record_claim", "refine_claim"];
 export function inactiveFindings(events) {
-  const inactive = new Set();
-  for (const e of events) {
-    if (e.action !== "set_finding") continue;
-    if (e.state === "active") inactive.delete(e.target);
-    else inactive.add(e.target);
-  }
-  for (const e of events) {
-    if (
-      (e.action === "refine_claim" && inactive.has(e.parent)) ||
-      (e.action === "assess" && inactive.has(e.claim))
-    )
-      inactive.add(e.id);
-  }
-  return inactive;
+  return new Set(inactiveDecisions(events).keys());
 }
 
 export function validate({ events, paused, source }, event) {

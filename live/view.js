@@ -166,7 +166,8 @@ function renderDetail(id, manual = false) {
   }
   if (item.skills && !["Action", "Evidence", "Fact-check"].includes(item.kind))
     inspector.append(el("div", item.skills.join(" · "), "skill-tag"));
-  if (item.kind === "Finding") inspector.append(el("p", item.review));
+  if (item.inactive) inspector.append(el("strong", item.inactive));
+  else if (item.review) inspector.append(el("p", item.review));
   if (item.capture) inspector.append(el("p", item.capture));
   if (item.note) inspector.append(el("p", item.note));
   if (item.url) {

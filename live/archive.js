@@ -1,3 +1,4 @@
+import { inactiveDecisions } from "./findings.js";
 import { submittedSource } from "./submission.js";
 import { decisionSchema, trace, describe, routes } from "./decisions.js";
 import { z } from "zod";
@@ -22,6 +23,35 @@ const event = z.discriminatedUnion("type", [
   }),
   timed.extend({
     type: z.literal("working"),
+    targets: z.array(z.string()).optional(),
+    finding: z
+      .discriminatedUnion("action", [
+        z.object({
+          action: z.literal("refine_claim"),
+          id: z.string(),
+          parent: z.string(),
+          proposition: z.string(),
+          reason: z.string(),
+          passage: z.string(),
+        }),
+        z.object({
+          action: z.literal("assess"),
+          id: z.string(),
+          claim: z.string(),
+          reason: z.string(),
+          relation: z.string(),
+          premises: z.array(z.string()),
+        }),
+        z.object({
+          action: z.literal("set_finding"),
+          id: z.string(),
+          target: z.string(),
+          state: z.enum(["dead_end", "superseded", "active"]),
+          reason: z.string(),
+          replacement: z.string().optional(),
+        }),
+      ])
+      .optional(),
     threadChange: z
       .object({
         thread: z.string(),
@@ -163,9 +193,32 @@ export function graphData(events, report) {
       type: "triggers",
     });
   }
+  // Rebuild only from events up to the playback cursor.
+  const inactive = inactiveDecisions(events.flatMap((e) => e.finding ?? []));
+  const parts = new Map();
+  for (const [index, { finding }] of events.entries()) {
+    if (!finding || finding.action === "set_finding") continue;
+    const retired = inactive.get(finding.id);
+    const part = finding.action === "refine_claim";
+    // Once reported, the report supplies the current finding cards.
+    if (!part && report && !retired) continue;
+    const id = "finding-" + index;
+    const parent = parts.get(finding.parent ?? finding.claim) ?? "claim";
+    add(
+      id,
+      part ? "refinement" : "assessment",
+      finding.proposition ?? finding.reason,
+      parent,
+      part ? "refines" : "assesses",
+    );
+    if (retired)
+      nodes.at(-1).inactive = { state: retired.state, reason: retired.reason };
+    if (part) parts.set(finding.id, id);
+  }
+  const targets = events.findLast((e) => e.targets)?.targets;
   report?.facts.forEach((f, i) => {
     const id = "fact-" + i;
-    add(id, "fact", f.text, "claim", "addresses");
+    add(id, "fact", f.text, parts.get(targets?.[i]) ?? "claim", "addresses");
     if (f.relation) edges.at(-1).stance = findingStance(f);
     f.citations.forEach((c, j) => {
       add("citation-" + i + "-" + j, "citation", c.quote, id, "cites");

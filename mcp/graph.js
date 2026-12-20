@@ -24,6 +24,16 @@ const page = (name) =>
   readFileSync(new URL("../dist/" + name + ".html", import.meta.url), "utf8");
 function project(e, entries) {
   const at = e.at;
+  if (["refine_claim", "assess", "set_finding"].includes(e.action)) {
+    const { at, ...finding } = e;
+    return { type: "working", at, finding };
+  }
+  if (e.action === "write_report")
+    return {
+      type: "working",
+      at,
+      targets: e.assessments.map((id) => entries.get(id).claim),
+    };
   if (e.action === "set_thread")
     return {
       type: "working",
@@ -75,8 +85,9 @@ function complete(state, events) {
   const last = state.events.at(-1);
   const result = state.events.findLast((e) => e.action === "write_report");
   if (!result || !events.some((e) => e.event === "finish")) return;
+  const target = entries.get(result.claim);
   const report = {
-    claim: entries.get(result.claim).quote,
+    claim: target.action === "refine_claim" ? target.proposition : target.quote,
     summary: result.text,
     initialVerdict: null,
     verdict: verdicts[result.outcome],
