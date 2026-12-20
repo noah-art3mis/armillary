@@ -16,7 +16,12 @@ const server = join(root, "mcp/server.js");
 
 function run(command, args, capture = false) {
   const result = spawnSync(command, args, {
-    cwd: root,
+    // A project server can shadow the user registration in Codex.
+    cwd: command === "codex" ? homedir() : root,
+    env:
+      command === "codex" && process.env.CODEX_HOME
+        ? { ...process.env, CODEX_HOME: resolve(process.env.CODEX_HOME) }
+        : process.env,
     encoding: "utf8",
     stdio: capture ? ["ignore", "pipe", "inherit"] : "inherit",
   });

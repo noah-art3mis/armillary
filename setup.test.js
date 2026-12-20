@@ -26,6 +26,7 @@ function sandbox(t, client) {
       join(home, command),
       `#!/bin/sh
 echo "${command} $*" >> "$HOME/commands"
+if [ "$2" = list ] && [ "$PWD" != "$HOME" ] && [ -f "$HOME/project" ]; then cat "$HOME/project"; exit 0; fi
 if [ "$2" = list ]; then cat "$HOME/servers"; fi
 if [ "$2" = add ]; then
   if [ "${command}" = codex ]; then
@@ -44,7 +45,13 @@ fi
       encoding: "utf8",
     });
   }
-  return { run, calls, server, skill: join(config, "skills", "armillary") };
+  return {
+    run,
+    calls,
+    server,
+    home,
+    skill: join(config, "skills", "armillary"),
+  };
 }
 
 for (const client of ["codex", "claude"]) {
@@ -102,4 +109,29 @@ test("a personal skill blocks registration", (t) => {
 test("an unknown client cannot run commands", (t) => {
   const { run } = sandbox(t, "unknown");
   assert.match(run().stderr, /node setup.js/);
+});
+
+test("checkout registration cannot mask missing or conflicting user settings", (t) => {
+  const { run, server, home } = sandbox(t, "codex");
+  writeFileSync(
+    join(home, "project"),
+    JSON.stringify([
+      {
+        name: "armillary",
+        transport: {
+          type: "stdio",
+          command: "node",
+          args: [join(import.meta.dirname, "mcp/server.js")],
+        },
+      },
+    ]),
+  );
+  assert.equal(run().status, 0);
+  assert.equal(JSON.parse(readFileSync(server))[0]?.name, "armillary");
+  writeFileSync(
+    server,
+    '[{"name":"armillary","transport":{"command":"other"}}]',
+  );
+  assert.equal(run().status, 1);
+  assert.match(readFileSync(server, "utf8"), /other/);
 });
