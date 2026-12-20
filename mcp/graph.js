@@ -24,6 +24,12 @@ const page = (name) =>
   readFileSync(new URL("../dist/" + name + ".html", import.meta.url), "utf8");
 function project(e, entries) {
   const at = e.at;
+  if (e.action === "set_thread")
+    return {
+      type: "working",
+      at,
+      threadChange: { thread: e.thread, state: e.state, reason: e.reason },
+    };
   if (e.action === "advance")
     return { type: "skill", at, ...decisionSchema.parse(e) };
   if (e.action === "record_search")
@@ -70,7 +76,7 @@ function complete(state, events) {
   const result = state.events.findLast((e) => e.action === "write_report");
   if (!result || !events.some((e) => e.event === "finish")) return;
   const report = {
-    claim: state.source,
+    claim: entries.get(result.claim).quote,
     summary: result.text,
     initialVerdict: null,
     verdict: verdicts[result.outcome],
@@ -90,11 +96,16 @@ function complete(state, events) {
     }),
   };
   const plan = { model: "unknown", strategy: "agent", evidence: "live-web" };
+  if (report.claim !== state.source) plan.submittedText = state.source;
   if (state.sourceUrl) plan.source = { kind: "url", url: state.sourceUrl };
   const at = last.at;
   const data = archive({
     plan,
-    events: [...events, { type: "report", at }],
+    events: [
+      { ...events[0], text: report.claim },
+      ...events.slice(1),
+      { type: "report", at },
+    ],
     report,
     metrics: {
       status: "completed",
@@ -165,8 +176,8 @@ export function graphs(dir, load) {
       view = { feed: stream, events, entries: new Map(), cursor: 0 };
       views.set(id, view);
       events.forEach(stream.publish);
-      update(id, state);
     }
+    update(id, load(id));
     if (mode === "browser" && (start || reopen)) openGraph(view.feed.url);
     return { session: id, url: view.feed.url, ...view.files };
   }

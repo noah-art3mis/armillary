@@ -22,6 +22,13 @@ const event = z.discriminatedUnion("type", [
   }),
   timed.extend({
     type: z.literal("working"),
+    threadChange: z
+      .object({
+        thread: z.string(),
+        state: z.enum(["closed", "open"]),
+        reason: z.string(),
+      })
+      .optional(),
     citation: z.object({ from: z.string(), to: z.string() }).optional(),
   }),
   ...["start", "report", "failed"].map((type) =>
@@ -37,6 +44,7 @@ const payload = z.object({
     })
     .optional(),
   plan: z.object({
+    submittedText: z.string().optional(),
     source: submittedSource.optional(),
     model: z.string(),
     language: language.optional(),
@@ -221,7 +229,13 @@ export function archive(input) {
   const { activations, finished } = trace(events);
   if (completed && !finished) throw Error("Incomplete skill trace");
   metrics.activations = activations;
-  if (report) validateReport(report, events[0].text, metrics.toolCalls);
+  if (report)
+    validateReport(
+      report,
+      events[0].text,
+      metrics.toolCalls,
+      plan.strategy === "agent",
+    );
   return {
     format: "armillary",
     version: 1,

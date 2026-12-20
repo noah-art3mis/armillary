@@ -177,3 +177,119 @@ test("the chat agent opens a private graph before searching, then leaves a porta
     /example.org/,
   );
 });
+
+for (const scenario of [
+  "no web",
+  "thread switch",
+  "second client",
+  "claim scope",
+]) {
+  test("replay after " + scenario, async (t) => {
+    const home = mkdtempSync(tmpdir() + "/armillary-case-"),
+      session = crypto.randomUUID();
+    async function connect() {
+      const client = new Client({ name: "session", version: "1" });
+      await client.connect(
+        new StdioClientTransport({
+          command: process.execPath,
+          args: ["mcp/server.js"],
+          env: { HOME: home },
+        }),
+      );
+      t.after(() => client.close());
+      const guide = (await client.getPrompt({ name: "investigate" }))
+        .messages[0].content.text;
+      assert.match(guide, /open_graph/);
+      assert.match(guide, /randomAVeriTeC/);
+      assert.match(guide, /default browser/);
+      return async (name, args = {}) => {
+        const result = await client.callTool({
+          name,
+          arguments: { session, ...args },
+        });
+        assert.ok(!result.isError, result.content[0].text);
+        return JSON.parse(result.content[0].text);
+      };
+    }
+    const original = await connect();
+    let write = original;
+    const quote = "Airport closed.",
+      source = quote + " Flights cancelled.";
+    await write("start_investigation", { view: "link", source });
+    await write("record_claim", { id: "claim", quote });
+    let thread = "flights";
+    await write("open_thread", {
+      id: thread,
+      parent: "claim",
+      question: "Closed?",
+    });
+    const step = (event, previous = "Checked") =>
+      write("advance", {
+        id: event,
+        event,
+        thread,
+        decision: previous ? "continue" : "open",
+        previous,
+        trigger: "claim",
+        reason: "Check airport",
+        ...(event === "submitted"
+          ? {
+              scope: {
+                restatement: source,
+                time: null,
+                place: null,
+                claims: [quote],
+              },
+            }
+          : {}),
+      });
+    await step("submitted", null);
+    if (scenario === "thread switch") {
+      await write("set_thread", {
+        id: "closed",
+        thread,
+        state: "closed",
+        reason: "Finished",
+      });
+      thread = "terminal";
+      await write("open_thread", {
+        id: thread,
+        parent: "claim",
+        question: "Open?",
+      });
+      await step("lead", null);
+    }
+    if (scenario === "second client") {
+      await write("pause", { id: "pause" });
+      write = await connect();
+      await write("open_graph", { view: "link" });
+      await write("resume", { id: "resume" });
+    }
+    if (scenario !== "no web")
+      await write("record_search", {
+        id: "query",
+        parent: thread,
+        query: "airport",
+        result: "No records",
+      });
+    for (const e of ["alternative", "draft", "ready"]) await step(e);
+    await write("write_report", {
+      id: "report",
+      claim: "claim",
+      outcome: "unresolved",
+      assessments: [],
+      text: "Missing records.",
+    });
+    await step("finish");
+    const read = scenario === "no web" ? await connect() : original;
+    const files = await read("open_graph", { view: "link" });
+    assert.ok(files.json);
+    const data = loadArchive(JSON.parse(readFileSync(files.json, "utf8")));
+    assert.equal(data.report.verdict, "Not Enough Evidence");
+    if (scenario === "claim scope") {
+      assert.equal(data.report.claim, quote);
+      assert.equal(data.events[0].text, quote);
+      assert.equal(data.plan.submittedText, source);
+    }
+  });
+}

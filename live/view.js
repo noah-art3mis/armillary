@@ -180,6 +180,11 @@ function renderDetail(id, manual = false) {
   }
   const card = cards[id];
   const t = reader(data?.report, data?.plan.language, events[0]?.text).t;
+  if (id === "claim" && data?.plan.submittedText)
+    inspector.append(
+      el("h4", t("Source")),
+      el("blockquote", data.plan.submittedText),
+    );
   function step(label, key) {
     const p = el("p", t(label) + " ");
     const link = chip(key);

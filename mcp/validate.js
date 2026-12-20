@@ -1,4 +1,9 @@
-import { requireScope, initial, transition } from "../live/decisions.js";
+import {
+  requireScope,
+  initial,
+  transition,
+  setThread,
+} from "../live/decisions.js";
 import { isDeepStrictEqual } from "node:util";
 
 export function validate({ events, paused, source }, event) {
@@ -19,19 +24,9 @@ export function validate({ events, paused, source }, event) {
       if (prior.decision === "reopen") closed.delete(prior.thread);
     }
     if (prior.action === "set_thread") {
-      const { thread } = prior;
-      if (prior.state === "closed") {
-        closed.add(thread);
-        if (state.active?.thread === thread) state.active = null;
-        if (state.threads.has(thread)) state.threads.set(thread, "abandon");
-      } else {
-        closed.delete(thread);
-        if (
-          state.threads.get(thread) === "abandon" ||
-          state.threads.get(thread) === "defer"
-        )
-          state.threads.set(thread, "available");
-      }
+      setThread(state, prior);
+      if (prior.state === "closed") closed.add(prior.thread);
+      else closed.delete(prior.thread);
     }
   }
   function requireNode(id, ...types) {
