@@ -117,3 +117,18 @@ test("startup errors never echo a malformed credential", () => {
   assert.match(result.stderr, /accounts/);
   assert.ok(!result.stderr.includes(accounts.alice));
 });
+
+test("operator sees the failing stage without private error details", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
+  const url = await start(t, () => {
+    throw Object.assign(new Error(accounts.bob), { code: "EACCES" });
+  });
+  assert.equal(
+    await status(url, { authorization: "Bearer " + accounts.alice }),
+    500,
+  );
+  assert.deepEqual(
+    log.mock.calls.map((call) => call.arguments),
+    [["Armillary HTTP failed during application setup (EACCES)"]],
+  );
+});

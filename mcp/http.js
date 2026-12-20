@@ -1,3 +1,4 @@
+import { constants } from "node:os";
 import { createArmillary as application } from "./application.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { isAbsolute, join } from "node:path";
@@ -46,19 +47,29 @@ export function listen({
     if (req.method !== "POST")
       return res.writeHead(405, { Allow: "POST" }).end();
     res.setHeader("Cache-Control", "no-store");
+    let stage = "application setup";
     try {
       const server = createArmillary({
         dir: join(dir, principal.account),
         remote: true,
       });
       res.once("close", () => server.close());
+      stage = "transport setup";
       const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
         enableJsonResponse: true,
       });
       await server.connect(transport);
+      stage = "request handling";
       await transport.handleRequest(req, res);
-    } catch {
+    } catch (error) {
+      const code = error?.code;
+      const known =
+        typeof code === "string" &&
+        (Object.hasOwn(constants.errno, code) || code === "ERR_SQLITE_ERROR");
+      console.error(
+        `Armillary HTTP failed during ${stage} (${known ? code : "unknown"})`,
+      );
       if (!res.headersSent) res.writeHead(500);
       res.end();
     }
