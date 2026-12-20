@@ -1,3 +1,4 @@
+import { project } from "../semantics.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -273,4 +274,260 @@ test("persistent investigations disclose the current skill and preserve the thre
     ).isError,
   );
   assert.ok(!(await call("record_search", search)).isError);
+});
+
+test("a waiver prompts separate findings on absence, duty, delay and cause", async (t) => {
+  const client = new Client({ name: "fixture", version: "1" });
+  await client.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: ["mcp/server.js"],
+      env: { HOME: mkdtempSync(tmpdir() + "/refine-") },
+    }),
+  );
+  t.after(() => client.close());
+  const session = crypto.randomUUID();
+  async function call(name, args = {}, error = false) {
+    const r = await client.callTool({ name, arguments: { session, ...args } });
+    assert.equal(!!r.isError, error, r.content[0].text);
+    if (!error) return JSON.parse(r.content[0].text);
+  }
+  const source =
+    "The pilot missed a required review and got another month to comply.";
+  await call("start_investigation", { source });
+  await call("record_claim", { id: "review", quote: source });
+  await call("open_thread", {
+    id: "attendance",
+    parent: "review",
+    question: "Was attendance required?",
+  });
+  await call("record_passage", {
+    id: "minutes",
+    parent: "attendance",
+    url: "https://example.org/minutes",
+    locator: "item 4",
+    version: null,
+    retrievedAt: null,
+    quote:
+      "The absent pilot was excused. The board postponed review one month for repairs.",
+  });
+  const assessment = {
+    id: "early",
+    claim: "review",
+    premises: ["minutes"],
+    relation: "contextualizes",
+    reason: "The pilot was absent.",
+  };
+  await call("assess", assessment);
+  await call("advance", {
+    id: "initial",
+    event: "submitted",
+    thread: "attendance",
+    decision: "open",
+    previous: null,
+    trigger: "claim",
+    reason: "Check review",
+    scope: { claims: [source], restatement: source, time: null, place: null },
+  });
+  const part = {
+    id: "absent",
+    parent: "review",
+    passage: "minutes",
+    proposition: "The pilot was absent.",
+    reason: "The waiver separates absence from duty.",
+  };
+  await call("refine_claim", part);
+  assert.ok((await call("refine_claim", part)).duplicate);
+  await call(
+    "refine_claim",
+    { ...part, id: "bad", parent: "attendance" },
+    true,
+  );
+  await call("refine_claim", { ...part, id: "bad", passage: "early" }, true);
+  await call("open_thread", {
+    id: "check",
+    parent: "absent",
+    question: "Who attended?",
+  });
+  const assessments = [];
+  for (const [id, proposition, relation, reason] of [
+    ["absent", part.proposition, "supports", "Minutes record absence."],
+    [
+      "duty",
+      "Attendance was required.",
+      "contradicts",
+      "The board excused the pilot.",
+    ],
+    [
+      "delay",
+      "Review moved one month.",
+      "supports",
+      "Minutes give that interval.",
+    ],
+    [
+      "cause",
+      "The delay remedied nonattendance.",
+      "contradicts",
+      "The board cited repairs.",
+    ],
+  ]) {
+    if (id !== "absent")
+      await call("refine_claim", { ...part, id, proposition, reason });
+    assessments.push(id + "-finding");
+    await call("assess", {
+      ...assessment,
+      id: assessments.at(-1),
+      claim: id,
+      relation,
+      reason,
+    });
+  }
+  const report = {
+    id: "report",
+    claim: "review",
+    assessments,
+    outcome: "mixed",
+    text: "Absence and delay confirmed. Attendance was excused and repairs caused the delay.",
+  };
+  await call(
+    "write_report",
+    { ...report, assessments: assessments.slice(0, 2) },
+    true,
+  );
+  await call("write_report", { ...report, claim: "absent" }, true);
+  await call("write_report", report);
+  await call("refine_claim", {
+    ...part,
+    id: "in-person",
+    parent: "duty",
+    proposition: "Personal attendance was mandatory.",
+  });
+  await call("write_report", { ...report, id: "revision" }, true);
+  await call("assess", {
+    ...assessment,
+    id: "personal",
+    claim: "in-person",
+    relation: "contradicts",
+    reason: "The pilot was excused.",
+  });
+  await call("write_report", {
+    ...report,
+    id: "revision",
+    assessments: [
+      "absent-finding",
+      "personal",
+      "delay-finding",
+      "cause-finding",
+    ],
+  });
+  await call("open_thread", {
+    id: "duty-thread",
+    parent: "duty",
+    question: "What did the board require?",
+  });
+  const change = {
+    id: "replace",
+    target: "duty",
+    state: "superseded",
+    replacement: "terms",
+    reason: "Separate the actual terms from personal attendance.",
+  };
+  await call("set_finding", change, true);
+  await call("refine_claim", {
+    ...part,
+    id: "terms",
+    proposition: "The pilot had no permission to be absent.",
+  });
+  await call("set_finding", { ...change, replacement: "in-person" }, true);
+  await call("set_finding", change);
+  assert.ok((await call("set_finding", change)).duplicate);
+  await call(
+    "advance",
+    {
+      id: "obsolete",
+      event: "lead",
+      thread: "duty-thread",
+      decision: "open",
+      trigger: "claim",
+      previous: "Review",
+      reason: "Check rules",
+    },
+    true,
+  );
+  await call(
+    "assess",
+    { ...assessment, id: "stale", claim: "in-person" },
+    true,
+  );
+  await call(
+    "write_report",
+    { ...report, id: "stale", assessments: [...assessments, "personal"] },
+    true,
+  );
+  const drop = {
+    id: "drop",
+    target: "terms",
+    state: "dead_end",
+    reason: "The wording presumes a separate permit.",
+  };
+  await call("set_finding", { ...drop, target: "minutes" }, true);
+  await call("set_finding", drop);
+  const current = {
+    ...report,
+    id: "short",
+    assessments: assessments.filter((id) => id !== "duty-finding"),
+  };
+  await call("write_report", current);
+  await call("set_finding", { ...drop, id: "omit", target: "cause-finding" });
+  await call("write_report", { ...current, id: "retry" }, true);
+  await call("set_finding", {
+    ...drop,
+    id: "restore",
+    target: "cause-finding",
+    state: "active",
+    reason: "The minutes explicitly give a cause.",
+  });
+  await call("write_report", { ...current, id: "retry" });
+  const { events, inactive } = await call("read_session");
+  assert.deepEqual(
+    new Set(inactive),
+    new Set(["duty", "duty-finding", "in-person", "personal", "terms"]),
+  );
+  assert.equal(events.filter((e) => e.action === "refine_claim").length, 6);
+  assert.equal(events.find((e) => e.id === "early").claim, "review");
+  await call("set_finding", {
+    ...drop,
+    id: "restore-duty",
+    target: "duty",
+    state: "active",
+  });
+  await call("set_finding", {
+    ...drop,
+    id: "omit-personal",
+    target: "personal",
+  });
+  await call("set_finding", { ...drop, id: "omit-duty", target: "duty" });
+  await call("set_finding", {
+    ...drop,
+    id: "reinstate",
+    target: "duty",
+    state: "active",
+  });
+  assert.deepEqual(
+    new Set((await call("read_session")).inactive),
+    new Set(["terms", "personal"]),
+  );
+  const nodes = project({ source, events })["@graph"];
+  const node = (id) => nodes.find((n) => n["schema:identifier"] === id);
+  const ref = (id) => ({ "@id": node(id)["@id"] });
+  assert.deepEqual(node("replace")["arm:replacement"], ref("terms"));
+  assert.deepEqual(node("replace")["arm:target"], ref("duty"));
+  assert.equal(node("replace")["arm:state"], "superseded");
+  assert.equal(node("initial")["arm:scope"]["@value"].claims[0], source);
+  assert.equal(node("absent")["schema:text"], part.proposition);
+  assert.equal(node("absent")["schema:appearance"], undefined);
+  assert.deepEqual(node("absent")["arm:refines"], ref("review"));
+  assert.deepEqual(node("absent")["arm:promptedBy"], ref("minutes"));
+  assert.deepEqual(node("personal")["arm:target"], ref("in-person"));
+  assert.equal(node("absent")["schema:description"], part.reason);
 });
