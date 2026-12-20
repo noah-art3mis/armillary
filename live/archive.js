@@ -23,6 +23,7 @@ const event = z.discriminatedUnion("type", [
   }),
   timed.extend({
     type: z.literal("working"),
+    reportTarget: z.string().optional(),
     targets: z.array(z.string()).optional(),
     finding: z
       .discriminatedUnion("action", [
@@ -211,6 +212,10 @@ export function graphData(events, report) {
       parent,
       part ? "refines" : "assesses",
     );
+    if (!part && !retired)
+      nodes.at(-1).premises = finding.premises
+        .map((id) => passages.get(id))
+        .filter(Boolean);
     if (retired)
       nodes.at(-1).inactive = { state: retired.state, reason: retired.reason };
     if (part) parts.set(finding.id, id);
@@ -282,10 +287,18 @@ export function archive(input) {
   const { activations, finished } = trace(events);
   if (completed && !finished) throw Error("Incomplete skill trace");
   metrics.activations = activations;
+  const target = events.findLast((e) => e.targets)?.reportTarget;
+  const scoped =
+    plan.strategy === "agent" && target
+      ? events.find(
+          (e) =>
+            e.finding?.action === "refine_claim" && e.finding.id === target,
+        )?.finding
+      : undefined;
   if (report)
     validateReport(
       report,
-      events[0].text,
+      scoped?.proposition ?? events[0].text,
       metrics.toolCalls,
       plan.strategy === "agent",
     );

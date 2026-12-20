@@ -284,7 +284,7 @@ function render() {
     else control.textContent = t(key);
   }
   follow.hidden = !camera.held && cursor === events.length - 1;
-  claim.textContent = events[0].text;
+  claim.textContent = result?.claim ?? events[0].text;
   const state = $(".case [role=status]");
   document.body.dataset.verdict = result?.verdict ?? "";
   if (result) {

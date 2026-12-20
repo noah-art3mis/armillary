@@ -215,6 +215,16 @@ test("the chat agent opens a private graph before searching, then leaves a porta
     cards(data.events.slice(0, assessed + 1)).find(runway).edgeStance,
     "contradicts",
   );
+  const liveCards = cards(data.events.slice(0, assessed + 1));
+  assert.deepEqual(
+    {
+      retiredStance: final.find((c) => c.summary === "No terminal data.")
+        .stance,
+      evidence: liveCards.find((c) => c.url === "https://example.org/record")
+        .edgeStance,
+    },
+    { retiredStance: "insufficient", evidence: "contradicts" },
+  );
   const restored = data.events.findIndex((e) => e.finding?.id === "restore");
   assert.equal(
     cards(data.events.slice(0, restored)).filter((c) => c.inactive).length,
@@ -381,8 +391,17 @@ for (const scenario of [
     assert.ok(files.json);
     const data = loadArchive(JSON.parse(readFileSync(files.json, "utf8")));
     assert.equal(data.report.verdict, "Not Enough Evidence");
-    if (scenario === "refined scope")
+    if (scenario === "refined scope") {
       assert.equal(data.report.claim, "Runways closed.");
+      assert.equal(data.events[0].text, source);
+      const { records } = presentation(data.graph, data.events, data.report);
+      assert.equal(records.claim.verdict, undefined);
+      assert.equal(
+        Object.values(records).find((c) => c.kind === "Subclaim").verdict,
+        data.report.verdict,
+      );
+      assert.equal(data.graph.nodes.find((n) => n.id === "claim").text, source);
+    }
     if (scenario === "claim scope") {
       assert.equal(data.report.claim, quote);
       assert.equal(data.events[0].text, quote);

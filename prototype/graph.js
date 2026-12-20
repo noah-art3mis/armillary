@@ -160,8 +160,9 @@ export function graph(
     const el = document.createElementNS(svg.namespaceURI, "path");
     el.setAttribute("class", "edge");
     el.dataset.target = target.id;
-    const assessment =
-      records[target.id].edgeStance ?? target.el.dataset.assessment;
+    const assessment = records[target.id].inactive
+      ? undefined
+      : (records[target.id].edgeStance ?? target.el.dataset.assessment);
     if (assessment) {
       el.dataset.assessment = assessment;
       el.setAttribute("aria-label", assessment);

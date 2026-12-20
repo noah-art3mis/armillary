@@ -89,6 +89,13 @@ export function presentation(
       parents.set(to, edge);
   }
 
+  const target = history.findLast((e) => e.targets)?.reportTarget;
+  const scopedIndex = target
+    ? history.findIndex(
+        (e) => e.finding?.action === "refine_claim" && e.finding.id === target,
+      )
+    : -1;
+  const verdictId = scopedIndex < 0 ? "claim" : "finding-" + scopedIndex;
   for (const n of nodes) {
     const index = Number(n.id.split("-")[1]);
     const step = history[index];
@@ -108,7 +115,7 @@ export function presentation(
     const assessment = n.type === "citation" ? report.facts[index] : fact;
     const stance = assessment
       ? findingStance(assessment)
-      : n.type === "assessment" && !n.inactive
+      : n.type === "assessment"
         ? event.finding.relation
         : undefined;
     const parent = parents.get(n.id);
@@ -142,6 +149,7 @@ export function presentation(
         : purpose || page || n.text || t(kinds[n.type]);
     records[n.id] = {
       thread,
+      premises: n.premises,
       inactive:
         n.inactive &&
         t(n.inactive.state === "dead_end" ? "Dead end" : "Superseded"),
@@ -157,9 +165,9 @@ export function presentation(
         : event.action?.failed
           ? t("Download failed")
           : null,
-      assessment: t(n.type === "claim" ? report?.verdict : stance),
+      assessment: t(n.id === verdictId ? report?.verdict : stance),
       stance: stance ?? undefined,
-      verdict: n.type === "claim" ? report?.verdict : undefined,
+      verdict: n.id === verdictId ? report?.verdict : undefined,
       label,
       summary,
       detail: event.action?.quote ?? page ?? summary,

@@ -321,8 +321,16 @@
     .preview,
     [aria-pressed="true"]
   ) {
-  background: color-mix(in srgb, var(--panel) 55%, transparent);
-  border-color: color-mix(in srgb, var(--line) 60%, transparent);
+  background: color-mix(
+    in srgb,
+    var(--assessment, transparent) 4%,
+    color-mix(in srgb, var(--panel) 55%, transparent)
+  );
+  border-color: color-mix(
+    in srgb,
+    var(--assessment, var(--line)) 55%,
+    transparent
+  );
   & > * {
     opacity: 0.52;
   }

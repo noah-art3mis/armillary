@@ -32,6 +32,7 @@ function project(e, entries) {
     return {
       type: "working",
       at,
+      reportTarget: e.claim,
       targets: e.assessments.map((id) => entries.get(id).claim),
     };
   if (e.action === "set_thread")
@@ -113,7 +114,9 @@ function complete(state, events) {
   const data = archive({
     plan,
     events: [
-      { ...events[0], text: report.claim },
+      target.action === "refine_claim"
+        ? events[0]
+        : { ...events[0], text: report.claim },
       ...events.slice(1),
       { type: "report", at },
     ],

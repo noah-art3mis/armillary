@@ -41,6 +41,12 @@ export function trail(records, edges, finished) {
       }
     }
   }
+  for (const card of Object.values(cards)) {
+    for (const premise of card.premises ?? []) {
+      const source = focus.get(premise);
+      if (source && !card.sources.includes(source)) card.sources.push(source);
+    }
+  }
   for (const edge of edges) {
     if (!["cites", "led_to"].includes(edge.type)) continue;
     const from = focus.get(edge.from),
