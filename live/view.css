@@ -225,12 +225,6 @@
   text-align: left;
   overflow-wrap: anywhere;
 }
-#conversation .entry time {
-  display: block;
-  font: 11px Mono;
-  opacity: 0.75;
-  margin-bottom: 6px;
-}
 .claim-scope {
   white-space: pre-line;
 }

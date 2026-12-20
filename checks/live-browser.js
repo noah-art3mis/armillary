@@ -58,6 +58,11 @@ async (page) => {
     });
     const entries = [...document.querySelectorAll("#conversation .entry")];
     if (
+      q("#conversation time") ||
+      q("#conversation").textContent.includes("00:00:00 UTC")
+    )
+      throw Error("log shows event timestamps");
+    if (
       ![...document.querySelectorAll("#conversation .chip")].every(
         (b) =>
           /^\d+$/.test(b.textContent) &&

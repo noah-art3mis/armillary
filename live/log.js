@@ -34,9 +34,7 @@ export function investigationLog(history, records, chip, t) {
         heading.textContent = event.scope
           ? event.scope.restatement
           : item.summary;
-        const time = document.createElement("time");
-        time.textContent = item.date;
-        active.prepend(time, heading);
+        active.prepend(heading);
         if (event.scope) {
           const scope = document.createElement("p");
           scope.textContent = scopeLines(event.scope, t).slice(1).join("\n");
