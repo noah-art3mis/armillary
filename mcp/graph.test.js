@@ -394,6 +394,7 @@ for (const scenario of [
     if (scenario === "refined scope") {
       assert.equal(data.report.claim, "Runways closed.");
       assert.equal(data.events[0].text, source);
+      assert.equal(data.plan.submittedText, undefined);
       const { records } = presentation(data.graph, data.events, data.report);
       assert.equal(records.claim.verdict, undefined);
       assert.equal(

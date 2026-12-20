@@ -112,7 +112,8 @@ function complete(state, events) {
     }),
   };
   const plan = { model: "unknown", strategy: "agent", evidence: "live-web" };
-  if (report.claim !== state.source) plan.submittedText = state.source;
+  if (target.action === "record_claim" && report.claim !== state.source)
+    plan.submittedText = state.source;
   if (state.sourceUrl) plan.source = { kind: "url", url: state.sourceUrl };
   const at = last.at;
   const data = archive({
