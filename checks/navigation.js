@@ -12,7 +12,8 @@ async (page) => {
         status = q(".case").getBoundingClientRect();
       return (
         Math.abs(status.x + status.width / 2 - innerWidth / 2) < 1 &&
-        q(".claim-text").innerText.length > 0 &&
+        q("#report .claim-text")?.textContent.length > 0 &&
+        !q(".graph-controls .claim-text") &&
         !q("header h2") &&
         [...document.querySelectorAll("#menu :is(button,a,summary)")].every(
           (el) => el.querySelector("svg"),
@@ -66,6 +67,31 @@ async (page) => {
     }),
     "wheel and pinch zoom the graph only",
   );
+  const log = await page.locator("#conversation").textContent();
+  check(
+    !/· (draft|ready|finish|Seguir link 10)/.test(log),
+    "human action names",
+  );
+  await page.click("#open-report");
+  check(
+    (await page.locator("#verification p:visible").count()) > 1,
+    "full findings",
+  );
+  await page.click("#dismiss-report");
+  const node = page.locator("#node-claim");
+  const before = await node.boundingBox();
+  await page.mouse.move(before.x + 8, before.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(before.x + 43, before.y + 29, { steps: 4 });
+  await page.waitForTimeout(100);
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+  const after = await node.boundingBox();
+  check(
+    Math.abs(before.x - after.x) < 1 && Math.abs(before.y - after.y) < 1,
+    "reduced motion drag settles",
+  );
+  await page.mouse.move(0, 0);
   await page.locator("#node-claim").hover();
   await page.waitForTimeout(700);
   check(await page.isVisible("#detail[inert]"), "node hover shows preview");
@@ -73,6 +99,14 @@ async (page) => {
   check(
     !(await page.isVisible("#detail:not([hidden])")),
     "leave closes preview",
+  );
+  check(
+    await node.evaluate((el) => {
+      const box = el.getBoundingClientRect(),
+        tag = el.querySelector(".assessment").getBoundingClientRect();
+      return tag.x > box.x + box.width / 2 && tag.y < box.y + box.height / 2;
+    }),
+    "top right assessment",
   );
   await page.locator("#node-claim").click();
   await page.locator("#connections").click();
@@ -83,6 +117,53 @@ async (page) => {
     "card grows to fit connections",
   );
   await page.locator("#dismiss").click();
+  await page.click("#nodes-toggle");
+  const heading = page
+    .locator("#node-index h4")
+    .filter({ hasText: /Search|Busca/ })
+    .first();
+  await heading.hover();
+  check(
+    (await page.locator(".point.preview").count()) ===
+      (await page.locator(".point[data-kind=Search]").count()),
+    "highlight every search",
+  );
+  await page.mouse.move(0, 0);
+  check(
+    !(await page.locator(".point.preview").count()),
+    "clear type highlight",
+  );
+  await page.click("#order-path");
+  const sequence = await page.locator("#node-index code").allTextContents();
+  check(
+    sequence.every((code, i) => Number(code) === i + 1) &&
+      sequence.length === (await page.locator(".point").count()),
+    "chronological index",
+  );
+  check(
+    await page.evaluate(
+      () =>
+        !document
+          .querySelector("#node-index")
+          .getAnimations({ subtree: true })
+          .some((a) => a.id === "reorder"),
+    ),
+    "reduced motion",
+  );
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  check(
+    await page.evaluate(() => {
+      document.querySelector("#order-type").click();
+      return document
+        .querySelector("#node-index")
+        .getAnimations({ subtree: true })
+        .some((a) => a.id === "reorder");
+    }),
+    "node order animation",
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.click("#order-type");
+  await page.click("#nodes-close");
   check(
     (await page.locator(".point").count()) ===
       (await page.locator("#node-index .chip").count()),

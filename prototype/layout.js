@@ -21,11 +21,74 @@ function tree(records, sizes) {
     n.lane = (start + leaves) / 2;
   }
   visit(root, 0);
-  return { nodes, root, leaves };
+  const groups = Map.groupBy(
+    nodes.filter((n) => n !== root),
+    (n) => records[n.id].thread,
+  );
+  return {
+    nodes,
+    root,
+    leaves,
+    groups,
+    threaded: nodes.some((n) => records[n.id].thread),
+  };
 }
 
 // The main fork shares a horizontal connector. Each branch owns a column,
 // with one indented line per generation so descendants stay beside their parent.
+// A discovery can be cited from several threads. It keeps its original column.
+function columns({ root, nodes, groups }) {
+  const stride = Math.max(...nodes.map((n) => n.width)) + 68;
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  root.x = (stride * (groups.size - 1)) / 2;
+  root.y = 0;
+  const bus = root.height / 2 + 26;
+  for (const [i, column] of [...groups.values()].entries()) {
+    let y = bus + 26;
+    for (const node of column) {
+      node.x = i * stride;
+      node.y = y + node.height / 2;
+      y += node.height + 22;
+    }
+  }
+  for (const column of groups.values()) {
+    for (const [i, node] of column.entries()) {
+      const parent = byId.get(node.parent);
+      if (parent === column[i - 1]) continue;
+      const left = node.x - stride / 2 + 14;
+      if (parent === root) {
+        node.route =
+          i === 0
+            ? [root.x, bus, node.x, bus]
+            : [root.x, bus, left, bus, left, node.y];
+      } else if (parent.x === node.x) {
+        const right = node.x + stride / 2 - 14;
+        node.route = [right, parent.y, right, node.y];
+      } else {
+        const right = parent.x + stride / 2 - 14;
+        node.route = [right, parent.y, right, bus, left, bus, left, node.y];
+      }
+    }
+  }
+}
+
+// Size each sector for its busiest ring, preserving discovery order within each hop.
+function sectors(graph) {
+  let start = 0;
+  for (const column of graph.groups.values()) {
+    const levels = Map.groupBy(column, (n) => n.depth);
+    const span = Math.max(
+      ...Array.from(levels.values(), (level) => level.length),
+    );
+    for (const level of levels.values())
+      level.forEach(
+        (node, i) => (node.lane = start + ((i + 0.5) * span) / level.length),
+      );
+    start += span;
+  }
+  graph.leaves = start;
+}
+
 function pyramid({ nodes, root, leaves }, width, height) {
   const card = Math.max(...nodes.map((n) => n.width));
   const row = Math.max(...nodes.map((n) => n.height)) + 28;
@@ -70,23 +133,24 @@ function pyramid({ nodes, root, leaves }, width, height) {
 
 // Both circular layouts keep a branch's leaf interval intact. Only the
 // rotation changes. Edges turn between rings, outside the measured labels.
-function rings({ nodes, root, leaves }, turn) {
-  const pivot = root.children.length === 1 ? root.children[0] : root;
+function rings(graph, turn) {
+  if (graph.threaded) sectors(graph);
+  const { nodes, root, leaves } = graph;
+  const pivot =
+    !graph.threaded && root.children.length === 1 ? root.children[0] : root;
   const diameter =
     Math.max(...nodes.map((n) => Math.hypot(n.width, n.height))) + 14;
   const step = diameter * 1.25;
-  const angle = (2 * Math.PI) / leaves;
-  const radius = Math.max(
-    step,
-    (leaves * diameter) / (2 * Math.PI) + diameter / 2,
-  );
+  const gap = pivot === root ? 0 : Math.PI / 3;
+  const angle = (2 * Math.PI - gap) / leaves;
+  const radius = Math.max(step, diameter / angle + diameter / 2);
   const polar = (r, a) => [r * Math.cos(a), r * Math.sin(a)];
   root.x = pivot.x = pivot.y = 0;
   if (pivot === root) root.y = 0;
   else root.y = -diameter;
   function place(node, parent) {
     const level = node.depth - pivot.depth;
-    node.angle = node.lane * angle - Math.PI / 2 + (level - 1) * turn;
+    node.angle = node.lane * angle + gap / 2 - Math.PI / 2 + (level - 1) * turn;
     node.radius = radius + (level - 1) * step + (pivot === root ? 0 : diameter);
     [node.x, node.y] = polar(node.radius, node.angle);
     if (parent !== pivot) {
@@ -106,8 +170,10 @@ function rings({ nodes, root, leaves }, turn) {
 
 export function arrange(records, view, sizes, width, height) {
   const graph = tree(records, sizes);
-  if (view === "Pyramid") pyramid(graph, width, height);
-  else rings(graph, view === "Radial" ? 0 : 0.65);
+  if (view === "Pyramid") {
+    if (graph.threaded) columns(graph);
+    else pyramid(graph, width, height);
+  } else rings(graph, view === "Radial" ? 0 : 0.65);
   const { nodes } = graph;
   const xs = [],
     ys = [];
@@ -135,5 +201,13 @@ export function arrange(records, view, sizes, width, height) {
     n.y += dy;
     n.route = n.route.map((v, i) => v + (i % 2 ? dy : dx));
   }
-  return { nodes, scale };
+  const orbits =
+    view === "Radial"
+      ? [...new Set(nodes.map((n) => n.radius).filter(Boolean))].map((r) => ({
+          cx: dx,
+          cy: dy,
+          r,
+        }))
+      : [];
+  return { nodes, scale, orbits };
 }

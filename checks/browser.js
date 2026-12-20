@@ -122,7 +122,7 @@ async (page) => {
     () => matchMedia("(max-width: 959px)").matches,
   );
   if (!(await toggle.isVisible()) || (await notes.isVisible()))
-    throw Error("Missing collapsed margin notes");
+    throw Error("Missing collapsed investigation log");
   await toggle.focus();
   await page.keyboard.press("Enter");
   if (

@@ -179,19 +179,13 @@
   grid-column: 3;
 }
 .claim-text {
-  text-align: center;
-  pointer-events: auto;
-  padding: 6px 0 9px;
-  font-size: clamp(15px, 1.3vw, 20px);
-  max-width: min(72ch, calc(100vw - 2 * var(--notes-width) - 84px));
-}
-.claim-text a {
-  display: block;
+  margin: 16px 0;
+  padding-left: 14px;
+  border-left: 2px solid var(--line);
+  text-align: left;
+  font-size: 17px;
 }
 @media (max-width: 959px) {
-  .claim-text {
-    max-width: 94vw;
-  }
   .investigation header h1 {
     font-size: 0;
   }
@@ -217,4 +211,87 @@
   .map:not([data-view="Pyramid"])
   .point:where(:not([data-assessment])) {
   border-color: var(--a);
+}
+#conversation article.entry strong {
+  display: block;
+  font-weight: 500;
+  color: var(--ink);
+}
+#conversation article.entry p {
+  margin-top: 8px;
+  line-height: 1.5;
+}
+#conversation article.entry .chip {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+#conversation .entry time {
+  display: block;
+  font: 11px Mono;
+  opacity: 0.75;
+  margin-bottom: 6px;
+}
+.claim-scope {
+  white-space: pre-line;
+}
+#conversation article.entry > span {
+  gap: 5px;
+  margin-block: 8px;
+}
+#conversation article.entry .chip {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 30px;
+  min-height: 26px;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: 12px Mono;
+}
+#conversation
+  article.entry
+  .chip:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  color: var(--panel);
+  background: var(--a);
+}
+#report-summary {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  align-items: baseline;
+  gap: 12px 18px;
+  margin: 18px 0;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--panel), var(--a) 3%);
+}
+#report-summary > span {
+  color: var(--muted);
+  font: 13px Mono;
+}
+#report-summary > strong {
+  color: var(--verdict);
+  font: 600 23px Fraunces;
+}
+#report-summary .claim-text,
+#report-summary p {
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  font: inherit;
+}
+#report #report-title {
+  color: inherit;
+  line-height: 1.17;
+}
+@media (max-width: 580px) {
+  #report-summary {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+  #report-summary > span:not(:first-child) {
+    margin-top: 8px;
+  }
 }

@@ -40,12 +40,13 @@ The agent calls the local `advance` tool to record each decision and load instru
 
 A fact check can point to a recording without establishing what it shows. The graph distinguishes citations the agent recorded from search leads. Check the linked material before relying on the agent's interpretation.
 
-
 ```sh
 node live/run.js live/plans/light.json "$DATA/claim.txt" "$DATA/new-run"
 ```
 
 This sends the claim to Codex with web search enabled and counts against your plan, so use public material only. The output directory holds the plan, report, search log and measurements.
+
+To choose the language for notes and the report, set `language` in the plan to a tag such as `pt-BR`. By default, the agent matches the claim’s language. Searches may use any language. Quotes stay in their original language.
 
 A single agent checks its own draft without an independent reviewer, and any disputed or unverified statement holds the report for revision. A human still needs to verify quotations and judge whether the evidence is adequate.
 
@@ -53,13 +54,25 @@ A single agent checks its own draft without an independent reviewer, and any dis
 
 Run `npm run build`, then `node live/watch.js "$DATA/plan.json" "$DATA/claim.txt" "$DATA/new-run"`. Open the private local link from the terminal before pressing Enter there. Keep the terminal running – closing the browser leaves the run active.
 
-The browser mirrors the searches Codex reports in the terminal, though some web actions have no visible details. Facts and source links appear once the structured report arrives. Select a finding to see its sources, open **Margin notes** to revisit earlier steps, or select a node to highlight its path.
+The browser mirrors the searches Codex reports in the terminal, though some web actions have no visible details. Facts and source links appear once the structured report arrives. Open the **Investigation log** to see what the agent tried, why, and what it found. Select a numbered link to inspect its node.
+
+Before searching, the agent restates the claim, records any stated time and place, and separates what can be checked. Facts learned later stay in the findings.
+
+Reset returns you to the start screen. The agent keeps running, and saved investigations stay on disk.
+
+Use `read_document` to save a public HTTPS document, and `follow_link` to open a link from a saved page. Downloads stop at 30 seconds or 20 MiB per document. The `documents` folder stores the original bytes alongside a record with the URL, capture time and SHA-256 digest. A matching quote proves only that the saved text contains the passage.
+
+The runner saves each step as it happens. Open `notebook.txt` for the agent’s public notes and `events.jsonl` for timestamped events. Both survive an interrupted run.
+
+The agent scores findings 1 for useful context, 2 for a necessary link or gap, and 3 for decisive evidence. Misses score 0 and stay out of the report.
 
 ## Offline replay
 
 Each live run writes `investigation.json` to its output directory with the original claim, run settings, timed events, graph connections, report, citations and measurements. Failed runs keep their recorded steps and failure status.
 
 To replay a run on another computer, copy the JSON file alongside `dist/replay.html`, open the HTML file in a browser, and load the run with **Open JSON**. Choose **Replay** from the menu to watch it at its original pace, and **Pause** to inspect a step. The viewer runs locally with no account or model calls, but source links still open the original websites.
+
+**Share** embeds the investigation in the link itself. Anyone with the link can read the report and the investigation log. In **Share**, choose **Copy code** and paste it into another Armillary instance. You can also paste a replay link. Neither runs a new investigation.
 
 Choose **Save JSON** from the menu to export a finished investigation. Review the claim, search queries, quotations and URLs before sharing. The file stores source excerpts, and the original pages can change or disappear after the run.
 
@@ -98,7 +111,7 @@ node live/score.js "$DATA/new-run" "$DATA/annotations.json"
 
 ## The investigation we want to support
 
-One investigator can pursue several claims, follow a lead across threads and stop when further work is unlikely to help. The fact-checker can redirect it from any node and has the final say. Tool results update the graph and margin notes together, and leaving pauses work until you choose to resume.
+One investigator can pursue several claims, follow a lead across threads and stop when further work is unlikely to help. The fact-checker can redirect it from any node and has the final say. Tool results update the graph and investigation log together, and leaving pauses work until you choose to resume.
 
 ## Documentation
 

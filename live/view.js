@@ -1,3 +1,7 @@
+import { installShare } from "./share-view.js";
+import { readLink } from "./share.js";
+import { investigationLog } from "./log.js";
+import { reader } from "./reader.js";
 import { nodePreview } from "../prototype/preview.js";
 import { installImport } from "./import.js";
 import { loadArchive, timeline, graphData } from "./archive.js";
@@ -38,12 +42,16 @@ $("#open-report").textContent = "Open report";
 const heading = el("div", null, "case");
 heading.innerHTML = '<div role="status"></div>';
 $("header nav").before(heading);
-const claim = el("h2", null, "claim-text");
-$(".graph-controls").prepend(claim);
+const claim = el("blockquote", null, "claim-text");
+
 const reportBody = $("#verification");
 $("#report-title").nextElementSibling.remove();
 $("#report-title").nextElementSibling.remove();
 reportBody.nextElementSibling.remove();
+const summary = el("div");
+summary.id = "report-summary";
+reportBody.before(summary);
+summary.append(claim);
 function menuItem(label, path) {
   const button = el("button");
   button.innerHTML =
@@ -59,11 +67,18 @@ let canvas,
 const drawers = installDrawers(chip, {}, []);
 if (!compact.matches) $("#notes-toggle").click();
 const previewCard = nodePreview(detail, renderDetail);
+const camera = {
+  held: false,
+  hold() {
+    camera.held = true;
+    follow.hidden = false;
+  },
+};
 function drawGraph() {
   previewCard.clear();
   const previous = canvas?.snapshot();
   canvas?.destroy();
-  canvas = graph(map, inspect, dismiss, records, previous);
+  canvas = graph(map, inspect, dismiss, records, previous, camera);
   previewCard.bind(records);
 }
 const home = detail.parentElement;
@@ -104,7 +119,8 @@ function chip(id) {
     b = el("button", node.code + " " + node.label, "chip");
   b.dataset.node = id;
   b.onclick = () => {
-    if (report.open && reportBody.contains(b)) returnChip = b;
+    if (report.open && (reportBody.contains(b) || summary.contains(b)))
+      returnChip = b;
     inspect(id);
   };
   return b;
@@ -112,6 +128,7 @@ function chip(id) {
 function inspect(id, manual = true) {
   previewCard.clear();
   if (manual) {
+    camera.hold();
     pause();
   }
   if (report.open) {
@@ -127,16 +144,20 @@ function inspect(id, manual = true) {
 }
 function renderDetail(id, manual = false) {
   const item = records[id],
-    title = el("code", item.code + " · " + item.label + " · " + item.date);
+    title = el("code", item.code + " · " + item.kindName);
   title.id = "detail-title";
-  inspector.replaceChildren(title, el("blockquote", item.detail));
+  inspector.replaceChildren(title);
+  if (!item.url || item.detail !== new URL(item.url).hostname)
+    inspector.append(el("blockquote", item.detail));
   if (item.stance || item.verdict) {
-    const tag = el("span", item.verdict ?? item.stance, "assessment");
-    tag.dataset.assessment = tag.textContent;
+    const tag = el("span", item.assessment, "assessment");
+    tag.dataset.assessment = item.verdict ?? item.stance;
     inspector.append(tag);
   }
-  if (item.skills)
+  if (item.skills && !["Action", "Evidence", "Fact-check"].includes(item.kind))
     inspector.append(el("div", item.skills.join(" · "), "skill-tag"));
+  if (item.kind === "Finding") inspector.append(el("p", item.review));
+  if (item.capture) inspector.append(el("p", item.capture));
   if (item.note) inspector.append(el("p", item.note));
   if (item.url) {
     const link = el("a", new URL(item.url).hostname + " ↗"),
@@ -174,6 +195,7 @@ let events = [];
 let following = true,
   selected = null;
 follow.onclick = () => {
+  camera.held = false;
   $("#menu").hidePopover();
   pause();
   following = true;
@@ -197,7 +219,31 @@ function render() {
   const last = history.at(-1);
   if (!last) return;
   const result = last.report;
-  follow.hidden = cursor === events.length - 1;
+  const locale = reader(
+    data?.report ?? result,
+    data?.plan.language ?? events[0].language,
+    events[0].text,
+  );
+  const { t } = locale;
+  report.lang = locale.language;
+  reset.lastChild.textContent = t("Reset");
+  for (const [id, key] of Object.entries({
+    "open-report": "Open report",
+    "copy-report": "Copy report",
+    "dismiss-report": "Dismiss",
+    "order-type": "By type",
+    "order-path": "In order",
+    connections: "Connections",
+    "nodes-title": "Nodes",
+    "notes-title": "Investigation log",
+    "nodes-toggle": "Nodes",
+    "notes-toggle": "Investigation log",
+  })) {
+    const control = $("#" + id);
+    if (control.querySelector("svg")) control.lastChild.textContent = t(key);
+    else control.textContent = t(key);
+  }
+  follow.hidden = !camera.held && cursor === events.length - 1;
   claim.textContent = events[0].text;
   if (data?.circulation) {
     const { by, description, url } = data.circulation;
@@ -215,14 +261,41 @@ function render() {
   const state = $(".case [role=status]");
   document.body.dataset.verdict = result?.verdict ?? "";
   if (result) {
-    state.replaceChildren(el("strong", result.verdict));
+    state.replaceChildren(
+      el(
+        "strong",
+        t(
+          result.verdict === "Conflicting Evidence/Cherrypicking"
+            ? "Conflicting"
+            : result.verdict,
+        ),
+      ),
+    );
   } else
     state.textContent =
       data && last.type !== "failed"
-        ? "Saved investigation"
-        : status[last.type];
-  const view = presentation(graphData(history, result), history, result);
+        ? t("Saved investigation")
+        : t(status[last.type]);
+  const view = presentation(
+    graphData(history, result),
+    history,
+    result,
+    locale,
+  );
   records = view.records;
+  if (result)
+    result.facts.forEach((f, i) =>
+      f.citations.forEach((c, j) => {
+        const match = data?.metrics.quoteMatches?.[i]?.[j];
+        records["citation-" + i + "-" + j].capture = t(
+          match === true
+            ? "Quote found"
+            : match === false
+              ? "Quote not found"
+              : "No saved text to compare",
+        );
+      }),
+    );
   drawers.index(records);
   drawGraph();
   $("#node-claim").setAttribute(
@@ -238,29 +311,42 @@ function render() {
   if (selected && records[selected]) inspect(selected, false);
   else dismiss();
   const scroll = notes.scrollTop;
-  notes.replaceChildren();
-  for (const [id, item] of Object.entries(records).reverse()) {
-    const line = el("p", null, "entry");
-    line.append(chip(id));
-    if (item.skills)
-      line.append(el("span", item.skills.join(" · "), "skill-tag"));
-    line.append(el("span", item.detail));
-    if (item.note) line.append(el("div", item.note));
-    notes.append(line);
-  }
+  notes.replaceChildren(...investigationLog(history, records, chip, t));
   notes.scrollTop = scroll;
   $("#open-report").hidden = !result;
   if (!result) report.close();
   else {
-    $("#report-title").textContent = result.verdict;
-    reportBody.replaceChildren(el("p", result.origin ?? "Origin unresolved"));
+    const title = $("#report-title");
+    title.textContent = result.headline ?? "";
+    title.hidden = !result.headline;
+    const verdict = el("strong", t(result.verdict));
+    const origin = el(
+      "div",
+      result.origin ?? t("Origin unresolved"),
+      "report-origin",
+    );
+    summary.replaceChildren(
+      el("span", t("Verdict")),
+      verdict,
+      el("span", t("Claim")),
+      claim,
+      el("span", t("Origin")),
+      origin,
+    );
+    reportBody.replaceChildren();
+    report.dataset.copied = t("Copied");
+    report.dataset.copyError = t(
+      "Couldn’t copy. Select and copy the report text.",
+    );
+
     result.facts.forEach((f, i) => {
       const p = el("p", f.text + " ");
       if (f.status !== "checked" || !f.citations.length)
         p.className = "unresolved";
       p.append(chip("fact-" + i));
       f.citations.forEach((c, j) => p.append(chip("citation-" + i + "-" + j)));
-      reportBody.append(p);
+      if (result.origin === f.text) origin.replaceChildren(p);
+      else reportBody.append(p);
     });
   }
   if (region) {
@@ -276,6 +362,38 @@ compact.addEventListener("change", () => {
   if (events.length) render();
 });
 const offline = document.body.hasAttribute("data-offline");
+const reset = menuItem("Reset", "M4 10a8 8 0 1 1 1 7M4 4v6h6");
+reset.id = "reset";
+reset.onclick = () => {
+  pause();
+  stream?.close();
+  data = null;
+  camera.held = false;
+  events = [];
+  canvas?.destroy();
+  canvas = null;
+  records = {};
+  map.querySelectorAll(".point,.edge").forEach((el) => el.remove());
+  notes.replaceChildren();
+  drawers.hideAll();
+  dismiss();
+  report.close();
+  $("#menu").hidePopover();
+  $("#start").hidden = false;
+  $("#show-example").hidden = $("#source-toggle").hidden = true;
+  $("#example").hidden =
+    heading.hidden =
+    download.hidden =
+    play.hidden =
+    follow.hidden =
+    reset.hidden =
+    $("#share").hidden =
+      true;
+  $("#import-error").textContent = "";
+  if (location.hash)
+    history.replaceState(null, "", location.pathname + location.search);
+};
+let stream;
 const download = menuItem("Save JSON", "M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5");
 const play = menuItem("Replay", "M6 4l13 8-13 8z");
 let data = null,
@@ -289,13 +407,19 @@ function pause() {
 export function showArchive(restored) {
   pause();
   data = restored;
+  installShare(
+    $("#share"),
+    $("#sharing"),
+    data,
+    reader(data.report, data.plan.language, data.events[0].text).t,
+  );
   events = timeline(data);
   following = true;
   selected = null;
   $("#start").hidden = true;
   heading.hidden = false;
   $("#example").hidden = false;
-  download.hidden = false;
+  reset.hidden = download.hidden = false;
   play.hidden = false;
   render();
 }
@@ -339,16 +463,25 @@ play.onclick = () => {
 download.hidden = true;
 play.hidden = true;
 follow.hidden = true;
-$("#menu").prepend(play, follow, download);
+$("#menu").prepend(play, follow, download, reset);
+installImport(showArchive);
 if (offline) {
+  reset.hidden = true;
   $("#start").hidden = false;
   $("#source-toggle").hidden = $("#show-example").hidden = true;
   heading.hidden = $("#example").hidden = true;
   const embedded = $("#recording");
-  if (embedded) showArchive(loadArchive(JSON.parse(embedded.textContent)));
-  installImport(showArchive);
+  if (location.hash.startsWith("#run="))
+    readLink(location.hash)
+      .then(showArchive)
+      .catch(
+        () =>
+          ($("#import-error").textContent =
+            "Couldn’t open this link. Ask for the full link or the JSON file."),
+      );
+  else if (embedded) showArchive(loadArchive(JSON.parse(embedded.textContent)));
 } else {
-  const stream = new EventSource("events");
+  stream = new EventSource("events");
   stream.onopen = () => {
     connected = true;
     if (following && events.length) render();

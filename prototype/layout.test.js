@@ -140,3 +140,48 @@ test("a full investigation keeps every measured label and route in bounds", () =
     }
   }
 });
+test("a single pivot with a wide fork keeps every spoke clear of its source", () => {
+  const graph = { source: {}, pivot: { parent: "source" } };
+  for (let i = 0; i < 12; i++) graph["leaf" + i] = { parent: "pivot" };
+  for (const view of ["Radial", "Constellation"]) {
+    const {
+      nodes: [source, pivot, ...leaves],
+    } = arrange(
+      graph,
+      view,
+      Object.keys(graph).map((id) => ({ id, width: 130, height: 80 })),
+      1000,
+      700,
+    );
+    for (const leaf of leaves) {
+      const t = (source.y - pivot.y) / (leaf.y - pivot.y);
+      if (t > 0 && t < 1)
+        assert.ok(
+          Math.abs(pivot.x + t * (leaf.x - pivot.x) - source.x) > 65,
+          view,
+        );
+    }
+  }
+});
+test("Pyramid keeps a returned thread in its own column across a switch", () => {
+  const records = {
+    claim: {},
+    a: { parent: "claim", thread: "alpha" },
+    b: { parent: "claim", thread: "beta" },
+    a1: { parent: "a", thread: "alpha" },
+    b1: { parent: "b", thread: "beta" },
+    a2: { parent: "a", thread: "alpha" },
+  };
+  const sizes = Object.keys(records).map((id) => ({
+    id,
+    width: 140,
+    height: 90,
+  }));
+  const {
+    nodes: [root, a, b, a1, b1, a2],
+  } = arrange(records, "Pyramid", sizes, 1200, 800);
+  assert.equal(a.x, a1.x);
+  assert.equal(a.x, a2.x);
+  assert.notEqual(a.x, b.x);
+  assert.ok(root.y < a.y && a.y < a1.y && a1.y < a2.y && b.y < b1.y);
+});

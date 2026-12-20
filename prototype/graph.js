@@ -10,6 +10,7 @@ const glyphs = {
   Source: "✦",
   "Main claim": "“",
   Subclaim: "”",
+  Thread: "⑂",
   Question: "?",
   Search:
     '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg>',
@@ -18,10 +19,17 @@ const glyphs = {
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M13 21H4V3h10l5 5v2M14 3v5h5M8 8h2M8 12h3"/><circle cx="16" cy="16" r="4"/><path d="m19 19 3 3"/></svg>',
 };
 
-export function graph(map, onSelect, dismiss, records = sample, previous) {
+export function graph(
+  map,
+  onSelect,
+  dismiss,
+  records = sample,
+  previous,
+  camera,
+) {
   const lifecycle = new AbortController();
   const plane = map.querySelector(".plane");
-  const viewport = pan(map, plane, dismiss, lifecycle.signal);
+  const viewport = pan(map, plane, dismiss, lifecycle.signal, camera?.hold);
   const svg = map.querySelector("svg");
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const points = Object.entries(records).map(([id, item]) => {
@@ -31,24 +39,24 @@ export function graph(map, onSelect, dismiss, records = sample, previous) {
     el.dataset.kind = item.kind;
     const assessment = item.verdict ?? item.stance;
     if (assessment) el.dataset.assessment = assessment;
-    const heading =
-      item.kind === item.label ? item.kind : item.kind + " · " + item.label;
+    const kind = item.kindName ?? item.kind;
+    const heading = kind === item.label ? kind : kind + " · " + item.label;
     el.innerHTML =
       '<span class="glyph" aria-hidden="true"></span><span class="metadata"><b></b></span><span class="summary"></span><small></small><time></time>';
     el.querySelector(".glyph").innerHTML = glyphs[item.kind];
     el.querySelector("b").textContent = item.code;
-    el.querySelector(".metadata").append(" " + item.kind);
+    el.querySelector(".metadata").append(" " + kind);
     el.querySelector(".summary").textContent = item.summary ?? item.detail;
     el.querySelector("small").textContent =
       item.code +
       " · " +
-      (["Search", "Source"].includes(item.kind) ? item.kind : item.label);
+      (["Search", "Source"].includes(item.kind) ? kind : item.label);
     if (assessment) {
       const tag = document.createElement("span");
       tag.className = "assessment";
-      tag.textContent = assessment;
+      tag.textContent = item.assessment ?? assessment;
       el.append(tag);
-      el.querySelector("small").append(" · " + assessment);
+      el.querySelector("small").append(" · " + tag.textContent);
     }
     el.querySelector("time").textContent = [item.date, item.place]
       .filter(Boolean)
@@ -76,6 +84,32 @@ export function graph(map, onSelect, dismiss, records = sample, previous) {
     );
     plane.append(el);
     const p = { id, el };
+    function focusCard() {
+      camera?.hold();
+      viewport.anchor(
+        p,
+        map.clientWidth / 2,
+        map.clientHeight / 2,
+        Math.min(
+          map.clientWidth / p.width,
+          map.clientHeight / p.height,
+          Math.max(viewport.scale(), 1.25),
+        ),
+      );
+    }
+    el.ondblclick = focusCard;
+    el.setAttribute("aria-keyshortcuts", "F");
+    el.onkeydown = (e) => {
+      if (
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        e.key.toLowerCase() === "f"
+      ) {
+        e.preventDefault();
+        focusCard();
+      }
+    };
     let dragged = false;
     el.onclick = (event) => {
       if (!dragged || event.detail === 0) onSelect(id);
@@ -98,12 +132,19 @@ export function graph(map, onSelect, dismiss, records = sample, previous) {
         y = el.offsetHeight / 2;
       p.fx = Math.max(x, (event.clientX - r.left) / viewport.scale());
       p.fy = Math.max(y, (event.clientY - r.top) / viewport.scale());
-      sim.alphaTarget(0.35).restart();
+      if (motion.matches) {
+        p.x = p.fx;
+        p.y = p.fy;
+        draw();
+      } else sim.alphaTarget(0.35).restart();
     };
     el.onlostpointercapture = () => {
       p.fx = p.fy = null;
-      if (motion.matches) layout(map.dataset.view);
-      else sim.alphaTarget(0);
+      if (!dragged) return;
+      if (motion.matches) {
+        signature = undefined;
+        layout(map.dataset.view);
+      } else sim.alphaTarget(0);
     };
     return p;
   });
@@ -193,9 +234,12 @@ export function graph(map, onSelect, dismiss, records = sample, previous) {
   }
   const animation = transitions(map, points, draw);
   let signature;
+  const guides = document.createElementNS(svg.namespaceURI, "g");
+  guides.setAttribute("class", "orbits");
+  svg.prepend(guides);
   const controls = document.querySelectorAll("[data-layout]");
-  function layout(view) {
-    const source = previous ?? snapshot(points, viewport);
+  function layout(view, animate = false) {
+    const source = previous ?? (animate ? snapshot(points, viewport) : null);
     previous = null;
     map.dataset.view = view;
 
@@ -222,7 +266,22 @@ export function graph(map, onSelect, dismiss, records = sample, previous) {
     ]);
     if (key === signature) return;
     signature = key;
-    const { nodes, scale } = arrange(records, view, dimensions, width, height);
+    const { nodes, scale, orbits } = arrange(
+      records,
+      view,
+      dimensions,
+      width,
+      height,
+    );
+    guides.replaceChildren(
+      ...orbits.map(({ cx, cy, r }) => {
+        const circle = document.createElementNS(svg.namespaceURI, "circle");
+        circle.setAttribute("cx", cx);
+        circle.setAttribute("cy", cy);
+        circle.setAttribute("r", r);
+        return circle;
+      }),
+    );
     sim.stop().alphaTarget(0);
     const fitted = {};
     nodes.forEach(({ x, y, id }, i) => {
@@ -234,10 +293,44 @@ export function graph(map, onSelect, dismiss, records = sample, previous) {
       .force("y", forceY((_, i) => nodes[i].y).strength(0.5));
     viewport.measure(fitted, scale);
     drawOverview(fitted);
-    animation.start(motion.matches ? null : source, nodes, scale);
+
+    const latest = nodes.at(-1);
+    const threads = new Set(
+      Object.values(records)
+        .map((r) => r.thread)
+        .filter(Boolean),
+    );
+    if (camera?.held && source?.has(nodes[0].id) && !animate) {
+      const prior = source.get(nodes[0].id);
+      viewport.anchor(nodes[0], prior.x, prior.y, prior.width / nodes[0].width);
+    } else if (
+      camera &&
+      !camera.held &&
+      cards &&
+      threads.size === 1 &&
+      scale < 1
+    ) {
+      viewport.anchor(
+        latest,
+        width / 2,
+        height * 0.6,
+        Math.min(1, width / latest.width),
+      );
+    }
+    const target = viewport.transform();
+    if (source && (target.x || target.y)) {
+      for (const point of source.values()) {
+        point.x -= target.x;
+        point.y -= target.y;
+        point.route = point.route.map(
+          (v, i) => v - (i % 2 ? target.y : target.x),
+        );
+      }
+    }
+    animation.start(motion.matches ? null : source, nodes, target.scale);
   }
   for (const button of controls)
-    button.onclick = () => layout(button.dataset.layout);
+    button.onclick = () => layout(button.dataset.layout, true);
   layout(map.dataset.view || "Pyramid");
   document.fonts.ready.then(() => {
     if (!lifecycle.signal.aborted) layout(map.dataset.view);

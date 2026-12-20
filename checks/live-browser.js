@@ -56,13 +56,50 @@ async (page) => {
       reason: "Inspect clip",
       previous: "Cited the clip",
     });
+    const entries = [...document.querySelectorAll("#conversation .entry")];
+    if (
+      ![...document.querySelectorAll("#conversation .chip")].every(
+        (b) =>
+          /^\d+$/.test(b.textContent) &&
+          b.title &&
+          b.hasAttribute("aria-label"),
+      )
+    )
+      throw Error("number-only log chips");
+    const action = entries.findIndex((e) =>
+      e.textContent.includes("Identify the event"),
+    );
+    if (
+      !q("#notes-title").textContent.includes("Investigation log") ||
+      action < 0 ||
+      !entries[action].textContent.includes("Found a check") ||
+      !entries[action + 1]?.textContent.includes("Trace references") ||
+      !entries[action + 1]?.textContent.includes("Cited the clip") ||
+      !entries[action + 1]?.querySelector("[data-node^=document-]")
+    )
+      throw Error("log should group intent, evidence and outcome in order");
     if (!q("path[data-relation=cites]")) failures.push("missing citation");
-    q("#conversation button").focus();
+    q("#conversation [data-node=document-4]").click();
+    if (
+      q("#inspector").innerText.split("example.org").length !== 2 ||
+      q("#inspector").innerText.includes("Trace references")
+    )
+      throw Error("document duplicates action or hostname");
+    q("#dismiss").click();
+    q("#conversation [data-node=decision-4]").click();
+    if (
+      q("#inspector").innerText.split("Trace references").length !== 2 ||
+      !q("#inspector").innerText.includes("Cited the clip") ||
+      q("#inspector .skill-tag")
+    )
+      throw Error("duplicate action");
+    q("#dismiss").click();
+    q("#conversation [data-node=decision-5]").focus();
     window.pushEvent({
       type: "report",
       needsRevision: true,
       report: {
-        verdict: "Unresolved",
+        verdict: "Conflicting Evidence/Cherrypicking",
         facts: [
           {
             text: "Airport",
@@ -76,8 +113,15 @@ async (page) => {
       },
     });
     if (document.activeElement.dataset.node !== "decision-5")
-      failures.push("margin focus");
+      failures.push("log focus");
     if (busy()) failures.push("busy after report");
+    if (
+      q(".case strong").textContent !== "Conflicting" ||
+      !q("#report-summary").textContent.includes(
+        "Conflicting Evidence/Cherrypicking",
+      )
+    )
+      throw Error("short navbar verdict");
     if (
       !q("#node-claim .assessment") ||
       !q(".edge[data-target=fact-0][data-assessment=insufficient]") ||
@@ -89,8 +133,33 @@ async (page) => {
       q("#report").textContent.includes("Needs review")
     )
       failures.push("report limits");
+    if (
+      q("#conversation [data-node=fact-0]")
+        ?.closest(".entry")
+        .textContent.includes("Airport")
+    )
+      throw Error("duplicated report");
     q("#open-report").click();
+    if (
+      !q("#report-summary .claim-text") ||
+      !q("#report-summary")?.textContent.includes(
+        "Conflicting Evidence/Cherrypicking",
+      ) ||
+      !q("#report-summary")?.textContent.includes("Origin unresolved")
+    )
+      throw Error("missing summary card");
+    if (
+      q("#story-next") ||
+      q("#verification p:last-child").hidden ||
+      q("#report .claim-text").hidden
+    )
+      throw Error("only full report");
     q("#verification button").click();
+    if (
+      q("#detail-title").textContent.includes("UTC") ||
+      !q("#detail-title").textContent.includes("Finding")
+    )
+      throw Error("unclear finding header");
     if (!q("#report[open] #detail:not([hidden])"))
       failures.push("report drawer");
     if (q(".case").textContent.includes("Needs review"))

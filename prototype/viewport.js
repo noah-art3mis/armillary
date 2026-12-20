@@ -1,4 +1,4 @@
-export function pan(map, plane, dismiss, signal) {
+export function pan(map, plane, dismiss, signal, hold = () => {}) {
   const center = document.getElementById("center-map");
   const mini = document.getElementById("minimap");
   const frame = mini.querySelector("rect");
@@ -64,6 +64,7 @@ export function pan(map, plane, dismiss, signal) {
   function magnify(ratio, cx = map.clientWidth / 2, cy = map.clientHeight / 2) {
     if (!(ratio > 0 && Number.isFinite(zoom * ratio) && zoom * ratio > 0))
       return;
+    hold();
     zoom *= ratio;
     move(cx + (x - cx) * ratio, cy + (y - cy) * ratio);
   }
@@ -112,6 +113,7 @@ export function pan(map, plane, dismiss, signal) {
   document.getElementById("zoom-out").onclick = () => magnify(1 / 1.25);
   center.onclick = reset;
   mini.onclick = (event) => {
+    hold();
     if (!event.detail) return reset();
     const svg = mini.querySelector("svg");
     const target = new DOMPoint(event.clientX, event.clientY).matrixTransform(
@@ -145,6 +147,7 @@ export function pan(map, plane, dismiss, signal) {
   };
   map.onpointermove = (event) => {
     if (!map.hasPointerCapture(event.pointerId)) return;
+    hold();
     start.moved = true;
     move(event.clientX - start.x, event.clientY - start.y);
   };
@@ -176,6 +179,10 @@ export function pan(map, plane, dismiss, signal) {
     reset,
     reveal,
     measure,
+    anchor(node, sx, sy, scale) {
+      zoom = scale / fit;
+      move(sx - node.x * scale, sy - node.y * scale);
+    },
     scale: () => fit * zoom,
     transform: () => ({ x, y, scale: fit * zoom }),
   };
