@@ -1,3 +1,4 @@
+import airport from "../checks/fixtures/airport.json" with { type: "json" };
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { spawnSync } from "node:child_process";
@@ -67,18 +68,19 @@ test("fails closed on invalid or ambiguous account settings", () => {
   assert.throws(() => listen({ accounts, dir: "." }), /directory/);
 });
 
+async function connect(t, url, token) {
+  const client = new Client({ name: "fixture", version: "1" });
+  await client.connect(
+    new StreamableHTTPClientTransport(url, {
+      requestInit: { headers: { Authorization: "Bearer " + token } },
+    }),
+  );
+  t.after(() => client.close());
+  return client;
+}
+
 test("each account can resume only its own copy of the same investigation ID", async (t) => {
   const url = await start(t);
-  async function connect(token) {
-    const client = new Client({ name: "fixture", version: "1" });
-    await client.connect(
-      new StreamableHTTPClientTransport(url, {
-        requestInit: { headers: { Authorization: "Bearer " + token } },
-      }),
-    );
-    t.after(() => client.close());
-    return client;
-  }
   const session = randomUUID();
   const create = (client, source) =>
     client.callTool({
@@ -87,17 +89,17 @@ test("each account can resume only its own copy of the same investigation ID", a
     });
   const read = (client) =>
     client.callTool({ name: "read_session", arguments: { session } });
-  const first = await connect(accounts.alice);
+  const first = await connect(t, url, accounts.alice);
   assert.equal(
     JSON.parse((await create(first, "North airport closed")).content[0].text)
       .session,
     session,
   );
   await first.close();
-  const second = await connect(accounts.bob);
+  const second = await connect(t, url, accounts.bob);
   assert.equal((await read(second)).isError, true);
   await create(second, "South airport closed");
-  const resumed = await connect(accounts.alice);
+  const resumed = await connect(t, url, accounts.alice);
   assert.equal(
     JSON.parse((await read(resumed)).content[0].text).source,
     "North airport closed",
@@ -131,4 +133,41 @@ test("operator sees the failing stage without private error details", async (t) 
     log.mock.calls.map((call) => call.arguments),
     [["Armillary HTTP failed during application setup (EACCES)"]],
   );
+});
+
+test("an HTTP viewer follows a separate writer and reopens a completed report", async (t) => {
+  const url = await start(t);
+  const viewer = await connect(t, url, accounts.alice);
+  const writer = await connect(t, url, accounts.alice);
+  const other = await connect(t, url, accounts.bob);
+  const session = randomUUID();
+  const call = (client, name, args = {}) =>
+    client.callTool({ name, arguments: { session, ...args } });
+  const uri = (await viewer.listTools()).tools.find(
+    (tool) => tool.name === "start_investigation",
+  )._meta.ui.resourceUri;
+  assert.ok(
+    (await viewer.readResource({ uri })).contents[0].text.includes(
+      "data-embedded",
+    ),
+  );
+  const write = async ([name, args]) => {
+    const result = await call(writer, name, args);
+    assert.ok(!result.isError, result.content[0]?.text);
+    return result.structuredContent;
+  };
+  assert.ok((await write(airport[0])).embedded);
+  assert.ok((await call(other, "read_graph", { after: 0 })).isError);
+  const read = async (after) =>
+    (await call(viewer, "read_graph", { after })).structuredContent;
+  const { cursor } = await read(0);
+  const pending = read(cursor);
+  for (const step of airport.slice(1)) await write(step);
+  assert.ok((await pending).events.length);
+  const snapshot = await read(0);
+  assert.equal(snapshot.events.at(-1).type, "report");
+  assert.ok(snapshot.events.at(-1).archive);
+  const reopened = await call(viewer, "open_graph");
+  assert.match(reopened.structuredContent.report, /cargo/);
+  assert.equal(reopened.structuredContent.restored, true);
 });
