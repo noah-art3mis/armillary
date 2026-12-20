@@ -95,6 +95,14 @@ test("a capable local host stays inside chat and has a text fallback on reopen",
   assert.ok(start.structuredContent?.embedded);
   assert.ok(!start.structuredContent.url);
   assert.match(client.getInstructions(), /start_investigation/);
+  const prompt = await client.getPrompt({
+    name: "investigate",
+    arguments: { source: "Airport closed" },
+  });
+  assert.match(
+    prompt.messages[0].content.text,
+    /session ID only for a local browser/,
+  );
   const reopen = await tool("open_graph", { view: "link" });
   assert.match(reopen.content[0].text, /Airport closed/);
   assert.equal(reopen.structuredContent.restored, true);
