@@ -8,10 +8,17 @@ test("one agent can switch leads, abandon, revisit, and replay actual tool outco
   await client.connect(
     new StdioClientTransport({
       command: process.execPath,
-      args: ["live/skills.js"],
+      args: [
+        "live/skills.js",
+        "fr-CA",
+        (await import("node:fs")).mkdtempSync("/tmp/armillary-skills-"),
+      ],
     }),
   );
   t.after(() => client.close());
+  const tools = await client.listTools();
+  for (const name of ["read_document", "follow_link"])
+    assert.ok(tools.tools.some((t) => t.name === name));
   const events = [],
     at = new Date().toISOString();
   async function step(
@@ -30,9 +37,22 @@ test("one agent can switch leads, abandon, revisit, and replay actual tool outco
       previous,
       reason: "Check the airport record",
     };
+    if (event === "submitted") {
+      assert.ok(
+        (await client.callTool({ name: "advance", arguments: args })).isError,
+      );
+      args.scope = {
+        restatement: "Aéroport fermé",
+        time: null,
+        place: null,
+        claims: ["Aéroport fermé"],
+      };
+    }
     const r = await client.callTool({ name: "advance", arguments: args });
     assert.equal(!!r.isError, fail, r.content[0].text);
     if (fail) return;
+    assert.match(r.content[0].text, /fr-CA/);
+    assert.doesNotMatch(r.content[0].text, /in the source language/);
     events.push({ type: "skill", at, ...args });
     return r.content[0].text;
   }
@@ -209,4 +229,76 @@ test("URL hops use the recorded purpose or readable path and retain a safe link"
   );
   assert.equal(records["web-0"].url, url);
   assert.match(records["web-0"].summary, /show in rio/i);
+});
+test("node numbers follow event order and stay stable when the next search arrives", async () => {
+  const { presentation } = await import("./layout.js");
+  const { graphData } = await import("./archive.js");
+  const at = "2026-12-19T12:00:00Z";
+  const events = [
+    { type: "claim", at, text: "Airport" },
+    { type: "start", at },
+    {
+      type: "skill",
+      event: "submitted",
+      at,
+      decision: "open",
+      trigger: "claim",
+      previous: null,
+      reason: "Check",
+      thread: "airport",
+    },
+  ];
+  const present = () => presentation(graphData(events), events).records;
+  const code = present()["decision-2"].code;
+  events.push({ type: "web", at, text: "Flight log", search: true });
+  assert.equal(present()["decision-2"].code, code);
+  assert.ok(Number(present()["web-0"].code) > Number(code));
+});
+test("thread labels explain cited media and publisher without shorthand", async () => {
+  const { threadNames } = await import("./threads.js");
+  const origin = "https://www.aosfatos.org/check";
+  const names = threadNames([
+    {
+      type: "skill",
+      event: "media",
+      thread: "ig",
+      trigger: origin,
+      reason: "Follow link 10",
+    },
+    {
+      type: "skill",
+      thread: "ig",
+      event: "blocked",
+      trigger: "https://www.instagram.com/p/abc",
+      citedBy: origin,
+    },
+    {
+      type: "skill",
+      thread: "afp",
+      event: "fact_check",
+      trigger: "https://checamos.afp.com/story",
+      reason: "Find independent records",
+    },
+  ]);
+  assert.match(names.get("ig"), /Instagram.*Aos Fatos/);
+  assert.match(names.get("afp"), /AFP/);
+});
+test("a followed document records a citation from the opening page", async () => {
+  const { graphData } = await import("./archive.js");
+  const parent = "https://example.org/check",
+    url = "https://example.org/letter";
+  const events = [
+    { type: "claim", text: "Claim" },
+    {
+      type: "web",
+      text: parent,
+      action: { type: "read_document", url: parent },
+    },
+    { type: "web", text: url, action: { type: "follow_link", url, parent } },
+  ];
+  assert.ok(
+    graphData(events, null).edges.some(
+      (e) => e.type === "cites" && e.from === "web-0" && e.to === "web-1",
+    ),
+  );
 });

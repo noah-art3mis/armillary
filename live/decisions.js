@@ -18,6 +18,17 @@ export const routes = {
 };
 const text = z.string().trim().min(1);
 export const decisionFields = {
+  scope: z
+    .object({
+      restatement: text,
+      time: text.nullable(),
+      place: text.nullable(),
+      claims: z.array(text).nonempty(),
+    })
+    .optional()
+    .describe(
+      "Required only on submitted. Restate the original, preserve stated time and place or use null, and list independently checkable propositions.",
+    ),
   event: z.enum(Object.keys(routes)),
   thread: text.describe("Target thread name, reused across calls"),
   decision: z.enum([
@@ -140,4 +151,8 @@ export function describe(step) {
   ]
     .filter(Boolean)
     .join(" · ");
+}
+export function requireScope(step) {
+  if ((step.event === "submitted") !== Boolean(step.scope))
+    throw Error("Supply the claim scope only on submitted, before research");
 }

@@ -1,8 +1,10 @@
-import { url as safeUrl } from "./report.js";
-import { trace } from "./decisions.js";
+import { reader, intention } from "./reader.js";
+import { threadNames } from "./threads.js";
+import { url as safeUrl, findingStance } from "./report.js";
+import { trace, routes } from "./decisions.js";
 const kinds = {
   claim: "Source",
-  thread: "Question",
+  thread: "Thread",
   document: "Evidence",
   fact_check: "Fact-check",
   skill: "Action",
@@ -11,11 +13,11 @@ const kinds = {
   search: "Search",
   web: "Evidence",
 };
-function describePage(url, event, purpose) {
+function describePage(url, event) {
   const page = new URL(url);
   const title = event.action?.title;
   if (typeof title === "string" && title.trim() && title !== url) return title;
-  if (purpose) return purpose;
+
   const slug = page.pathname.split("/").filter(Boolean).at(-1);
   if (slug?.includes("-")) {
     try {
@@ -24,14 +26,40 @@ function describePage(url, event, purpose) {
   }
   return page.hostname;
 }
-export function presentation({ nodes, edges }, history, report) {
+export function presentation(
+  { nodes, edges },
+  history,
+  report,
+  locale = reader(report),
+) {
+  const { t } = locale;
   const records = {},
     links = new Map(),
     parents = new Map();
   const outcomes = new Map(
     trace(history).activations.map((a) => [a.index, a.outcome]),
   );
-  const web = history.filter((e) => e.type === "web");
+
+  const web = [],
+    sourceThreads = new Map(),
+    threadAt = [];
+  let active;
+  for (const [order, event] of history.entries()) {
+    if (event.type === "skill") {
+      active = event.thread;
+      if (!sourceThreads.has(event.trigger))
+        sourceThreads.set(event.trigger, active);
+    }
+    threadAt.push(active);
+    if (event.type === "web") web.push(order);
+  }
+  const main = sourceThreads.get("claim");
+  const findingThreads = report?.facts.map(
+    (f) =>
+      f.citations.map((c) => sourceThreads.get(c.url)).find(Boolean) ?? main,
+  );
+  const chronology = [];
+  const names = threadNames(history, locale);
   for (const edge of edges) {
     const { from, to, type } = edge;
     for (const [a, b] of [
@@ -43,7 +71,7 @@ export function presentation({ nodes, edges }, history, report) {
     }
     if (
       !parents.has(to) ||
-      type === "uses" ||
+      (type === "uses" && parents.get(to)?.type !== "cites") ||
       (type === "cites" &&
         (to.startsWith("citation-") ||
           Number(from.split("-")[1]) < Number(to.split("-")[1]))) ||
@@ -52,27 +80,24 @@ export function presentation({ nodes, edges }, history, report) {
       parents.set(to, edge);
   }
 
-  const purposes = new Map();
-  for (const event of history)
-    if (event.type === "skill" && !purposes.has(event.trigger))
-      purposes.set(event.trigger, event.reason);
-  for (const [i, n] of nodes.entries()) {
+  for (const n of nodes) {
     const index = Number(n.id.split("-")[1]);
     const step = history[index];
-    const event = ["skill", "thread", "document", "fact_check"].includes(n.type)
-      ? step
-      : n.type === "web" || n.type === "search"
-        ? web[index]
-        : n.type === "claim"
-          ? history[0]
-          : history.at(-1);
+    const finding = n.type === "fact" || n.type === "citation";
+    const order = finding
+      ? history.length - 1
+      : n.type === "claim"
+        ? 0
+        : n.type === "web" || n.type === "search"
+          ? web[index]
+          : index;
+    const event = history[order];
+    const thread = finding ? findingThreads[index] : threadAt[order];
+    chronology.push({ order, id: n.id });
+    const purpose = n.type === "thread" ? names.get(step.thread) : null;
     const fact = n.type === "fact" ? report.facts[index] : null;
     const assessment = n.type === "citation" ? report.facts[index] : fact;
-    const stance =
-      assessment &&
-      (assessment.status !== "checked" || !assessment.citations.length
-        ? "insufficient"
-        : assessment.relation);
+    const stance = assessment ? findingStance(assessment) : undefined;
     const parent = parents.get(n.id);
     const candidate = event.action?.url ?? n.text;
     const url =
@@ -82,35 +107,52 @@ export function presentation({ nodes, edges }, history, report) {
       URL.canParse(candidate)
         ? safeUrl.safeParse(candidate).data
         : undefined);
-    const page =
-      url && n.type !== "citation"
-        ? describePage(url, event, purposes.get(url))
-        : null;
-    const label =
+    const page = url && n.type !== "citation" ? describePage(url, event) : null;
+    const rawLabel =
+      purpose ??
       page ??
       (url
         ? new URL(url).hostname
         : n.type === "skill"
-          ? step.thread
+          ? (routes[step.event] ?? step.decision)
           : (fact?.status ?? kinds[n.type]));
+    const label = t(rawLabel);
     const summary =
       n.type === "skill"
-        ? step.decision + " · " + step.reason
-        : page || n.text || kinds[n.type];
+        ? ["en", "pt"].includes(locale.code)
+          ? t(step.decision) +
+            " · " +
+            (step.event === "media" && step.decision === "open"
+              ? names.get(thread)
+              : intention(step, t))
+          : step.reason
+        : purpose || page || n.text || t(kinds[n.type]);
     records[n.id] = {
-      code: String(i + 1).padStart(2, "0"),
+      thread,
       kind: kinds[n.type],
+      kindName: t(kinds[n.type]),
+      review: fact
+        ? t(fact.status === "checked" ? "Reviewed by the agent" : fact.status)
+        : undefined,
+      capture: event.action?.sha256
+        ? [t("Document saved"), event.action.at, event.action.sha256].join(
+            " · ",
+          )
+        : event.action?.failed
+          ? t("Download failed")
+          : null,
+      assessment: t(n.type === "claim" ? report?.verdict : stance),
       stance: stance ?? undefined,
       verdict: n.type === "claim" ? report?.verdict : undefined,
       label,
       summary,
-      detail: page ? new URL(url).hostname : summary,
+      detail: page || summary,
       note:
         n.type === "skill"
           ? (outcomes.get(index) ?? undefined)
           : fact?.challenge,
       url,
-      skills: n.skills,
+      skills: n.skills?.map(t),
       date: event.at.slice(11, 19) + " UTC",
       place: "",
       parent: parent?.from,
@@ -118,5 +160,13 @@ export function presentation({ nodes, edges }, history, report) {
       links: [...(links.get(n.id) ?? [])],
     };
   }
-  return { records };
+  chronology.sort((a, b) => a.order - b.order);
+  return {
+    records: Object.fromEntries(
+      chronology.map(({ id }, i) => [
+        id,
+        { ...records[id], code: String(i + 1).padStart(2, "0") },
+      ]),
+    ),
+  };
 }

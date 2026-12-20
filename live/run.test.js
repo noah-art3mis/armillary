@@ -9,11 +9,15 @@ const report = {
   claim: "Airport closed",
   verdict: "Refuted",
   initialVerdict: "Supported",
+  language: "pt-BR",
+  headline: "O aeroporto permaneceu aberto",
+  labels: null,
   origin: null,
   facts: [
     {
       text: "Airport open",
       relation: "contradicts",
+      relevance: 3,
       citations: [{ url, quote: "Airport open" }],
       challenge: "Check timezone",
       status: "checked",
@@ -23,6 +27,7 @@ const report = {
 test("one live conversation sees only the selected instructions and records web use", () => {
   const root = mkdtempSync(tmpdir() + "/armillary-live-");
   const plan = {
+    language: "pt-BR",
     model: "fixture-model",
     effort: "low",
     strategy: "primary-first",
@@ -34,9 +39,11 @@ test("one live conversation sees only the selected instructions and records web 
     root + "/codex",
     `#!/usr/bin/env node
  const fs=require("node:fs"),args=process.argv.slice(2)
+ const out=require("node:path").dirname(args[args.indexOf("--output-last-message")+1])
+ if(!fs.readFileSync(out+"/notebook.txt","utf8").includes("Airport closed"))throw Error("missing initial claim")
  fs.appendFileSync("${root}/calls",JSON.stringify({args,prompt:fs.readFileSync(0,"utf8")})+"\\n")
  fs.writeFileSync(args[args.indexOf("--output-last-message")+1],JSON.stringify(${JSON.stringify({ ...report, claim: undefined })}))
- const advance=event=>console.log(JSON.stringify({type:"item.completed",item:{type:"mcp_tool_call",server:"armillary",tool:"advance",status:"completed",arguments:{decision:event==="submitted"?"open":"continue",event,thread:"flights",reason:"Check airport",trigger:"claim",previous:event==="submitted"?null:"Observed"}}}))
+ const advance=event=>console.log(JSON.stringify({type:"item.completed",item:{type:"mcp_tool_call",server:"armillary",tool:"advance",status:"completed",arguments:{scope:event==="submitted"?{restatement:"O aeroporto fechou",time:null,place:null,claims:["O aeroporto fechou"]}:undefined,decision:event==="submitted"?"open":"continue",event,thread:"flights",reason:"Check airport",trigger:"claim",previous:event==="submitted"?null:"Observed"}}}))
  advance("submitted")
  for(const query of ["Airport open"," airport  OPEN "])console.log(JSON.stringify({type:"item.completed",item:{type:"web_search",query,action:{type:"search",query}}}))
  for(const event of ["alternative","draft","ready","finish"])advance(event)
@@ -65,6 +72,16 @@ test("one live conversation sees only the selected instructions and records web 
     ).properties.facts.items.required.includes("relation"),
   );
   assert.match(calls[0].prompt, /contradicts/);
+  assert.match(calls[0].prompt, /relevance/);
+  assert.match(calls[0].prompt, /headline/);
+  assert.match(calls[0].prompt, /empty citations array/);
+  assert.match(calls[0].prompt, /pt-BR/);
+  assert.ok(
+    calls[0].args.some(
+      (s) => s.startsWith("mcp_servers.armillary.args=") && s.includes("pt-BR"),
+    ),
+  );
+  assert.match(calls[0].prompt, /any relevant language/);
   assert.ok(calls[0].args.includes('model_reasoning_effort="low"'));
   assert.ok(
     calls[0].args.includes("--search") && calls[0].args.includes(plan.model),
@@ -86,6 +103,11 @@ test("one live conversation sees only the selected instructions and records web 
   assert.equal(m.status, "completed");
   const file = JSON.parse(readFileSync(root + "/run/investigation.json"));
   assert.equal(file.version, 1);
+  assert.equal(file.events[2].scope.time, null);
+  assert.match(
+    readFileSync(root + "/run/notebook.txt", "utf8"),
+    /O aeroporto fechou/,
+  );
   assert.ok(
     !Object.hasOwn(
       JSON.parse(readFileSync(root + "/run/schema.json")).properties,
@@ -98,6 +120,18 @@ test("one live conversation sees only the selected instructions and records web 
   assert.deepEqual(file.report, report);
   assert.deepEqual(file.metrics, m);
   assert.deepEqual(file.plan, plan);
+  const notebook = readFileSync(root + "/run/notebook.txt", "utf8");
+  assert.match(
+    notebook,
+    /Check airport[\s\S]*Airport open[\s\S]*Observed[\s\S]*Refutada/,
+  );
+  assert.deepEqual(
+    readFileSync(root + "/run/events.jsonl", "utf8")
+      .trim()
+      .split("\n")
+      .map((s) => JSON.parse(s)),
+    file.events,
+  );
   assert.deepEqual(
     file.events.map((e) => e.type),
     [
@@ -137,6 +171,10 @@ test("one live conversation sees only the selected instructions and records web 
   assert.equal(failed.status, "failed");
   const partial = JSON.parse(readFileSync(root + "/failed/investigation.json"));
   assert.equal(partial.report, null);
+  assert.match(
+    readFileSync(root + "/failed/notebook.txt", "utf8"),
+    /Falha na investigação/,
+  );
   assert.equal(partial.events.at(-1).type, "failed");
   assert.equal(failed.tokens.input, null);
   assert.equal(failed.tokens.output, 10);

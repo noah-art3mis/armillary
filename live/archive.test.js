@@ -158,3 +158,16 @@ test("only documented relations propagate from cited findings to the claim", asy
   const { records } = presentation(data.graph, data.events, data.report);
   assert.equal(records["fact-0"].stance, undefined);
 });
+test("uncited or unverified findings retain the raw relation but never export a decisive edge", () => {
+  for (const change of [{ citations: [] }, { status: "unverified" }]) {
+    const a = sample();
+    Object.assign(a.report.facts[0], { relation: "supports", ...change });
+    a.metrics.needsRevision = true;
+    const saved = archive(a);
+    assert.equal(saved.report.facts[0].relation, "supports");
+    assert.equal(
+      saved.graph.edges.find((e) => e.to === "fact-0").stance,
+      "insufficient",
+    );
+  }
+});

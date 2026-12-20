@@ -1,3 +1,4 @@
+import { reader } from "./reader.js";
 import { formatStep } from "./terminal.js";
 import { snapshot } from "./inputs.js";
 import { fork } from "node:child_process";
@@ -6,13 +7,20 @@ import { createInterface } from "node:readline/promises";
 import { feed } from "./feed.js";
 const [plan, claim, output] = process.argv.slice(2);
 const input = snapshot(plan, claim);
+const locale = reader(null, input.plan.language, input.claim);
 const { url, publish } = await feed(
   readFileSync(new URL("../dist/live.html", import.meta.url), "utf8"),
 );
 function emit(event) {
   const at = event.at ?? new Date().toISOString();
-  publish({ ...event, at });
-  console.log(formatStep({ ...event, at }, process.stdout.isTTY));
+  publish({ ...event, at, language: input.plan.language });
+  console.log(
+    formatStep(
+      { ...event, at },
+      process.stdout.isTTY,
+      event.report?.language ?? locale.language,
+    ),
+  );
 }
 console.log(url);
 input.claimAt = new Date().toISOString();

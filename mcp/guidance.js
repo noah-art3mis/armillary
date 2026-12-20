@@ -1,7 +1,7 @@
 import { routes } from "../live/decisions.js";
 const guides = {
   decompose:
-    "Preserve exact spans, attribution and scope. Separate the alleged event from the existence of this wording. Identify leads worth opening. A demo is not proof of public circulation.",
+    "Check each recorded proposition separately. Keep dates and locations learned later in findings. Preserve exact spans, attribution and scope. Separate the alleged event from the existence of this wording. Identify leads worth opening. A demo is not proof of public circulation.",
   "trace-origin":
     "Trace the earliest documented copy and the underlying event separately. Look for first-party material in local language. Record dates as bounds unless origin is documented. For a published check or citation use citation.",
   "follow-citations":
@@ -19,13 +19,19 @@ const guides = {
   audit:
     "Check each quotation against the opened source, dates and geographic scope. Identify evidence still known only through a checker. If a decisive reference remains unexplored, revisit it and challenge again. Separate unresolved origin from claim status.",
   report:
-    "Write a short self-contained explanation in the source language. Lead with the scoped answer, reconstruct what happened and explain documented differences. Cite the material alongside relevant published fact checks. Name each check's contribution and dependencies. Keep indirect findings attributed, identify unanswered questions and never adopt a rating by counting checks. Record the brief as previous when calling finish before returning the structured result.",
+    "Write a short self-contained explanation in the reader’s language. Lead with the scoped answer, reconstruct what happened and explain documented differences. Cite the material alongside relevant published fact checks. Name each check's contribution and dependencies. Keep indirect findings attributed, identify unanswered questions and never adopt a rating by counting checks. Record the brief as previous when calling finish before returning the structured result.",
 };
-export function guidance({ event }) {
+export function guidance({ event }, language = "the reader’s language") {
   const skill = routes[event];
-  return skill
-    ? skill + " — " + guides[skill]
+  const instruction = skill
+    ? skill + " – " + guides[skill]
     : event === "leave"
       ? "Open, switch or reopen a thread."
       : "Report recorded. Return the structured result.";
+  return (
+    instruction +
+    " Write every public note, reason, observation and report sentence in " +
+    language +
+    ". Search in any relevant language and keep quotes verbatim."
+  );
 }

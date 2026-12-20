@@ -1,3 +1,6 @@
+import { scopeLines } from "./reader.js";
+import { reader, intention } from "./reader.js";
+import { threadNames } from "./threads.js";
 import { stripVTControlCharacters } from "node:util";
 import { routes } from "./decisions.js";
 function clean(value) {
@@ -6,8 +9,10 @@ function clean(value) {
     "",
   );
 }
-export function formatStep(event, color = false) {
+export function formatStep(event, color = false, language) {
   const { type, at, report } = event;
+  const locale = reader(report, language, event.text),
+    { t } = locale;
   const width = process.stdout.columns;
   const lines = [];
   let heading = {
@@ -17,14 +22,16 @@ export function formatStep(event, color = false) {
     failed: "Investigation failed",
   }[type];
   if (type === "skill") {
-    heading =
-      event.decision[0].toUpperCase() +
-      event.decision.slice(1) +
-      " · " +
-      event.thread;
-    lines.push(event.reason);
-    if (event.previous) lines.push("Previous finding · " + event.previous);
-    lines.push(routes[event.event] ?? event.event);
+    heading = [
+      t(event.decision).replace(/^./u, (c) => c.toUpperCase()),
+      threadNames([event], locale).get(event.thread),
+    ].join(" · ");
+    if (event.scope) lines.push(...scopeLines(event.scope, t));
+    const reason = intention(event, t);
+    if (!heading.endsWith(reason)) lines.push(reason);
+    if (event.previous)
+      lines.push(t("Previous finding") + " · " + event.previous);
+    if (routes[event.event]) lines.push(t(routes[event.event]));
     if (event.trigger !== "claim") lines.push(event.trigger);
   } else if (type === "web") {
     heading = event.search ? "Search" : "Open source";
@@ -32,7 +39,8 @@ export function formatStep(event, color = false) {
     if (event.text) lines.push(event.text);
   } else if (report) {
     heading = report.verdict;
-    lines.push(report.origin || "Origin unresolved");
+    if (report.headline) lines.push(report.headline);
+    lines.push(report.origin || t("Origin unresolved"));
     for (const fact of report.facts) {
       lines.push("\n" + fact.text);
       for (const citation of fact.citations) lines.push("↳ " + citation.url);
@@ -43,12 +51,14 @@ export function formatStep(event, color = false) {
     lines.push(
       "\n" +
         metrics.toolCalls +
-        " tool calls · " +
+        " " +
+        t("tool calls") +
+        " · " +
         Math.round(metrics.elapsedMs / 1000) +
         " s",
     );
   const title = clean(
-    [at?.slice(11, 19), heading ?? type].filter(Boolean).join("  "),
+    [at?.slice(11, 19), t(heading ?? type)].filter(Boolean).join("  "),
   );
   const header = color ? "\x1b[1;36m" + title + "\x1b[0m" : title;
   return [
