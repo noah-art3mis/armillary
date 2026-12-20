@@ -74,7 +74,15 @@ test("one agent can switch leads, abandon, revisit, and replay actual tool outco
   await step("leave", "flights", "defer", "claim", "Await timetable");
   await step("lead", "copy", "reopen", link, null);
   await step("alternative", "copy", "continue", link, "Check original");
-  await step("draft", "copy", "continue", "claim", "Counterexample");
+  const audit = await step(
+    "draft",
+    "copy",
+    "continue",
+    "claim",
+    "Counterexample",
+  );
+  assert.match(audit, /propositions/);
+  assert.doesNotMatch(audit, /refine_claim/);
   await step("ready", "copy", "continue", "claim", "Reviewed");
   await step("finish", "copy", "continue", "claim", "Unresolved");
   const saved = archive({

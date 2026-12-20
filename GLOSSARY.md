@@ -4,6 +4,12 @@
 
 **Claim** – An assertion that can be checked. Preserve its exact wording and where it appeared, even when adding context such as dates or names.
 
+**Refinement** – A proposition split off from a claim when evidence reveals a distinction. For example, whether a pilot was absent and whether they were required to attend are separate questions.
+
+**Superseded** – An earlier proposition or assessment replaced by a newer one. It stays in the history with the reason for the change.
+
+**Dead end** – A proposition or assessment set aside with no replacement. It can be restored if new evidence makes it relevant.
+
 **Question** – What the investigator needs to establish. A search query is one way to look for an answer.
 
 **Passage** – The exact part of a document under review, with its location, version and retrieval time.
