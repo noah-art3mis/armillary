@@ -84,6 +84,8 @@ async (page) => {
     )
       throw Error("log should group intent, evidence and outcome in order");
     if (!q("path[data-relation=cites]")) failures.push("missing citation");
+    if (q(".point[data-kind=Action],.point[data-kind=Search]"))
+      throw Error("workflow on graph");
     q("#conversation [data-node=document-4]").click();
     if (
       q("#inspector").innerText.split("example.org").length !== 2 ||
@@ -105,6 +107,7 @@ async (page) => {
       needsRevision: true,
       report: {
         verdict: "Conflicting Evidence/Cherrypicking",
+        summary: "The reports disagree about the airport.",
         facts: [
           {
             text: "Airport",
@@ -120,6 +123,8 @@ async (page) => {
     if (document.activeElement.dataset.node !== "decision-5")
       failures.push("log focus");
     if (busy()) failures.push("busy after report");
+    if (!q("#verification").textContent.includes("The reports disagree"))
+      throw Error("missing saved summary");
     if (
       q(".case strong").textContent !== "Conflicting" ||
       !q("#report-summary").textContent.includes(

@@ -1,3 +1,6 @@
+import { graphs } from "./graph.js";
+import { randomInt } from "node:crypto";
+import { url } from "../live/report.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
@@ -44,8 +47,8 @@ const save = db.prepare("UPDATE cases SET data=? WHERE id=?");
 const text = z.string().refine((s) => !!s.trim());
 const session = z.uuidv4();
 function tool(name, description, inputSchema, handle) {
-  server.registerTool(name, { description, inputSchema }, (args) => ({
-    content: [{ type: "text", text: JSON.stringify(handle(args)) }],
+  server.registerTool(name, { description, inputSchema }, async (args) => ({
+    content: [{ type: "text", text: JSON.stringify(await handle(args)) }],
   }));
 }
 function load(id) {
@@ -59,23 +62,76 @@ tool(
   {},
   () => examples,
 );
+const graph = graphs(dir, load);
+process.stdin.once("end", graph.close);
+const view = z
+  .enum(["browser", "link"])
+  .default("browser")
+  .describe(
+    "Use link for an embedded browser or headless client. Browser opens the local default browser.",
+  );
+tool(
+  "open_graph",
+  "Open an existing graph without new research. Finished cases also return standalone HTML and JSON paths.",
+  { session, view },
+  ({ session, view }) => {
+    load(session);
+    return graph.open(session, view, true);
+  },
+);
 tool(
   "start_investigation",
-  "Supply a fresh UUID v4 session ID and exact Source. Reuse both on retry.",
-  { session, source: text },
-  ({ session: id, source }) => {
-    db.prepare("INSERT INTO cases VALUES (?,?) ON CONFLICT(id) DO NOTHING").run(
-      id,
-      JSON.stringify({
-        source,
-        started: new Date().toISOString(),
-        events: [],
-        paused: false,
-      }),
-    );
-    if (load(id).source !== source)
+  "Create a private live graph. Supply exact source text or request randomAVeriTeC, and reuse the session UUID on retry.",
+  {
+    session,
+    view,
+    source: text.optional(),
+    sourceUrl: url.optional(),
+    randomAVeriTeC: z.literal(true).optional(),
+  },
+  async ({ session: id, view, source, sourceUrl, randomAVeriTeC }) => {
+    if (randomAVeriTeC ? source || sourceUrl : !source)
+      throw Error("Provide a source or request a random case");
+    let state = read.get(id);
+    if (!state) {
+      let caseId;
+      if (randomAVeriTeC) {
+        const rows = JSON.parse(
+          readFileSync(dir + "/averitec-dev.json", "utf8"),
+        );
+        if (!Array.isArray(rows) || !rows.length)
+          throw Error("Empty AVeriTeC collection");
+        const i = randomInt(rows.length);
+        source = text.parse(rows[i].claim);
+        caseId = "averitec-" + i;
+      }
+      db.prepare(
+        "INSERT INTO cases VALUES (?,?) ON CONFLICT(id) DO NOTHING",
+      ).run(
+        id,
+        JSON.stringify({
+          source,
+          sourceUrl,
+          caseId,
+          started: new Date().toISOString(),
+          events: [],
+          paused: false,
+        }),
+      );
+    }
+    state = load(id);
+    if (
+      (randomAVeriTeC
+        ? !state.caseId
+        : state.caseId || state.source !== source) ||
+      state.sourceUrl !== sourceUrl
+    )
       throw Error("Session already exists with different source");
-    return { session: id };
+    return {
+      ...(await graph.open(id, view)),
+      source: state.source,
+      caseId: state.caseId,
+    };
   },
 );
 tool(
@@ -93,9 +149,10 @@ function record(action, description, fields = {}) {
     { session, id: text, ...fields },
     ({ session, ...input }) => {
       db.exec("BEGIN IMMEDIATE");
+      let state, event;
       try {
-        const state = load(session);
-        const event = validate(state, { action, ...input });
+        state = load(session);
+        event = validate(state, { action, ...input });
         if (event) {
           state.events.push(event);
           if (action === "pause" || action === "resume")
@@ -103,16 +160,17 @@ function record(action, description, fields = {}) {
           save.run(JSON.stringify(state), session);
         }
         db.exec("COMMIT");
-        return {
-          id: input.id,
-          paused: state.paused,
-          duplicate: !event,
-          ...(action === "advance" ? { instructions: guidance(input) } : {}),
-        };
       } catch (e) {
         db.exec("ROLLBACK");
         throw e;
       }
+      return {
+        ...graph.update(session, state),
+        id: input.id,
+        paused: state.paused,
+        duplicate: !event,
+        ...(action === "advance" ? { instructions: guidance(input) } : {}),
+      };
     },
   );
 }

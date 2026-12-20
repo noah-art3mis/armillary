@@ -30,7 +30,7 @@ test("airport investigation survives a client restart with typed provenance", as
     if (!error) return JSON.parse(r.content[0].text);
   };
   const source = "Airport closed. Local news just reported it.";
-  const creation = { source, session: crypto.randomUUID() };
+  const creation = { source, session: crypto.randomUUID(), view: "link" };
   const { session } = await run("start_investigation", creation);
   const add = (name, args, error) => run(name, { session, ...args }, error);
   const claim = { id: "closure", quote: "Airport closed." };
@@ -164,7 +164,7 @@ test("Veritrace public examples are untrusted inputs, never prefilled verdicts",
   };
   for (const { id, text } of examples) {
     const session = crypto.randomUUID();
-    await call("start_investigation", { session, source: text });
+    await call("start_investigation", { session, source: text, view: "link" });
     await call("record_claim", { session, id, quote: claims[id] });
     const state = await call("read_session", { session });
     assert.equal(state.source, text);
@@ -187,7 +187,7 @@ test("persistent investigations disclose the current skill and preserve the thre
   const session = crypto.randomUUID();
   const call = async (name, args = {}) =>
     client.callTool({ name, arguments: { session, ...args } });
-  await call("start_investigation", { source: "Airport closed" });
+  await call("start_investigation", { source: "Airport closed", view: "link" });
   await call("record_claim", { id: "claim", quote: "Airport closed" });
   await call("open_thread", {
     id: "airport",
