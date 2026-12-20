@@ -42,6 +42,7 @@ test("the chat agent opens a private graph before searching, then leaves a porta
   );
   assert.match(first.url, /^http:\/\/127\.0\.0\.1:/);
   assert.match(await (await fetch(first.url)).text(), /open-report/);
+  assert.equal((await call("viewer_status")).connected, false);
   const res = await fetch(first.url + "events");
   const reader = res.body.getReader();
   let text = "";
@@ -53,6 +54,7 @@ test("the chat agent opens a private graph before searching, then leaves a porta
     }
   }
   await until(/Airport closed/);
+  assert.equal((await call("viewer_status")).connected, true);
   assert.equal(readFileSync(home + "/opened", "utf8").trim(), first.url);
   await call("record_claim", { id: "claim", quote: source });
   await call("open_thread", {

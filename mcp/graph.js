@@ -184,6 +184,7 @@ export function graphs(dir, load) {
   return {
     open,
     update,
+    connected: (id) => views.get(id)?.feed.connected() ?? false,
     close() {
       for (const v of views.values()) v.feed.close();
     },

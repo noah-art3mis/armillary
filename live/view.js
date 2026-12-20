@@ -98,6 +98,10 @@ function closeDrawer() {
   returnChip = null;
 }
 report.addEventListener("close", closeDrawer);
+$("#open-report").addEventListener(
+  "click",
+  () => delete $("#open-report").dataset.ready,
+);
 report.addEventListener("cancel", (e) => {
   if (report.contains(detail)) {
     e.preventDefault();
@@ -512,6 +516,10 @@ if (offline) {
   };
   stream.onmessage = ({ data: raw }) => {
     const event = JSON.parse(raw);
+    const reading =
+      selected ||
+      document.activeElement.closest("#conversation,#node-index") ||
+      document.querySelector(":modal");
     if (event.archive) {
       const previous = selected;
       showArchive(loadArchive(event.archive));
@@ -519,6 +527,11 @@ if (offline) {
     } else {
       events.push(event);
       if (following) render();
+    }
+    if (event.type === "report" && !event.restored && !report.open) {
+      const button = $("#open-report");
+      if (reading) button.dataset.ready = "";
+      else button.click();
     }
     if (event.type === "report" || event.type === "failed") stream.close();
   };

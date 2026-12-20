@@ -302,3 +302,11 @@
   text-underline-offset: 3px;
   font-size: 14px;
 }
+#open-report[data-ready] {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+  box-shadow: 0 0 18px var(--a);
+}
+#open-report[data-ready]::before {
+  content: "→ ";
+}

@@ -39,14 +39,14 @@ export async function feed(html) {
   await once(server, "listening");
   return {
     url: "http://127.0.0.1:" + server.address().port + path,
+    connected: () => clients.size > 0,
     publish(event) {
-      const line =
-        "id: " +
-        (history.length + 1) +
-        "\ndata: " +
-        JSON.stringify(event) +
-        "\n\n";
-      history.push(line);
+      const prefix = "id: " + (history.length + 1) + "\ndata: ";
+      const frame = (value) => prefix + JSON.stringify(value) + "\n\n";
+      const line = frame(event);
+      history.push(
+        event.type === "report" ? frame({ ...event, restored: true }) : line,
+      );
       for (const client of clients) client.write(line);
     },
     close() {

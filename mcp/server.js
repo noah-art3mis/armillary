@@ -71,6 +71,12 @@ const view = z
     "Use link for an embedded browser or headless client. Browser opens the local default browser.",
   );
 tool(
+  "viewer_status",
+  "Check whether a live browser is listening to this session in this server process. A finished or closed viewer disconnects.",
+  { session },
+  ({ session }) => ({ connected: graph.connected(session) }),
+);
+tool(
   "open_graph",
   "Open an existing graph without new research. Finished cases also return standalone HTML and JSON paths.",
   { session, view },

@@ -122,6 +122,8 @@ async (page) => {
     });
     if (document.activeElement.dataset.node !== "decision-5")
       failures.push("log focus");
+    if (q("#report").open || !q("#open-report").hasAttribute("data-ready"))
+      throw Error("signal completion without interrupting log readers");
     if (busy()) failures.push("busy after report");
     if (!q("#verification").textContent.includes("The reports disagree"))
       throw Error("missing saved summary");
@@ -193,6 +195,14 @@ async (page) => {
     q("#inspector [data-node=citation-0-0]").click();
     if (!q("#inspector a").href.includes("#page=3:~:text="))
       failures.push("anchor");
+    q("#dismiss").click();
+    q("#dismiss-report").click();
+    q("#node-claim").focus();
+    window.pushEvent({
+      type: "report",
+      report: { verdict: "Supported", facts: [] },
+    });
+    if (!q("#report").open) throw Error("live report did not open");
     if (failures.length) throw Error(failures.join(", "));
     return "passed";
   });
