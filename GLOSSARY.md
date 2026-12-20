@@ -1,6 +1,6 @@
 # Armillary glossary
 
-**Source** – The original text someone submits for checking. A publication the investigator finds later is a document.
+**Source** – The original or archived material submitted for checking, such as text, a web page, an image, a recording or a document. It is distinct from the claim's origin and from evidence found later.
 
 **Claim** – An assertion that can be checked. Preserve its exact wording and where it appeared, even when adding context such as dates or names.
 
