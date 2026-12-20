@@ -33,8 +33,16 @@ export function validate({ events, paused, source }, event) {
   const inactive = inactiveFindings(events);
   const state = initial();
   const closed = new Set();
+  let challengeStale = false;
+  let challenged = false;
   for (const prior of events) {
+    if (prior.action === "refine_claim" || prior.action === "set_finding")
+      challengeStale = true;
     if (prior.action === "advance") {
+      if (prior.event === "alternative") {
+        challenged = true;
+        challengeStale = false;
+      }
       transition(state, prior);
       if (prior.event === "leave") closed.add(prior.thread);
       if (prior.decision === "reopen") closed.delete(prior.thread);
@@ -55,6 +63,13 @@ export function validate({ events, paused, source }, event) {
       }
     }
   }
+  if (
+    challengeStale &&
+    ((event.action === "advance" &&
+      ["draft", "ready", "finish"].includes(event.event)) ||
+      (event.action === "write_report" && challenged))
+  )
+    throw Error("Challenge the revised findings with alternative before audit");
   function requireNode(id, ...types) {
     const node = byId.get(id);
     if (inactive.has(id)) throw Error("Inactive finding: " + id);
@@ -81,6 +96,7 @@ export function validate({ events, paused, source }, event) {
   switch (event.action) {
     case "advance": {
       requireScope(event);
+
       let node = requireNode(event.thread, "open_thread");
       while (node) {
         if (inactive.has(node.id)) throw Error("Inactive finding: " + node.id);
@@ -154,13 +170,19 @@ export function validate({ events, paused, source }, event) {
           const assessment = requireNode(id, "assess");
           if (!leaves.has(assessment.claim))
             throw Error("Expected assessment of a current proposition");
-          pending.delete(assessment.claim);
+          if (
+            event.outcome !== "supported" ||
+            assessment.relation === "supports"
+          )
+            pending.delete(assessment.claim);
           return assessment.relation;
         }),
       );
       if (subtree.size > 1 && pending.size)
         throw Error(
-          "Assess remaining propositions: " + [...pending].join(", "),
+          (event.outcome === "supported"
+            ? "Missing support for: "
+            : "Assess remaining propositions: ") + [...pending].join(", "),
         );
       for (const relation of {
         supported: ["supports"],
