@@ -2,11 +2,13 @@
 
 Follow a rumour back through the articles and messages that repeated it. Inspect the evidence for the claim itself. The two trails can end in different places.
 
+[Run a live check](#watch-an-investigation) to watch a new investigation unfold on the graph, [use the Armillary skill](#investigate-with-your-coding-agent) to work in chat and resume by ID, or open a saved investigation in [the replay viewer](https://simulacro.cv/armillary/).
+
 ## Try the prototype
 
 Requires Node.js 24. Run `npm ci` and `npm run dev`, then open the local address printed in the terminal. Run `npm test` for checks and `npm run build` to produce a standalone page in `dist/index.html`.
 
-Select Trace evidence to follow published checks of the Springfield rumour back to the main claim. Open a card to inspect its connections or copy its ID and context for your agent. The menu contains the report and a [JSON-LD download](docs/ontology.md). You can also add text, links or images as a separate source in this tab. The page makes no live searches or model calls.
+The prototype makes no live searches or model calls. Select **Trace evidence** to follow published checks of the Springfield rumour back to the main claim, and open any card to inspect its connections. Select **Open report** below the graph controls to read the findings. In the menu, **Download graph** exports a [JSON-LD file](docs/ontology.md) and **Submit source** lets you add text, links or images in the current tab.
 
 ## Investigate with your coding agent
 
