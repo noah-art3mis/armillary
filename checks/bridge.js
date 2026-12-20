@@ -18,6 +18,7 @@ bridge.oninitialized = async () => {
 };
 bridge.onopenlink = async ({ url }) => {
   document.body.dataset.link = url;
+  if (document.body.dataset.deny) return { isError: true };
   return {};
 };
 bridge.oncalltool = async ({ name, arguments: args }) => {

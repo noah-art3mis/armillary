@@ -23,6 +23,11 @@ async (page) => {
   await page.waitForFunction(() =>
     document.body.dataset.link?.includes("example.org/airport/flight-log"),
   );
+  await page.evaluate(() => {
+    document.body.dataset.deny = "true";
+  });
+  await iframe.locator("#inspector a").first().click();
+  await iframe.getByText(/Copy the source link/).waitFor({ state: "attached" });
   await page.reload();
   await iframe.locator("#open-report").waitFor();
   if (await iframe.locator("#report[open]").count())
@@ -30,4 +35,4 @@ async (page) => {
   await iframe.locator("#open-report").click();
   await iframe.locator("#dismiss-report").click();
   return "passed";
-};
+}

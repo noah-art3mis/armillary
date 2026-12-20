@@ -5,7 +5,7 @@ let active;
 const status = document.querySelector(".case [role=status]");
 function disconnected() {
   status.textContent =
-    "The graph disconnected. Ask to reopen this investigation.";
+    "Graph disconnected. Ask in chat to reopen this investigation.";
 }
 async function follow({ session, restored }, signal) {
   let after = 0;
@@ -51,8 +51,15 @@ document.addEventListener("click", (event) => {
   )
     return;
   event.preventDefault();
-  app.openLink({ url: link.href }).catch(() => {
-    status.textContent = "Copy the source link to open it in a browser.";
-  });
+  const hint = document.createElement("span");
+  hint.setAttribute("role", "status");
+  hint.textContent = "Copy the source link to open it in your browser.";
+  const warn = () => {
+    if (link.nextElementSibling?.textContent !== hint.textContent)
+      link.after(hint);
+  };
+  app.openLink({ url: link.href }).then(({ isError }) => {
+    if (isError) warn();
+  }, warn);
 });
 app.connect().catch(disconnected);
