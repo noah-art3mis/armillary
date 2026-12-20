@@ -1,6 +1,14 @@
+import { submittedSource } from "./submission.js";
 import { decisionSchema, trace, describe, routes } from "./decisions.js";
 import { z } from "zod";
-import { reportSchema, url, needsRevision, validateReport } from "./report.js";
+import {
+  reportSchema,
+  language,
+  url,
+  needsRevision,
+  validateReport,
+  findingStance,
+} from "./report.js";
 
 const timed = z.object({ at: z.iso.datetime() });
 const event = z.discriminatedUnion("type", [
@@ -25,7 +33,9 @@ const payload = z.object({
     })
     .optional(),
   plan: z.object({
+    source: submittedSource.optional(),
     model: z.string(),
+    language: language.optional(),
     effort: z
       .string()
       .regex(/^[a-z]+$/)
@@ -62,6 +72,22 @@ export function graphData(events, report) {
         "investigates",
       ),
     );
+  const pages = new Map();
+  let pageIndex = 0;
+  for (const event of events) {
+    if (event.type !== "web") continue;
+    const id = "web-" + pageIndex++;
+    const action = event.action;
+    if (action?.type === "follow_link" && pages.has(action.parent))
+      edges.push({ from: pages.get(action.parent), to: id, type: "cites" });
+    if (
+      ["read_document", "follow_link"].includes(action?.type) &&
+      action.url &&
+      !action.failed &&
+      !pages.has(action.url)
+    )
+      pages.set(action.url, id);
+  }
   const checks = new Set(
     events
       .filter((e) => e.type === "skill" && e.event === "fact_check")
@@ -117,6 +143,7 @@ export function graphData(events, report) {
   report?.facts.forEach((f, i) => {
     const id = "fact-" + i;
     add(id, "fact", f.text, "claim", "addresses");
+    if (f.relation) edges.at(-1).stance = findingStance(f);
     f.citations.forEach((c, j) => {
       add("citation-" + i + "-" + j, "citation", c.quote, id, "cites");
       nodes.at(-1).url = c.url;

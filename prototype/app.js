@@ -1,9 +1,11 @@
+import { nodePreview } from "./preview.js";
 import { installDrawers } from "./drawers.js";
 import { installConnections } from "./connections.js";
 import { graph } from "./graph.js";
 import { installSources } from "./source.js";
-import { records, relations, returnSteps } from "./session.js";
+import { records, returnSteps } from "./session.js";
 import { report } from "./workbench.js";
+import { installImport } from "../live/import.js";
 const $ = (id) => document.getElementById(id);
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
 const canvas = graph(document.querySelector(".map"), inspect, dismiss);
@@ -24,39 +26,15 @@ function chip(id) {
 for (const id of ["city", "police"]) $("verification").append(chip(id));
 for (const id of ["article", "video"]) $("trail").append(chip(id));
 
-installConnections(() => active);
+installConnections(() => active, chip);
 const drawers = installDrawers(chip);
 function select(id) {
   active = id;
   canvas.select(id);
   drawers.select(id);
 }
-let hoverTimer,
-  hovering = false;
-function clearHover() {
-  clearTimeout(hoverTimer);
-  if (hovering) detail.hidden = true;
-  hovering = false;
-}
-for (const id of Object.keys(records)) {
-  const node = $("node-" + id);
-  node.onpointerenter = (event) => {
-    if (
-      event.pointerType === "touch" ||
-      event.buttons ||
-      !detail.hidden ||
-      !$("skip").hidden
-    )
-      return;
-    hoverTimer = setTimeout(() => {
-      hovering = true;
-      detail.dataset.above = node.dataset.below === "false";
-      renderDetail(id);
-    }, 550);
-  };
-  node.onpointerleave = clearHover;
-  node.addEventListener("pointerdown", clearHover);
-}
+const { clear: clearHover, bind } = nodePreview(detail, renderDetail);
+bind(records);
 function inspect(id) {
   clearHover();
   if (report.open) report.close();
@@ -68,7 +46,6 @@ function inspect(id) {
   $("node-" + id).scrollIntoView({ block: "nearest" });
 }
 function renderDetail(id) {
-  detail.inert = hovering;
   const item = records[id];
   const title = document.createElement("code");
   title.id = "detail-title";
@@ -87,35 +64,10 @@ function renderDetail(id) {
     link.rel = "noreferrer";
     inspector.append(" ", link);
   }
-  for (const { predicate, to } of relations[id]) {
-    const row = document.createElement("div");
-    row.className = "relation";
-    row.append(predicate, chip(to));
-    inspector.append(row);
-  }
-  $("reference-status").textContent = "";
+
   detail.hidden = false;
   detail.scrollTop = 0;
 }
-$("copy-id").onclick = async () => {
-  const item = records[active];
-  try {
-    await navigator.clipboard.writeText(
-      [
-        "Springfield · " + item.code + " · " + item.label,
-        item.detail,
-        item.date + " · " + item.place,
-        item.url,
-      ]
-        .filter(Boolean)
-        .join("\n"),
-    );
-    $("reference-status").textContent = "Copied";
-  } catch {
-    $("reference-status").textContent =
-      "Couldn’t copy. Select the text manually.";
-  }
-};
 function dismiss() {
   clearHover();
   if (detail.contains(document.activeElement)) $("node-" + active).focus();
@@ -123,6 +75,7 @@ function dismiss() {
 }
 $("dismiss").onclick = dismiss;
 document.addEventListener("keydown", (event) => {
+  if (document.body.hasAttribute("data-offline")) return;
   if (
     event.key === "Escape" &&
     !document.querySelector(":modal, :popover-open")
@@ -200,3 +153,12 @@ function read() {
 window.addEventListener("hashchange", read);
 select("main");
 read();
+
+installImport(async (data) => {
+  window.removeEventListener("hashchange", read);
+  canvas.destroy();
+  drawers.destroy();
+  document.body.dataset.offline = "";
+  const { showArchive } = await import("../live/view.js");
+  showArchive(data);
+});

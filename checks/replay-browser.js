@@ -26,5 +26,27 @@ async (page) => {
   await page.locator(".point").first().waitFor();
   const status = await page.locator(".case [role=status]").textContent();
   if (status !== "Investigation failed") throw Error(status);
+  if (!(await page.locator("#share").count()))
+    throw Error("missing share button");
+  await page.click("#share");
+  await page.locator("#sharing[open]").waitFor();
+  const code = await page.locator("#share-value").inputValue();
+  const url = page.url();
+  await page.goto(url.split("#")[0]);
+  await page.click("#paste-code");
+  await page.fill("#import-code", "bad");
+  await page.click("#read-code");
+  await page.locator("#import-error:not(:empty)").waitFor();
+  await page.fill("#import-code", code);
+  await page.click("#read-code");
+  await page.locator("#node-claim").waitFor();
+  if ((await page.locator(".case [role=status]").textContent()) !== status)
+    throw Error("import changed replay");
+  if (!(await page.locator("#reset").count())) throw Error("missing reset");
+  await page.click("#more");
+  await page.click("#reset");
+  await page.locator("#start:not([hidden])").waitFor();
+  if (await page.locator(".point").count())
+    throw Error("reset left graph state");
   return "passed";
 };

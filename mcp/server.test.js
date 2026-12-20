@@ -22,6 +22,7 @@ test("airport investigation survives a client restart with typed provenance", as
   let client = await connect();
   const prompt = await client.getPrompt({ name: "investigate" });
   assert.match(prompt.messages[0].content.text, /record_passage/);
+  assert.match(prompt.messages[0].content.text, /scope/);
   assert.match(client.getInstructions(), /investigate/);
   const run = async (name, args, error = false) => {
     const r = await client.callTool({ name, arguments: args });
@@ -205,6 +206,13 @@ test("persistent investigations disclose the current skill and preserve the thre
   assert.ok(
     (await call("advance", { ...first, thread: "unregistered" })).isError,
   );
+  assert.ok((await call("advance", first)).isError);
+  first.scope = {
+    restatement: "Airport closed",
+    time: null,
+    place: null,
+    claims: ["Airport closed"],
+  };
   const result = await call("advance", first);
   assert.match(result.content[0].text, /decompose/);
   await call("advance", first);
@@ -212,6 +220,7 @@ test("persistent investigations disclose the current skill and preserve the thre
   const next = {
     ...first,
     id: "second",
+    scope: undefined,
     event: "lead",
     decision: "continue",
     previous: "Closure claim",

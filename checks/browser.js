@@ -65,25 +65,27 @@ async (page) => {
       .locator("#minimap")
       .evaluate(
         (el) =>
-          el.getBoundingClientRect().top >=
-            document.querySelector(".map").getBoundingClientRect().bottom &&
+          el.getBoundingClientRect().bottom <= innerHeight &&
           el.getBoundingClientRect().right > innerWidth * 0.9 &&
           el.getBoundingClientRect().bottom > innerHeight * 0.8,
       ))
   )
     throw Error("Minimap not anchored bottom right");
-  if (!(await page.isVisible("#nodes-toggle"))) throw Error("No grouped index");
   if (
     !(await page
-      .locator("#node-main")
+      .locator("#center-map")
       .evaluate(
-        (el) =>
-          el.textContent.includes("includes") &&
-          el.textContent.includes("C2") &&
-          el.textContent.includes("C3"),
+        (b) =>
+          b.getBoundingClientRect().bottom <=
+          document.querySelector("#minimap").getBoundingClientRect().top,
       ))
   )
-    throw Error("No relation pairs on main claim");
+    throw Error("Recenter must sit above minimap");
+  if (!(await page.isVisible("#nodes-toggle"))) throw Error("No grouped index");
+  test(
+    !(await page.isVisible("#node-main .pairs")),
+    "hide connections on cards",
+  );
   await page.click("#nodes-toggle");
   const nodeIndex = page.locator("#node-index");
   test(
@@ -101,12 +103,13 @@ async (page) => {
   await nodeIndex.locator("[data-node=lookup]").hover();
   test(await page.isVisible("#node-lookup.preview"), "highlight from index");
   await nodeIndex.locator("[data-node=lookup]").click();
+  await page.click("#connections");
   test(
-    (await page.innerText("#inspector")).includes("returns") &&
-      (await page.locator("#inspector [data-node=police]").count()) === 1,
+    (await page.innerText("#relationships")).includes("returns") &&
+      (await page.locator("#relationships [data-node=police]").count()) === 1,
     "search lists its results",
   );
-  await page.click("#inspector [data-node=police]");
+  await page.click("#relationships [data-node=police]");
   test(
     await page.isVisible("#node-police[aria-pressed=true]"),
     "follow predicate to its object",
@@ -119,7 +122,7 @@ async (page) => {
     () => matchMedia("(max-width: 959px)").matches,
   );
   if (!(await toggle.isVisible()) || (await notes.isVisible()))
-    throw Error("Missing collapsed margin notes");
+    throw Error("Missing collapsed investigation log");
   await toggle.focus();
   await page.keyboard.press("Enter");
   if (
@@ -188,6 +191,13 @@ async (page) => {
   await page.evaluate(() => document.querySelector("#pan-mode").click());
   for (const layout of ["Radial", "Constellation", "Pyramid"]) {
     await page.click("[data-layout=" + layout + "]");
+    test(
+      await page
+        .locator(".map")
+        .evaluate((el) => el.hasAttribute("data-moving")),
+      "animated layout " + layout,
+    );
+    await page.waitForSelector(".map:not([data-moving])");
     const collisions = await page.locator(".map").evaluate((map) => {
       const bounds = map.getBoundingClientRect();
       const boxes = Array.from(
@@ -219,7 +229,7 @@ async (page) => {
       const clear = await page
         .locator(".edge[data-target=police]")
         .evaluate((edge) => {
-          const origin = edge.ownerSVGElement.getBoundingClientRect();
+          const matrix = edge.getScreenCTM();
           const city = document.getElementById("node-city");
           const boxes = [city, city.querySelector("small")].map((el) =>
             el.getBoundingClientRect(),
@@ -227,8 +237,7 @@ async (page) => {
           const length = edge.getTotalLength();
           for (let i = 0; i < length; i++) {
             const point = edge.getPointAtLength(i);
-            const x = origin.x + point.x,
-              y = origin.y + point.y;
+            const { x, y } = point.matrixTransform(matrix);
             if (
               boxes.some(
                 (box) =>
@@ -333,8 +342,9 @@ async (page) => {
     "card headings show ID and type",
   );
   test(
-    !(await page.isVisible("#open-report")) &&
+    (await page.isVisible("#open-report")) &&
       (await page.locator("p.entry").count()) > 0,
+
     "notes only in sidebar",
   );
   const map = await page.locator(".map").boundingBox();
@@ -463,7 +473,6 @@ async (page) => {
   await page.getByRole("link", { name: "Back to investigation" }).click();
   await detail.waitFor();
   test(await detail.isVisible(), "return to pinned card");
-  await page.click("[popovertarget=menu]");
   await page.click("#open-report");
   await page.goBack();
   await page.locator("#methodology h1").waitFor();
@@ -503,7 +512,6 @@ async (page) => {
     !(await page.locator("#report").isVisible()),
     "full report initially closed",
   );
-  await page.click("[popovertarget=menu]");
   await page.click("#open-report");
   test(
     await page.locator("#report:modal").isVisible(),
@@ -520,6 +528,12 @@ async (page) => {
     }),
   );
   test(await aligned("close-report"), "report close inset");
+  await page.mouse.click(2, 2);
+  test(!(await page.isVisible("#report[open]")), "backdrop closes report");
+  await page.click("#open-report");
+  await page.click("#dismiss-report");
+  test(!(await page.isVisible("#report[open]")), "dismiss report");
+  await page.click("#open-report");
   await page.click("#copy-report");
   test(
     await page.evaluate(
@@ -545,7 +559,8 @@ async (page) => {
   const url = await link.getAttribute("href");
   await page.reload();
   await page.click("#node-footage");
-  await page.click("#inspector [data-node=article]");
+  await page.click("#connections");
+  await page.click("#relationships [data-node=article]");
   test(
     await page.isVisible("#node-article[aria-pressed=true]"),
     "follow search trigger",
@@ -648,4 +663,4 @@ async (page) => {
     throw Error("Stale source URL blocks next submission");
   if (failures.length) throw Error(failures.join(", "));
   return "Browser checks passed";
-}
+};

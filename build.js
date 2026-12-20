@@ -59,18 +59,26 @@ const fonts = [
       ') format("woff2")}',
   )
   .join("");
-const licenses = [
-  "@fontsource-variable/fraunces",
-  "@fontsource/ibm-plex-mono",
-  "@fontsource/ibm-plex-sans",
-  "zod",
-  "d3-force",
-  "d3-timer",
-  "d3-dispatch",
-  "d3-quadtree",
-]
-  .map((pkg) => pkg + "\n" + read("node_modules/" + pkg + "/LICENSE"))
-  .join("\n");
+const licenses =
+  "franc-min\n" +
+  read("licenses/franc-min.txt") +
+  "\n" +
+  ["n-gram", "trigram-utils", "collapse-white-space"]
+    .map((pkg) => pkg + "\n" + read("node_modules/" + pkg + "/license"))
+    .join("\n") +
+  "\n" +
+  [
+    "@fontsource-variable/fraunces",
+    "@fontsource/ibm-plex-mono",
+    "@fontsource/ibm-plex-sans",
+    "zod",
+    "d3-force",
+    "d3-timer",
+    "d3-dispatch",
+    "d3-quadtree",
+  ]
+    .map((pkg) => pkg + "\n" + read("node_modules/" + pkg + "/LICENSE"))
+    .join("\n");
 const page = (name, style = "") =>
   read("prototype/index.html")
     .replace("<!-- Methodology -->", () =>
@@ -87,7 +95,7 @@ const page = (name, style = "") =>
   licenses +
   "\n-->";
 mkdirSync("dist", { recursive: true });
-const html = page("app");
+const html = page("app", read("live/view.css"));
 writeFileSync("dist/index.html", html);
 const live = page("view", read("live/view.css"));
 writeFileSync("dist/live.html", live);

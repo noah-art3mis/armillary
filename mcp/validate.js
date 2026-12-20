@@ -1,4 +1,4 @@
-import { initial, transition } from "../live/decisions.js";
+import { requireScope, initial, transition } from "../live/decisions.js";
 import { isDeepStrictEqual } from "node:util";
 
 export function validate({ events, paused, source }, event) {
@@ -56,6 +56,7 @@ export function validate({ events, paused, source }, event) {
   }
   switch (event.action) {
     case "advance": {
+      requireScope(event);
       let node = requireNode(event.thread, "open_thread");
       while (node) {
         if (

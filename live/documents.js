@@ -1,0 +1,208 @@
+import { spawnSync } from "node:child_process";
+import { get } from "node:https";
+import { lookup } from "node:dns";
+import { isIP } from "node:net";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { parse } from "parse5";
+import ip from "ipaddr.js";
+
+const limit = 20 * 1024 * 1024;
+const digest = (value) => createHash("sha256").update(value).digest("hex");
+export function publicAddress(address) {
+  return ip.process(address).range() === "unicast";
+}
+function address(value) {
+  const target = new URL(value);
+  const host = target.hostname.replace(/^\[|\]$/g, "");
+  if (
+    target.protocol !== "https:" ||
+    target.username ||
+    target.password ||
+    target.port ||
+    (isIP(host) && !publicAddress(host))
+  )
+    throw Error("Use a public HTTPS document");
+  target.hash = "";
+  return target.href;
+}
+// Check the address used by the socket itself. Never follow a redirect implicitly.
+function fetchPage(url, signal) {
+  return new Promise((resolve, reject) => {
+    const request = get(
+      url,
+      {
+        agent: false,
+        signal,
+        headers: { "accept-encoding": "identity" },
+        lookup: (host, opts, done) =>
+          lookup(host, { all: true }, (error, results) => {
+            if (error) return done(error);
+            const allowed = results.filter((r) => publicAddress(r.address));
+            if (!allowed.length)
+              return done(Error("Use a public HTTPS document"));
+            if (opts.all) return done(null, allowed);
+            done(null, allowed[0].address, allowed[0].family);
+          }),
+      },
+      (response) => {
+        const { statusCode, headers } = response;
+        if (
+          [301, 302, 303, 307, 308].includes(statusCode) &&
+          headers.location
+        ) {
+          response.destroy();
+          resolve({ redirect: headers.location });
+          return;
+        }
+        if (statusCode !== 200) {
+          response.destroy();
+          reject(Error("HTTP " + statusCode));
+          return;
+        }
+        const chunks = [];
+        let size = 0;
+        response.on("error", reject);
+        response.on("data", (chunk) => {
+          size += chunk.length;
+          if (size > limit) {
+            response.destroy(Error("Document exceeds 20 MiB"));
+            return;
+          }
+          chunks.push(chunk);
+        });
+        response.on("end", () =>
+          resolve({
+            mime:
+              headers["content-type"]?.split(";")[0] ??
+              "application/octet-stream",
+            body: Buffer.concat(chunks),
+          }),
+        );
+      },
+    );
+    request.on("error", reject);
+  });
+}
+const clean = (s) => s.replace(/\s+/gu, " ").trim();
+function extract(body, mime, url) {
+  if (mime === "application/pdf") {
+    const result = spawnSync("pdftotext", ["-", "-"], {
+      input: body,
+      encoding: "utf8",
+      timeout: 30000,
+      maxBuffer: limit,
+    });
+    return {
+      text: result.status === 0 ? clean(result.stdout) || null : null,
+      links: [],
+    };
+  }
+  const links = new Map();
+  if (mime === "text/plain") return { text: body.toString(), links: [] };
+  if (mime !== "text/html") return { text: null, links: [] };
+  let title,
+    base = url;
+  function visit(node) {
+    if (node.nodeName === "#text") return node.value;
+    if (
+      ["script", "style", "noscript", "template", "svg"].includes(node.tagName)
+    )
+      return "";
+    const href = node.attrs?.find((a) => a.name === "href")?.value;
+    if (node.tagName === "base" && href)
+      try {
+        base = new URL(href, url).href;
+      } catch {}
+    const value = (node.childNodes ?? []).map(visit).join("");
+    if (node.tagName === "title") title = clean(value);
+    if (node.tagName === "a" && href) {
+      try {
+        const target = address(new URL(href, base));
+        if (target !== url)
+          links.set(target, { url: target, label: clean(value) });
+      } catch {}
+    }
+    return [
+      "p",
+      "li",
+      "div",
+      "section",
+      "article",
+      "br",
+      "h1",
+      "h2",
+      "h3",
+      "td",
+      "title",
+    ].includes(node.tagName)
+      ? " " + value + " "
+      : value;
+  }
+  const text = clean(visit(parse(body.toString())));
+  return { title, text, links: [...links.values()] };
+}
+export function documents(dir, download = fetchPage) {
+  const folder = join(dir, "documents");
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  const path = (url) => join(folder, digest(url) + ".json");
+  function saved(url) {
+    const file = path(url);
+    if (!existsSync(file)) return null;
+    return JSON.parse(readFileSync(file, "utf8"));
+  }
+  async function read(value) {
+    const url = address(value);
+    const prior = saved(url);
+    if (prior) return prior;
+    const signal = AbortSignal.timeout(30000),
+      seen = new Set();
+    let finalUrl = url,
+      response;
+    for (;;) {
+      if (seen.has(finalUrl)) throw Error("Redirect loop");
+      seen.add(finalUrl);
+      response = await download(finalUrl, signal);
+      if (!response.redirect) break;
+      finalUrl = address(new URL(response.redirect, finalUrl));
+    }
+    const { mime, body } = response;
+    if (body.length > limit) throw Error("Document exceeds 20 MiB");
+    const sha256 = digest(body),
+      file = "documents/" + sha256 + ".bin";
+    const result = {
+      url,
+      at: new Date().toISOString(),
+      file,
+      sha256,
+      mime,
+      finalUrl,
+      ...extract(body, mime, finalUrl),
+    };
+    writeFileSync(join(dir, file), body, { mode: 0o600 });
+    writeFileSync(path(url), JSON.stringify(result), { mode: 0o600 });
+    return result;
+  }
+  return {
+    read,
+    async follow(from, to) {
+      const parent = address(from),
+        url = address(to);
+      if (!saved(parent)?.links.some((l) => l.url === url))
+        throw Error("Select a link from the saved parent document");
+      return { ...(await read(url)), parent };
+    },
+    match(value, quote) {
+      if (!value.startsWith("https://")) return null;
+      let url;
+      try {
+        url = address(value);
+      } catch {
+        return null;
+      }
+      const page = saved(url);
+      return page?.text ? clean(page.text).includes(clean(quote)) : null;
+    },
+  };
+}

@@ -2,18 +2,26 @@ import { records, updates } from "./session.js";
 
 export function installDrawers(chip, source = records, history = updates) {
   const $ = (id) => document.getElementById(id);
+  const lifecycle = new AbortController();
+  const { signal } = lifecycle;
   const panels = [$("notes"), $("nodes")];
   const compact = matchMedia("(max-width: 959px)");
   const single = matchMedia("(max-width: 1279px)");
   const toggle = (panel) => $(panel.id + "-toggle");
   const close = (panel) => $(panel.id + "-close");
   const current = () => panels.find((panel) => !panel.hidden);
-  function preview(button) {
-    const last = document.querySelector(".point.preview");
-    const next = button && $("node-" + button.dataset.node);
-    if (last === next) return;
-    last?.classList.remove("preview");
-    next?.classList.add("preview");
+  let highlighted;
+  function preview(target) {
+    if (highlighted === target) return;
+    highlighted = target;
+    for (const last of document.querySelectorAll(".point.preview"))
+      last.classList.remove("preview");
+    if (target?.dataset.kind) {
+      for (const node of document.querySelectorAll(".point"))
+        if (node.dataset.kind === target.dataset.kind)
+          node.classList.add("preview");
+    } else if (target)
+      $("node-" + target.dataset.node)?.classList.add("preview");
   }
   function sync() {
     const open = current();
@@ -45,15 +53,17 @@ export function installDrawers(chip, source = records, history = updates) {
     close(panel).onclick = () => dismiss(panel);
     panel.onpointermove = panel.onpointerover = ({ target }) =>
       preview(
-        target.closest(".chip") ||
+        target.closest(".chip,[data-kind]") ||
           target.closest(".entry")?.querySelector(".chip"),
       );
     panel.onpointerleave = () =>
-      preview(panel.querySelector(".chip:focus-visible"));
-    panel.addEventListener("focusin", ({ target }) =>
-      preview(target.closest(".chip")),
+      preview(panel.querySelector(".chip:focus-visible,h4:focus-visible"));
+    panel.addEventListener(
+      "focusin",
+      ({ target }) => preview(target.closest(".chip,[data-kind]")),
+      { signal },
     );
-    panel.addEventListener("focusout", () => preview());
+    panel.addEventListener("focusout", () => preview(), { signal });
   }
   single.onchange = () => {
     if (single.matches && panels.every((p) => !p.hidden))
@@ -64,15 +74,21 @@ export function installDrawers(chip, source = records, history = updates) {
     sync();
   };
   compact.onchange = sync;
-  document.addEventListener("pointerdown", ({ target }) => {
-    if (
-      compact.matches &&
-      current() &&
-      !target.closest(".notes-slot,button.quiet")
-    )
-      hideAll();
-  });
-  document.querySelector(".map").addEventListener("focusin", () => preview());
+  document.addEventListener(
+    "pointerdown",
+    ({ target }) => {
+      if (
+        compact.matches &&
+        current() &&
+        !target.closest(".notes-slot,button.quiet")
+      )
+        hideAll();
+    },
+    { signal },
+  );
+  document
+    .querySelector(".map")
+    .addEventListener("focusin", () => preview(), { signal });
   for (const { text, refs } of history) {
     const line = document.createElement("p");
     line.className = "entry";
@@ -81,24 +97,84 @@ export function installDrawers(chip, source = records, history = updates) {
     line.append(text, links);
     $("conversation").append(line);
   }
+  let ordered = false,
+    active;
+  const order = [...new Set(history.flatMap((step) => step.refs))];
   function index(records) {
-    $("node-index").replaceChildren();
-    const groups = Map.groupBy(Object.keys(records), (id) => records[id].kind);
-    for (const [kind, ids] of groups) {
-      const heading = document.createElement("h4");
-      heading.textContent = kind;
-      $("node-index").append(heading);
-      for (const id of ids) {
+    source = records;
+    const list = $("node-index");
+    const ids = Object.keys(records);
+    const groups = ordered
+      ? new Map([[null, order.length ? order : ids]])
+      : Map.groupBy(ids, (id) => records[id].kind);
+    list.replaceChildren();
+    for (const [kind, items] of groups) {
+      if (kind) {
+        const heading = document.createElement("h4");
+        heading.dataset.kind = kind;
+        heading.textContent = records[items[0]].kindName ?? kind;
+        heading.tabIndex = 0;
+        list.append(heading);
+      }
+      for (const [i, id] of items.entries()) {
         const button = chip(id);
         const code = document.createElement("code");
-        code.textContent = records[id].code;
+        code.textContent =
+          ordered && order.length
+            ? String(i + 1).padStart(2, "0")
+            : records[id].code;
         button.replaceChildren(code, records[id].summary ?? records[id].detail);
-        $("node-index").append(button);
+        button.setAttribute("aria-pressed", id === active);
+        list.append(button);
       }
     }
   }
+  for (const key of ["type", "path"]) {
+    $("order-" + key).onclick = () => {
+      if (ordered === (key === "path")) return;
+      const list = $("node-index");
+      const measure = () =>
+        Array.from(list.querySelectorAll(".chip"), (button) => [
+          button,
+          button.getBoundingClientRect().top,
+        ]);
+      const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const before = motion
+        ? new Map(measure().map(([button, y]) => [button.dataset.node, y]))
+        : null;
+      ordered = key === "path";
+      $("order-type").setAttribute("aria-pressed", !ordered);
+      $("order-path").setAttribute("aria-pressed", ordered);
+      preview();
+      index(source);
+      const selected = list.querySelector('[aria-pressed="true"]');
+      if (selected) selected.scrollIntoView({ block: "nearest" });
+      else list.scrollTop = 0;
+      if (motion)
+        for (const [button, y] of measure()) {
+          const dy = before.get(button.dataset.node) - y;
+          if (dy)
+            button.animate(
+              [
+                { transform: "translateY(" + dy + "px)" },
+                { transform: "translateY(0)" },
+              ],
+              {
+                id: "reorder",
+                duration: 360,
+                easing: "cubic-bezier(.22,1,.36,1)",
+              },
+            );
+        }
+    };
+  }
   index(source);
   return {
+    destroy() {
+      hideAll();
+      lifecycle.abort();
+      single.onchange = compact.onchange = null;
+    },
     index,
     hideAll,
     reveal(id) {
@@ -108,6 +184,7 @@ export function installDrawers(chip, source = records, history = updates) {
       }
     },
     select(id) {
+      active = id;
       for (const panel of panels)
         for (const button of panel.querySelectorAll(".chip"))
           button.setAttribute("aria-pressed", button.dataset.node === id);
