@@ -60,6 +60,26 @@ export function project({ source, events }) {
     switch (e.action) {
       case "record_claim":
         return claim(e.id, e.quote, root);
+      case "refine_claim":
+        return add(e.id, ["schema:Claim", "prov:Entity"], {
+          "schema:text": e.proposition,
+          "schema:description": e.reason,
+          "arm:refines": ref(get(e.parent)),
+          "arm:promptedBy": ref(get(e.passage)),
+        });
+      case "advance":
+        return add(e.id, "prov:Activity", {
+          "prov:used": ref(get(e.thread)),
+          "arm:event": e.event,
+          "arm:decision": e.decision,
+          "arm:trigger": e.trigger,
+          "schema:description": e.reason,
+          ...(e.previous && { "arm:previous": e.previous }),
+          ...(e.citedBy && { "arm:citedBy": e.citedBy }),
+          ...(e.scope && {
+            "arm:scope": { "@type": "@json", "@value": e.scope },
+          }),
+        });
       case "open_thread":
         return add(e.id, ["schema:Question", "prov:Entity"], {
           "schema:text": e.question,
@@ -108,6 +128,13 @@ export function project({ source, events }) {
           "arm:outcome": e.outcome,
           "schema:text": e.text,
           "prov:wasDerivedFrom": e.assessments.map((id) => ref(get(id))),
+        });
+      case "set_finding":
+        return add(e.id, "prov:Activity", {
+          "arm:target": ref(get(e.target)),
+          "arm:state": e.state,
+          "schema:description": e.reason,
+          ...(e.replacement && { "arm:replacement": ref(get(e.replacement)) }),
         });
       case "set_thread":
         return add(e.id, "prov:Activity", {

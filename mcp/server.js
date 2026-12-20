@@ -7,7 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import examples from "../examples/veritrace.json" with { type: "json" };
 import { guidance } from "./guidance.js";
 import { decisionFields } from "../live/decisions.js";
-import { validate } from "./validate.js";
+import { validate, inactiveFindings } from "./validate.js";
 
 const guide = readFileSync(
   new URL("../.agents/skills/armillary/SKILL.md", import.meta.url),
@@ -80,9 +80,12 @@ tool(
 );
 tool(
   "read_session",
-  "Read saved Source, pause state and ordered events.",
+  "Read saved Source, pause state, ordered events and inactive finding IDs.",
   { session },
-  ({ session }) => load(session),
+  ({ session }) => {
+    const state = load(session);
+    return { ...state, inactive: [...inactiveFindings(state.events)] };
+  },
 );
 
 function record(action, description, fields = {}) {
@@ -124,6 +127,16 @@ record(
 record("record_claim", "Quote a checkable span from the Source.", {
   quote: text,
 });
+record(
+  "refine_claim",
+  "Add a checkable proposition under a claim or refinement. Identify the passage that prompted the distinction and explain why it matters.",
+  {
+    parent: text,
+    passage: text,
+    proposition: text,
+    reason: text,
+  },
+);
 record("open_thread", "Ask a question under a claim or passage.", {
   parent: text,
   question: text,
@@ -164,6 +177,16 @@ record("assess", "Relate passage IDs to a claim and explain what follows.", {
   ]),
   reason: text,
 });
+record(
+  "set_finding",
+  "Set aside or restore a refinement or assessment. Superseded items require a replacement under the same parent.",
+  {
+    target: text,
+    state: z.enum(["active", "dead_end", "superseded"]),
+    replacement: text.optional(),
+    reason: text,
+  },
+);
 record("set_thread", "Close or reopen a thread with the reason.", {
   thread: text,
   state: z.enum(["closed", "open"]),
@@ -171,7 +194,7 @@ record("set_thread", "Close or reopen a thread with the reason.", {
 });
 record(
   "write_report",
-  "Propose a short fact-check linked to this claim's assessment IDs.",
+  "Propose a fact-check. For a refined claim, cite assessments of every active leaf proposition.",
   {
     outcome: z.enum(["supported", "contradicted", "mixed", "unresolved"]),
     claim: text,
