@@ -3,7 +3,12 @@ async (page) => {
   const failed = {
     format: "armillary",
     version: 1,
-    plan: { model: "fixture", strategy: "primary-first", evidence: "live-web" },
+    plan: {
+      submittedText: "Airport closed. Flights cancelled.",
+      model: "fixture",
+      strategy: "primary-first",
+      evidence: "live-web",
+    },
     events: [
       { type: "claim", at, text: "Airport closed" },
       { type: "start", at },
@@ -42,6 +47,16 @@ async (page) => {
   await page.locator("#node-claim").waitFor();
   if ((await page.locator(".case [role=status]").textContent()) !== status)
     throw Error("import changed replay");
+  await page.locator("#node-claim").click();
+  if (
+    (await page.locator("#inspector blockquote").first().textContent()) !==
+      "Airport closed" ||
+    !(await page.locator("#inspector").textContent()).includes(
+      "Flights cancelled.",
+    )
+  )
+    throw Error("Claim must be distinct from the complete submission");
+  await page.locator("#dismiss").click();
   if (!(await page.locator("#reset").count())) throw Error("missing reset");
   await page.click("#more");
   await page.click("#reset");

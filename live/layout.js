@@ -1,5 +1,5 @@
 import { reader, intention } from "./reader.js";
-import { threadNames } from "./threads.js";
+import { publisher, threadNames } from "./threads.js";
 import { url as safeUrl, findingStance } from "./report.js";
 import { trace, routes } from "./decisions.js";
 const kinds = {
@@ -18,13 +18,20 @@ function describePage(url, event) {
   const title = event.action?.title;
   if (typeof title === "string" && title.trim() && title !== url) return title;
 
-  const slug = page.pathname.split("/").filter(Boolean).at(-1);
-  if (slug?.includes("-")) {
+  const name = publisher(url);
+  for (const part of page.pathname.split("/").reverse()) {
     try {
-      return decodeURIComponent(slug).replaceAll("-", " ");
+      const slug = decodeURIComponent(part).replace(/\.html?$/i, "");
+      if (
+        !slug.includes("-") ||
+        /^[0-9a-f-]+(?:_story)?$/i.test(slug) ||
+        !/[\p{L}]/u.test(slug)
+      )
+        continue;
+      return name + " · " + slug.replaceAll("-", " ");
     } catch {}
   }
-  return page.hostname;
+  return name;
 }
 export function presentation(
   { nodes, edges },
@@ -146,7 +153,7 @@ export function presentation(
       verdict: n.type === "claim" ? report?.verdict : undefined,
       label,
       summary,
-      detail: page || summary,
+      detail: event.action?.quote ?? page ?? summary,
       note:
         n.type === "skill"
           ? (outcomes.get(index) ?? undefined)

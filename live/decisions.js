@@ -115,12 +115,30 @@ export function initial() {
     finished: false,
   };
 }
+export function setThread(state, { thread, state: status }) {
+  if (status === "closed") {
+    if (state.active?.thread === thread) state.active = null;
+    if (state.threads.has(thread)) state.threads.set(thread, "abandon");
+  } else if (["abandon", "defer"].includes(state.threads.get(thread)))
+    state.threads.set(thread, "available");
+}
 export function trace(events) {
   const state = initial(),
     activations = [];
   for (const [index, e] of events.entries()) {
     const active = activations.at(-1);
     if (e.type === "web" && state.active) active.webCalls++;
+    if (e.type === "working" && e.threadChange) {
+      if (
+        state.active?.thread === e.threadChange.thread &&
+        e.threadChange.state === "closed"
+      ) {
+        active.outcome = e.threadChange.reason;
+        active.elapsedMs =
+          Date.parse(e.at) - Date.parse(events[active.index].at);
+      }
+      setThread(state, e.threadChange);
+    }
     if (e.type !== "skill") continue;
     if (state.active) {
       active.outcome = e.previous;

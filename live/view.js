@@ -1,3 +1,5 @@
+import { publisher } from "./threads.js";
+import { trail } from "./trail.js";
 import { sourceRow } from "./submission.js";
 import { installShare } from "./share-view.js";
 import { readLink } from "./share.js";
@@ -75,12 +77,14 @@ const camera = {
     follow.hidden = false;
   },
 };
+let cards = {},
+  focusTarget = new Map();
 function drawGraph() {
   previewCard.clear();
   const previous = canvas?.snapshot();
   canvas?.destroy();
-  canvas = graph(map, inspect, dismiss, records, previous, camera);
-  previewCard.bind(records);
+  canvas = graph(map, inspect, dismiss, cards, previous, camera);
+  previewCard.bind(cards);
 }
 const home = detail.parentElement;
 let returnChip;
@@ -94,6 +98,10 @@ function closeDrawer() {
   returnChip = null;
 }
 report.addEventListener("close", closeDrawer);
+$("#open-report").addEventListener(
+  "click",
+  () => delete $("#open-report").dataset.ready,
+);
 report.addEventListener("cancel", (e) => {
   if (report.contains(detail)) {
     e.preventDefault();
@@ -140,9 +148,10 @@ function inspect(id, manual = true) {
   } else if (manual) drawers.reveal(id);
   drawers.select(id);
   selected = id;
-  canvas.select(id);
+  canvas.select(focusTarget.get(id) ?? id);
   renderDetail(id, manual);
 }
+
 function renderDetail(id, manual = false) {
   const item = records[id],
     title = el("code", item.code + " · " + item.kindName);
@@ -172,6 +181,35 @@ function renderDetail(id, manual = false) {
     link.target = "_blank";
     link.rel = "noreferrer";
     inspector.append(link);
+  }
+  const card = cards[id];
+  const t = reader(data?.report, data?.plan.language, events[0]?.text).t;
+  if (id === "claim" && data?.plan.submittedText)
+    inspector.append(
+      el("h4", t("Source")),
+      el("blockquote", data.plan.submittedText),
+    );
+  function step(label, key) {
+    const p = el("p", t(label) + " ");
+    const link = chip(key);
+    if (records[key].url)
+      link.textContent =
+        records[key].code +
+        " " +
+        (item.url && publisher(item.url) === publisher(records[key].url)
+          ? new URL(records[key].url).pathname
+          : publisher(records[key].url));
+    p.append(link);
+    inspector.append(p);
+  }
+  for (const key of card?.sources ?? []) step("Evidence", key);
+  for (const hop of card?.via ?? [])
+    step(hop.type === "cites" ? "Cited by" : "Found via", hop.id);
+  for (const hop of card?.leads ?? [])
+    step(hop.type === "cites" ? "Cites" : "Led to", hop.id);
+  for (const key of card?.quotes ?? []) {
+    if (key !== id)
+      inspector.append(el("blockquote", records[key].detail), chip(key));
   }
   const related = el("div");
   related.hidden = true;
@@ -264,12 +302,8 @@ function render() {
       data && last.type !== "failed"
         ? t("Saved investigation")
         : t(status[last.type]);
-  const view = presentation(
-    graphData(history, result),
-    history,
-    result,
-    locale,
-  );
+  const model = graphData(history, result);
+  const view = presentation(model, history, result, locale);
   records = view.records;
   if (result)
     result.facts.forEach((f, i) =>
@@ -284,7 +318,10 @@ function render() {
         );
       }),
     );
-  drawers.index(records);
+  const visible = trail(records, model.edges, Boolean(result));
+  cards = visible.cards;
+  focusTarget = visible.focus;
+  drawers.index(cards);
   drawGraph();
   $("#node-claim").setAttribute(
     "aria-busy",
@@ -324,6 +361,7 @@ function render() {
       origin,
     );
     reportBody.replaceChildren();
+    if (result.summary) reportBody.append(el("p", result.summary));
     report.dataset.copied = t("Copied");
     report.dataset.copyError = t(
       "Couldn’t copy. Select and copy the report text.",
@@ -478,6 +516,10 @@ if (offline) {
   };
   stream.onmessage = ({ data: raw }) => {
     const event = JSON.parse(raw);
+    const reading =
+      selected ||
+      document.activeElement.closest("#conversation,#node-index") ||
+      document.querySelector(":modal");
     if (event.archive) {
       const previous = selected;
       showArchive(loadArchive(event.archive));
@@ -485,6 +527,11 @@ if (offline) {
     } else {
       events.push(event);
       if (following) render();
+    }
+    if (event.type === "report" && !event.restored && !report.open) {
+      const button = $("#open-report");
+      if (reading) button.dataset.ready = "";
+      else button.click();
     }
     if (event.type === "report" || event.type === "failed") stream.close();
   };

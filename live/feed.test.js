@@ -22,6 +22,8 @@ test("a private feed streams before completion and reconnects without duplicatin
   const next = await pending;
   assert.match(next, /flights/);
   assert.doesNotMatch(next, /Airport/);
+  publish({ type: "report" });
+  assert.match(await read({ "Last-Event-ID": "2" }), /"restored":true/);
 });
 
 import { webEvent } from "./feed.js";

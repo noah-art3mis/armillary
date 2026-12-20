@@ -1,6 +1,9 @@
 import { reader, intention } from "./reader.js";
 // Prefer the recorded destination over the private name the agent gave a lead.
 const publishers = new Map([
+  ["washingtonpost.com", "The Washington Post"],
+  ["abcnews.com", "ABC News"],
+  ["ccsao.us", "Charles County State’s Attorney’s Office"],
   ["afp.com", "AFP"],
   ["aosfatos.org", "Aos Fatos"],
   ["instagram.com", "Instagram"],

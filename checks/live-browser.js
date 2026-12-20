@@ -84,6 +84,8 @@ async (page) => {
     )
       throw Error("log should group intent, evidence and outcome in order");
     if (!q("path[data-relation=cites]")) failures.push("missing citation");
+    if (q(".point[data-kind=Action],.point[data-kind=Search]"))
+      throw Error("workflow on graph");
     q("#conversation [data-node=document-4]").click();
     if (
       q("#inspector").innerText.split("example.org").length !== 2 ||
@@ -105,6 +107,7 @@ async (page) => {
       needsRevision: true,
       report: {
         verdict: "Conflicting Evidence/Cherrypicking",
+        summary: "The reports disagree about the airport.",
         facts: [
           {
             text: "Airport",
@@ -119,7 +122,11 @@ async (page) => {
     });
     if (document.activeElement.dataset.node !== "decision-5")
       failures.push("log focus");
+    if (q("#report").open || !q("#open-report").hasAttribute("data-ready"))
+      throw Error("signal completion without interrupting log readers");
     if (busy()) failures.push("busy after report");
+    if (!q("#verification").textContent.includes("The reports disagree"))
+      throw Error("missing saved summary");
     if (
       q(".case strong").textContent !== "Conflicting" ||
       !q("#report-summary").textContent.includes(
@@ -188,6 +195,14 @@ async (page) => {
     q("#inspector [data-node=citation-0-0]").click();
     if (!q("#inspector a").href.includes("#page=3:~:text="))
       failures.push("anchor");
+    q("#dismiss").click();
+    q("#dismiss-report").click();
+    q("#node-claim").focus();
+    window.pushEvent({
+      type: "report",
+      report: { verdict: "Supported", facts: [] },
+    });
+    if (!q("#report").open) throw Error("live report did not open");
     if (failures.length) throw Error(failures.join(", "));
     return "passed";
   });

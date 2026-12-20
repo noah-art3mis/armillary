@@ -20,7 +20,18 @@ const event = z.discriminatedUnion("type", [
     search: z.boolean(),
     action: z.record(z.string(), z.json()).optional(),
   }),
-  ...["start", "working", "report", "failed"].map((type) =>
+  timed.extend({
+    type: z.literal("working"),
+    threadChange: z
+      .object({
+        thread: z.string(),
+        state: z.enum(["closed", "open"]),
+        reason: z.string(),
+      })
+      .optional(),
+    citation: z.object({ from: z.string(), to: z.string() }).optional(),
+  }),
+  ...["start", "report", "failed"].map((type) =>
     timed.extend({ type: z.literal(type) }),
   ),
 ]);
@@ -33,6 +44,7 @@ const payload = z.object({
     })
     .optional(),
   plan: z.object({
+    submittedText: z.string().optional(),
     source: submittedSource.optional(),
     model: z.string(),
     language: language.optional(),
@@ -73,11 +85,22 @@ export function graphData(events, report) {
       ),
     );
   const pages = new Map();
+  const passages = new Map();
   let pageIndex = 0;
   for (const event of events) {
+    if (event.type === "working" && event.citation) {
+      const from = passages.get(event.citation.from),
+        to = passages.get(event.citation.to);
+      if (from && to) edges.push({ from, to, type: "cites" });
+    }
     if (event.type !== "web") continue;
     const id = "web-" + pageIndex++;
     const action = event.action;
+    if (action?.type === "passage") {
+      passages.set(action.id, id);
+      const from = passages.get(action.parent);
+      if (from) edges.push({ from, to: id, type: "led_to" });
+    }
     if (action?.type === "follow_link" && pages.has(action.parent))
       edges.push({ from: pages.get(action.parent), to: id, type: "cites" });
     if (
@@ -206,7 +229,13 @@ export function archive(input) {
   const { activations, finished } = trace(events);
   if (completed && !finished) throw Error("Incomplete skill trace");
   metrics.activations = activations;
-  if (report) validateReport(report, events[0].text, metrics.toolCalls);
+  if (report)
+    validateReport(
+      report,
+      events[0].text,
+      metrics.toolCalls,
+      plan.strategy === "agent",
+    );
   return {
     format: "armillary",
     version: 1,

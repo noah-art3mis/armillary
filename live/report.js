@@ -51,13 +51,14 @@ export const reportSchema = z.object({
   headline: text.optional(),
   language: language.optional(),
   labels: labels.nullable().optional(),
-  initialVerdict: submission.label,
+  summary: text.optional(),
+  initialVerdict: submission.label.nullable(),
   verdict: submission.label,
   origin: text.nullable(),
   facts: z.array(
     z.object({
       text,
-      challenge: text,
+      challenge: text.nullable(),
       relevance: z.int().min(1).max(3).optional(),
       relation: z
         .enum(["supports", "contradicts", "contextualizes", "insufficient"])
@@ -69,14 +70,15 @@ export const reportSchema = z.object({
 });
 
 // Archives may lack an assessment. A new investigation must make one explicitly.
-export const investigationDraft = reportSchema.extend({
+export const investigationDraft = reportSchema.omit({ summary: true }).extend({
+  initialVerdict: submission.label,
   headline: text,
   language,
   labels: labels.nullable(),
   facts: z.array(
     reportSchema.shape.facts.element
       .required()
-      .extend({ relevance: z.int().min(0).max(3) }),
+      .extend({ challenge: text, relevance: z.int().min(0).max(3) }),
   ),
 });
 export const investigationReport = investigationDraft.transform((draft) => ({
@@ -94,8 +96,10 @@ export function needsRevision(report) {
     report.facts.some((f) => f.status !== "checked" || !f.citations.length)
   );
 }
-export function validateReport(report, claim, count) {
-  if (!count) throw Error("Missing web activity");
+export function validateReport(report, claim, count, agent = false) {
+  const unresolved =
+    agent && report.verdict === "Not Enough Evidence" && !report.facts.length;
+  if (!count && !unresolved) throw Error("Missing web activity");
   if (report.claim !== claim) throw Error("Claim changed");
   if (
     report.origin !== null &&

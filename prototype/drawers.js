@@ -180,7 +180,7 @@ export function installDrawers(chip, source = records, history = updates) {
     reveal(id) {
       if (compact.matches && current()) {
         hideAll();
-        $("node-" + id).focus({ preventScroll: true });
+        $("node-" + id)?.focus({ preventScroll: true });
       }
     },
     select(id) {

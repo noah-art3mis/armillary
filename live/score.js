@@ -33,7 +33,8 @@ export function score(input, reference = {}) {
   const abstained = r.verdict === "Not Enough Evidence";
   return {
     correct,
-    selfReportedVerdictChanged: r.initialVerdict !== r.verdict,
+    selfReportedVerdictChanged:
+      r.initialVerdict === null ? null : r.initialVerdict !== r.verdict,
     abstained,
     appropriateAbstention: abstained ? correct : null,
     precision: a.relevant && cited.size ? hits / cited.size : null,

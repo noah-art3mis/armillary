@@ -1,5 +1,9 @@
 import { franc } from "franc-min";
 const pt = {
+  "Cited by": "Citado por",
+  "Found via": "Encontrado por meio de",
+  Cites: "Cita",
+  "Led to": "Levou a",
   Supported: "Confirmada",
   Conflicting: "Conflitante",
   Refuted: "Refutada",
