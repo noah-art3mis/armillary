@@ -11,7 +11,7 @@ const { css } = await postcss([tailwind({ optimize: true })]).process(
   { from: stylesheet },
 );
 const bundle = await build({
-  entryPoints: ["prototype/app.js", "live/view.js"],
+  entryPoints: ["prototype/app.js", "live/view.js", "live/embedded.js"],
   outdir: "dist",
   bundle: true,
   write: false,
@@ -99,6 +99,15 @@ const html = page("app", read("live/view.css"));
 writeFileSync("dist/index.html", html);
 const live = page("view", read("live/view.css"));
 writeFileSync("dist/live.html", live);
+writeFileSync(
+  "dist/embedded.html",
+  page("embedded", read("live/view.css"))
+    .replace("<body>", "<body data-embedded>")
+    .replace(/\sautofocus\b/, "") +
+    "\n<!--\n" +
+    read("node_modules/@modelcontextprotocol/ext-apps/LICENSE") +
+    "\n-->",
+);
 writeFileSync(
   "dist/replay.html",
   live

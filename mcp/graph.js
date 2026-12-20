@@ -81,11 +81,15 @@ const verdicts = {
   mixed: "Conflicting Evidence/Cherrypicking",
   unresolved: "Not Enough Evidence",
 };
+export function finishedReport(state) {
+  if (state.events.some((e) => e.action === "advance" && e.event === "finish"))
+    return state.events.findLast((e) => e.action === "write_report");
+}
 function complete(state, events) {
   const entries = new Map(state.events.map((e) => [e.id, e]));
   const last = state.events.at(-1);
-  const result = state.events.findLast((e) => e.action === "write_report");
-  if (!result || !events.some((e) => e.event === "finish")) return;
+  const result = finishedReport(state);
+  if (!result) return;
   const target = entries.get(result.claim);
   const report = {
     claim: target.action === "refine_claim" ? target.proposition : target.quote,
@@ -151,6 +155,24 @@ function exportFiles(dir, id, data) {
   );
   return { html, json };
 }
+function initialEvents({ source, started: at }) {
+  return [
+    { type: "claim", at, text: source },
+    { type: "start", at },
+  ];
+}
+export function graphEvents(state) {
+  const events = initialEvents(state),
+    entries = new Map();
+  for (const e of state.events) {
+    entries.set(e.id, e);
+    const step = project(e, entries);
+    if (step) events.push(step);
+  }
+  const result = complete(state, events);
+  if (result) events.push(result);
+  return events;
+}
 export function graphs(dir, load) {
   const views = new Map();
   function update(id, state) {
@@ -182,11 +204,7 @@ export function graphs(dir, load) {
         return open(id, mode);
       }
       const state = load(id);
-      const at = state.started;
-      const events = [
-        { type: "claim", at, text: state.source },
-        { type: "start", at },
-      ];
+      const events = initialEvents(state);
       view = { feed: stream, events, entries: new Map(), cursor: 0 };
       views.set(id, view);
       events.forEach(stream.publish);

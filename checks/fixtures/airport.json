@@ -1,0 +1,149 @@
+[
+  [
+    "start_investigation",
+    {
+      "view": "link",
+      "source": "On 12 May, North Bay Airport closed to all flights."
+    }
+  ],
+  [
+    "record_claim",
+    {
+      "id": "main",
+      "quote": "On 12 May, North Bay Airport closed to all flights."
+    }
+  ],
+  [
+    "open_thread",
+    {
+      "id": "operations",
+      "parent": "main",
+      "question": "Which flights operated?"
+    }
+  ],
+  [
+    "advance",
+    {
+      "id": "submitted",
+      "event": "submitted",
+      "thread": "operations",
+      "decision": "open",
+      "reason": "Identify what closed.",
+      "trigger": "claim",
+      "previous": null,
+      "scope": {
+        "restatement": "On 12 May, North Bay Airport closed to all flights.",
+        "time": "12 May",
+        "place": "North Bay Airport",
+        "claims": [
+          "On 12 May, North Bay Airport closed to all flights."
+        ]
+      }
+    }
+  ],
+  [
+    "record_search",
+    {
+      "id": "query",
+      "parent": "operations",
+      "query": "North Bay Airport flights 12 May",
+      "result": "The airport published a departure log."
+    }
+  ],
+  [
+    "advance",
+    {
+      "id": "citation",
+      "event": "citation",
+      "thread": "operations",
+      "decision": "continue",
+      "reason": "Check the airport’s flight log.",
+      "trigger": "https://example.org/airport/flight-log",
+      "previous": "The airport published a departure log."
+    }
+  ],
+  [
+    "record_passage",
+    {
+      "id": "log",
+      "parent": "query",
+      "url": "https://example.org/airport/flight-log",
+      "quote": "Cargo flight NB24 departed at noon on 12 May.",
+      "locator": "12 May",
+      "retrievedAt": null,
+      "version": null
+    }
+  ],
+  [
+    "assess",
+    {
+      "id": "assessment",
+      "claim": "main",
+      "premises": [
+        "log"
+      ],
+      "relation": "contradicts",
+      "reason": "A cargo flight took off at noon."
+    }
+  ],
+  [
+    "advance",
+    {
+      "id": "alternative",
+      "event": "alternative",
+      "thread": "operations",
+      "decision": "continue",
+      "reason": "Check for exceptions.",
+      "trigger": "claim",
+      "previous": "A cargo flight departed."
+    }
+  ],
+  [
+    "advance",
+    {
+      "id": "draft",
+      "event": "draft",
+      "thread": "operations",
+      "decision": "continue",
+      "reason": "Check the wording.",
+      "trigger": "claim",
+      "previous": "Passenger service may have stopped."
+    }
+  ],
+  [
+    "advance",
+    {
+      "id": "ready",
+      "event": "ready",
+      "thread": "operations",
+      "decision": "continue",
+      "reason": "Write the report.",
+      "trigger": "claim",
+      "previous": "The claim includes cargo flights."
+    }
+  ],
+  [
+    "write_report",
+    {
+      "id": "report",
+      "claim": "main",
+      "outcome": "contradicted",
+      "assessments": [
+        "assessment"
+      ],
+      "text": "North Bay Airport remained open to cargo flights on 12 May. The flight log does not establish whether passenger flights operated."
+    }
+  ],
+  [
+    "advance",
+    {
+      "id": "finish",
+      "event": "finish",
+      "thread": "operations",
+      "decision": "continue",
+      "reason": "Return the report.",
+      "trigger": "claim",
+      "previous": "A cargo flight left on 12 May."
+    }
+  ]
+]
