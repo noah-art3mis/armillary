@@ -29,6 +29,7 @@ test("one live conversation sees only the selected instructions and records web 
   const plan = {
     language: "pt-BR",
     model: "fixture-model",
+    source: { kind: "url", url: "https://example.org/original" },
     effort: "low",
     strategy: "primary-first",
     evidence: "live-web",

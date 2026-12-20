@@ -48,6 +48,8 @@ This sends the claim to Codex with web search enabled and counts against your pl
 
 To choose the language for notes and the report, set `language` in the plan to a tag such as `pt-BR`. By default, the agent matches the claim’s language. Searches may use any language. Quotes stay in their original language.
 
+Add an optional `source` object to the plan to link the report to the submitted material. Set `kind` to `text`, `url`, `image`, `video`, `audio` or `document`. Use `url` for the submitted item and `archiveUrl` for an archived copy. If only the claim text is available, the report shows it instead. The claim's origin is a separate finding.
+
 A single agent checks its own draft without an independent reviewer, and any disputed or unverified statement holds the report for revision. A human still needs to verify quotations and judge whether the evidence is adequate.
 
 ## Watch an investigation

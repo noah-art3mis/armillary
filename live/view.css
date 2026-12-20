@@ -289,3 +289,16 @@
     margin-top: 8px;
   }
 }
+#report-source {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: baseline;
+  min-width: 0;
+}
+#report-source a {
+  color: var(--a);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-size: 14px;
+}

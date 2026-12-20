@@ -145,6 +145,12 @@ async (page) => {
     )
       throw Error("duplicated report");
     q("#open-report").click();
+    if (q("#report-source a") || !q("#report-source [data-node=claim]"))
+      throw Error("missing pasted source");
+    q("#report-source [data-node=claim]").click();
+    if (!q("#inspector").textContent.includes("Guadalajara"))
+      throw Error("wrong source");
+    q("#dismiss").click();
     if (
       !q("#report-summary .claim-text") ||
       !q("#report-summary")?.textContent.includes(

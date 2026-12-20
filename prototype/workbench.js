@@ -40,7 +40,14 @@ $("copy-report").onclick = async () => {
   const text = summary
     ? [
         document.getElementById("report-title").textContent,
-        ...Array.from(summary.children, (node) => node.innerText),
+        ...Array.from(summary.children, (node) =>
+          node.id === "report-source"
+            ? [
+                node.innerText,
+                ...Array.from(node.querySelectorAll("a"), (link) => link.href),
+              ].join("\n")
+            : node.innerText,
+        ),
         ...Array.from(
           document.querySelectorAll("#verification p"),
           (p) => p.innerText,

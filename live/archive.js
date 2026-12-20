@@ -1,3 +1,4 @@
+import { submittedSource } from "./submission.js";
 import { decisionSchema, trace, describe, routes } from "./decisions.js";
 import { z } from "zod";
 import {
@@ -32,6 +33,7 @@ const payload = z.object({
     })
     .optional(),
   plan: z.object({
+    source: submittedSource.optional(),
     model: z.string(),
     language: language.optional(),
     effort: z

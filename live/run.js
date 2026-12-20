@@ -1,3 +1,4 @@
+import { submittedSource } from "./submission.js";
 import { documents } from "./documents.js";
 import { franc } from "franc-min";
 import { notebook } from "./notebook.js";
@@ -34,6 +35,7 @@ const input =
     : snapshot(file, source);
 const plan = z
   .strictObject({
+    source: submittedSource.optional(),
     language: language.optional(),
     strategy: z.enum(Object.keys(strategies)),
     model: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/),

@@ -1,3 +1,4 @@
+import { sourceRow } from "./submission.js";
 import { installShare } from "./share-view.js";
 import { readLink } from "./share.js";
 import { investigationLog } from "./log.js";
@@ -245,19 +246,6 @@ function render() {
   }
   follow.hidden = !camera.held && cursor === events.length - 1;
   claim.textContent = events[0].text;
-  if (data?.circulation) {
-    const { by, description, url } = data.circulation;
-    const date = new Intl.DateTimeFormat("en-GB", {
-      dateStyle: "medium",
-      timeZone: "UTC",
-    }).format(new Date(by));
-    const link = el("a", description + " · Circulating by " + date);
-    link.href = url;
-    link.target = "_blank";
-    link.rel = "noreferrer";
-    link.className = "circulation";
-    claim.append(link);
-  }
   const state = $(".case [role=status]");
   document.body.dataset.verdict = result?.verdict ?? "";
   if (result) {
@@ -330,6 +318,8 @@ function render() {
       verdict,
       el("span", t("Claim")),
       claim,
+      el("span", t("Source")),
+      sourceRow(data, events[0].text, chip, t),
       el("span", t("Origin")),
       origin,
     );

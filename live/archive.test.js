@@ -171,3 +171,24 @@ test("uncited or unverified findings retain the raw relation but never export a 
     );
   }
 });
+test("the submitted item and its archived copy survive replay without changing origin", async () => {
+  const { readCode, shareCode } = await import("./share.js");
+  const input = sample();
+  const source = {
+    kind: "image",
+    url: "https://example.org/image.png",
+    archiveUrl: "https://archive.org/copy",
+  };
+  input.plan.source = source;
+  const saved = await readCode(await shareCode(loadArchive(input)));
+  assert.deepEqual(saved.plan.source, source);
+  assert.equal(saved.report.origin, null);
+  for (const bad of [
+    { kind: "video" },
+    { ...source, url: "javascript:bad()" },
+    { ...source, archiveUrl: "https://u:p@example.org/" },
+  ]) {
+    input.plan.source = bad;
+    assert.throws(() => loadArchive(input));
+  }
+});
