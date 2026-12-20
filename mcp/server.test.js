@@ -517,6 +517,19 @@ test("a waiver prompts separate findings on absence, duty, delay and cause", asy
     new Set((await call("read_session")).inactive),
     new Set(["terms", "personal"]),
   );
+  for (const event of ["alternative", "draft", "ready", "finish"])
+    await call("advance", {
+      id: "end-" + event,
+      event,
+      thread: "attendance",
+      decision: "continue",
+      trigger: "claim",
+      previous: "Reviewed the evidence",
+      reason: "Complete the review",
+    });
+  await call("refine_claim", { ...part, id: "too-late" }, true);
+  await call("set_finding", { ...drop, id: "too-late" }, true);
+  assert.ok((await call("refine_claim", part)).duplicate);
   const nodes = project({ source, events })["@graph"];
   const node = (id) => nodes.find((n) => n["schema:identifier"] === id);
   const ref = (id) => ({ "@id": node(id)["@id"] });

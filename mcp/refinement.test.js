@@ -77,8 +77,17 @@ test("changing findings requires a fresh challenge and audit on the active threa
     /challenge/i,
   );
   step("alternative", "again");
+  const report = () =>
+    add("write_report", "updated", {
+      claim: "airport",
+      outcome: "unresolved",
+      assessments: [],
+      text: "Unresolved",
+    });
+  assert.throws(report, /audit/i);
   step("draft", "final-audit");
   step("ready", "final-ready");
+  report();
   step("finish");
 });
 

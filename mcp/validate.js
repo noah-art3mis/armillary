@@ -33,16 +33,15 @@ export function validate({ events, paused, source }, event) {
   const inactive = inactiveFindings(events);
   const state = initial();
   const closed = new Set();
-  let challengeStale = false;
-  let challenged = false;
+  const revisesFindings = (action) =>
+    action === "refine_claim" || action === "set_finding";
+  let review = "unstarted";
   for (const prior of events) {
-    if (prior.action === "refine_claim" || prior.action === "set_finding")
-      challengeStale = true;
+    if (revisesFindings(prior.action) && review !== "unstarted")
+      review = "stale";
     if (prior.action === "advance") {
-      if (prior.event === "alternative") {
-        challenged = true;
-        challengeStale = false;
-      }
+      if (prior.event === "alternative") review = "auditing";
+      if (prior.event === "ready") review = "ready";
       transition(state, prior);
       if (prior.event === "leave") closed.add(prior.thread);
       if (prior.decision === "reopen") closed.delete(prior.thread);
@@ -63,11 +62,15 @@ export function validate({ events, paused, source }, event) {
       }
     }
   }
+  if (state.finished && revisesFindings(event.action))
+    throw Error("Already finished");
+  if (review === "auditing" && event.action === "write_report")
+    throw Error("Complete the audit with draft and ready before reporting");
   if (
-    challengeStale &&
-    ((event.action === "advance" &&
-      ["draft", "ready", "finish"].includes(event.event)) ||
-      (event.action === "write_report" && challenged))
+    review === "stale" &&
+    (event.action === "write_report" ||
+      (event.action === "advance" &&
+        ["draft", "ready", "finish"].includes(event.event)))
   )
     throw Error("Challenge the revised findings with alternative before audit");
   function requireNode(id, ...types) {
