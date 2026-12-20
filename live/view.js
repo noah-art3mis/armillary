@@ -493,7 +493,28 @@ play.hidden = true;
 follow.hidden = true;
 $("#menu").prepend(play, follow, download, reset);
 installImport(showArchive);
-if (offline) {
+export function receive(event) {
+  const reading =
+    selected ||
+    document.activeElement.closest("#conversation,#node-index") ||
+    document.querySelector(":modal");
+  if (event.archive) {
+    const previous = selected;
+    showArchive(loadArchive(event.archive));
+    if (previous && records[previous]) inspect(previous);
+  } else {
+    events.push(event);
+    if (following) render();
+  }
+  if (event.type === "report" && !event.restored && !report.open) {
+    const button = $("#open-report");
+    if (reading) button.dataset.ready = "";
+    else button.click();
+  }
+}
+if (document.body.hasAttribute("data-embedded")) {
+  reset.hidden = true;
+} else if (offline) {
   reset.hidden = true;
   $("#start").hidden = false;
   $("#source-toggle").hidden = $("#show-example").hidden = true;
@@ -516,23 +537,7 @@ if (offline) {
   };
   stream.onmessage = ({ data: raw }) => {
     const event = JSON.parse(raw);
-    const reading =
-      selected ||
-      document.activeElement.closest("#conversation,#node-index") ||
-      document.querySelector(":modal");
-    if (event.archive) {
-      const previous = selected;
-      showArchive(loadArchive(event.archive));
-      if (previous && records[previous]) inspect(previous);
-    } else {
-      events.push(event);
-      if (following) render();
-    }
-    if (event.type === "report" && !event.restored && !report.open) {
-      const button = $("#open-report");
-      if (reading) button.dataset.ready = "";
-      else button.click();
-    }
+    receive(event);
     if (event.type === "report" || event.type === "failed") stream.close();
   };
   stream.onerror = () => {
