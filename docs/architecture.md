@@ -4,7 +4,11 @@
 
 The browser renders a fictional investigation where the graph, margin and report share node identities. Local instructions are kept in browser storage, and the build bundles the interface and fonts into a standalone page.
 
-## Proposed investigator
+## How the viewer connects
+
+The same graph runs inside an MCP Apps host and in a browser. When the agent calls `start_investigation` or `open_graph`, the host loads the bundled viewer, which calls `read_graph` with the session and its position in the event stream. Writes wake waiting readers in the same process, and after 20 seconds of silence the viewer requests updates again until it receives the report. Reopening a case reads the saved events without running another search.
+
+## Investigator
 
 The model chooses actions through named tools, and the host records inputs, outputs, failures, the responsible actor, timestamps and stable identifiers. A tool result updates the graph and conversation together, and replaying saved records must reconstruct both without another search or model call. The model can supply an action’s purpose as part of the call, avoiding a separate narration pass that would add cost and risk diverging from what happened.
 

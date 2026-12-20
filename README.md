@@ -2,7 +2,17 @@
 
 Follow a rumour back through the articles and messages that repeated it. Inspect the evidence for the claim itself. The two trails can end in different places.
 
-[Run a live check](#watch-an-investigation) to watch a new investigation unfold on the graph, [use the Armillary skill](#investigate-with-your-coding-agent) to work in chat and resume by ID, or open a saved investigation in [the replay viewer](https://simulacro.cv/armillary/).
+[Choose how to use Armillary](docs/access.md), [set up your coding agent](docs/setup.md) or [open a saved investigation](https://simulacro.cv/armillary/).
+
+## Try Armillary locally
+
+Run the embedded graph in a local sample conversation with Node.js 24. No agent or account is required.
+
+```bash
+npm ci && npm run build && node checks/app-host.js
+```
+
+Open the URL printed in the terminal. Use **Next step** to walk through the fictional airport check, or **Finish** to jump to the report. Reload to view the saved case. Restart the command to reset it.
 
 ## Try the prototype
 
@@ -12,18 +22,11 @@ The prototype makes no live searches or model calls. Select **Trace evidence** t
 
 ## Investigate with your coding agent
 
-With Node.js 24, run `npm ci && npm run build` in this checkout, then register the local server for your client.
+With Node.js 24, run `node setup.js codex` or `node setup.js claude` from this checkout. See [setup](docs/setup.md) for installation details.
 
-```sh
-# Codex
-codex mcp add armillary -- node "$PWD/mcp/server.js"
-# Claude Code
-claude mcp add --transport stdio armillary -- node "$PWD/mcp/server.js"
-```
+Open a new conversation in any directory and run `$armillary` in Codex or `/armillary` in Claude Code with a claim or public URL. Armillary opens a local link in your browser. Keep the graph beside your terminal to watch the investigation. Your agent uses its own search and reading tools, so its normal limits and charges apply.
 
-Open a new conversation in this checkout and run `$armillary` in Codex or `/armillary` in Claude Code with a claim or public URL. Armillary opens a local link in your browser. Keep the graph beside your terminal to watch the investigation. Your agent uses its own search and reading tools, so its normal limits and charges apply.
-
-Use the same commands with `/armillary` in Claude Code. Use `$armillary open <ID>` to view a saved investigation without new research, or `$armillary resume <ID>` to continue a paused one. The link works only while the local MCP server is running. Finished checks also save a standalone HTML page and JSON under `~/.armillary/replays/<ID>/`. The database at `~/.armillary/sessions.sqlite` stores the source, searches, quotations and report in plain text. Anyone with access to this server and the ID can read the case.
+Use `$armillary open <ID>` to view a saved investigation without new research, or `$armillary resume <ID>` to continue a paused one. The link works only while the local MCP server is running. Finished checks also save a standalone HTML page and JSON under `~/.armillary/replays/<ID>/`. The database at `~/.armillary/sessions.sqlite` stores the source, searches, quotations and report in plain text. Anyone with access to this server and the ID can read the case.
 
 For `$armillary random AVeriTeC`, put the development JSON array at `~/.armillary/averitec-dev.json`. It returns a claim and case number while keeping gold answers out of the agent's context. Because it uses live search, later publications may affect the result.
 
