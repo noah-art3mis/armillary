@@ -1,5 +1,5 @@
 import { embed } from "./embedded.js";
-import { graphs } from "./graph.js";
+import { graphs, finishedReport } from "./graph.js";
 import { randomInt } from "node:crypto";
 import { url } from "../live/report.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -91,8 +91,7 @@ export function createArmillary({ dir, remote = false }) {
             embedded: true,
             restored: true,
             source: saved.source,
-            report: saved.events.findLast((e) => e.action === "write_report")
-              ?.text,
+            report: finishedReport(saved)?.text,
           }
         : graph.open(session, view, true);
     },
@@ -114,14 +113,17 @@ export function createArmillary({ dir, remote = false }) {
       if (!state) {
         let caseId;
         if (randomAVeriTeC) {
-          const rows = JSON.parse(
-            readFileSync(dir + "/averitec-dev.json", "utf8"),
-          );
-          if (!Array.isArray(rows) || !rows.length)
-            throw Error("Empty AVeriTeC collection");
-          const i = randomInt(rows.length);
-          source = text.parse(rows[i].claim);
-          caseId = "averitec-" + i;
+          try {
+            const rows = JSON.parse(
+              readFileSync(dir + "/averitec-dev.json", "utf8"),
+            );
+            if (!Array.isArray(rows) || !rows.length) throw Error();
+            const i = randomInt(rows.length);
+            source = text.parse(rows[i].claim);
+            caseId = "averitec-" + i;
+          } catch {
+            throw Error("AVeriTeC collection unavailable");
+          }
         }
         db.prepare(
           "INSERT INTO cases VALUES (?,?) ON CONFLICT(id) DO NOTHING",

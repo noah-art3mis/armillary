@@ -70,11 +70,15 @@ const verdicts = {
   mixed: "Conflicting Evidence/Cherrypicking",
   unresolved: "Not Enough Evidence",
 };
+export function finishedReport(state) {
+  if (state.events.some((e) => e.action === "advance" && e.event === "finish"))
+    return state.events.findLast((e) => e.action === "write_report");
+}
 function complete(state, events) {
   const entries = new Map(state.events.map((e) => [e.id, e]));
   const last = state.events.at(-1);
-  const result = state.events.findLast((e) => e.action === "write_report");
-  if (!result || !events.some((e) => e.event === "finish")) return;
+  const result = finishedReport(state);
+  if (!result) return;
   const report = {
     claim: entries.get(result.claim).quote,
     summary: result.text,

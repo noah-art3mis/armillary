@@ -7,16 +7,20 @@ import assert from "node:assert/strict";
 import { request } from "node:http";
 import { once } from "node:events";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { listen } from "./http.js";
 
 const accounts = { alice: randomUUID(), bob: randomUUID() };
 
-async function start(t, createArmillary) {
+async function start(t, createArmillary, collection) {
   const dir = mkdtempSync(join(tmpdir(), "armillary-"));
   t.after(() => rmSync(dir, { recursive: true }));
+  if (collection) {
+    mkdirSync(join(dir, "alice"));
+    writeFileSync(join(dir, "alice", "averitec-dev.json"), collection);
+  }
   const server = listen({ accounts, dir, createArmillary });
   t.after(() => server[Symbol.asyncDispose]());
   await once(server, "listening");
@@ -162,7 +166,12 @@ test("an HTTP viewer follows a separate writer and reopens a completed report", 
     (await call(viewer, "read_graph", { after })).structuredContent;
   const { cursor } = await read(0);
   const pending = read(cursor);
-  for (const step of airport.slice(1)) await write(step);
+  for (const step of airport.slice(1, -1)) await write(step);
+  assert.equal(
+    (await call(viewer, "open_graph")).structuredContent.report,
+    undefined,
+  );
+  await write(airport.at(-1));
   assert.ok((await pending).events.length);
   const snapshot = await read(0);
   assert.equal(snapshot.events.at(-1).type, "report");
@@ -171,3 +180,22 @@ test("an HTTP viewer follows a separate writer and reopens a completed report", 
   assert.match(reopened.structuredContent.report, /cargo/);
   assert.equal(reopened.structuredContent.restored, true);
 });
+
+for (const collection of [undefined, "private malformed file"])
+  test(
+    "unavailable collection protects account storage: " +
+      (collection ? "malformed" : "missing"),
+    async (t) => {
+      const client = await connect(
+        t,
+        await start(t, undefined, collection),
+        accounts.alice,
+      );
+      const result = await client.callTool({
+        name: "start_investigation",
+        arguments: { session: randomUUID(), randomAVeriTeC: true },
+      });
+      assert.ok(result.isError);
+      assert.equal(result.content[0].text, "AVeriTeC collection unavailable");
+    },
+  );
