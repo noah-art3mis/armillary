@@ -26,7 +26,7 @@ function sandbox(t, client) {
       join(home, command),
       `#!/bin/sh
 echo "${command} $*" >> "$HOME/commands"
-if [ "$2" = list ] && [ "$PWD" != "$HOME" ] && [ -f "$HOME/project" ]; then cat "$HOME/project"; exit 0; fi
+if [ "$2" = list ] && [ "$PWD" != "/" ] && [ -f "$HOME/project" ]; then cat "$HOME/project"; exit 0; fi
 if [ "$2" = list ]; then cat "$HOME/servers"; fi
 if [ "$2" = add ]; then
   if [ "${command}" = codex ]; then
@@ -41,7 +41,11 @@ fi
   }
   function run() {
     return spawnSync(process.execPath, ["setup.js", client], {
-      env: { HOME: home, PATH: home + ":/usr/bin:/bin" },
+      env: {
+        HOME: home,
+        CODEX_HOME: join(home, ".codex"),
+        PATH: home + ":/usr/bin:/bin",
+      },
       encoding: "utf8",
     });
   }
@@ -111,7 +115,7 @@ test("an unknown client cannot run commands", (t) => {
   assert.match(run().stderr, /node setup.js/);
 });
 
-test("checkout registration cannot mask missing or conflicting user settings", (t) => {
+test("checkout or trusted home cannot mask missing or conflicting user settings", (t) => {
   const { run, server, home } = sandbox(t, "codex");
   writeFileSync(
     join(home, "project"),

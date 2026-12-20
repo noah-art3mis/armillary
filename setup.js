@@ -8,7 +8,7 @@ import {
   symlinkSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, parse } from "node:path";
 
 const root = import.meta.dirname;
 const source = join(root, ".agents/skills/armillary");
@@ -17,7 +17,7 @@ const server = join(root, "mcp/server.js");
 function run(command, args, capture = false) {
   const result = spawnSync(command, args, {
     // A project server can shadow the user registration in Codex.
-    cwd: command === "codex" ? homedir() : root,
+    cwd: command === "codex" ? parse(root).root : root,
     env:
       command === "codex" && process.env.CODEX_HOME
         ? { ...process.env, CODEX_HOME: resolve(process.env.CODEX_HOME) }
