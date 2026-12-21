@@ -52,3 +52,46 @@ test("opaque story identifiers yield to the article slug or publisher", () => {
   assert.match(records["web-0"].summary, /airport still open/i);
   assert.equal(records["web-1"].summary, "news.example.org");
 });
+
+test("only paths from active findings carry their stance to the source", () => {
+  const doc = (id) => ({ kind: "Evidence", url: "https://example.org/" + id });
+  const records = {
+    claim: {},
+    a: doc("a"),
+    b: doc("b"),
+    c: doc("c"),
+    d: doc("d"),
+    "fact-0": { kind: "Finding", stance: "contradicts" },
+    "citation-0-0": doc("c"),
+    "citation-0-1": doc("d"),
+    old: {
+      kind: "Finding",
+      inactive: "Superseded",
+      stance: "supports",
+      parent: "retired",
+    },
+    retired: { kind: "Subclaim", inactive: "Superseded" },
+  };
+  const edges = [
+    { from: "a", to: "b", type: "cites" },
+    { from: "b", to: "c", type: "led_to" },
+  ];
+  const { cards } = trail(records, edges, true);
+  for (const id of ["a", "b", "c", "d", "fact-0"])
+    assert.equal(cards[id].edgeStance, "contradicts");
+  assert.equal(cards.retired.edgeStance, undefined);
+  assert.equal(cards.a.stance, undefined);
+  const mixed = trail(
+    {
+      ...records,
+      "fact-1": { kind: "Finding", stance: "supports" },
+      "citation-1-0": doc("b"),
+    },
+    edges,
+    true,
+  ).cards;
+  assert.equal(mixed.a.edgeStance, "Conflicting");
+  assert.equal(mixed.b.edgeStance, "Conflicting");
+  assert.equal(mixed.c.edgeStance, "contradicts");
+  assert.equal(mixed["fact-1"].edgeStance, "supports");
+});

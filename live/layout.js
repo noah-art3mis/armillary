@@ -9,6 +9,8 @@ const kinds = {
   fact_check: "Fact-check",
   skill: "Action",
   fact: "Finding",
+  assessment: "Finding",
+  refinement: "Subclaim",
   citation: "Evidence",
   search: "Search",
   web: "Evidence",
@@ -87,6 +89,13 @@ export function presentation(
       parents.set(to, edge);
   }
 
+  const target = history.findLast((e) => e.targets)?.reportTarget;
+  const scopedIndex = target
+    ? history.findIndex(
+        (e) => e.finding?.action === "refine_claim" && e.finding.id === target,
+      )
+    : -1;
+  const verdictId = scopedIndex < 0 ? "claim" : "finding-" + scopedIndex;
   for (const n of nodes) {
     const index = Number(n.id.split("-")[1]);
     const step = history[index];
@@ -104,7 +113,11 @@ export function presentation(
     const purpose = n.type === "thread" ? names.get(step.thread) : null;
     const fact = n.type === "fact" ? report.facts[index] : null;
     const assessment = n.type === "citation" ? report.facts[index] : fact;
-    const stance = assessment ? findingStance(assessment) : undefined;
+    const stance = assessment
+      ? findingStance(assessment)
+      : n.type === "assessment"
+        ? event.finding.relation
+        : undefined;
     const parent = parents.get(n.id);
     const candidate = event.action?.url ?? n.text;
     const url =
@@ -136,6 +149,10 @@ export function presentation(
         : purpose || page || n.text || t(kinds[n.type]);
     records[n.id] = {
       thread,
+      premises: n.premises,
+      inactive:
+        n.inactive &&
+        t(n.inactive.state === "dead_end" ? "Dead end" : "Superseded"),
       kind: kinds[n.type],
       kindName: t(kinds[n.type]),
       review: fact
@@ -148,16 +165,16 @@ export function presentation(
         : event.action?.failed
           ? t("Download failed")
           : null,
-      assessment: t(n.type === "claim" ? report?.verdict : stance),
+      assessment: t(n.id === verdictId ? report?.verdict : stance),
       stance: stance ?? undefined,
-      verdict: n.type === "claim" ? report?.verdict : undefined,
+      verdict: n.id === verdictId ? report?.verdict : undefined,
       label,
       summary,
       detail: event.action?.quote ?? page ?? summary,
       note:
         n.type === "skill"
           ? (outcomes.get(index) ?? undefined)
-          : fact?.challenge,
+          : (n.inactive?.reason ?? fact?.challenge),
       url,
       skills: n.skills?.map(t),
       date: event.at.slice(11, 19) + " UTC",

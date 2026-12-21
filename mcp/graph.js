@@ -24,6 +24,17 @@ const page = (name) =>
   readFileSync(new URL("../dist/" + name + ".html", import.meta.url), "utf8");
 function project(e, entries) {
   const at = e.at;
+  if (["refine_claim", "assess", "set_finding"].includes(e.action)) {
+    const { at, ...finding } = e;
+    return { type: "working", at, finding };
+  }
+  if (e.action === "write_report")
+    return {
+      type: "working",
+      at,
+      reportTarget: e.claim,
+      targets: e.assessments.map((id) => entries.get(id).claim),
+    };
   if (e.action === "set_thread")
     return {
       type: "working",
@@ -79,8 +90,9 @@ function complete(state, events) {
   const last = state.events.at(-1);
   const result = finishedReport(state);
   if (!result) return;
+  const target = entries.get(result.claim);
   const report = {
-    claim: entries.get(result.claim).quote,
+    claim: target.action === "refine_claim" ? target.proposition : target.quote,
     summary: result.text,
     initialVerdict: null,
     verdict: verdicts[result.outcome],
@@ -100,13 +112,16 @@ function complete(state, events) {
     }),
   };
   const plan = { model: "unknown", strategy: "agent", evidence: "live-web" };
-  if (report.claim !== state.source) plan.submittedText = state.source;
+  if (target.action === "record_claim" && report.claim !== state.source)
+    plan.submittedText = state.source;
   if (state.sourceUrl) plan.source = { kind: "url", url: state.sourceUrl };
   const at = last.at;
   const data = archive({
     plan,
     events: [
-      { ...events[0], text: report.claim },
+      target.action === "refine_claim"
+        ? events[0]
+        : { ...events[0], text: report.claim },
       ...events.slice(1),
       { type: "report", at },
     ],

@@ -294,7 +294,7 @@ test("a waiver prompts separate findings on absence, duty, delay and cause", asy
   }
   const source =
     "The pilot missed a required review and got another month to comply.";
-  await call("start_investigation", { source });
+  await call("start_investigation", { source, view: "link" });
   await call("record_claim", { id: "review", quote: source });
   await call("open_thread", {
     id: "attendance",
