@@ -80,6 +80,10 @@ function pyramid({ order, root, byId }) {
   // in which an existing fork has already grown.
   // Reserve one lane per set of sibling passages, even when findings
   // appear between passages in the event stream.
+  // Between adjacent stacks, leave equal space on either side of both lines.
+  const railGap = 12;
+  const rowGap = 36;
+  const passageGap = 28;
   const stacks = new Map();
   for (const parent of order) {
     if (parent.kind !== "Source") continue;
@@ -88,7 +92,9 @@ function pyramid({ order, root, byId }) {
     const stack = {
       items,
       width: Math.max(...items.map((n) => n.width)),
-      height: items.reduce((h, n) => h + n.height, 0) + 22 * (items.length - 1),
+      height:
+        items.reduce((h, n) => h + n.height, 0) +
+        passageGap * (items.length - 1),
     };
     for (const n of items) stacks.set(n, stack);
   }
@@ -110,7 +116,8 @@ function pyramid({ order, root, byId }) {
       const direction = growLeft ? -1 : 1;
       for (const other of growLeft ? row.toReversed() : row) {
         const clearance =
-          ((stacks.get(other) ?? other).width + (stack ?? node).width) / 2 + 24;
+          ((stacks.get(other) ?? other).width + (stack ?? node).width) / 2 +
+          3 * railGap;
         if (Math.abs(node.x - other.x) < clearance)
           node.x = other.x + direction * clearance;
       }
@@ -143,10 +150,10 @@ function pyramid({ order, root, byId }) {
       node.y = top + height / 2;
       if (node === root) continue;
       const junction =
-        top - (28 * (junctions.get(node.parent) + 1)) / (tracks.length + 1);
+        top - (rowGap * (junctions.get(node.parent) + 1)) / (tracks.length + 1);
       const parent = byId.get(node.parent);
       const from = stacks.get(parent);
-      const start = from ? parent.x + from.width / 2 + 8 : parent.x;
+      const start = from ? parent.x + from.width / 2 + railGap : parent.x;
       const route = from
         ? [start, parent.y, start, junction]
         : [start, junction];
@@ -155,15 +162,15 @@ function pyramid({ order, root, byId }) {
         node.route = [...route, node.x, junction];
         continue;
       }
-      const left = node.x - stack.width / 2 - 8;
+      const left = node.x - stack.width / 2 - railGap;
       let y = top;
       for (const passage of stack.items) {
         passage.y = y + passage.height / 2;
         passage.route = [...route, left, junction, left, passage.y];
-        y += passage.height + 22;
+        y += passage.height + passageGap;
       }
     }
-    top += height + 28;
+    top += height + rowGap;
   }
 }
 

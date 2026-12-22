@@ -206,6 +206,34 @@ test("sibling evidence runs down one source column with separate incoming and ou
   assert.ok(b.route.some((x, i) => i % 2 === 0 && x < a.x - a.width / 2));
   assert.ok(f.route.some((x, i) => i % 2 === 0 && x > b.x + b.width / 2));
 });
+test("adjacent Pyramid passage stacks leave room for both connector lines", () => {
+  const graph = {
+    root: {},
+    left: { parent: "root", kind: "Source" },
+    right: { parent: "root", kind: "Source" },
+    a: { parent: "left", kind: "Evidence" },
+    b: { parent: "left", kind: "Evidence" },
+    c: { parent: "right", kind: "Evidence" },
+    d: { parent: "right", kind: "Evidence" },
+    finding: { parent: "a", kind: "Finding" },
+  };
+  const {
+    nodes: [, left, , a, b, c, , finding],
+  } = arrange(
+    graph,
+    "Pyramid",
+    Object.keys(graph).map((id) => ({ id, width: 88, height: 60 })),
+    800,
+    600,
+  );
+  const outgoing = finding.route[0];
+  const incoming = c.route.at(-2);
+  assert.ok(outgoing - (a.x + a.width / 2) >= 12);
+  assert.ok(incoming - outgoing >= 12);
+  assert.ok(c.x - c.width / 2 - incoming >= 12);
+  assert.ok(a.y - left.y - left.height >= 36);
+  assert.ok(b.y - a.y - a.height >= 28);
+});
 test("Pyramid card widths stay inside their leaf lanes", () => {
   const trail = {
     ...records,
