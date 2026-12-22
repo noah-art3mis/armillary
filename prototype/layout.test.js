@@ -39,6 +39,65 @@ test("a source edge avoids the intervening claim on shared rings", () => {
     }
 });
 
+function crossings(nodes) {
+  const index = new Map(nodes.map((n) => [n.id, n]));
+  const segments = [],
+    hits = [];
+  const side = ([x, y], [a, b], [i, j]) =>
+    (a - x) * (j - y) - (b - y) * (i - x);
+  for (const n of nodes) {
+    const parent = index.get(n.parent);
+    if (!parent) continue;
+    let a = [parent.x, parent.y];
+    const path = [...n.route, n.x, n.y];
+    for (let i = 0; i < path.length; i += 2) {
+      const b = path.slice(i, i + 2);
+      for (const [c, d, id] of segments) {
+        if (
+          side(a, b, c) * side(a, b, d) < 0 &&
+          side(c, d, a) * side(c, d, b) < 0
+        )
+          hits.push([id, n.id]);
+      }
+      segments.push([a, b, n.id]);
+      a = b;
+    }
+  }
+  return hits;
+}
+
+test("evidence paths stay separate before and after moving the question in both examples", () => {
+  const graph = {
+    claim: { kind: "Main claim" },
+    question: { parent: "claim" },
+    departures: { parent: "question" },
+    notice: { parent: "question" },
+    passage: { parent: "departures" },
+    finding: { parent: "passage" },
+    report: { parent: "finding" },
+  };
+
+  for (const view of ["Radial", "Constellation"])
+    for (const [w, h] of [
+      [390, 630],
+      [1440, 900],
+    ]) {
+      for (const example of [graph, records])
+        for (const moves of [
+          new Map(),
+          new Map([["question", { level: 2, angle: 0 }]]),
+        ]) {
+          const measured = Object.keys(example).map((id) => ({
+            id,
+            width: 85,
+            height: 80,
+          }));
+          const { nodes } = arrange(example, view, measured, w, h, moves);
+          assert.deepEqual(crossings(nodes), [], view + " " + w);
+        }
+    }
+});
+
 function positions(graph, view, width, height) {
   const { nodes } = arrange(
     graph,

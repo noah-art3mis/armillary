@@ -196,15 +196,111 @@ function rings({ nodes, root }, records, view, placements, portrait) {
       n.y = radius * Math.sin(n.angle);
     }
   }
-  routeRings(nodes, diameter);
+  untangle(
+    nodes,
+    new Set(ordered.filter((n) => !placements.has(n.id))),
+    diameter,
+  );
   return radii;
+}
+// Ring slots are fixed, but discovery order alone can interleave two branches.
+// Try nearest-parent placement first, then keep swaps that remove crossings.
+function untangle(nodes, movable, diameter) {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const clearance =
+    Math.max(...nodes.map((n) => Math.hypot(n.width, n.height))) / 2 + 2;
+  function measure(edges = nodes, retained = []) {
+    routeRings(nodes, diameter, byId, edges, clearance);
+    const segments = retained.slice(),
+      conflicts = new Set();
+    const pairs = [];
+    for (const end of edges) {
+      const start = byId.get(end.parent);
+      if (!start) continue;
+      let a = start;
+      for (let i = 0; i <= end.route.length; i += 2) {
+        const b =
+          i === end.route.length
+            ? end
+            : { x: end.route[i], y: end.route[i + 1] };
+        for (const s of segments) {
+          if (s.end === end || !crosses(a, b, s.a, s.b)) continue;
+          pairs.push([end, s.end]);
+          for (const n of [end, s.end, start, s.start])
+            if (movable.has(n)) conflicts.add(n);
+        }
+        segments.push({ a, b, start, end });
+        a = b;
+      }
+    }
+    return { count: pairs.length, conflicts, pairs, segments };
+  }
+  function swap(a, b) {
+    for (const key of ["level", "angle", "radius", "x", "y"])
+      [a[key], b[key]] = [b[key], a[key]];
+  }
+  const baseline = measure();
+  if (!baseline.count) return;
+  const free = [...movable],
+    original = free.map(({ level, angle, radius, x, y }) => ({
+      level,
+      angle,
+      radius,
+      x,
+      y,
+    }));
+  for (const [i, n] of free.entries()) {
+    const parent = byId.get(n.parent);
+    let best = n;
+    const distance = (p) => Math.hypot(p.x - parent.x, p.y - parent.y);
+    for (let j = i + 1; j < free.length; j++)
+      if (distance(free[j]) < distance(best) - 1e-7) best = free[j];
+    if (best !== n) swap(n, best);
+  }
+  let best = measure();
+  if (best.count > baseline.count) {
+    free.forEach((node, i) => Object.assign(node, original[i]));
+    best = measure();
+  }
+  while (best.count) {
+    let next;
+    for (const a of best.conflicts) {
+      for (const b of movable) {
+        if (a === b) continue;
+        // Every slot reserves the same disc, so a swap only moves incident links.
+        const edges = new Set([a, b, ...a.children, ...b.children]);
+        const before = best.pairs.filter(
+          ([u, v]) => edges.has(u) || edges.has(v),
+        ).length;
+        const retained = best.segments.filter((s) => !edges.has(s.end));
+        swap(a, b);
+        if (measure(edges, retained).count < before) {
+          next = measure();
+          break;
+        }
+        swap(a, b);
+      }
+      if (next) break;
+    }
+    if (!next) {
+      measure();
+      break;
+    }
+    best = next;
+  }
+}
+function side(a, b, p) {
+  return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+}
+function crosses(a, b, c, d) {
+  return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
 }
 
 // A chord can run straight through the claim or an unrelated inner ring.
 // Bend towards the nearer side of each obstructing disc in travel order.
-function routeRings(nodes, diameter) {
-  const byId = new Map(nodes.map((n) => [n.id, n]));
-  for (const end of nodes) {
+function routeRings(nodes, diameter, byId, edges, r) {
+  for (const end of edges) {
+    end.route = [];
     const start = byId.get(end.parent);
     if (!start) continue;
     const dx = end.x - start.x,
@@ -219,7 +315,7 @@ function routeRings(nodes, diameter) {
         y = n.y - start.y;
       const along = x * ux + y * uy,
         side = y * ux - x * uy;
-      const r = Math.hypot(n.width, n.height) / 2 + 2;
+
       if (along <= 0 || along >= length || Math.abs(side) > r) continue;
       // Leave room for the incoming and outgoing tangents at minimum spacing.
       const offset =
