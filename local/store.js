@@ -1,3 +1,4 @@
+import { restoreHistory } from "./history.js";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -13,14 +14,22 @@ export function openStore(dir) {
   const select = db.prepare("SELECT data FROM investigations WHERE id=?");
   const save = db.prepare("INSERT OR REPLACE INTO investigations VALUES (?,?)");
   const drop = db.prepare("DELETE FROM investigations WHERE id=?");
+  db.function(
+    "case_status",
+    (events) =>
+      restoreHistory({ status: "done", events: JSON.parse(events) }).status,
+  );
   const all = db.prepare(
-    "SELECT id,json_extract(data,'$.provider') provider,json_extract(data,'$.title') title,json_extract(data,'$.updatedAt') updatedAt,json_extract(data,'$.status') status FROM investigations ORDER BY updatedAt DESC",
+    `SELECT id,json_extract(data,'$.provider') provider,json_extract(data,'$.title') title,
+        json_extract(data,'$.updatedAt') updatedAt,
+        CASE WHEN json_extract(data,'$.status')='done' THEN case_status(json_extract(data,'$.events')) ELSE json_extract(data,'$.status') END status
+        FROM investigations ORDER BY updatedAt DESC`,
   );
   return {
     load(id) {
       const row = select.get(id);
       if (!row) throw Error("Unknown investigation");
-      return JSON.parse(row.data);
+      return restoreHistory(JSON.parse(row.data));
     },
     list: () => all.all(),
     save: (value) => save.run(value.id, JSON.stringify(value)),

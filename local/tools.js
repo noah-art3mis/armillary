@@ -1,3 +1,4 @@
+import { validateReferences } from "./premises.js";
 import { defineTool } from "@earendil-works/pi-durable";
 import { append, node, register } from "./store.js";
 import { searchCost, readCost } from "./research/index.js";
@@ -12,8 +13,19 @@ export function awaitingIntent(state) {
 }
 function classify(state, args) {
   const event = awaitingIntent(state);
-  if (!event || event.id !== args.message)
-    throw Error("Classify pending user messages in order.");
+  if (!event || event.id !== args.message) {
+    const kind =
+      state.events.find((e) => e.id === args.message)?.type ?? "unknown";
+    throw Error(
+      args.message +
+        " (" +
+        kind +
+        "): " +
+        (event
+          ? "Classify pending message " + event.id + " first."
+          : "There is no pending message. Continue without classifying."),
+    );
+  }
   event.intent = args.intent;
   if (args.intent !== "question") event.type = args.intent;
   if (args.intent === "correction") {
@@ -102,35 +114,6 @@ function inactive(state, item) {
     if (["stopped", "outdated"].includes(e.status)) return e.status;
   }
 }
-function valid(state, args) {
-  const parent = node(state, args.parent);
-  const status = inactive(state, parent);
-  if (status === "outdated")
-    throw Error("Review the corrected question before using this result.");
-  if (status === "stopped") throw Error("This thread is stopped.");
-  const refs = (args.links ?? []).map((id) => node(state, id));
-  if (
-    refs.some(
-      (r) => inactive(state, r) || ["pending", "failed"].includes(r.status),
-    )
-  )
-    throw Error("Reassess inactive premises.");
-  if (
-    args.type === "finding" &&
-    (!args.relation ||
-      !refs.length ||
-      refs.some((r) => !["passage", "finding"].includes(r.type)))
-  )
-    throw Error(
-      "Link verified passages or previous findings and specify their relation.",
-    );
-  if (
-    args.type === "report" &&
-    (!refs.length || refs.some((r) => !["finding", "gap"].includes(r.type)))
-  )
-    throw Error("Link current findings or unresolved gaps.");
-  return parent;
-}
 function record(state, args) {
   if (args.type === "correction") revise(state, args.parent, "outdated");
   const event = append(state, args);
@@ -189,13 +172,18 @@ export function tools(session) {
                 },
                 true,
               );
-            const parent = valid(state, args);
+            const parent = validateReferences(state, args, inactive);
             if (name === "record") return finish(record(state, args));
             if (name === "quote") {
               const doc = state.documents[parent.id];
               const exact = doc && research.verify(doc, args.quote);
               if (!exact)
-                throw Error("The passage does not match a saved source.");
+                throw Error(
+                  parent.id +
+                    " (" +
+                    parent.type +
+                    "): Use quote with a saved source ID and copy its text exactly.",
+                );
               let url = doc.url;
               if (url) {
                 const link = new URL(url);
@@ -334,20 +322,22 @@ export function tools(session) {
               pending.detail =
                 reason + (error.uncertain ? " Charge unconfirmed." : "");
             }
-            append(state, {
-              type: "gap",
-              actor: "reader",
-              title: "Unable to complete " + name,
-              status: inactive(
-                state,
-                pending ?? state.events.find((e) => e.id === args.parent),
-              ),
-              detail: reason,
-              parent:
-                pending?.id ??
-                state.events.find((e) => e.id === args.parent)?.id ??
-                "claim",
-            });
+            if (!pending) {
+              const parent = state.events.find(
+                (e) => e.id === args.parent && e.type !== "execution",
+              );
+              append(state, {
+                type: "execution",
+                actor: "reader",
+                title: "Rejected " + name,
+                detail: reason,
+                parent: parent?.id ?? "claim",
+              });
+              return finish(
+                { error: reason, invalid: error.invalid, retryable: true },
+                true,
+              );
+            }
             if (error.code === "EXA_UNCONFIGURED") {
               unavailable = {
                 error: reason,

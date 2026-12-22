@@ -4,7 +4,12 @@ import { emptyTurn, label, sourceLink } from "./events.js";
 export function journal(events, activity = false) {
   const entries = [],
     byId = new Map();
+  const errors = activity ? [] : events.filter((e) => e.type === "execution");
   for (const event of events) {
+    if (!activity && event.type === "execution") {
+      if (event === errors.at(-1)) entries.push({ event, errors });
+      continue;
+    }
     if (emptyTurn(event)) continue;
     const parent = byId.get(event.parent);
     if (
@@ -52,6 +57,7 @@ export function assessment(events) {
 }
 
 export function outcome({ status, events }) {
+  if (status === "incomplete") return "Incomplete investigation";
   if (status !== "done") return status;
   return assessment(events).verdict?.title || "Provisional assessment";
 }
@@ -68,7 +74,7 @@ function disclosure(title) {
 }
 
 function finalNote(state) {
-  if (state.status !== "done") return;
+  if (!["done", "incomplete"].includes(state.status)) return;
   const last = state.events.findLast((e) => !emptyTurn(e));
   if (
     last?.type !== "note" ||
@@ -99,28 +105,53 @@ export function logText(event) {
 }
 
 function logEntry(
-  { event: e, sources, leads },
-  { chip, citation, openReport, answer, verdict },
+  { event: e, sources, leads, errors },
+  { chip, citation, openReport, openActivity, answer, verdict },
 ) {
   const article = el("article");
   article.className = "entry journal-item";
   article.dataset.event = e.id;
   const { role, text } = logText(e);
   const title = chip(e.id, text);
-  const status = e.status === "pending" ? "In progress" : e.status;
+  const status =
+    e.status === "complete"
+      ? null
+      : e.status === "pending"
+        ? "In progress"
+        : e.status;
   const meta = el("small");
   meta.append(
     el("strong", "#" + title.dataset.number),
-    [role, status].filter(Boolean).join(" · "),
+    [errors ? "Update" : e.type === "execution" ? "Tool error" : role, status]
+      .filter(Boolean)
+      .join(" · "),
   );
   article.append(meta);
+  if (errors) {
+    const button = el("button", "View errors");
+    button.className = "control compact";
+    button.type = "button";
+    button.onclick = () => openActivity(e.id);
+    article.append(
+      el(
+        "p",
+        "Some actions failed. The investigator kept the evidence collected so far.",
+      ),
+      button,
+    );
+    return article;
+  }
+  if (e.type === "execution") {
+    article.append(el("p", text), el("p", e.detail));
+    return article;
+  }
   if (e !== answer) article.append(title);
   if (e === answer || e === verdict) {
     const link = el(
       "button",
       verdict ? "Open report" : "Open provisional report",
     );
-    link.className = "report-link";
+    link.className = "report-link control compact primary";
     link.type = "button";
     link.onclick = openReport;
     article.append(link);
@@ -180,12 +211,13 @@ function logEntry(
 export function renderLog(
   container,
   state,
-  { chip, citation, openReport, activity = false },
+  { chip, citation, openReport, openActivity, activity = false },
 ) {
   const handlers = {
     chip,
     citation,
     openReport,
+    openActivity,
     answer: finalNote(state),
     verdict: assessment(state.events).verdict,
   };
@@ -212,6 +244,13 @@ export function renderLog(
   container.dataset.case = state.id;
   container.replaceChildren(...rows);
   container.scrollTop = follow ? container.scrollHeight : top;
+}
+
+function reportHeading(state, verdict) {
+  if (state.status === "incomplete") return "Incomplete investigation";
+  return verdict && state.status === "done"
+    ? "Proposed verdict"
+    : "Provisional assessment";
 }
 
 export function renderReport(container, state, { chip }) {
@@ -257,22 +296,17 @@ export function renderReport(container, state, { chip }) {
       }
     }
   }
-  report.append(
-    el(
-      "small",
-      verdict && state.status === "done"
-        ? "Proposed verdict"
-        : "Provisional assessment",
-    ),
-  );
+  report.append(el("small", reportHeading(state, verdict)));
   if (verdict) addEvidence(report, verdict);
   else
     report.append(
       el(
         "p",
-        previous.length
-          ? "The earlier assessment needs review."
-          : "No verdict has been proposed yet.",
+        state.status === "incomplete"
+          ? "No report was accepted for this investigation."
+          : previous.length
+            ? "The earlier assessment needs review."
+            : "No verdict has been proposed yet.",
       ),
     );
   const answer = finalNote(state);
@@ -306,12 +340,7 @@ export function renderReport(container, state, { chip }) {
 export function reportText(state) {
   const { findings, verdict, unresolved, leads } = assessment(state.events);
   const byId = new Map(state.events.map((e) => [e.id, e]));
-  const sections = [
-    state.title,
-    verdict && state.status === "done"
-      ? "Proposed verdict"
-      : "Provisional assessment",
-  ];
+  const sections = [state.title, reportHeading(state, verdict)];
   function line(event) {
     const body = [event.title, event.detail !== event.title && event.detail];
     for (const id of event.links ?? []) {

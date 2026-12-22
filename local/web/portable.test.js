@@ -16,6 +16,33 @@ async function airport(t) {
   return app.idle((await app.create({ provider: "airport" })).id);
 }
 
+test("reopening rejected actions keeps original numbering without presenting them as evidence", async (t) => {
+  const state = await airport(t);
+  const last = state.events.at(-1);
+  Object.assign(last, {
+    type: "gap",
+    actor: "reader",
+    title: "Unable to complete record",
+    detail: "Invalid premise",
+    links: undefined,
+  });
+  const reopened = openArchive(archive(state));
+  assert.equal(reopened.status, "incomplete");
+  assert.equal(reopened.events.at(-1).id, last.id);
+  assert.equal(reopened.events.at(-1).type, "execution");
+  assert.doesNotMatch(graphJSON(reopened), /Unable to complete record/);
+  state.events.push({
+    ...last,
+    id: "e12",
+    type: "report",
+    actor: "investigator",
+    links: [last.id],
+    title: "Unsupported",
+  });
+  const again = openArchive(archive(openArchive(archive(state))));
+  assert.equal(again.status, "incomplete");
+  assert.doesNotMatch(graphJSON(again), /Unsupported/);
+});
 test("message references survive export and cannot point to a different event", async (t) => {
   const state = await airport(t);
   const references = [

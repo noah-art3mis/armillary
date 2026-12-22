@@ -1,11 +1,14 @@
 #conversation .journal-item.entry {
-  margin: 0 14px 0 31px;
-  padding: 0 0 22px 30px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0 var(--space-4) 0 31px;
+  padding: 0 0 var(--space-6) 30px;
   position: relative;
   border-left: 1px solid var(--line);
 }
 #conversation .journal-item.entry:first-child {
-  margin-top: 18px;
+  margin-top: var(--space-4);
 }
 #conversation .journal-item.entry:last-child {
   border-color: transparent;
@@ -32,7 +35,6 @@
   display: flex;
   align-items: center;
   min-height: 24px;
-  margin-bottom: var(--space-1);
 }
 #workbench #conversation .journal-item.entry > .chip > svg {
   flex: none;
@@ -70,18 +72,19 @@
 }
 .journal-item blockquote {
   border-inline-start: 2px solid var(--line);
-  padding-left: 10px;
-  margin-block: 6px;
+  padding-left: var(--space-3);
+  margin-block: 0;
 }
 .journal-item > span {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 7px;
+  gap: var(--space-2);
 }
-.journal-item details,
+.journal-item details[open] summary {
+  margin-bottom: var(--space-2);
+}
 .journal-report details {
-  margin-block: 10px;
+  margin-block: var(--space-3);
 }
 :is(.journal-report, .journal-item) summary {
   cursor: pointer;
@@ -106,10 +109,8 @@
   color: var(--a);
   text-decoration: underline;
 }
-#conversation .report-link {
-  color: var(--a);
-  font-weight: 600;
-  padding: var(--space-1) 0;
+#conversation .journal-item > .control {
+  align-self: flex-start;
 }
 .report-body :is(ol, ul) {
   padding-inline-start: 1.5em;

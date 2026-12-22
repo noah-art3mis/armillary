@@ -176,6 +176,39 @@ test("a copied provisional assessment excludes an outdated verdict and retains e
   assert.match(copy, /https:\/\/example.org\/log/);
 });
 
+test("execution failures keep IDs in activity but share one update and never appear as evidence", () => {
+  const root = { id: "claim", type: "claim", title: "Closed?" };
+  const bad = {
+    type: "execution",
+    actor: "reader",
+    title: "Rejected record",
+    detail: "Read the source",
+    parent: "claim",
+  };
+  const events = [
+    root,
+    { ...bad, id: "e1" },
+    { ...bad, id: "e2" },
+    { ...question, parent: "claim" },
+  ];
+  const grouped = journal(events);
+  assert.equal(grouped.length, 3);
+  assert.equal(grouped[1].errors.length, 2);
+  assert.deepEqual(
+    journal(events, true).map((r) => r.event.id),
+    events.map((e) => e.id),
+  );
+  assert.deepEqual(Object.keys(mapEvents(events, new Set(["claim"]))), [
+    "claim",
+    "q",
+  ]);
+  assert.deepEqual(assessment(events).unresolved, [events.at(-1)]);
+  assert.doesNotMatch(
+    reportText({ status: "incomplete", events }),
+    /Rejected record/,
+  );
+  assert.match(reportText({ status: "incomplete", events }), /Incomplete/i);
+});
 test("claim prefixes move into metadata only in the log, including on questions", () => {
   const text = "Cargo flights continued.";
   for (const type of ["claim", "question"]) {

@@ -34,6 +34,13 @@ async (page) => {
       .count()) === (await page.locator("#conversation .journal-item").count()),
     "Timeline IDs missing",
   );
+  check(
+    !(await page
+      .locator("#conversation small")
+      .filter({ hasText: /· complete$/ })
+      .count()),
+    "Redundant completion label",
+  );
   for (const name of [
     "Did any flights leave on 12 May?",
     "Look for an actual departure.",

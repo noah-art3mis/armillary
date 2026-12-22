@@ -488,7 +488,7 @@ window.addEventListener("pageshow", (e) => {
   if (e.persisted) navigate();
 });
 function render(data) {
-  const resumable = data.status === "paused" || data.status === "failed";
+  const resumable = ["paused", "failed", "incomplete"].includes(data.status);
   if (data !== current && !replaying && current?.status !== "replaying")
     budget = data.budget;
   current = data;
@@ -530,7 +530,8 @@ function render(data) {
   )
     ? "Open report"
     : "Provisional report";
-  $("compose").hidden = !!data.readOnly || resumable;
+  $("compose").hidden =
+    !!data.readOnly || (resumable && data.status !== "incomplete");
   $("case-title").textContent = $("case-title").title = data.title;
   $("report-title").textContent = data.title;
   renderReport($("report-content"), data, { chip: citation });
@@ -649,7 +650,7 @@ function jump(event) {
 function description(e) {
   return [
     label(e),
-    e.status,
+    e.status === "complete" ? null : e.status,
     e.actor,
     e.relation,
     e.stance,
@@ -663,6 +664,15 @@ function notes() {
   renderLog($("conversation"), current, {
     chip: eventButton,
     activity,
+    openActivity(id) {
+      $("activity").click();
+      const row = $("conversation").querySelector(
+        '[data-event="' + CSS.escape(id) + '"]',
+      );
+      row.tabIndex = -1;
+      row.focus({ preventScroll: true });
+      row.scrollIntoView({ block: "center" });
+    },
     openReport: () => $("open-report").click(),
     citation,
   });

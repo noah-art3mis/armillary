@@ -441,6 +441,50 @@ async (page) => {
     (await page.locator("#status").innerText()).includes("Refuted"),
     "Stale POST rolled back terminal snapshot",
   );
+  await page.route("**/api/cases/north", (route) =>
+    route.fulfill({
+      json: {
+        ...data,
+        status: "incomplete",
+        events: [
+          ...data.events.filter((e) => e.type !== "report"),
+          ...["r1", "r2"].map((id) =>
+            item(id, "execution", "Rejected record", "main", {
+              actor: "reader",
+              detail: "source (source): Quote this passage first.",
+            }),
+          ),
+          item("end", "note", "Investigator", "main", {
+            actor: "investigator",
+            detail: "No passage verified.",
+          }),
+        ],
+      },
+    }),
+  );
+  await page.reload();
+  await page.waitForSelector("#node-main");
+  if (!(await page.isVisible("#activity"))) await page.click("#notes-toggle");
+  check(
+    (await page.isVisible("#run")) &&
+      (await page.innerText("#status")).includes("Incomplete"),
+    "Missing resume or incomplete status",
+  );
+  check(
+    !(await page.locator('#node-r1, #node-r2, [data-event="r1"]').count()),
+    "Rejections leaked into map or log",
+  );
+  await page.getByRole("button", { name: "View errors" }).click();
+  check(
+    (await page.isVisible('[data-event="r1"]')) &&
+      (await page.innerText('[data-event="r2"]')).includes("source (source)"),
+    "Missing rejected actions",
+  );
+  await page.click("#conversation .report-link.primary");
+  check(
+    (await page.innerText("#report")).includes("Incomplete investigation"),
+    "Missing incomplete heading",
+  );
   if (problems.length) throw Error(problems.join(", "));
   if (errors.length) throw Error(errors.join("\n"));
   return "passed";

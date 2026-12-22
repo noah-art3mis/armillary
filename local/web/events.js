@@ -25,7 +25,8 @@ export const emptyTurn = (e) =>
   e.title === "Investigator" &&
   !e.detail?.trim();
 export const visible = (e) =>
-  !secondary.has(e.type) || ["interrupted", "failed"].includes(e.status);
+  e.type !== "execution" &&
+  (!secondary.has(e.type) || ["interrupted", "failed"].includes(e.status));
 
 function branches(events) {
   const result = new Map();
@@ -50,7 +51,9 @@ export function mapEvents(events, expanded) {
       nearest.get(e.parent) ?? (e === events[0] ? undefined : events[0].id);
     if (
       parent &&
-      (emptyTurn(e) || (!visible(e) && !expanded.has(branch.get(e.id))))
+      (e.type === "execution" ||
+        emptyTurn(e) ||
+        (!visible(e) && !expanded.has(branch.get(e.id))))
     ) {
       nearest.set(e.id, parent);
       continue;
@@ -151,6 +154,7 @@ export function connections(events, id) {
     if (source.id === id) related.push({ id: citing.id, label: "Cited by" });
   }
   for (const e of events) {
+    if (e.type === "execution") continue;
     if (event.links?.includes(e.id))
       related.push({ id: e.id, label: "Evidence" });
     else if (e.links?.includes(id))

@@ -1,3 +1,4 @@
+import { restoreHistory } from "../history.js";
 import { resolveReferences } from "../references.js";
 import { z } from "zod";
 import { investigation, ref } from "../../semantics.js";
@@ -27,6 +28,7 @@ const event = z.object({
     "stop",
     "report",
     "gap",
+    "execution",
   ]),
   title: z.string(),
   detail: text,
@@ -74,7 +76,7 @@ const file = z.object({
   modelId: z.string().optional(),
   searchProvider: z.literal("exa").optional(),
   status: z
-    .enum(["running", "paused", "done", "failed"])
+    .enum(["running", "paused", "done", "failed", "incomplete"])
     .transform((status) => (status === "running" ? "paused" : status)),
   updatedAt: z.iso.datetime(),
   cost: z.number().nonnegative(),
@@ -141,7 +143,7 @@ function snapshot(input) {
       throw Error("Invalid report references");
     seen.set(e.id, e);
   }
-  return data;
+  return restoreHistory(data);
 }
 
 export function archive(state) {
@@ -157,6 +159,7 @@ export function graphJSON(state) {
   const { graph, root, add, claim, assess } = investigation(data.title);
   const records = new Map();
   for (const e of data.events) {
+    if (e.type === "execution") continue;
     const parent = records.get(e.parent);
     const links = (e.links ?? []).map((id) => records.get(id));
     function project() {

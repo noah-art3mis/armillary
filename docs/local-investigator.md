@@ -23,6 +23,10 @@ Submit a claim, public link or files together. The selected provider receives th
 
 Open a question to see its sources and the work under way. Choose a passage to compare the saved words with the publisher's page. A text highlight can fail if a publisher edits the page. Corrections preserve earlier judgements and mark affected findings for review. Stop a thread to leave the other questions running. A report is a recommendation. You decide whether to accept it or pursue another lead.
 
+A rejected action leaves the evidence unchanged. Choose **View errors** in the log to see each attempt in **All activity**. The investigator receives the invalid reference, its type and the action needed to fix it. An open question records something still unknown about the claim.
+
+The investigator can finish only with a current report linked to findings or evidence gaps. If it stops without one, the case shows **Incomplete investigation**. Open the provisional report to see what was established or choose **Resume** to continue from the saved evidence.
+
 The dollar budget is a threshold. A request already in flight can take the total past it. The display combines reported or estimated model and research costs. ChatGPT plan usage is separate. If a charge is unconfirmed, check the provider before resuming. Leaving the last connected view pauses work. Reopening a paused case starts no calls.
 
 Armillary keeps local cases, credentials and originals under `~/.armillary/local`. Local storage is unencrypted. Deleting a case removes its records and files from the app. A copy already consulted in another case stays with that case. Deletion cannot recall material already sent to a provider.
