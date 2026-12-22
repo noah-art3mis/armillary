@@ -8,7 +8,7 @@ test("one choice per model with base-cost examples and separate ChatGPT access",
   ]);
   assert.deepEqual(
     choices.map((c) => c.example),
-    ["$0.021", "$0.015", "$0.0105", "$0.60", undefined],
+    ["$0.021", "$0.015", "$0.010", "$0.600", undefined],
   );
   assert.equal(choices[0].modelId, "deepseek/deepseek-v4.1-flash-1214");
   assert.equal(choices[4].provider.id, "chatgpt");

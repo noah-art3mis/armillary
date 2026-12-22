@@ -3,7 +3,14 @@ import { routerModels, defaultModel } from "../catalog.js";
 const usd = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
-  maximumFractionDigits: 4,
+  maximumFractionDigits: 3,
+});
+const examplePrice = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  minimumFractionDigits: 3,
+  maximumFractionDigits: 3,
+  roundingMode: "trunc",
 });
 export function modelRows(providers) {
   return providers.flatMap((provider) =>
@@ -15,7 +22,9 @@ export function modelRows(providers) {
           input: usd.format(input),
           output: usd.format(output),
           cached: usd.format(cacheRead),
-          example: usd.format(input * 0.1 + output * 0.01),
+          example: examplePrice.format(
+            (input * 100_000 + output * 10_000) / 1_000_000,
+          ),
         }))
       : [{ provider, label: provider.label }],
   );
