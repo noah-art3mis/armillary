@@ -186,6 +186,7 @@ test("separate intake reads an image once and reports attributed observations an
   const service = await createProviders(config);
   const session = await service.connect("openrouter");
   const requests = [];
+  let billing = "receipt";
   let answer = JSON.stringify({
     regions: [
       {
@@ -223,6 +224,8 @@ test("separate intake reads an image once and reports attributed observations an
         cost: 0.003,
       },
     };
+    if (billing === "missing") delete item.usage;
+    if (billing === "estimate") delete item.usage.cost;
     return new Response(
       "data: " + JSON.stringify(item) + "\n\ndata: [DONE]\n\n",
       { headers: { "Content-Type": "text/event-stream" } },
@@ -242,6 +245,17 @@ test("separate intake reads an image once and reports attributed observations an
   for (const tag of ["role", "task", "output", "check"])
     assert.ok(instructions.includes("<" + tag + ">"));
   assert.doesNotMatch(instructions, /eA==/);
+  billing = "missing";
+  const unpriced = await session.interpret(image);
+  assert.equal(unpriced.text, result.text);
+  assert.deepEqual(unpriced.observations, result.observations);
+  assert.equal(unpriced.uncertain, true);
+  assert.equal(unpriced.cost, undefined);
+  billing = "estimate";
+  const estimated = await session.interpret(image);
+  assert.ok(estimated.cost > 0);
+  assert.ok(!estimated.uncertain);
+  billing = "receipt";
   answer = "Not JSON";
   await assert.rejects(session.interpret(image, {}), { cost: 0.003 });
 });
