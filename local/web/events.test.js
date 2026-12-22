@@ -150,3 +150,39 @@ test("provenance distinguishes an actual linked reference from a search route", 
   );
   assert.ok(!connections(history, "log").some((r) => r.label === "Cited by"));
 });
+test("a read directly under its citing document resolves only an extracted URL", () => {
+  const path = [
+    history[0],
+    { id: "article", type: "source", parent: "claim" },
+    {
+      id: "link",
+      type: "lead",
+      actor: "reader",
+      parent: "article",
+      url: "https://example.org/log",
+    },
+    {
+      id: "request",
+      type: "note",
+      parent: "article",
+      url: "https://example.org/log",
+    },
+    {
+      id: "log",
+      type: "source",
+      url: "https://example.org/log",
+      parent: "request",
+    },
+  ];
+  assert.ok(
+    connections(path, "article").some(
+      (r) => r.id === "log" && r.label === "Cites",
+    ),
+  );
+  assert.ok(
+    !connections(
+      path.filter((e) => e.id !== "link"),
+      "article",
+    ).some((r) => r.label === "Cites"),
+  );
+});

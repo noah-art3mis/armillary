@@ -117,20 +117,25 @@ export function connections(events, id) {
   const related = [];
   // Only link the captures when an extracted reference led to the same URL.
   const index = new Map(events.map((e) => [e.id, e]));
+  const extracted = new Map();
+  for (const link of events) {
+    if (link.type !== "lead" || link.actor !== "reader" || !link.url) continue;
+    if (!extracted.has(link.parent)) extracted.set(link.parent, new Set());
+    extracted.get(link.parent).add(link.url);
+  }
   for (const source of events) {
     if (source.type !== "source" || !source.url) continue;
     const request = index.get(source.parent);
-    const link = index.get(request?.parent);
-    if (
-      link?.type !== "lead" ||
-      link.actor !== "reader" ||
-      link.url !== source.url ||
-      request.url !== source.url
-    )
+    if (request?.url !== source.url) continue;
+    const parent = index.get(request.parent);
+    const citing =
+      parent?.type === "lead" && parent.url === source.url
+        ? index.get(parent.parent)
+        : parent;
+    if (citing?.type !== "source" || !extracted.get(citing.id)?.has(source.url))
       continue;
-    if (index.get(link.parent)?.type !== "source") continue;
-    if (link.parent === id) related.push({ id: source.id, label: "Cites" });
-    if (source.id === id) related.push({ id: link.parent, label: "Cited by" });
+    if (citing.id === id) related.push({ id: source.id, label: "Cites" });
+    if (source.id === id) related.push({ id: citing.id, label: "Cited by" });
   }
   for (const e of events) {
     if (event.links?.includes(e.id))

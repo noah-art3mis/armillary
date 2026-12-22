@@ -240,3 +240,36 @@ export function renderReport(container, state, { chip }) {
   }
   container.replaceChildren(report);
 }
+
+// Copy only the current assessment. Collapsed history is intentionally excluded.
+export function reportText(state) {
+  const { findings, verdict, unresolved, leads } = assessment(state.events);
+  const byId = new Map(state.events.map((e) => [e.id, e]));
+  const sections = [
+    state.title,
+    verdict && state.status === "done"
+      ? "Proposed verdict"
+      : "Provisional assessment",
+  ];
+  function line(event) {
+    const body = [event.title, event.detail !== event.title && event.detail];
+    for (const id of event.links ?? []) {
+      const item = byId.get(id);
+      if (item) body.push(item.quote ?? item.title, sourceLink(item.url));
+    }
+    return body.filter(Boolean).join("\n");
+  }
+  sections.push(verdict ? line(verdict) : "No current verdict.");
+  for (const [heading, entries] of [
+    [
+      "Corrections",
+      state.events.filter((e) => e.type === "correction" && !inactive(e)),
+    ],
+    ["Findings and evidence", findings],
+    ["Open questions", unresolved],
+    ["Possible next steps", leads],
+  ])
+    if (entries.length)
+      sections.push([heading, ...entries.map(line)].join("\n"));
+  return sections.join("\n\n");
+}

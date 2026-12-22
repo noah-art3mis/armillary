@@ -12,7 +12,7 @@ import {
 import { report } from "../../prototype/workbench.js";
 import { installDrawers } from "../../prototype/drawers.js";
 import { nodePreview } from "../../prototype/preview.js";
-import { renderLog, renderReport } from "./journal.js";
+import { renderLog, renderReport, reportText } from "./journal.js";
 import { renderMedia } from "./media.js";
 import { archive, openArchive, graphJSON } from "./portable.js";
 const $ = (id) => document.getElementById(id);
@@ -306,7 +306,8 @@ window.addEventListener("pageshow", (e) => {
 });
 function render(data) {
   const resumable = data.status === "paused" || data.status === "failed";
-  if (data !== current) budget = data.budget;
+  if (data !== current && !replaying && current?.status !== "replaying")
+    budget = data.budget;
   current = data;
   $("example").hidden = $("case-status").hidden = false;
   $("copy-link").hidden = !!data.readOnly;
@@ -443,7 +444,7 @@ function reply(id, correct = false, text = "") {
   if ($("compose").hidden) return;
   if (
     $("message").value &&
-    target !== id &&
+    (target !== id || (text && text !== $("message").value)) &&
     !confirm("Replace your current draft?")
   )
     return;
@@ -672,6 +673,15 @@ document.addEventListener("keydown", (event) => {
 });
 document.querySelector(".method-link").onclick = () => {
   document.querySelector("#methodology > a").hash = location.hash || "#start";
+};
+$("copy-report").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(reportText(current));
+    $("copy-status").textContent = "Copied";
+  } catch {
+    $("copy-status").textContent =
+      "Copy failed. Select the report text to copy it manually.";
+  }
 };
 $("open-file").onclick = $("open-json").onclick = () => {
   $("menu").hidePopover();

@@ -51,6 +51,11 @@ async (page) => {
       item("dispatch", "lead", "Check the dispatch log", "cargo", {
         status: "open",
       }),
+      item("photo", "source", "Notice image", "main", {
+        mime: "image/png",
+        original: "/api/cases/abc/original/e1",
+        regions: [{ location: "Top" }, { location: "Bottom" }],
+      }),
       item("report", "report", "Refuted", "main", {
         detail:
           "North Bay Airport remained open to cargo flights on 12 May. The flight log does not establish whether passenger flights operated.",
@@ -105,6 +110,19 @@ async (page) => {
   );
   await page.locator("#provider").selectOption("openrouter");
   await page.locator("#airport").click();
+  await page.locator("#node-photo").press("Enter");
+  const regions = page.locator("#inspector").getByText("Correct this reading");
+  await regions.first().click();
+  await page.locator("#message").fill("Keep my draft");
+  await page.evaluate(() => (window.confirm = () => false));
+  await regions.last().click();
+  check(
+    (await page.locator("#message").inputValue()) === "Keep my draft",
+    "Draft overwritten",
+  );
+  await page.locator("#message").fill("");
+  await page.locator("#dismiss").click();
+  await page.locator("#intent").selectOption("instruct");
   await page.locator("#node-cargo").click();
   await page.locator("#expand").click();
   await page.locator("#node-lookup").waitFor();
@@ -234,6 +252,8 @@ async (page) => {
     await page.locator("#change-budget").click();
     await page.locator("#amount").fill("1.5");
     await page.getByRole("button", { name: "Apply" }).click();
+    await page.locator("#play").click();
+    await page.locator("#end").click();
     await Promise.all([
       page.locator("#run").click(),
       page.waitForResponse((r) => r.request().method() === "POST"),

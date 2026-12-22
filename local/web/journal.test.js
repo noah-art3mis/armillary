@@ -65,3 +65,37 @@ test("keep earlier verdicts separate from current evidence, unanswered questions
   assert.deepEqual(pending.leads, [lead]);
   assert.equal(assessment([...events, current]).verdict, current);
 });
+import { reportText } from "./journal.js";
+test("a copied provisional assessment excludes an outdated verdict and retains evidence URLs", () => {
+  const copy = reportText({
+    title: "Airport",
+    status: "done",
+    events: [
+      {
+        type: "report",
+        title: "Old verdict",
+        detail: "All flights stopped",
+        status: "outdated",
+        id: "prior",
+      },
+      {
+        type: "passage",
+        title: "Log",
+        quote: "Departed",
+        id: "p",
+        url: "https://example.org/log",
+      },
+      {
+        type: "finding",
+        title: "Cargo flight",
+        detail: "Departure confirmed",
+        id: "f",
+        links: ["p"],
+      },
+    ],
+  });
+  assert.doesNotMatch(copy, /All flights stopped|Old verdict/);
+  assert.match(copy, /Provisional assessment/);
+  assert.match(copy, /Findings and evidence/);
+  assert.match(copy, /https:\/\/example.org\/log/);
+});
