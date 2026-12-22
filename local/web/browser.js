@@ -16,6 +16,7 @@ async (page) => {
     title: claim,
     status: "done",
     cost: 0,
+    revision: 1,
     events: [
       item("main", "claim", claim),
       item("cargo", "question", "Did cargo flights depart?", "main", {
@@ -31,6 +32,7 @@ async (page) => {
         locator: "12 May",
       }),
       item("fact", "finding", "A cargo flight took off at noon", "source", {
+        relation: "contradicts",
         detail: "The departure rules out a closure to all flights.",
       }),
       item("dispatch", "lead", "Check the dispatch log", "cargo", {
@@ -54,14 +56,39 @@ async (page) => {
         ? {
             providers: [
               { id: "openrouter", label: "OpenRouter", available: true },
+              { id: "chatgpt", label: "ChatGPT", available: true },
               { id: "airport", available: true, label: "Airport" },
             ],
-            cases: [],
+            cases: [
+              {
+                id: "old",
+                title: "Old case",
+                status: "done",
+                updatedAt: data.events[0].at,
+              },
+            ],
           }
         : data,
     });
   });
   await page.goto(page.url().split("#")[0]);
+
+  const problems = [];
+  const check = (ok, message) => {
+    if (!ok) problems.push(message);
+  };
+  await page.locator("#provider").selectOption("chatgpt");
+  await page.evaluate(() => (window.confirm = () => true));
+  await Promise.all([
+    page.locator("#cases button").click(),
+    page.waitForResponse((r) => r.url().endsWith("/config")),
+  ]);
+  await page.locator("#airport").waitFor();
+  check(
+    (await page.locator("#provider").inputValue()) === "chatgpt",
+    "Deleted case reset provider",
+  );
+  await page.locator("#provider").selectOption("openrouter");
   await page.locator("#airport").click();
   await page.locator("#node-cargo").click();
   await page.locator("#expand").click();
@@ -69,6 +96,10 @@ async (page) => {
   await page.locator("#node-source").click();
   await page.locator("#message").fill("Check the dispatch log");
   await page.locator("#node-fact").click();
+  check(
+    (await page.locator("#detail-body").innerText()).includes("contradicts"),
+    "Finding lacks relationship",
+  );
   await Promise.all([
     page.locator("#send").click(),
     page.waitForResponse(
@@ -99,25 +130,108 @@ async (page) => {
     throw Error("Correction lost its target");
   await page.locator("#back").click();
   await page.locator("#claim").fill(claim);
-  await page
-    .locator("#files")
-    .setInputFiles({
-      name: "note.txt",
-      mimeType: "text/plain",
-      buffer: Buffer.from("abc"),
-    });
+  await page.locator("#files").setInputFiles({
+    name: "note.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("abc"),
+  });
   await page.locator("#budget").fill("0.5");
+
+  Object.assign(data, {
+    provider: "openrouter",
+    status: "failed",
+    budget: 0.5,
+    uncertain: true,
+  });
+  await page.evaluate(() => {
+    const read = FileReader.prototype.readAsDataURL;
+    FileReader.prototype.readAsDataURL = function (file) {
+      window.finishRead = () => read.call(this, file);
+    };
+  });
   await page.locator("#begin").click();
+  await page.locator("#provider").selectOption("chatgpt");
+  check(
+    await page.locator("#begin").isDisabled(),
+    "Provider change enabled duplicate submission",
+  );
+  await page.locator("#budget").fill("2");
+  await page.locator("#claim").fill("Next claim");
+  await page.evaluate(() => window.finishRead());
+
   await page.locator("#node-main").waitFor();
   if (
     requests[3].provider !== "openrouter" ||
     requests[3].budget !== 0.5 ||
     requests[3].files[0].data !== "YWJj"
   )
-    throw Error("Submission lost file or budget");
+    problems.push("Submission lost file or budget");
   await page.locator("#zoom-in").click();
   if (await page.evaluate(() => "held" in window))
     throw Error("Zoom wrote camera state to window");
+  await page.locator("#back").click();
+  await page.locator("#claim").waitFor();
+  check(
+    (await page.locator("#claim").inputValue()) === "Next claim",
+    "Cleared new draft",
+  );
+  await page.locator("#cases a").click();
+  await page.locator("#node-main").waitFor();
+
+  await page.locator("#node-main").waitFor();
+  check(
+    (await page.locator("#spent").innerText()).includes("charge unconfirmed"),
+    "Missing unknown cost warning",
+  );
+  if (
+    (await page.locator("#change-budget").isVisible()) &&
+    (await page.getByRole("button", { name: "Resume" }).isVisible())
+  ) {
+    await page.locator("#change-budget").click();
+    await page.locator("#amount").fill("1.5");
+    await page.getByRole("button", { name: "Apply" }).click();
+    await Promise.all([
+      page.locator("#run").click(),
+      page.waitForResponse((r) => r.request().method() === "POST"),
+    ]);
+    check(
+      requests.at(-1).budget === 1.5 && requests.at(-1).action === "resume",
+      "Failed resume lost budget",
+    );
+  } else problems.push("Failed case cannot resume with new budget");
+  await page.evaluate(() => {
+    window.EventSource = class {
+      constructor(url) {
+        window.stream = this;
+        window.streamUrl = url;
+      }
+      close() {}
+    };
+  });
+  Object.assign(data, { status: "running", start: "ticket?", revision: 2 });
+  await page.locator("#back").click();
+  await page.locator("#airport").click();
+  await page.locator("#node-main").waitFor();
+  check(
+    (await page.evaluate(() => window.streamUrl)) ===
+      "/api/cases/north/events?start=ticket%3F",
+    "Missing start ticket",
+  );
+  await page.locator("#message").fill("Check bulletin");
+  await page.route("**/api/cases/north", async (route) => {
+    await page.evaluate(
+      (next) => window.stream.onmessage({ data: JSON.stringify(next) }),
+      { ...data, status: "done", revision: 3 },
+    );
+    await route.fulfill({ json: data });
+  });
+  await page.locator("#send").click();
+  await page.waitForFunction(() => !document.getElementById("send").disabled);
+  check(
+    (await page.locator("#status").innerText()).includes("done"),
+    "Stale POST rolled back terminal snapshot",
+  );
+  if (problems.length) throw Error(problems.join(", "));
   if (errors.length) throw Error(errors.join("\n"));
   return "passed";
 };
