@@ -150,7 +150,7 @@
 }
 #spent {
   margin-right: auto;
-  font: 12px Mono;
+  font: 13px Mono;
   color: var(--muted);
 }
 .panels {
@@ -358,9 +358,6 @@
     height: 38px;
     width: 60px;
     right: 5px;
-  }
-  #spent {
-    font-size: 11px;
   }
   .row {
     padding: 8px;

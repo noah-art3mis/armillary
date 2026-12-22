@@ -101,21 +101,28 @@ function encode(file) {
     reader.readAsDataURL(file);
   });
 }
+let submitting = false;
 async function home() {
   const n = revision;
   const { providers, cases, login } = await api("/api/config");
   if (n !== revision) return;
   const live = providers.filter((p) => p.id !== "airport");
   const select = $("provider");
+  const previous = select.value;
   select.replaceChildren(...live.map((p) => new Option(p.label, p.id)));
   const update = () => {
     const p = live.find((p) => p.id === select.value);
     $("access").textContent = p?.reason ?? "";
-    $("begin").disabled = !p?.available;
+    $("airport").disabled = submitting;
+    $("begin").disabled = submitting || !p?.available;
     $("login").hidden = !(p?.id === "chatgpt" && login);
     if (login) $("login").href = login;
   };
-  select.value = live.find((p) => p.available)?.id ?? live[0]?.id ?? "";
+  select.value =
+    live.find((p) => p.id === previous)?.id ??
+    live.find((p) => p.available)?.id ??
+    live[0]?.id ??
+    "";
   select.onchange = update;
   update();
   $("cases").replaceChildren(
@@ -143,30 +150,42 @@ async function home() {
   $("saved").hidden = !cases.length;
   $("home").hidden = false;
 }
-function create(sample) {
-  operation(sample ? $("airport") : $("begin"), async () => {
-    const text = sample ? "" : $("claim").value.trim();
-    if (!sample && !text && !files.length)
-      throw Error("Enter a claim or attach a file.");
-    const data = await api(
-      "/api/cases",
-      sample
-        ? { provider: "airport", text, files: [] }
-        : {
-            provider: $("provider").value,
-            text,
-            files: await Promise.all(files.map(encode)),
-            budget: $("budget").value ? Number($("budget").value) : undefined,
-          },
-    );
+async function create(sample) {
+  if (submitting || (!sample && $("begin").disabled)) return;
+  const n = revision;
+  const input = $("claim").value;
+  const text = sample ? "" : input.trim();
+  const provider = sample ? "airport" : $("provider").value;
+  const amount = $("budget").value;
+  const uploads = sample ? [] : [...files];
+  if (!sample && !text && !uploads.length)
+    return error("Enter a claim or attach a file.");
+  submitting = true;
+  $("provider").onchange();
+  error("");
+  try {
+    const encoded = await Promise.all(uploads.map(encode));
+    if (n !== revision) return;
+    const data = await api("/api/cases", {
+      provider,
+      text,
+      files: encoded,
+      budget: !sample && amount ? Number(amount) : undefined,
+    });
+    if (n !== revision) return;
     if (!sample) {
-      files = [];
+      files = files.filter((f) => !uploads.includes(f));
       attachments();
-      $("claim").value = "";
+      if ($("claim").value === input) $("claim").value = "";
     }
     history.pushState(null, "", caseHash(data.id));
     navigate(data);
-  });
+  } catch (e) {
+    if (n === revision) error(e.message);
+  } finally {
+    submitting = false;
+    $("provider").onchange();
+  }
 }
 $("submit-case").onsubmit = (e) => {
   e.preventDefault();
@@ -209,8 +228,8 @@ window.addEventListener("pageshow", (e) => {
   if (e.persisted) navigate();
 });
 function render(data) {
-  if (current?.status !== "paused" || data.status !== "paused")
-    budget = data.budget;
+  const resumable = data.status === "paused" || data.status === "failed";
+  if (data !== current) budget = data.budget;
   current = data;
   $("case").hidden = false;
   $("status").textContent =
@@ -224,23 +243,28 @@ function render(data) {
   $("spent").textContent =
     money(data.cost ?? 0) +
     (budget != null ? " / " + money(budget) : "") +
-    (data.provider === "chatgpt" ? " excluding plan usage" : "");
+    (data.provider === "chatgpt" ? " excluding plan usage" : "") +
+    (data.uncertain ? " · charge unconfirmed" : "");
   error(data.error);
   const running = data.status === "running";
-  $("run").hidden = !running && data.status !== "paused";
+  $("run").hidden = !running && !resumable;
   $("run").textContent = running ? "Pause" : "Resume";
-  $("change-budget").hidden =
-    data.status !== "paused" || data.provider === "airport";
+  $("change-budget").hidden = !resumable || data.provider === "airport";
   $("verdict").hidden = !data.events.some((e) => e.type === "report");
-  $("compose").hidden = data.status === "paused" || data.status === "failed";
+  $("compose").hidden = resumable;
   draw();
   notes();
   detail();
   if (!running) disconnect();
   else if (!connection) {
-    const stream = (connection = new EventSource(caseUrl(data.id) + "/events"));
+    const ticket = data.start ? "?start=" + encodeURIComponent(data.start) : "";
+    const stream = (connection = new EventSource(
+      caseUrl(data.id) + "/events" + ticket,
+    ));
     stream.onmessage = (e) => {
-      if (stream === connection) render(JSON.parse(e.data));
+      if (stream !== connection) return;
+      const state = JSON.parse(e.data);
+      if (state.revision >= current.revision) render(state);
     };
     stream.onerror = () => {
       if (stream !== connection) return;
@@ -287,6 +311,7 @@ function description(e) {
     label(e),
     e.status,
     e.actor,
+    e.relation,
     e.at && new Date(e.at).toLocaleTimeString(),
     e.cost != null && money(e.cost),
   ]
@@ -409,8 +434,7 @@ function send(control, payload) {
       target = undefined;
       $("intent").value = "instruct";
     }
-    if (!current || response.events.length >= current.events.length)
-      render(response);
+    if (response.revision >= current.revision) render(response);
   });
 }
 $("compose").onsubmit = (e) => {
