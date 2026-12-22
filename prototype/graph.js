@@ -27,6 +27,30 @@ export function graph(
   previous,
   camera,
 ) {
+  const placements = camera ? (camera.orbitPositions ??= new Map()) : new Map();
+  let rings = [],
+    anchors = [];
+  function moveToRing(point) {
+    const { cx, cy } = rings[0];
+    const dx = point.x - cx,
+      dy = point.y - cy;
+    const distance = Math.hypot(dx, dy);
+    const nearest = rings.reduce((best, o) =>
+      Math.abs(o.r - distance) < Math.abs(best.r - distance) ? o : best,
+    );
+    const view = map.dataset.view;
+    const pinned = new Map();
+    for (const node of anchors)
+      if (node.level && node.id !== point.id)
+        pinned.set(node.id, { level: node.level, angle: node.angle });
+    pinned.set(point.id, {
+      level: rings.indexOf(nearest) + 1,
+      angle: Math.atan2(dy, dx),
+    });
+    placements.set(view, pinned);
+    signature = undefined;
+    layout(view);
+  }
   const lifecycle = new AbortController();
   const plane = map.querySelector(".plane");
   const viewport = pan(map, plane, dismiss, lifecycle.signal, camera?.hold);
@@ -47,13 +71,13 @@ export function graph(
     const heading = kind === item.label ? kind : kind + " · " + item.label;
     el.innerHTML =
       '<span class="glyph" aria-hidden="true"></span><span class="metadata"><b></b></span><span class="summary"></span><small></small><time></time>';
-    el.querySelector(".glyph").innerHTML = glyphs[item.kind];
+    el.querySelector(".glyph").innerHTML =
+      typeof item.icon === "function" ? item.icon() : glyphs[item.kind];
     el.querySelector("b").textContent = item.code;
     el.querySelector(".metadata").append(" " + kind);
     el.querySelector(".summary").textContent = item.summary ?? item.detail;
     el.querySelector("small").textContent =
-      item.code +
-      " · " +
+      (item.code && !/^\d+$/.test(item.code) ? item.code + " · " : "") +
       (["Search", "Source"].includes(item.kind) ? kind : item.label);
     if (assessment) {
       const tag = document.createElement("span");
@@ -122,8 +146,11 @@ export function graph(
       dragged = false;
       if (
         map.hasAttribute("data-moving") ||
-        map.dataset.view !== "Pyramid" ||
-        event.pointerType === "touch"
+        (map.dataset.view === "Pyramid"
+          ? event.pointerType === "touch"
+          : !p.level) ||
+        !event.isPrimary ||
+        event.button !== 0
       )
         return;
       el.setPointerCapture(event.pointerId);
@@ -136,7 +163,7 @@ export function graph(
         y = el.offsetHeight / 2;
       p.fx = Math.max(x, (event.clientX - r.left) / viewport.scale());
       p.fy = Math.max(y, (event.clientY - r.top) / viewport.scale());
-      if (motion.matches) {
+      if (motion.matches || map.dataset.view !== "Pyramid") {
         p.x = p.fx;
         p.y = p.fy;
         draw();
@@ -145,6 +172,7 @@ export function graph(
     el.onlostpointercapture = () => {
       p.fx = p.fy = null;
       if (!dragged) return;
+      if (map.dataset.view !== "Pyramid") return moveToRing(p);
       if (motion.matches) {
         signature = undefined;
         layout(map.dataset.view);
@@ -279,7 +307,10 @@ export function graph(
       dimensions,
       width,
       height,
+      placements.get(view),
     );
+    rings = orbits;
+    anchors = nodes;
     guides.replaceChildren(
       ...orbits.map(({ cx, cy, r }) => {
         const circle = document.createElementNS(svg.namespaceURI, "circle");
@@ -292,6 +323,7 @@ export function graph(
     sim.stop().alphaTarget(0);
     const fitted = {};
     nodes.forEach(({ x, y, id }, i) => {
+      points[i].level = nodes[i].level;
       Object.assign(points[i], { vx: 0, vy: 0, fx: null, fy: null });
       fitted[id] = [((x * scale) / width) * 100, ((y * scale) / height) * 100];
     });

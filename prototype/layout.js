@@ -72,23 +72,6 @@ function columns({ root, nodes, groups }) {
   }
 }
 
-// Size each sector for its busiest ring, preserving discovery order within each hop.
-function sectors(graph) {
-  let start = 0;
-  for (const column of graph.groups.values()) {
-    const levels = Map.groupBy(column, (n) => n.depth);
-    const span = Math.max(
-      ...Array.from(levels.values(), (level) => level.length),
-    );
-    for (const level of levels.values())
-      level.forEach(
-        (node, i) => (node.lane = start + ((i + 0.5) * span) / level.length),
-      );
-    start += span;
-  }
-  graph.leaves = start;
-}
-
 function pyramid({ nodes, root, leaves }, width, height) {
   const card = Math.max(...nodes.map((n) => n.width));
   const row = Math.max(...nodes.map((n) => n.height)) + 28;
@@ -131,49 +114,104 @@ function pyramid({ nodes, root, leaves }, width, height) {
     stack(child, heights.indexOf(Math.min(...heights)), pivot);
 }
 
-// Both circular layouts keep a branch's leaf interval intact. Only the
-// rotation changes. Edges turn between rings, outside the measured labels.
-function rings(graph, turn) {
-  if (graph.threaded) sectors(graph);
-  const { nodes, root, leaves } = graph;
-  const pivot =
-    !graph.threaded && root.children.length === 1 ? root.children[0] : root;
+// A ring is a spatial choice, independent of how many hops led to a node.
+// Allocate neighbouring slots to a branch, measuring clearance with labels.
+function rings({ nodes, root }, records, view, placements, portrait) {
+  const center =
+    nodes.find((n) => records[n.id].kind === "Main claim") ??
+    (root.children.length === 1 ? root.children[0] : root);
+  center.x = center.y = center.radius = 0;
   const diameter =
     Math.max(...nodes.map((n) => Math.hypot(n.width, n.height))) + 14;
-  const step = diameter * 1.25;
-  const gap = pivot === root ? 0 : Math.PI / 3;
-  const angle = (2 * Math.PI - gap) / leaves;
-  const radius = Math.max(step, diameter / angle + diameter / 2);
-  const polar = (r, a) => [r * Math.cos(a), r * Math.sin(a)];
-  root.x = pivot.x = pivot.y = 0;
-  if (pivot === root) root.y = 0;
-  else root.y = -diameter;
-  function place(node, parent) {
-    const level = node.depth - pivot.depth;
-    node.angle = node.lane * angle + gap / 2 - Math.PI / 2 + (level - 1) * turn;
-    node.radius = radius + (level - 1) * step + (pivot === root ? 0 : diameter);
-    [node.x, node.y] = polar(node.radius, node.angle);
-    if (parent !== pivot) {
-      const delta = node.angle - parent.angle;
-      const count =
-        Math.ceil(((Math.abs(delta) * node.radius) / diameter) * 6) + 1;
-      for (let i = 0; i <= count; i++) {
-        const t = i / count;
-        const r = parent.radius + diameter / 2 + (step - diameter) * t;
-        node.route.push(...polar(r, parent.angle + delta * t));
-      }
-    }
-    for (const child of node.children) place(child, node);
+  const tau = 2 * Math.PI;
+  const levels = new Map();
+  function add(node, level) {
+    const ring = levels.get(level) ?? [];
+    levels.set(level, ring);
+    ring.push(node);
   }
-  for (const child of pivot.children) place(child, pivot);
+  const ordered = [];
+  function visit(node) {
+    if (node !== center && node !== root) ordered.push(node);
+    for (const child of node.children) visit(child);
+  }
+  visit(root);
+  if (center !== root) {
+    root.x = 0;
+    root.y = -diameter;
+    root.radius = diameter;
+  }
+  const movable = new Map(ordered.map((n) => [n.id, n]));
+  for (const [id, move] of placements) {
+    if (movable.has(id)) add(movable.get(id), move.level);
+  }
+  let level = 1;
+  for (const node of ordered) {
+    if (placements.has(node.id)) continue;
+    // Leave breathing room between measured discs, including diagonal labels.
+    while (
+      (levels.get(level)?.length ?? 0) >= Math.floor((tau * level) / Math.SQRT2)
+    )
+      level++;
+    add(node, level);
+  }
+  let last = 0;
+  const radii = [];
+  for (const [level, ring] of [...levels].sort(([a], [b]) => a - b)) {
+    const gap = center === root ? 0 : Math.PI / 3;
+    const angle = (tau - gap) / ring.length;
+    // Grow the circle if the user moves more labels onto it than will fit.
+    const radius = Math.max(
+      level * diameter,
+      last + diameter,
+      ring.length > 1 ? diameter / (2 * Math.sin(angle / 2)) : 0,
+    );
+    while (radii.length < level - 1) radii.push((radii.at(-1) ?? 0) + diameter);
+    radii.push(radius);
+    last = radius;
+    const stagger = view === "Constellation" ? 0.65 : 0;
+    const offset = gap
+      ? -Math.PI / 2 + gap / 2 + angle * (0.5 + stagger / 2)
+      : (portrait ? -Math.PI / 2 : 0) +
+        stagger / level +
+        (level === 1 ? Math.PI / 4 : 0);
+    const pinned = ring.findLast((n) => placements.has(n.id));
+    const requested = pinned
+      ? placements.get(pinned.id).angle - ring.indexOf(pinned) * angle
+      : offset;
+    // Reserve the source sector where a submitted document precedes the claim.
+    const rotation = gap ? offset : requested;
+    if (gap && pinned) {
+      const shift =
+        ((Math.round((requested - offset) / angle) % ring.length) +
+          ring.length) %
+        ring.length;
+      ring.unshift(...ring.splice(ring.length - shift));
+    }
+    for (const [i, n] of ring.entries()) {
+      n.level = level;
+      n.angle = rotation + i * angle;
+      n.radius = radius;
+      n.x = radius * Math.cos(n.angle);
+      n.y = radius * Math.sin(n.angle);
+    }
+  }
+  return radii;
 }
-
-export function arrange(records, view, sizes, width, height) {
+export function arrange(
+  records,
+  view,
+  sizes,
+  width,
+  height,
+  placements = new Map(),
+) {
+  let radii = [];
   const graph = tree(records, sizes);
   if (view === "Pyramid") {
     if (graph.threaded) columns(graph);
     else pyramid(graph, width, height);
-  } else rings(graph, view === "Radial" ? 0 : 0.65);
+  } else radii = rings(graph, records, view, placements, width < height);
   const { nodes } = graph;
   const xs = [],
     ys = [];
@@ -201,13 +239,6 @@ export function arrange(records, view, sizes, width, height) {
     n.y += dy;
     n.route = n.route.map((v, i) => v + (i % 2 ? dy : dx));
   }
-  const orbits =
-    view === "Radial"
-      ? [...new Set(nodes.map((n) => n.radius).filter(Boolean))].map((r) => ({
-          cx: dx,
-          cy: dy,
-          r,
-        }))
-      : [];
+  const orbits = radii.map((r) => ({ cx: dx, cy: dy, r }));
   return { nodes, scale, orbits };
 }
