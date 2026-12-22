@@ -4,6 +4,7 @@ import { forceSimulation, forceX, forceY, forceCollide } from "d3-force";
 import { records as sample } from "./session.js";
 
 import { createLayout } from "./layout.js";
+const dragTolerance = 6; // CSS pixels from pointer-down, independent of map zoom.
 const glyphs = {
   Action: "↗",
   Finding: "◆",
@@ -125,25 +126,36 @@ export function graph(
         focusCard();
       }
     };
-    let dragged = false;
+    let press,
+      dragged = false;
     el.onclick = (event) => {
       if (!dragged || event.detail === 0) onSelect(id);
     };
     el.onpointerdown = (event) => {
+      if (!event.isPrimary || event.button !== 0) return;
       dragged = false;
       if (
         map.hasAttribute("data-moving") ||
         (map.dataset.view === "Pyramid"
           ? event.pointerType === "touch"
-          : !item.parent) ||
-        !event.isPrimary ||
-        event.button !== 0
+          : !item.parent)
       )
         return;
+      press = { id: event.pointerId, x: event.clientX, y: event.clientY };
       el.setPointerCapture(event.pointerId);
     };
     el.onpointermove = (event) => {
-      if (!el.hasPointerCapture(event.pointerId)) return;
+      if (
+        press?.id !== event.pointerId ||
+        !el.hasPointerCapture(event.pointerId)
+      )
+        return;
+      if (
+        !dragged &&
+        Math.hypot(event.clientX - press.x, event.clientY - press.y) <=
+          dragTolerance
+      )
+        return;
       dragged = true;
       const r = plane.getBoundingClientRect();
       const x = el.offsetWidth / 2,
@@ -156,7 +168,9 @@ export function graph(
         draw();
       } else sim.alphaTarget(0.35).restart();
     };
-    el.onlostpointercapture = () => {
+    el.onlostpointercapture = (event) => {
+      if (press?.id !== event.pointerId) return;
+      press = undefined;
       p.fx = p.fy = null;
       if (!dragged) return;
       if (map.dataset.view !== "Pyramid") return movePoint(p);

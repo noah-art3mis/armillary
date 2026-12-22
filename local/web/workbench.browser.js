@@ -86,6 +86,34 @@ async (page) => {
   for (const view of ["Radial", "Constellation", "Pyramid"]) {
     await page.click('[data-layout="' + view + '"]');
     check((await page.getAttribute(".map", "data-view")) === view, view);
+    const target = page.locator("#node-e1");
+    const box = await target.boundingBox();
+    const x = box.x + box.width / 2,
+      y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 3, y + 2, { steps: 3 });
+    await page.mouse.move(x + 6, y);
+    await page.mouse.up();
+    check(
+      (await page.isVisible("#detail-title")) &&
+        (await page.innerText("#detail-title")) ===
+          "Did any flights leave on 12 May?",
+      view + " small pointer movement swallowed selection",
+    );
+    await page.click("#dismiss");
+    const next = await target.boundingBox();
+    const cx = next.x + next.width / 2,
+      cy = next.y + next.height / 2;
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.move(cx + 7, cy);
+    await page.mouse.move(cx, cy);
+    await page.mouse.up();
+    check(
+      !(await page.isVisible("#detail-title")),
+      view + " dragging back selected the node",
+    );
   }
   await page.click("#more");
   await page.click("#appearance summary");
