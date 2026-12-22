@@ -18,47 +18,33 @@ function positions(graph, view, width, height) {
   };
 }
 
-test("each Constellation arm winds outward from the claim in discovery order", () => {
-  const graph = { ...records };
-  let parent = "video";
-  const tail = [];
-  for (let i = 0; i < 10; i++) {
-    const id = "follow" + i;
-    graph[id] = { parent, kind: i % 2 ? "Evidence" : "Search" };
-    tail.push(id);
-    parent = id;
+test("a chain can share rings and dragging can change its ring without changing its parent", () => {
+  const graph = { claim: { kind: "Main claim" } };
+  let parent = "claim";
+  for (let i = 0; i < 8; i++) {
+    graph["p" + i] = { parent };
+    parent = "p" + i;
   }
-  const { anchors } = positions(graph, "Constellation", 1440, 860);
-  const original = positions(records, "Constellation", 1440, 860).anchors;
-  for (const [id, xy] of Object.entries(original))
-    assert.ok(
-      anchors[id].every((v, i) => Math.abs(v - xy[i]) < 1e-8),
-      "a new hop must not move " + id,
+  const sizes = Object.keys(graph).map((id) => ({ id, width: 85, height: 80 }));
+  for (const view of ["Radial", "Constellation"]) {
+    const result = arrange(graph, view, sizes, 390, 630);
+    const [root, first, second] = result.nodes;
+    assert.equal(root.radius, 0);
+    assert.equal(first.radius, second.radius);
+    assert.ok(result.orbits.length > 1);
+    assert.ok(result.orbits.length < sizes.length - 1);
+    const moved = arrange(
+      graph,
+      view,
+      sizes,
+      390,
+      630,
+      new Map([["p0", { level: 2, angle: 0 }]]),
     );
-  const [cx, cy] = anchors.main;
-  for (const chain of [
-    ["dogs", "question", "lookup", "police"],
-    ["cats", "article", "footage", "video", ...tail],
-  ]) {
-    let previous,
-      radius = 0,
-      turn = 0;
-    for (const id of chain) {
-      const x = anchors[id][0] - cx,
-        y = anchors[id][1] - cy;
-      assert.ok(Math.hypot(x, y) > radius, id + " must be farther out");
-      if (previous) {
-        const [px, py] = previous;
-        const angle = Math.atan2(px * y - py * x, px * x + py * y);
-        assert.ok(angle > 0, id + " must turn in the same direction");
-        turn += angle;
-      }
-      previous = [x, y];
-      radius = Math.hypot(x, y);
-    }
-    if (chain.includes("video")) assert.ok(turn > 2 * Math.PI);
+    assert.equal(moved.nodes[1].radius, result.orbits[1].r);
+    assert.equal(moved.nodes[1].parent, "claim");
+    assert.equal(moved.nodes[1].angle, 0);
   }
-  assert.notDeepEqual(anchors.city, anchors.police);
 });
 test("Pyramid card widths stay inside their leaf lanes", () => {
   const trail = {
