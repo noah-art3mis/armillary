@@ -41,6 +41,11 @@ for (const id of [
   "#share",
 ])
   remove(id);
+// The standalone teaching example keeps its guided trace.
+const trace = lookup(page, "#trace").parentNode;
+trace.parentNode.childNodes = trace.parentNode.childNodes.filter(
+  (n) => n !== trace,
+);
 insert("#more", "history-toggle");
 insert("#methodology", "token-page");
 insert("#example", "landing");

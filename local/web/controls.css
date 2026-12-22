@@ -57,7 +57,7 @@ body button.control:hover:not(:disabled),
 }
 #submit-case .row {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: auto auto auto minmax(0, 1fr) auto;
   gap: var(--space-2);
   padding: var(--space-3);
   align-items: center;
@@ -79,7 +79,6 @@ body button.control:hover:not(:disabled),
 }
 #provider-field {
   position: relative;
-  grid-column: span 2;
   min-width: 0;
 }
 #provider-field svg {
@@ -97,7 +96,24 @@ body button.control:hover:not(:disabled),
   cursor: pointer;
 }
 #submit-case .row button {
-  width: 100%;
+  width: fit-content;
+  justify-self: start;
+}
+#submit-case .row #begin {
+  justify-self: end;
+}
+@media (min-width: 641px) and (max-width: 899px) {
+  #submit-case .row {
+    grid-template-columns: auto auto 1fr auto;
+  }
+  #provider-field {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  #begin {
+    grid-row: 1;
+    grid-column: 4;
+  }
 }
 #submit-case .row svg {
   flex: none;
@@ -317,6 +333,11 @@ body button.citation,
   #begin {
     grid-row: 3;
     grid-column: 2;
+  }
+  @media (max-width: 355px) {
+    #home {
+      width: 96vw;
+    }
   }
   body :is(button, input, select).control,
   #workbench .control:not(.chip) {

@@ -7,7 +7,7 @@ const paths = {
   message: "M4 4h16v13H9l-5 4z M8 9h8m-8 4h5",
   source: "M5 2h9l5 5v15H5z M14 2v6h5 M9 12h6m-6 4h5",
   search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6",
-  finding: "M8 12l3 3 6-7 M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0",
+  finding: "M8 12h8 M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0",
   correction: "M4 16L17 3l4 4L8 20l-5 1z M14 6l4 4 M13 21h8",
   report: "M8 5H4v17h16V5h-4 M8 3h8v4H8z M8 12h8m-8 5h6",
   stop: "M8 3h8l5 5v8l-5 5H8l-5-5V8z M9 9h6v6H9z",
@@ -34,10 +34,19 @@ const actions = {
   connect:
     "M9 15l6-6 M8 10l-4 4a4 4 0 0 0 6 6l4-4 M10 8l4-4a4 4 0 0 1 6 6l-4 4",
 };
-export function icon(type) {
-  const path = paths[type] ?? actions[type] ?? paths.note;
+const findings = {
+  supports: "M8 12l3 3 6-7 M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0",
+  contradicts: "M8 8l8 8M16 8l-8 8 M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0",
+};
+export function icon(type, relation) {
+  const finding = type === "finding" && Object.hasOwn(findings, relation);
+  const path = finding
+    ? findings[relation]
+    : (paths[type] ?? actions[type] ?? paths.note);
   return (
-    '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+    "<svg " +
+    (finding ? 'data-relation="' + relation + '" ' : "") +
+    'viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' +
     path +
     '"/></svg>'
   );

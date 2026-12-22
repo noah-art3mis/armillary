@@ -134,7 +134,7 @@ export function renderTokens(container) {
   check.append(refresh, result);
   const controls = section("Controls", "token-controls");
   const samples = {
-    primary: sample("button", "Investigate", "control primary"),
+    primary: sample("button", "Submit", "control primary"),
     button: sample("button", "Add files", "control"),
     input: sample("input", "Budget in USD", "control"),
     select: sample("select", "OpenRouter", "control"),

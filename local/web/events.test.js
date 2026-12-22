@@ -48,7 +48,7 @@ test("only web addresses and local saved originals can be opened", () => {
   assert.equal(sourceLink("//evil.org/", true), null);
   assert.equal(sourceLink("/\\evil.org/", true), null);
 });
-import { frontier, impact, evidenceLayers, connections } from "./events.js";
+import { frontier, impact, connections } from "./events.js";
 const investigation = [
   ...history,
   { id: "check", type: "passage", parent: "log", title: "The flight left" },
@@ -101,17 +101,6 @@ test("correction impact follows premises into earlier conclusions only", () => {
       (r) => r.id === "check" && r.label === "Evidence",
     ),
   );
-});
-test("trace only current evidence paths, never an unrelated question or stale verdict", () => {
-  const active = investigation.slice(0, -2);
-  assert.deepEqual(
-    evidenceLayers(active, mapEvents(active, new Set())).flat(),
-    ["final", "proof", "check", "log", "cargo"],
-  );
-  const stale = active.map((e) =>
-    e.id === "proof" ? { ...e, status: "outdated" } : e,
-  );
-  assert.deepEqual(evidenceLayers(stale, mapEvents(stale, new Set())), []);
 });
 test("provenance distinguishes an actual linked reference from a search route", () => {
   const log = {
@@ -201,6 +190,16 @@ test("numbered references resolve independently of graph selection and ignore UR
   );
   assert.throws(() => references(history, "#00 was wrong"), /Unknown/);
   assert.throws(() => references(history, "Check #50"), /Unknown/);
+});
+test("findings distinguish support, contradiction and non-decisive evidence", () => {
+  const glyph = (relation) =>
+    mapEvents([{ id: "f", type: "finding", relation }], new Set()).f.icon();
+  assert.match(glyph("contradicts"), /M8 8l8 8M16 8l-8 8/);
+  assert.match(glyph("supports"), /M8 12l3 3 6-7/);
+  for (const relation of ["context", "insufficient", undefined]) {
+    assert.notEqual(glyph(relation), glyph("supports"));
+    assert.notEqual(glyph(relation), glyph("contradicts"));
+  }
 });
 test("every investigation node has an identifiable icon", () => {
   const types =

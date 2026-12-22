@@ -36,8 +36,28 @@ async (page) => {
   await page.fill("#amount", "");
   await page.click("#budget-sheet [value=apply]");
   await page.locator("#budget").filter({ hasText: "Budget" }).waitFor();
-  for (const width of [1440, 390]) {
+  for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
+    const stretched = await page
+      .locator("#submit-case .row button")
+      .evaluateAll((buttons) =>
+        buttons
+          .filter((button) => {
+            const style = getComputedStyle(button);
+            const range = document.createRange();
+            range.selectNodeContents(button);
+            return (
+              button.clientWidth -
+                range.getBoundingClientRect().width -
+                parseFloat(style.paddingLeft) -
+                parseFloat(style.paddingRight) >
+              1
+            );
+          })
+          .map((b) => b.id),
+      );
+    if (stretched.length)
+      throw Error("Buttons stretched past text: " + stretched);
     const heights = await page
       .locator("#context-toggle,#attach,#budget,#provider,#begin")
       .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));

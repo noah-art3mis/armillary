@@ -113,7 +113,21 @@ async (page) => {
   )
     throw Error("Missing setup on unavailable provider selection");
   await page.keyboard.press("Escape");
+  await page.fill("#claim", claim);
+  if ((await page.innerText("#begin")) !== "Submit")
+    throw Error("Submit was replaced for unavailable provider");
+  await page.click("#begin");
+  if (
+    !(await page.isVisible("#settings")) ||
+    requests.length ||
+    (await page.inputValue("#claim")) !== claim
+  )
+    throw Error("Unavailable submission lost draft or sent data");
+  await page.keyboard.press("Escape");
+  await page.fill("#claim", "");
   await page.selectOption("#provider", "chatgpt");
+  if ((await page.innerText("#begin")) !== "Submit")
+    throw Error("Submit missing for available provider");
   await page.click("#more");
   await page.click("#settings-toggle");
   if (await page.innerText("#access"))

@@ -38,7 +38,7 @@
         <label id="provider-field"
           ><select id="provider" aria-label="Model provider"></select
         ></label>
-        <button class="primary" id="begin">Investigate</button>
+        <button class="primary" id="begin" type="submit">Submit</button>
       </div>
     </form>
   </section>
@@ -123,8 +123,11 @@
 >
 <template id="status-bar"
   ><div class="toolbar" hidden id="case-status">
-    <strong id="status" role="status"></strong><span id="spent"></span>
-    <button id="change-budget" hidden>Budget</button
+    <div class="case-heading">
+      <h2 id="case-title"></h2>
+      <strong id="status" role="status"></strong>
+    </div>
+    <span id="spent"></span> <button id="change-budget" hidden>Budget</button
     ><button id="run">Pause</button>
     <input
       id="position"

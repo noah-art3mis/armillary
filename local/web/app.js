@@ -9,7 +9,6 @@ import {
   connections,
   frontier,
   impact,
-  evidenceLayers,
 } from "./events.js";
 import { report } from "../../prototype/workbench.js";
 import { installDrawers } from "../../prototype/drawers.js";
@@ -21,14 +20,12 @@ import { renderTokens } from "./tokens.js";
 import { icon, nodeTypes } from "./icons.js";
 const $ = (id) => document.getElementById(id);
 const compact = matchMedia("(max-width: 959px)");
-const motion = matchMedia("(prefers-reduced-motion: reduce)");
 const drawers = installDrawers(chip, {}, []);
 const preview = nodePreview($("detail"), (id) => inspect(byId(id)));
 let cards = {},
   showLeads = false,
   imported,
   replaying,
-  frame,
   timer,
   step = 0;
 const node = (tag, text) => {
@@ -142,6 +139,7 @@ function encode(file) {
 }
 let draftBudget;
 for (const [id, type] of [
+  ["begin", "instruction"],
   ["context-toggle", "time"],
   ["attach", "attach"],
   ["budget", "budget"],
@@ -197,10 +195,11 @@ function tokens() {
   const list = node("section", "");
   list.className = "type-icons";
   list.append(node("h3", "Node icons"));
-  for (const type of nodeTypes) {
+  for (const type of [...nodeTypes, "supports", "contradicts"]) {
     const item = node("span", "");
-    item.innerHTML = icon(type);
-    item.append(label({ type }));
+    const finding = type === "supports" || type === "contradicts";
+    item.innerHTML = finding ? icon("finding", type) : icon(type);
+    item.append(finding ? "Finding · " + type : label({ type }));
     list.append(item);
   }
   $("tokens").append(list);
@@ -243,11 +242,6 @@ async function home() {
     providerSettings(p, login);
     $("airport").disabled = submitting;
     $("begin").disabled = submitting;
-    $("begin").textContent = p?.available ? "Investigate" : "Connect";
-    $("begin").insertAdjacentHTML(
-      "afterbegin",
-      icon(p?.available ? "search" : "connect"),
-    );
     $("begin").dataset.available = String(!!p?.available);
     return p;
   };
@@ -389,7 +383,6 @@ async function navigate(data) {
   }
   $("workbench").inert = false;
   disconnect();
-  stopTrace();
   replaying = null;
   pauseReplay();
   preview.clear();
@@ -487,6 +480,7 @@ function render(data) {
     ? "Open report"
     : "Provisional report";
   $("compose").hidden = !!data.readOnly || resumable;
+  $("case-title").textContent = $("case-title").title = data.title;
   $("report-title").textContent = data.title;
   renderReport($("report-content"), data, { chip: citation });
   draw();
@@ -512,7 +506,6 @@ function render(data) {
 }
 function draw() {
   preview.clear();
-  stopTrace();
   const focus = document.activeElement.closest(".point")?.id;
   const prior = canvas?.snapshot();
   canvas?.destroy();
@@ -529,12 +522,10 @@ function draw() {
   preview.bind(cards);
   canvas.select(selected);
   if (focus) $(focus)?.focus({ preventScroll: true });
-  $("trace").hidden = !evidenceLayers(current.events, cards).length;
   updateFrontier();
 }
 function select(id) {
   preview.clear();
-  stopTrace();
   selected = id;
   if (id && !cards[id]) {
     expanded.add(thread(current.events, id));
@@ -556,7 +547,8 @@ function chip(id) {
   b.className = "chip";
   b.dataset.node = id;
   b.dataset.number = numbers.get(id);
-  if (byId(id)) b.insertAdjacentHTML("afterbegin", icon(byId(id).type));
+  if (byId(id))
+    b.insertAdjacentHTML("afterbegin", icon(byId(id).type, byId(id).relation));
   return b;
 }
 function hidePreview() {
@@ -568,7 +560,7 @@ function citation(id) {
   b.classList.add("citation");
   b.setAttribute("aria-label", "#" + numbers.get(id) + " " + item.title);
   b.replaceChildren();
-  b.innerHTML = icon(item.type);
+  b.innerHTML = icon(item.type, item.relation);
   b.append(numbers.get(id));
   const show = () => {
     const pop = $("citation-preview");
@@ -618,7 +610,6 @@ function notes() {
     chip,
     activity,
     citation,
-    pursue: (id, b) => send(b, { action: "pursue", target: id }),
   });
   drawers.select(selected);
 }
@@ -745,19 +736,16 @@ function inspect(e) {
     if (!url) continue;
     body.append(externalLink(title, url));
   }
-  if (!$("compose").hidden) {
-    const action = (title, kind) => {
-      const b = button(title, () => send(b, { action: kind, target: e.id }));
-      body.append(b);
-    };
-    if (e.type === "lead" && e.status === "open")
-      action("Pursue lead", "pursue");
-    if (
-      e.type === "question" &&
-      current.status === "running" &&
-      e.status !== "stopped"
-    )
-      action("Stop this thread", "stop");
+  if (
+    !$("compose").hidden &&
+    e.type === "question" &&
+    current.status === "running" &&
+    e.status !== "stopped"
+  ) {
+    const stop = button("Stop this thread", () =>
+      send(stop, { action: "stop", target: e.id }),
+    );
+    body.append(stop);
   }
   const affected = impact(current.events, e.id);
   if (affected.length)
@@ -934,38 +922,6 @@ $("copy-link").onclick = async () => {
 };
 $("menu").addEventListener("toggle", () => {
   $("copy-link").querySelector("span").textContent = "Copy local case link";
-});
-function stopTrace() {
-  cancelAnimationFrame(frame);
-  $("skip").hidden = true;
-  if (current)
-    $("trace").hidden = !evidenceLayers(current.events, cards).length;
-  canvas?.fill([]);
-}
-function finishTrace() {
-  stopTrace();
-  canvas.fill(evidenceLayers(current.events, cards).flat());
-}
-$("trace").onclick = () => {
-  select(null);
-  canvas.recenter();
-  if (motion.matches) return finishTrace();
-  const layers = evidenceLayers(current.events, cards);
-  const start = performance.now();
-  $("skip").hidden = false;
-  $("trace").hidden = true;
-  function tick(now) {
-    const position = Math.max(0, now - start) / 850;
-    const i = Math.floor(position);
-    if (i >= layers.length) return finishTrace();
-    canvas.fill(layers.slice(0, i).flat(), layers[i], position - i);
-    frame = requestAnimationFrame(tick);
-  }
-  tick(start);
-};
-$("skip").onclick = finishTrace;
-motion.addEventListener("change", () => {
-  if (motion.matches && !$("skip").hidden) finishTrace();
 });
 function pauseReplay() {
   clearInterval(timer);

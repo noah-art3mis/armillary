@@ -58,7 +58,7 @@ export function mapEvents(events, expanded) {
       kindName: label(e),
       label: label(e),
       code: number(ordinal),
-      icon: () => icon(e.type),
+      icon: () => icon(e.type, e.relation),
       summary: e.title,
       place: e.place ?? "",
       date: e.status ?? e.time ?? "",
@@ -164,38 +164,6 @@ export function connections(events, id) {
       });
   }
   return related;
-}
-export function evidenceLayers(events, cards) {
-  const depths = new Map(),
-    included = new Set(),
-    invalid = new Set();
-  for (const e of events) {
-    if (inactive(e) || e.links?.some((id) => invalid.has(id)))
-      invalid.add(e.id);
-    if (cards[e.id])
-      depths.set(e.id, (depths.get(cards[e.id].parent) ?? -1) + 1);
-  }
-  const index = new Map(events.map((e) => [e.id, e]));
-  const stack = events
-    .filter(
-      (e) =>
-        ["finding", "report"].includes(e.type) &&
-        e.links?.length &&
-        !invalid.has(e.id),
-    )
-    .map((e) => e.id);
-  while (stack.length) {
-    const id = stack.pop(),
-      e = index.get(id);
-    if (!e || included.has(id) || invalid.has(id)) continue;
-    included.add(id);
-    stack.push(...(e.links ?? []));
-    if (cards[id]?.parent) stack.push(cards[id].parent);
-  }
-  const rows = [];
-  for (const id of included)
-    if (depths.get(id)) (rows[depths.get(id)] ??= []).push(id);
-  return rows.reverse().filter(Boolean);
 }
 export const number = (i) => String(i).padStart(2, "0");
 export function references(events, text) {

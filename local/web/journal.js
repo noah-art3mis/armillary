@@ -59,32 +59,13 @@ function el(tag, text) {
   if (text) node.textContent = text;
   return node;
 }
-function action(title, onClick) {
-  const b = el("button", title);
-  b.type = "button";
-  b.className = "control compact";
-  b.onclick = () => onClick(b);
-  return b;
-}
-
 function disclosure(title) {
   const details = el("details");
   details.append(el("summary", title));
   return details;
 }
 
-function leadLine(event, { chip, pursue }) {
-  const line = el("div");
-  line.append(chip(event.id));
-  if (pursue && event.status === "open")
-    line.append(action("Pursue", (b) => pursue(event.id, b)));
-  return line;
-}
-
-function logEntry(
-  { event: e, sources, leads },
-  { chip, citation, activity, pursue },
-) {
+function logEntry({ event: e, sources, leads }, { chip, citation }) {
   const article = el("article");
   article.className = "entry journal-item";
   article.dataset.event = e.id;
@@ -92,13 +73,12 @@ function logEntry(
   const role =
     e.actor === "user" ? "You" + (e.intent ? " · " + label(e) : "") : label(e);
   const status = e.status === "pending" ? "In progress" : e.status;
-  article.append(
-    el(
-      "small",
-      ["#" + title.dataset.number, role, status].filter(Boolean).join(" · "),
-    ),
-    title,
+  const meta = el("small");
+  meta.append(
+    el("strong", "#" + title.dataset.number),
+    [role, status].filter(Boolean).join(" · "),
   );
+  article.append(meta, title);
   if (e.query || e.type === "search") {
     const summary = disclosure(
       e.type === "search" ? "Search details" : "Lookup details",
@@ -132,13 +112,12 @@ function logEntry(
   }
   if (leads.length) {
     const more = disclosure("Links from this source");
-    for (const lead of leads) more.append(leadLine(lead, { chip, pursue }));
+    for (const lead of leads) {
+      const line = el("div");
+      line.append(chip(lead.id));
+      more.append(line);
+    }
     article.append(more);
-  }
-  if (pursue && e.type === "lead" && e.status === "open") {
-    const actions = el("footer");
-    actions.append(action("Pursue lead", (b) => pursue(e.id, b)));
-    article.append(actions);
   }
   return article;
 }
@@ -146,10 +125,9 @@ function logEntry(
 export function renderLog(
   container,
   state,
-  { chip, citation, activity = false, pursue },
+  { chip, citation, activity = false },
 ) {
-  const locked = state.readOnly || ["paused", "failed"].includes(state.status);
-  const handlers = { chip, citation, activity, ...(!locked && { pursue }) };
+  const handlers = { chip, citation };
   const sameCase = container.dataset.case === state.id;
   const top = container.scrollTop;
   const follow =

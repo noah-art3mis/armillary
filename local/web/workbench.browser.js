@@ -17,6 +17,45 @@ async (page) => {
     ),
     "Completed case must show its proposed verdict",
   );
+  check(
+    (await page.isVisible("#case-title")) &&
+      (await page.innerText("#case-title")).includes(
+        "North Bay Airport closed to all flights",
+      ),
+    "Missing investigation title",
+  );
+  check(
+    (await page.locator("#trace,#skip").count()) === 0,
+    "Evidence trace controls remain",
+  );
+  check(
+    (await page
+      .locator("#conversation .journal-item > small strong")
+      .count()) === (await page.locator("#conversation .journal-item").count()),
+    "Timeline IDs missing",
+  );
+  check(
+    (await page
+      .locator(
+        '.point[data-kind="Finding"] .glyph svg[data-relation="contradicts"]',
+      )
+      .count()) === 1,
+    "Finding icon missing",
+  );
+  const finding = page.locator(
+    '.journal-item > .chip svg[data-relation="contradicts"]',
+  );
+  check(
+    (await finding.count()) === 1,
+    "Log finding icon does not show contradiction",
+  );
+  check(
+    (await page
+      .locator("#conversation button")
+      .filter({ hasText: /^Pursue/ })
+      .count()) === 0,
+    "Lead action remains in timeline",
+  );
   for (const view of ["Radial", "Constellation", "Pyramid"]) {
     await page.click('[data-layout="' + view + '"]');
     check((await page.getAttribute(".map", "data-view")) === view, view);
@@ -33,13 +72,18 @@ async (page) => {
     .first()
     .click();
   await page.locator("#detail-title").waitFor();
+  check(
+    (await page
+      .locator("#inspector button")
+      .filter({ hasText: /^Pursue/ })
+      .count()) === 0,
+    "Lead action remains in inspector",
+  );
   await page.click("#connections");
   await page.locator("#relations[open]").waitFor();
   await page.keyboard.press("Escape");
   await page.click("#dismiss");
   await page.click("#nodes-close");
-  await page.click("#trace");
-  check((await page.locator(".lit").count()) > 0, "Trace evidence");
   await page.click("#open-report");
   await page.locator("#report[open] .chip").first().click();
   await page.locator("#detail-title").waitFor();
