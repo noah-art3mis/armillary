@@ -3,7 +3,7 @@ import { installChoices } from "./models.js";
 import { routerModel } from "../catalog.js";
 import { graph } from "../../prototype/graph.js";
 import {
-  mapEvents,
+  mapEvents, extractedLink,
   number,
   references,
   label,
@@ -562,7 +562,7 @@ function draw() {
   const focus = document.activeElement.closest(".point")?.id;
   const prior = canvas?.snapshot();
   canvas?.destroy();
-  cards = mapEvents(current.events, expanded);
+  cards = mapEvents(current.events, expanded,selected);
   drawers.index(cards);
   canvas = graph(
     document.querySelector(".map"),
@@ -579,11 +579,11 @@ function draw() {
 }
 function select(id) {
   preview.clear();
+  const leavingLink=selected!==id && extractedLink(byId(selected));
   selected = id;
-  if (id && !cards[id]) {
-    expanded.add(thread(current.events, id));
-    draw();
-  }
+  const reveal=id && !cards[id];
+  if (reveal) expanded.add(thread(current.events, id));
+  if(reveal || leavingLink)draw();
   canvas?.select(id);
   drawers.select(id);
   detail();

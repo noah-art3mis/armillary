@@ -37,6 +37,17 @@ test("collapse keeps sources and unresolved questions visible and expands only t
   assert.equal(expanded.more.summary, "Check the archives");
   assert.equal(expanded.extra, undefined);
 });
+test("expanding a source keeps extracted links off the map until selected or followed",()=>{
+ const links=["a","b","c"].map(id=>({id,parent:"log",type:"lead",actor:"reader",status:"open"}));
+ const events=[...history,...links,{type:"note",id:"read",parent:"c"}];
+ const open=new Set(["cargo"]);
+ const result=mapEvents(events,open,"a");
+ assert.equal(result.a.parent,"log");
+ assert.equal(result.b,undefined);
+ assert.equal(result.read.parent,"c");
+ assert.equal(mapEvents(events,open).a,undefined);
+ assert.equal(result.more.parent,"log");
+});
 test("only web addresses and local saved originals can be opened", () => {
   assert.equal(sourceLink("javascript:alert(1)"), null);
   assert.equal(sourceLink("//external.example"), null);
