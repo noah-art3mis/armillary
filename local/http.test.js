@@ -6,7 +6,10 @@ import { join } from "node:path";
 import { serve } from "./http.js";
 test("loopback browser can investigate, stream, download and delete, cross-site callers cannot", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "browser-"));
-  const { origin, close } = await serve({ dir, env: {} });
+  const { origin, close } = await serve({
+    dir,
+    env: { OPENROUTER_API_KEY: "fictional" },
+  });
   t.after(async () => {
     await close();
     await rm(dir, { recursive: true });
@@ -17,6 +20,18 @@ test("loopback browser can investigate, stream, download and delete, cross-site 
       body: body && JSON.stringify(body),
       headers: { origin, "content-type": "application/json", ...headers },
     });
+  const intake = await request("cases", {
+    provider: "openrouter",
+    text: "When?",
+    place: " North Bay ",
+    time: "2026-05-12T12:00",
+  });
+  assert.equal(intake.status, 201);
+  const submission = await intake.json();
+  const paused = await (await request("cases/" + submission.id)).json();
+  assert.equal(paused.status, "paused");
+  assert.equal(paused.events[0].time, "2026-05-12T12:00");
+  assert.equal(paused.events[0].place, "North Bay");
   const sample = { provider: "airport" };
   assert.equal(
     (await request("cases", sample, { origin: "https://example.com" })).status,

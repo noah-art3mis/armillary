@@ -13,6 +13,8 @@ const submission = z
   .strictObject({
     provider: z.enum(["airport", "openrouter", "chatgpt"]),
     text: z.string().default(""),
+    time: nonempty.optional(),
+    place: nonempty.optional(),
     files: z
       .array(
         z
@@ -31,9 +33,9 @@ const submission = z
       .default([]),
     budget,
   })
-  .refine(({ provider, text, files }) =>
+  .refine(({ provider, text, files, time, place }) =>
     provider === "airport"
-      ? !files.length && !text
+      ? !files.length && !text && !time && !place
       : !!(text.trim() || files.length),
   );
 const action = z
