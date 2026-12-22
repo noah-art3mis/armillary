@@ -25,6 +25,9 @@ async (page) => {
       }),
       item("lookup", "search", "Look up 12 May departures", "cargo", {
         query: "North Bay departures",
+        actor: "reader",
+        status: "complete",
+        cost: 0.007,
         results: [
           {
             title: "Departures by flight",
@@ -37,6 +40,7 @@ async (page) => {
       item("source", "source", "Airport departure log", "lookup", {
         detail: "Before Cargo flight NB24 departed at noon on 12 May. After",
         url: "https://example.org/airport/flight-log",
+        original: "/api/cases/abc/original/e2",
         quote: "Cargo flight NB24 departed at noon on 12 May.",
         locator: "12 May",
       }),
@@ -269,6 +273,11 @@ async (page) => {
   await page.locator("#dismiss").click();
   await page.locator("#node-lookup").click();
   check(
+    (await page.innerText("#inspector > small:first-child")) ===
+      "#03 · Search · $0.007",
+    "Expected numbered search and cost without the internal actor",
+  );
+  check(
     await page.locator('#inspector a[href="https://example.org/list"]').count(),
     "Missing search links",
   );
@@ -298,6 +307,21 @@ async (page) => {
   );
   await page.locator("#dismiss").click();
   await page.locator("#node-source").click();
+  check(
+    await page.locator("#inspector").evaluate((el) => {
+      const content = el.querySelector(".report-body");
+      const links = [...el.querySelectorAll("a")];
+      return (
+        links.length === 2 &&
+        links.every(
+          (a) =>
+            a.compareDocumentPosition(content) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        )
+      );
+    }),
+    "Source actions must precede the saved text",
+  );
   await page.locator("#message").fill("Check the dispatch log");
   await page.locator("#dismiss").click();
   await page.locator("#node-fact").click();

@@ -97,8 +97,6 @@ export function logText(event) {
     const text = title.replace(prefix, "");
     if (text !== title) return { role: "Claim to check", text };
   }
-  if (type === "note" && actor === "reader")
-    return { role: "Read source", text: title };
   const role =
     actor === "user"
       ? "You" + (intent || type === "claim" ? " · " + label(event) : "")

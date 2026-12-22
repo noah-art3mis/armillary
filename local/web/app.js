@@ -660,12 +660,12 @@ function jump(event) {
 }
 function description(e) {
   return [
+    "#" + numbers.get(e.id),
     label(e),
     e.status === "complete" ? null : e.status,
-    e.actor,
+    e.actor === "reader" ? null : e.actor,
     e.relation,
     e.stance,
-    "#" + numbers.get(e.id),
     e.cost != null && money(e.cost),
   ]
     .filter(Boolean)
@@ -765,11 +765,20 @@ function inspect(e) {
     ? "Collapse branch"
     : "Expand branch";
   const body = $("inspector");
+  if (body.dataset.event !== e.id) $("detail").scrollTop = 0;
+  body.dataset.event = e.id;
   body.tabIndex = -1;
   const title = node("h3", e.title);
   title.id = "detail-title";
   body.replaceChildren(node("small", description(e)), title);
   $("detail").hidden = false;
+  for (const [title, url] of [
+    ["Open publisher", sourceLink(e.url)],
+    ["Open saved original", sourceLink(e.original, true)],
+  ]) {
+    if (!url) continue;
+    body.append(externalLink(title, url));
+  }
   const media = renderMedia(
     body,
     e,
@@ -809,13 +818,6 @@ function inspect(e) {
         ? markdownBody(e.detail)
         : node("p", e.detail),
     );
-  for (const [title, url] of [
-    ["Open publisher", sourceLink(e.url)],
-    ["Open saved original", sourceLink(e.original, true)],
-  ]) {
-    if (!url) continue;
-    body.append(externalLink(title, url));
-  }
   if (
     !$("compose").hidden &&
     e.type === "question" &&

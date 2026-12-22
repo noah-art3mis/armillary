@@ -14,7 +14,7 @@ export const label = (event) =>
   ({
     claim: "Claim",
     message: event.intent === "question" ? "Question" : "Your message",
-    note: "Update",
+    note: event.actor === "reader" ? "Read source" : "Update",
     lead: "Possible next step",
     report: "Proposed verdict",
     gap: "Open question",
@@ -40,9 +40,9 @@ function branches(events) {
 export function thread(events, id) {
   return branches(events).get(id);
 }
-export const extractedLink=e=>e?.type==="lead" && e.actor==="reader";
+export const extractedLink = (e) => e?.type === "lead" && e.actor === "reader";
 export function mapEvents(events, expanded, selected) {
-  const followed = new Set(events.map(e=>e.parent));
+  const followed = new Set(events.map((e) => e.parent));
   const branch = branches(events),
     nearest = new Map();
   const records = Object.create(null);
@@ -54,7 +54,10 @@ export function mapEvents(events, expanded, selected) {
     if (
       parent &&
       (e.type === "execution" ||
-        (extractedLink(e) && e.id!==selected && !followed.has(e.id) && e.status!=="pursued") ||
+        (extractedLink(e) &&
+          e.id !== selected &&
+          !followed.has(e.id) &&
+          e.status !== "pursued") ||
         emptyTurn(e) ||
         (!visible(e) && !expanded.has(branch.get(e.id))))
     ) {
