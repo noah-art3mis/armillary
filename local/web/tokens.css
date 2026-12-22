@@ -1,0 +1,88 @@
+#tokens:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+  width: min(100% - 2 * var(--space-4), 1040px);
+  margin: var(--space-6) auto;
+  padding-bottom: var(--space-6);
+  overflow-wrap: anywhere;
+}
+#tokens > section {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+}
+#tokens > :is(h2, .token-audit, .token-controls, .token-colors),
+#tokens > .token-colors h3 {
+  grid-column: 1/-1;
+}
+#tokens code {
+  display: block;
+  color: var(--muted);
+}
+#tokens .token-audit {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+#tokens .token-audit [role="status"] {
+  grid-column: 1/-1;
+}
+#tokens :is(.token-audit li, .token-audit details) {
+  padding-block: var(--space-2);
+  margin-top: var(--space-2);
+  border-top: 1px solid var(--line);
+}
+#tokens .token-audit li code {
+  color: var(--a);
+}
+#tokens .token-controls > div {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+#tokens .token-controls code {
+  flex: 0 0 15rem;
+}
+#tokens .token-controls :is(input, select) {
+  max-width: 100%;
+}
+#tokens .token-colors {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+}
+#tokens .token-colors span {
+  display: block;
+  height: var(--control-height);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  margin-bottom: var(--space-2);
+}
+#tokens .token-type code {
+  margin-top: var(--space-1);
+}
+#tokens .token-space > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--space-6) 4em;
+  gap: var(--space-4);
+  align-items: center;
+}
+#tokens .token-space span {
+  height: var(--space-4);
+  background: var(--a);
+}
+@media (max-width: 760px) {
+  #tokens:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+  #tokens .token-controls code {
+    flex-basis: 100%;
+  }
+  #tokens > section {
+    padding: var(--space-4);
+  }
+}
