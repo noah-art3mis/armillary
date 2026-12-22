@@ -57,9 +57,7 @@
   padding: 0;
   border: 0;
   color: var(--ink);
-  font:
-    600 15px/1.42 Plex,
-    sans-serif;
+  font: 400 15px/1.42 var(--font-body);
 }
 #conversation
   .journal-item.entry

@@ -35,6 +35,19 @@ async (page) => {
     "Timeline IDs missing",
   );
   check(
+    await page
+      .locator("#conversation .journal-item > .chip")
+      .evaluateAll((buttons) =>
+        buttons.every(
+          (button) =>
+            getComputedStyle(button).fontWeight === "400" &&
+            button.matches("button") &&
+            button.querySelector("svg"),
+        ),
+      ),
+    "Log text should be regular-weight and selectable with an icon",
+  );
+  check(
     (await page
       .locator(
         '.point[data-kind="Finding"] .glyph svg[data-relation="contradicts"]',

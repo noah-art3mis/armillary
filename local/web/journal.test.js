@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mapEvents } from "./events.js";
-import { journal, assessment, outcome } from "./journal.js";
+import { journal, assessment, outcome, logText } from "./journal.js";
 
 test("only a completed investigation with an active report shows a proposed verdict", () => {
   const report = { type: "report", title: "Cargo flights continued" };
@@ -174,4 +174,31 @@ test("a copied provisional assessment excludes an outdated verdict and retains e
   assert.match(copy, /Provisional assessment/);
   assert.match(copy, /Findings and evidence/);
   assert.match(copy, /https:\/\/example.org\/log/);
+});
+
+test("claim prefixes move into metadata only in the log, including on questions", () => {
+  const text = "Cargo flights continued.";
+  for (const type of ["claim", "question"]) {
+    const event = Object.freeze({ type, title: "Claim to check: " + text });
+    assert.deepEqual(logText(event), { role: "Claim to check", text });
+    assert.equal(
+      logText({ ...event, title: "Claim to check:" }).text,
+      "Claim to check:",
+    );
+  }
+  assert.deepEqual(logText(read), { role: "Read source", text: read.title });
+  assert.deepEqual(logText(question), {
+    role: "Question",
+    text: question.title,
+  });
+  const message = {
+    type: "message",
+    actor: "user",
+    intent: "question",
+    title: "Claim to check: what does that mean?",
+  };
+  assert.deepEqual(logText(message), {
+    role: "You · Question",
+    text: message.title,
+  });
 });

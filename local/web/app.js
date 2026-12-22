@@ -588,7 +588,10 @@ function select(id) {
   if (id) $("inspector").focus({ preventScroll: true });
 }
 function chip(id) {
-  const b = button(byId(id)?.title || "Unavailable", () => {
+  return eventButton(id);
+}
+function eventButton(id, text = byId(id)?.title) {
+  const b = button(text || "Unavailable", () => {
     if (!byId(id)) return;
     if (report.open) report.close();
     $("relations").close();
@@ -658,7 +661,7 @@ function description(e) {
 }
 function notes() {
   renderLog($("conversation"), current, {
-    chip,
+    chip: eventButton,
     activity,
     openReport: () => $("open-report").click(),
     citation,

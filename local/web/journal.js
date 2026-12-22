@@ -82,6 +82,22 @@ function finalNote(state) {
   return last;
 }
 
+export function logText(event) {
+  const { type, title, actor, intent } = event;
+  if (type === "claim" || type === "question") {
+    const prefix = /^Claim to check:\s*(?=\S)/iu;
+    const text = title.replace(prefix, "");
+    if (text !== title) return { role: "Claim to check", text };
+  }
+  if (type === "note" && actor === "reader")
+    return { role: "Read source", text: title };
+  const role =
+    actor === "user"
+      ? "You" + (intent || type === "claim" ? " · " + label(event) : "")
+      : label(event);
+  return { role, text: title };
+}
+
 function logEntry(
   { event: e, sources, leads },
   { chip, citation, openReport, answer, verdict },
@@ -89,9 +105,8 @@ function logEntry(
   const article = el("article");
   article.className = "entry journal-item";
   article.dataset.event = e.id;
-  const title = chip(e.id);
-  const role =
-    e.actor === "user" ? "You" + (e.intent ? " · " + label(e) : "") : label(e);
+  const { role, text } = logText(e);
+  const title = chip(e.id, text);
   const status = e.status === "pending" ? "In progress" : e.status;
   const meta = el("small");
   meta.append(
