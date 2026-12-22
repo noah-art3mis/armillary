@@ -99,6 +99,9 @@ async (page) => {
       throw Error("Horizontal overflow");
   }
   await page.click("#library");
+  await page.waitForSelector("#saved[open]");
+  if (!(await page.locator("#cases a svg circle").first().isVisible()))
+    throw Error("Missing saved graph");
   await page.locator("#cases a").first().click();
   await page.waitForSelector("#node-claim");
   await page.click("#open-report");

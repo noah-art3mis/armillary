@@ -113,14 +113,32 @@
         class="close"
       ></button>
     </div>
-    <input
-      id="filter"
-      type="search"
-      placeholder="Search saved cases"
-      aria-label="Search saved cases"
-    />
     <div id="cases"></div>
-    <p id="empty">No matching investigations.</p>
+    <p id="empty">No saved investigations</p>
+    <div
+      id="delete-case"
+      popover
+      role="dialog"
+      aria-labelledby="delete-title"
+      aria-describedby="delete-description"
+    >
+      <h4 id="delete-title">Delete investigation</h4>
+      <p id="delete-description">
+        Permanently deletes this investigation and its stored files. External
+        copies are not affected.
+      </p>
+      <div>
+        <button
+          class="control"
+          popovertarget="delete-case"
+          popovertargetaction="hide"
+          autofocus
+        >
+          Cancel
+        </button>
+        <button class="control" id="confirm-delete">Delete</button>
+      </div>
+    </div>
   </dialog>
   <dialog id="reading" aria-labelledby="detail-title"></dialog>
   <div id="citation-preview" popover="manual" role="tooltip"></div>

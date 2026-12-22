@@ -121,25 +121,6 @@ input[type="number"] {
   color: var(--a);
   padding: 10px 16px;
 }
-#saved {
-  margin-top: 48px;
-}
-#saved h3 {
-  margin-bottom: 14px;
-}
-#cases > div {
-  border-top: 1px solid var(--line);
-  padding: 12px 0;
-}
-#cases a {
-  flex: 1;
-  min-width: 0;
-}
-#cases small {
-  display: block;
-  color: var(--muted);
-  margin-top: 4px;
-}
 #error {
   margin: 0;
   padding: 10px 20px;
@@ -169,8 +150,7 @@ input[type="number"] {
   display: none !important;
 }
 .row,
-.toolbar,
-#cases > div:not([hidden]) {
+.toolbar {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -195,10 +175,6 @@ input[type="number"] {
 #context label {
   display: block;
   margin-top: 8px;
-}
-#filter {
-  width: 100%;
-  margin-bottom: 12px;
 }
 #uploads img {
   width: 64px;
@@ -535,6 +511,7 @@ mark {
   cursor: help;
   font-family: var(--font-mono);
 }
+#delete-case,
 #cost-details {
   position: fixed;
   inset: auto;
@@ -570,4 +547,32 @@ mark {
 #cost-details dl:last-of-type :nth-last-child(-n + 2) {
   font-weight: 600;
   color: var(--ink);
+}
+
+/* Match the hierarchy of the log and report in the graph. */
+.map .point[data-kind] .summary {
+  font: 400 15px/1.35 var(--font-body);
+}
+.map .point:is([data-kind="Main claim"], [data-kind="Fact-check"]) .summary {
+  font: 600 16px/1.25 var(--font-display);
+}
+@media (max-width: 959px) {
+  .left:has(.map[data-view="Constellation"]) {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    height: calc(100dvh - var(--header-height) - var(--tools-height));
+  }
+  .left .map[data-view="Constellation"] {
+    min-height: 0;
+    height: 100%;
+  }
+  .left:has(.map[data-view="Constellation"]) .minimap-slot {
+    position: static;
+    margin: var(--space-2) auto;
+    flex-direction: row;
+    gap: var(--space-2);
+  }
+  .left:has(.map[data-view="Constellation"]) #minimap {
+    margin: 0;
+  }
 }

@@ -40,6 +40,20 @@ async (page) => {
       .count()),
     "Redundant completion label",
   );
+  const sourceCard = page.locator('.point[data-kind="Source"]').first();
+  await sourceCard.hover();
+  check(await page.isVisible("#citation-preview h3"), "Graph hover is delayed");
+  const pop = page.locator("#citation-preview");
+  const rect = await pop.boundingBox();
+  await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2, {
+    steps: 12,
+  });
+  check(
+    (await pop.isVisible()) && (await pop.evaluate((p) => p.matches(":hover"))),
+    "Moving into preview dismissed it",
+  );
+  await page.mouse.move(0, 0);
+  check(!(await pop.isVisible()), "Hover stuck");
   for (const name of [
     "Did any flights leave on 12 May?",
     "Look for an actual departure.",
@@ -106,6 +120,22 @@ async (page) => {
     await page.mouse.move(cx, cy);
     await page.mouse.down();
     await page.mouse.move(cx + 7, cy);
+    if (view === "Constellation") {
+      const claim = await page.locator("#node-claim").boundingBox();
+      await page.mouse.move(
+        claim.x + claim.width / 2,
+        claim.y + claim.height / 2,
+        { steps: 5 },
+      );
+      const moved = await target.boundingBox();
+      check(
+        moved.x + moved.width <= claim.x ||
+          moved.x >= claim.x + claim.width ||
+          moved.y + moved.height <= claim.y ||
+          moved.y >= claim.y + claim.height,
+        "Dragged node covered the claim",
+      );
+    }
     await page.mouse.move(cx, cy);
     await page.mouse.up();
     check(
@@ -226,5 +256,51 @@ async (page) => {
       ),
     "New node should pop in place",
   );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForSelector(".map:not([data-moving])");
+  check(
+    await page.evaluate(
+      () =>
+        document.querySelector(".map").getBoundingClientRect().bottom <=
+        document.querySelector(".zoom-tools").getBoundingClientRect().top,
+    ),
+    "Zoom controls cover the mobile graph",
+  );
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = "/api/cases/" + page.url().split("#case=")[1];
+  await page.addInitScript(() => {
+    window.EventSource = class {
+      constructor() {
+        window.testStream = this;
+      }
+      close() {}
+    };
+  });
+  let fixture;
+  await page.route("**" + api, async (route) => {
+    const response = await route.fetch();
+    fixture = await response.json();
+    await route.fulfill({ json: { ...fixture, status: "running" } });
+  });
+  await page.reload();
+  await page.waitForSelector("#node-claim");
+  const busy = () =>
+    page
+      .locator("#node-claim")
+      .evaluate((el) =>
+        [el.ariaBusy, getComputedStyle(el, "::after").animationName].join("/"),
+      );
+  check((await busy()) === "true/source-sweep", "Loading gradient missing");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  check(
+    (await busy()) === "true/none",
+    "Loading gradient ignores motion preference",
+  );
+  await page.evaluate(
+    (x) => window.testStream.onmessage({ data: JSON.stringify(x) }),
+    fixture,
+  );
+  check((await busy()) === "false/none", "Loading gradient stuck");
+  await page.unrouteAll();
   return "Workbench passed";
 };

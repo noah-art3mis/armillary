@@ -36,6 +36,14 @@ test("airport connects an actual quoted passage to the report and reopens offlin
   await app.close();
   const viewer = library({ dir });
   assert.deepEqual(await viewer.get(initial.id), result);
+  const [saved] = viewer.list();
+  const { mapEvents } = await import("./web/events.js");
+  const cards = mapEvents(result.events, new Set());
+  const ids = Object.keys(cards);
+  assert.deepEqual(
+    saved.graph,
+    ids.map((id) => [ids.indexOf(cards[id].parent), cards[id].kind]),
+  );
   assert.equal((await viewer.list()).length, 1);
   await viewer.remove(initial.id);
   assert.deepEqual(await viewer.list(), []);

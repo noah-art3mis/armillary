@@ -79,13 +79,30 @@ async (page) => {
     ],
   };
   const requests = [];
+  const deletions = [];
+  const saved = {
+    id: "old",
+    title: "Old case",
+    graph: [[-1, "Main claim"]],
+    status: "done",
+    updatedAt: data.events[0].at,
+  };
+  let cases = [saved];
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/api/**", async (route) => {
     const req = route.request();
+    if (req.method() === "DELETE") {
+      deletions.push(req.url());
+      cases = [];
+      return route.fulfill({ status: 204 });
+    }
     if (req.url().endsWith("/averitec"))
       return route.fulfill({ json: { claim, id: "averitec-17" } });
-    if (req.method() === "POST") requests.push(req.postDataJSON());
+    if (req.method() === "POST") {
+      requests.push(req.postDataJSON());
+      cases = [{ ...saved, id: data.id, title: data.title }];
+    }
     await route.fulfill({
       json: req.url().endsWith("/config")
         ? {
@@ -101,14 +118,7 @@ async (page) => {
               },
               { id: "airport", available: true, label: "Airport" },
             ],
-            cases: [
-              {
-                id: "old",
-                title: "Old case",
-                status: "done",
-                updatedAt: data.events[0].at,
-              },
-            ],
+            cases,
           }
         : data,
     });
@@ -205,12 +215,33 @@ async (page) => {
   if (await page.innerText("#access"))
     throw Error("Provider settings show stale requirements");
   await page.click("#close-settings");
-  await page.evaluate(() => (window.confirm = () => true));
   await page.click("#library");
+  await page.waitForSelector("#saved[open]");
+  if (await page.isVisible("#saved input[type=search]"))
+    throw Error("Saved search still visible");
+  if ((await page.innerText("#cases a")) !== "Old case")
+    throw Error("Saved link includes metadata");
+  const bin = page.getByRole("button", { name: "Delete investigation" });
+  const panel = page.locator("#delete-case");
+  await bin.click();
+  await panel.getByText("External copies are not affected.").waitFor();
+  if ((await bin.getAttribute("aria-expanded")) !== "true")
+    throw Error("Delete control does not indicate the pending investigation");
+  await panel.getByText("Cancel").click();
+  if (
+    deletions.length ||
+    (await panel.isVisible()) ||
+    (await bin.getAttribute("aria-expanded")) !== "false"
+  )
+    throw Error("Cancel must dismiss without deleting");
+  await bin.click();
   await Promise.all([
-    page.locator("#cases button").click(),
     page.waitForResponse((r) => r.url().endsWith("/config")),
+    panel.getByRole("button", { name: "Delete" }).click(),
   ]);
+  await page.getByText("No saved investigations").waitFor();
+  if (deletions.length !== 1 || !deletions[0].endsWith("/api/cases/old"))
+    throw Error("Expected only the confirmed investigation to be deleted");
   await page.click("#close-saved");
   check(
     (await page.locator("#provider").evaluate((e) => e.value)) === "chatgpt",

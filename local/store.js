@@ -14,15 +14,10 @@ export function openStore(dir) {
   const select = db.prepare("SELECT data FROM investigations WHERE id=?");
   const save = db.prepare("INSERT OR REPLACE INTO investigations VALUES (?,?)");
   const drop = db.prepare("DELETE FROM investigations WHERE id=?");
-  db.function(
-    "case_status",
-    (events) =>
-      restoreHistory({ status: "done", events: JSON.parse(events) }).status,
-  );
   const all = db.prepare(
     `SELECT id,json_extract(data,'$.provider') provider,json_extract(data,'$.title') title,
-        json_extract(data,'$.updatedAt') updatedAt,
-        CASE WHEN json_extract(data,'$.status')='done' THEN case_status(json_extract(data,'$.events')) ELSE json_extract(data,'$.status') END status
+        json_extract(data,'$.updatedAt') updatedAt,json_extract(data,'$.status') status,
+        CASE WHEN ? OR json_extract(data,'$.status')='done' THEN json_extract(data,'$.events') END events
         FROM investigations ORDER BY updatedAt DESC`,
   );
   return {
@@ -31,7 +26,18 @@ export function openStore(dir) {
       if (!row) throw Error("Unknown investigation");
       return restoreHistory(JSON.parse(row.data));
     },
-    list: () => all.all(),
+    list: (project) =>
+      all.all(project ? 1 : 0).map(({ events, ...summary }) => {
+        if (events) {
+          const state = restoreHistory({
+            status: summary.status,
+            events: JSON.parse(events),
+          });
+          summary.status = state.status;
+          if (project) summary.graph = project(state.events);
+        }
+        return summary;
+      }),
     save: (value) => save.run(value.id, JSON.stringify(value)),
     drop: (id) => drop.run(id),
     close: () => db.close(),

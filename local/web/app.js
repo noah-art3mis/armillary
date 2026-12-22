@@ -1,3 +1,4 @@
+import { thumbnail } from "./thumbnail.js";
 import { highlightedPassage } from "./excerpt.js";
 import { costPopover } from "./costs.js";
 import { markdownBody } from "./report-markdown.js";
@@ -15,11 +16,12 @@ import {
   thread,
   connections,
   frontier,
+  openLead,
   impact,
 } from "./events.js";
 import { report } from "../../prototype/workbench.js";
 import { installDrawers } from "../../prototype/drawers.js";
-import { nodePreview } from "../../prototype/preview.js";
+
 import { outcome, renderLog, renderReport, reportText } from "./journal.js";
 import { renderMedia } from "./media.js";
 import { archive, openArchive, graphJSON } from "./portable.js";
@@ -28,7 +30,7 @@ import { icon, nodeTypes } from "./icons.js";
 const $ = (id) => document.getElementById(id);
 const compact = matchMedia("(max-width: 959px)");
 const drawers = installDrawers(chip, {}, []);
-const preview = nodePreview($("detail"), (id) => inspect(byId(id)));
+
 let cards = {},
   showLeads = false,
   imported,
@@ -170,7 +172,7 @@ let submitting = false;
 let caseTitles = new Map(),
   numbers = new Map();
 for (const field of document.querySelectorAll(
-  "#home button,#home input:not([type=file]),#home select,#filter,#budget-sheet input,#budget-sheet button,#report .report-actions button",
+  "#home button,#home input:not([type=file]),#home select,#budget-sheet input,#budget-sheet button,#report .report-actions button",
 ))
   field.classList.add("control");
 for (const control of document.querySelectorAll(
@@ -184,9 +186,9 @@ $("context-toggle").onclick = () => {
 const header = document.querySelector("#workbench header");
 const brand = header.querySelector("h1");
 $("home-brand").append(header.querySelector(".byline"));
-$("filter").before($("new-case"));
+$("cases").before($("new-case"));
 $("new-case").hidden = false;
-$("new-case").classList.add("control");
+$("new-case").classList.add("control", "primary");
 $("new-case").onclick = $("close-saved").onclick = () => $("saved").close();
 $("saved").onclick = (e) => {
   if (
@@ -202,10 +204,7 @@ $("library").onclick = async () => {
     error(e.message);
     return;
   }
-  $("filter").value = "";
-  $("filter").oninput();
   $("saved").showModal();
-  $("filter").focus();
 };
 function tokens() {
   renderTokens($("tokens"), renderInspector);
@@ -228,14 +227,32 @@ $("token-theme").onclick = () => {
 };
 $("show-tokens").onclick = () =>
   ($("tokens-back").hash = location.hash || "#start");
-$("filter").oninput = () => {
-  for (const row of $("cases").children)
-    row.hidden = !row
-      .querySelector("a")
-      .textContent.toLowerCase()
-      .includes($("filter").value.trim().toLowerCase());
-  $("empty").hidden = !!$("cases").querySelector("div:not([hidden])");
-};
+const deletion = $("delete-case");
+function confirmDeletion(trigger, id) {
+  const confirm = $("confirm-delete");
+  confirm.onclick = () =>
+    operation(confirm, async () => {
+      deletion.hidePopover();
+      await api(caseUrl(id), undefined, "DELETE");
+      if (current?.id === id) location.hash = "";
+      else await home();
+    });
+  deletion.onbeforetoggle = (event) =>
+    trigger.setAttribute("aria-expanded", event.newState === "open");
+  deletion.showPopover({ source: trigger });
+  const box = trigger.getBoundingClientRect();
+  const gap = parseFloat(
+    getComputedStyle(deletion).getPropertyValue("--space-2"),
+  );
+  deletion.style.left = Math.max(gap, box.right - deletion.offsetWidth) + "px";
+  const above = box.top - gap - deletion.offsetHeight;
+  deletion.style.top =
+    (box.bottom + gap + deletion.offsetHeight <= innerHeight
+      ? box.bottom + gap
+      : Math.max(gap, above)) + "px";
+}
+$("saved").addEventListener("scroll", () => deletion.hidePopover());
+window.addEventListener("resize", () => deletion.hidePopover());
 function providerSettings(provider, login) {
   $("access").textContent = provider?.reason ?? "";
   $("login").hidden = !(
@@ -269,32 +286,26 @@ async function home() {
   $("cases").replaceChildren(
     ...cases.map((c) => {
       const row = node("div", "");
-      const link = node("a", c.title);
+      const link = node("a");
+      const title = node("span", c.title);
+      link.append(thumbnail(c.graph), title);
       link.href = caseHash(c.id);
       link.onclick = () => $("saved").close();
-      link.append(
-        node(
-          "small",
-          c.status + " · " + new Date(c.updatedAt).toLocaleString(),
-        ),
+      const timestamp = node(
+        "small",
+        c.status + " · " + new Date(c.updatedAt).toLocaleString(),
       );
-      const remove = button("Delete", () => {
-        if (confirm("Delete this local investigation?"))
-          operation(remove, async () => {
-            await api(caseUrl(c.id), undefined, "DELETE");
-            if (current?.id === c.id) {
-              location.hash = "";
-              return;
-            }
-            await home();
-          });
-      });
-      row.append(link, remove);
+      const remove = button("", () => confirmDeletion(remove, c.id));
+      remove.classList.add("delete-case");
+      remove.setAttribute("aria-label", "Delete investigation");
+      remove.setAttribute("aria-expanded", "false");
+      remove.setAttribute("aria-controls", deletion.id);
+      remove.innerHTML = icon("delete");
+      row.append(link, timestamp, remove);
       return row;
     }),
   );
-  $("filter").oninput();
-  $("saved-title").textContent = "Saved investigations";
+  $("empty").hidden = cases.length > 0;
   $("home").hidden = !!current;
   $("airport").hidden = !!current;
 }
@@ -445,7 +456,7 @@ async function navigate(data) {
   disconnect();
   replaying = null;
   pauseReplay();
-  preview.clear();
+  hidePreview();
   drawers.hideAll();
   reading.close();
   report.close();
@@ -568,6 +579,7 @@ function render(data) {
     stream.onerror = () => {
       if (stream !== connection) return;
       disconnect();
+      $("node-claim")?.setAttribute("aria-busy", "false");
       error("Connection lost. Reload to check the saved investigation.");
     };
   }
@@ -579,7 +591,7 @@ function draw() {
     });
     return;
   }
-  preview.clear();
+  hidePreview();
   const focus = document.activeElement.closest(".point")?.id;
   const prior = canvas?.snapshot();
   canvas?.destroy();
@@ -593,7 +605,11 @@ function draw() {
     prior,
     camera,
   );
-  preview.bind(cards);
+  $("node-claim")?.setAttribute(
+    "aria-busy",
+    String(current.status === "running" && !current.readOnly),
+  );
+  for (const id of Object.keys(cards)) bindPreview($("node-" + id), id);
   canvas.select(selected);
   if (focus) $(focus)?.focus({ preventScroll: true });
   updateFrontier();
@@ -605,7 +621,7 @@ function refreshAfterDrag(event) {
   });
 }
 function select(id) {
-  preview.clear();
+  hidePreview();
   const leavingLink = selected !== id && extractedLink(byId(selected));
   selected = id;
   const reveal = id && !cards[id];
@@ -662,18 +678,44 @@ function citation(id, result) {
   b.replaceChildren();
   b.innerHTML = icon(item.type, item.relation);
   b.append(numbers.get(id));
+  bindPreview(b, id, result);
+  return b;
+}
+function bindPreview(b, id, result) {
+  const card = b.classList.contains("point");
   const show = () => {
+    if (
+      card &&
+      (!panel.hidden ||
+        document.querySelector(":modal") ||
+        canvas.captured ||
+        timer)
+    )
+      return;
+    const item = byId(id);
+    if (!item) return;
     const pop = $("citation-preview");
     if ($("reading").open || report.contains($("detail"))) return;
+    const host = report.open ? report : $("workbench");
+    if (pop.parentNode !== host) host.append(pop);
     const body = node("div");
     body.className = "token-inspector";
     renderInspector(body, item, numbers.get(id), byId(item.parent));
     pop.replaceChildren(body);
     const r = b.getBoundingClientRect();
-    const above = r.top > innerHeight - r.bottom;
+    const topEdge = card
+      ? Math.max(
+          header.getBoundingClientRect().bottom,
+          b
+            .closest(".canvas")
+            .querySelector(".graph-controls")
+            .getBoundingClientRect().bottom,
+        )
+      : 0;
+    const above = r.top - topEdge > innerHeight - r.bottom;
     pop.style.maxHeight =
       "min(480px,53dvh," +
-      Math.max(0, (above ? r.top : innerHeight - r.bottom) - 16) +
+      Math.max(0, (above ? r.top - topEdge : innerHeight - r.bottom) - 16) +
       "px)";
     pop.showPopover();
     pop.scrollTop = 0;
@@ -682,22 +724,31 @@ function citation(id, result) {
         .find((a) => a.href === result.url)
         ?.scrollIntoView({ block: "nearest" });
     pop.style.left =
-      Math.max(8, Math.min(r.left, innerWidth - pop.offsetWidth - 8)) + "px";
+      Math.max(
+        8,
+        Math.min(
+          r.left + r.width / 2 - pop.offsetWidth / 2,
+          innerWidth - pop.offsetWidth - 8,
+        ),
+      ) + "px";
     pop.style.top =
       Math.max(
         8,
-        above
-          ? r.top - pop.offsetHeight - 6
-          : Math.min(r.bottom + 6, innerHeight - pop.offsetHeight - 8),
+        above ? Math.ceil(r.top) - pop.offsetHeight : Math.floor(r.bottom),
       ) + "px";
+    pop.onpointerleave = (e) => {
+      if (!b.contains(e.relatedTarget)) hidePreview();
+    };
   };
   b.onpointerenter = (e) => {
-    if (e.pointerType !== "touch") show();
+    if (!e.buttons && e.pointerType !== "touch") show();
   };
-  b.onfocus = show;
-  b.onblur = b.onpointerleave = hidePreview;
+  if (!card) b.onfocus = show;
+  b.onblur = b.onpointerleave = (e) => {
+    if (!$("citation-preview").contains(e.relatedTarget)) hidePreview();
+  };
+  b.addEventListener("pointerdown", hidePreview);
   b.addEventListener("click", hidePreview);
-  return b;
 }
 function jump(event) {
   return chip(event.id);
@@ -770,9 +821,7 @@ function syncTarget() {
 }
 function updateFrontier() {
   const groups = frontier(current.events);
-  const count = current.events.filter(
-    (e) => e.type === "lead" && e.status === "open",
-  ).length;
+  const count = current.events.filter(openLead).length;
   $("open-leads").textContent = "Leads (" + count + ")";
   $("open-leads").setAttribute("aria-pressed", showLeads);
   $("node-index").hidden = showLeads;
@@ -927,7 +976,10 @@ function closeReference() {
   hidePreview();
   returnChip = undefined;
 }
-report.addEventListener("close", closeReference);
+report.addEventListener("close", () => {
+  hidePreview();
+  closeReference();
+});
 report.addEventListener("cancel", (event) => {
   if (!report.contains(panel)) return;
   event.preventDefault();
