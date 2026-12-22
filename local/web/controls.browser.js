@@ -113,6 +113,46 @@ async (page) => {
   await page.click("#more");
   await page.click("#show-tokens");
   await page.locator("#tokens").waitFor();
+  for (const selector of [
+    ".control.compact.primary",
+    "button.quiet",
+    "button.close",
+    ".graph-controls button",
+    ".token-menu button",
+    ".zoom-tools button",
+    ".citation svg",
+    ".token-log .journal-item",
+    "select.control",
+  ]) {
+    if (!(await page.locator("#tokens " + selector).count()))
+      throw Error("Missing example " + selector);
+  }
+  for (const type of "claim question search source passage finding note lead report instruction correction message stop gap".split(
+    " ",
+  )) {
+    const card = page
+      .locator('#tokens .point[data-type="' + type + '"]')
+      .first();
+    await card.click();
+    if (!(await page.isVisible("#tokens dialog[open] h3")))
+      throw Error("No inspector for " + type);
+    if (type === "source" && !(await page.isVisible("#tokens dialog table")))
+      throw Error("Missing example table");
+    await page.keyboard.press("Escape");
+  }
+  const chipHeight = await page
+    .locator("#tokens .token-log .citation")
+    .first()
+    .boundingBox();
+  if (chipHeight.height !== 18) throw Error("Timeline citation style mismatch");
+  for (const layout of ["Radial", "Constellation", "Pyramid"]) {
+    await page.click('#tokens [data-layout="' + layout + '"]');
+    if ((await page.getAttribute("#tokens .map", "data-view")) !== layout)
+      throw Error("Gallery layout did not switch");
+  }
+  await page.click("#token-theme");
+  if (!(await page.isVisible("#tokens .point[data-type=claim]")))
+    throw Error("Theme lost examples");
   if (
     await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
   )

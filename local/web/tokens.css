@@ -86,3 +86,95 @@
     padding: var(--space-4);
   }
 }
+#tokens .token-examples,
+#tokens .token-timeline {
+  grid-column: 1/-1;
+  min-width: 0;
+}
+#tokens .token-examples .graph-controls {
+  position: static;
+  display: flex;
+  flex-flow: row wrap;
+  gap: var(--space-2);
+  padding: 0;
+  justify-content: start;
+  z-index: auto;
+}
+#tokens .token-examples .map {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-3);
+  align-items: start;
+  cursor: auto;
+  overflow: visible;
+  height: auto;
+  min-height: 0;
+  touch-action: auto;
+}
+#tokens .map .point {
+  position: relative;
+  inset: auto;
+  transform: none;
+  cursor: pointer;
+  justify-self: center;
+}
+#tokens .map[data-view="Pyramid"] .point {
+  width: 100%;
+  max-width: 266px;
+}
+#tokens .map:not([data-view="Pyramid"]) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  row-gap: var(--space-6);
+  align-items: center;
+  padding: var(--space-2) 0 var(--space-6);
+}
+#tokens .map .point small {
+  max-width: 10rem;
+  white-space: normal;
+}
+#tokens .token-controls .close {
+  position: relative;
+  inset: auto;
+}
+#tokens .token-controls summary {
+  cursor: pointer;
+  color: var(--a);
+}
+#tokens .token-examples dialog {
+  width: min(100% - 2 * var(--space-4), 28rem);
+  padding: var(--space-4);
+}
+#sample-title {
+  padding-right: var(--space-6);
+}
+#tokens .token-log {
+  max-width: 350px;
+}
+#tokens .token-log > article > small svg {
+  margin: 0;
+}
+#tokens .token-timeline {
+  grid-column: auto;
+}
+@media (min-width: 960px) {
+  #tokens .token-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5) var(--space-6);
+  }
+  #tokens .token-controls h3 {
+    grid-column: 1/-1;
+  }
+  #tokens .token-controls > div {
+    align-content: start;
+  }
+  #tokens .token-controls code {
+    flex-basis: 100%;
+  }
+  #tokens .token-menu {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  #tokens .token-menu button {
+    width: auto;
+  }
+}

@@ -1,4 +1,4 @@
-#conversation .journal-item.entry {
+:is(#conversation, .token-log) .journal-item.entry {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -7,16 +7,16 @@
   position: relative;
   border-left: 1px solid var(--line);
 }
-#conversation .journal-item.entry:first-child {
+:is(#conversation, .token-log) .journal-item.entry:first-child {
   margin-top: var(--space-4);
 }
-#conversation .journal-item.entry:last-child {
+:is(#conversation, .token-log) .journal-item.entry:last-child {
   border-color: transparent;
 }
-#conversation .journal-item > :last-child {
+:is(#conversation, .token-log) .journal-item > :last-child {
   margin-bottom: 0;
 }
-#conversation .journal-item > small > svg {
+:is(#conversation, .token-log) .journal-item > small > svg {
   position: absolute;
   left: -1px;
   transform: translateX(-50%);
@@ -25,7 +25,7 @@
   border-radius: 50%;
   box-shadow: 0 0 0 var(--space-1) var(--panel);
 }
-#conversation .journal-item > small {
+:is(#conversation, .token-log) .journal-item > small {
   display: flex;
   align-items: center;
   min-height: var(--space-6);
@@ -34,14 +34,14 @@
   display: block;
   margin-bottom: 5px;
 }
-#conversation .journal-item > small,
+:is(#conversation, .token-log) .journal-item > small,
 .journal-report small {
   font:
     13px/1.45 Mono,
     monospace;
   color: var(--muted);
 }
-#conversation .journal-item.entry > .chip {
+:is(#conversation, .token-log) .journal-item.entry > .chip {
   display: flex;
   align-items: flex-start;
   justify-content: flex-start;
@@ -52,7 +52,7 @@
   color: var(--ink);
   font: 400 15px/1.42 var(--font-body);
 }
-#conversation
+:is(#conversation, .token-log)
   .journal-item.entry
   > .chip:is(:hover, :focus-visible, [aria-pressed="true"]) {
   color: var(--a);
@@ -100,15 +100,15 @@
   color: var(--a);
   text-decoration: underline;
 }
-#conversation .journal-item > .control {
+:is(#conversation, .token-log) .journal-item > .control {
   align-self: flex-start;
 }
-#inspector > .report-body {
+:is(#inspector, .token-inspector) > .report-body {
   flex: 0 0 100%;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-#inspector .report-body > * + * {
+:is(#inspector, .token-inspector) .report-body > * + * {
   margin-top: var(--space-3);
 }
 .report-body table {

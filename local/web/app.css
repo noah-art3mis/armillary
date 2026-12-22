@@ -177,14 +177,14 @@ input[type="number"] {
   flex-wrap: wrap;
 }
 #home a,
-#inspector a,
+:is(#inspector, .token-inspector) a,
 #frontier button {
   color: var(--a);
 }
 #home,
 #notes,
 #frontier,
-#inspector,
+:is(#inspector, .token-inspector),
 #relationships {
   overflow-wrap: anywhere;
 }
@@ -289,7 +289,7 @@ header:has(.toolbar:not([hidden])) nav:first-of-type {
   text-align: left;
   margin: 4px 0;
 }
-#conversation {
+:is(#conversation, .token-log) {
   flex: 1;
   min-height: 0;
 }
@@ -316,28 +316,28 @@ header:has(.toolbar:not([hidden])) nav:first-of-type {
   max-height: 12vh;
   overflow: auto;
 }
-#inspector {
+:is(#inspector, .token-inspector) {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
   align-items: baseline;
   outline: none;
 }
-#inspector :is(h3, p, small, code, blockquote),
-#inspector > .media-inspector {
+:is(#inspector, .token-inspector) :is(h3, p, small, code, blockquote),
+:is(#inspector, .token-inspector) > .media-inspector {
   flex-basis: 100%;
   min-width: 0;
 }
-#inspector :is(a, button),
+:is(#inspector, .token-inspector) :is(a, button),
 #relationships button {
   max-width: 100%;
   white-space: normal;
   text-align: left;
 }
-#inspector p {
+:is(#inspector, .token-inspector) p {
   white-space: pre-wrap;
 }
-#inspector small,
+:is(#inspector, .token-inspector) small,
 #relationships small {
   color: var(--muted);
 }

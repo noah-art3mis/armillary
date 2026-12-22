@@ -45,7 +45,7 @@ body button.control.primary,
   border-color: transparent;
 }
 body button.control:hover:not(:disabled),
-#workbench
+:is(#workbench, #tokens)
   .control:not(.chip):is(
     :hover,
     [aria-expanded="true"],
@@ -100,7 +100,7 @@ body button.control:hover:not(:disabled),
 }
 #search-field #search-provider.control {
   padding-left: 36px;
-  padding-right: var(--space-2);
+  padding-right: 36px;
   cursor: pointer;
 }
 #submit-case .row button {
@@ -252,7 +252,7 @@ body button.control:hover:not(:disabled),
   color: var(--a);
 }
 body button.citation,
-#workbench button.chip.citation {
+:is(#workbench, #tokens) button.chip.citation {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -270,12 +270,12 @@ body button.citation,
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
 }
-#workbench button.chip.citation > svg {
+:is(#workbench, #tokens) button.chip.citation > svg {
   width: 11px;
   height: 11px;
   margin: 0;
 }
-#workbench
+:is(#workbench, #tokens)
   button.chip.citation:is(:hover, :focus-visible, [aria-pressed="true"]) {
   background: var(--hover);
   border-color: var(--a);
@@ -297,11 +297,11 @@ body button.citation,
   overflow-wrap: anywhere;
   pointer-events: none;
 }
-#inspector .chip svg,
+:is(#inspector, .token-inspector) .chip svg,
 #frontier .chip svg {
   flex: none;
 }
-#conversation .entry > .chip {
+:is(#conversation, .token-log) .entry > .chip {
   white-space: normal;
   text-align: left;
 }
@@ -366,7 +366,7 @@ body button.citation,
     padding-left: 0;
   }
 }
-#conversation .entry blockquote {
+:is(#conversation, .token-log) .entry blockquote {
   font: 15px/1.5 var(--font-body);
   letter-spacing: normal;
 }
@@ -375,4 +375,27 @@ body button.citation,
 }
 #workbench header .toolbar {
   margin-inline: auto;
+}
+.select-field {
+  display: inline-flex;
+  position: relative;
+  max-width: 100%;
+  color: var(--ink);
+}
+.select-field select.control {
+  appearance: none;
+  padding-inline-end: 36px;
+  cursor: pointer;
+}
+.select-field::after {
+  content: "";
+  position: absolute;
+  right: var(--space-3);
+  top: 50%;
+  width: var(--space-2);
+  height: var(--space-2);
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
 }

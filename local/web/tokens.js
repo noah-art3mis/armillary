@@ -1,3 +1,4 @@
+import { buttonExamples, tokenExamples } from "./token-examples.js";
 const typography = ["fontSize", "fontFamily", "fontWeight", "lineHeight"];
 const measurements = [
   "height",
@@ -117,7 +118,7 @@ function audit(container, samples, result) {
   }
 }
 
-export function renderTokens(container) {
+export function renderTokens(container, renderInspector) {
   const section = (title, cls) => {
     const group = element("section", null, cls);
     group.append(element("h3", title));
@@ -160,6 +161,11 @@ export function renderTokens(container) {
     row.append(element("code", token + " · " + value(token)), ...items);
     controls.append(row);
   }
+  const select = element("label", null, "select-field");
+  samples.select.replaceWith(select);
+  select.append(samples.select);
+  buttonExamples(controls, sample);
+  tokenExamples(section, renderInspector);
   const colors = section("Palette", "token-colors");
   for (const [token, name] of [
     ["--paper", "Canvas"],

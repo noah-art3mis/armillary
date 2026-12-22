@@ -20,6 +20,63 @@ const glyphs = {
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M13 21H4V3h10l5 5v2M14 3v5h5M8 8h2M8 12h3"/><circle cx="16" cy="16" r="4"/><path d="m19 19 3 3"/></svg>',
 };
 
+export function graphCard(item) {
+  const el = document.createElement("button");
+  el.className = "point";
+
+  el.dataset.kind = item.kind;
+  if (item.inactive) {
+    el.dataset.inactive = "";
+    el.setAttribute("aria-description", item.inactive);
+  }
+  const assessment = item.verdict ?? item.stance;
+  if (assessment) el.dataset.assessment = assessment;
+  const kind = item.kindName ?? item.kind;
+  const heading = kind === item.label ? kind : kind + " · " + item.label;
+  el.innerHTML =
+    '<span class="glyph" aria-hidden="true"></span><span class="metadata"><b></b></span><span class="summary"></span><small></small><time></time>';
+  el.querySelector(".glyph").innerHTML =
+    typeof item.icon === "function" ? item.icon() : glyphs[item.kind];
+  el.querySelector("b").textContent = item.code;
+  el.querySelector(".metadata").append(" " + kind);
+  el.querySelector(".summary").textContent = item.summary ?? item.detail;
+  el.querySelector("small").textContent =
+    (item.code && !/^\d+$/.test(item.code) ? item.code + " · " : "") +
+    (["Search", "Source"].includes(item.kind) ? kind : item.label);
+  if (assessment) {
+    const tag = document.createElement("span");
+    tag.className = "assessment";
+    tag.textContent = item.assessment ?? assessment;
+    el.append(tag);
+    el.querySelector("small").append(" · " + tag.textContent);
+  }
+  el.querySelector("time").textContent = [item.date, item.place]
+    .filter(Boolean)
+    .join(" · ");
+  if (item.skills?.length) {
+    const tag = document.createElement("span");
+    tag.className = "skill-tag";
+    tag.textContent = item.skills.join(" · ");
+    el.append(tag);
+    el.title = tag.textContent;
+  }
+
+  el.setAttribute(
+    "aria-label",
+    item.code +
+      " " +
+      heading +
+      ". " +
+      (item.summary ?? item.detail) +
+      " " +
+      item.date +
+      " " +
+      item.place +
+      (assessment ? " · " + assessment : ""),
+  );
+  return el;
+}
+
 export function graph(
   map,
   onSelect,
@@ -45,59 +102,8 @@ export function graph(
   const svg = map.querySelector("svg");
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const points = Object.entries(records).map(([id, item]) => {
-    const el = document.createElement("button");
-    el.className = "point";
+    const el = graphCard(item);
     el.id = "node-" + id;
-    el.dataset.kind = item.kind;
-    if (item.inactive) {
-      el.dataset.inactive = "";
-      el.setAttribute("aria-description", item.inactive);
-    }
-    const assessment = item.verdict ?? item.stance;
-    if (assessment) el.dataset.assessment = assessment;
-    const kind = item.kindName ?? item.kind;
-    const heading = kind === item.label ? kind : kind + " · " + item.label;
-    el.innerHTML =
-      '<span class="glyph" aria-hidden="true"></span><span class="metadata"><b></b></span><span class="summary"></span><small></small><time></time>';
-    el.querySelector(".glyph").innerHTML =
-      typeof item.icon === "function" ? item.icon() : glyphs[item.kind];
-    el.querySelector("b").textContent = item.code;
-    el.querySelector(".metadata").append(" " + kind);
-    el.querySelector(".summary").textContent = item.summary ?? item.detail;
-    el.querySelector("small").textContent =
-      (item.code && !/^\d+$/.test(item.code) ? item.code + " · " : "") +
-      (["Search", "Source"].includes(item.kind) ? kind : item.label);
-    if (assessment) {
-      const tag = document.createElement("span");
-      tag.className = "assessment";
-      tag.textContent = item.assessment ?? assessment;
-      el.append(tag);
-      el.querySelector("small").append(" · " + tag.textContent);
-    }
-    el.querySelector("time").textContent = [item.date, item.place]
-      .filter(Boolean)
-      .join(" · ");
-    if (item.skills?.length) {
-      const tag = document.createElement("span");
-      tag.className = "skill-tag";
-      tag.textContent = item.skills.join(" · ");
-      el.append(tag);
-      el.title = tag.textContent;
-    }
-
-    el.setAttribute(
-      "aria-label",
-      item.code +
-        " " +
-        heading +
-        ". " +
-        (item.summary ?? item.detail) +
-        " " +
-        item.date +
-        " " +
-        item.place +
-        (assessment ? " · " + assessment : ""),
-    );
     plane.append(el);
     const p = { id, el };
     function focusCard() {

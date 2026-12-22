@@ -202,7 +202,7 @@ $("library").onclick = async () => {
   $("filter").focus();
 };
 function tokens() {
-  renderTokens($("tokens"));
+  renderTokens($("tokens"), renderInspector);
   const list = node("section", "");
   list.className = "type-icons";
   list.append(node("h3", "Node icons"));
@@ -433,6 +433,7 @@ async function navigate(data) {
     window.scrollTo(0, 0);
     return;
   }
+  $("tokens").replaceChildren();
   $("workbench").inert = false;
   disconnect();
   replaying = null;
@@ -567,7 +568,7 @@ function draw() {
   cards = mapEvents(current.events, expanded, selected);
   drawers.index(cards);
   canvas = graph(
-    document.querySelector(".map"),
+    $("workbench").querySelector(".map"),
     select,
     () => select(null),
     cards,
@@ -658,9 +659,9 @@ function citation(id, result) {
 function jump(event) {
   return chip(event.id);
 }
-function description(e) {
+function description(e, code) {
   return [
-    "#" + numbers.get(e.id),
+    "#" + code,
     label(e),
     e.status === "complete" ? null : e.status,
     e.actor === "reader" ? null : e.actor,
@@ -759,19 +760,11 @@ function detail() {
   $("detail").hidden = !e;
   if (e) inspect(e);
 }
-function inspect(e) {
-  const branch = thread(current.events, e.id);
-  $("expand").textContent = expanded.has(branch)
-    ? "Collapse branch"
-    : "Expand branch";
-  const body = $("inspector");
-  if (body.dataset.event !== e.id) $("detail").scrollTop = 0;
-  body.dataset.event = e.id;
-  body.tabIndex = -1;
+function renderInspector(body, e, code, parent, onCorrect) {
   const title = node("h3", e.title);
-  title.id = "detail-title";
-  body.replaceChildren(node("small", description(e)), title);
-  $("detail").hidden = false;
+
+  body.replaceChildren(node("small", description(e, code)), title);
+
   for (const [title, url] of [
     ["Open publisher", sourceLink(e.url)],
     ["Open saved original", sourceLink(e.original, true)],
@@ -779,16 +772,12 @@ function inspect(e) {
     if (!url) continue;
     body.append(externalLink(title, url));
   }
-  const media = renderMedia(
-    body,
-    e,
-    $("compose").hidden ? undefined : (text) => prepareCorrection(e.id, text),
-  );
+  const media = renderMedia(body, e, onCorrect);
   if (e.time || e.place)
     body.append(node("small", [e.time, e.place].filter(Boolean).join(" · ")));
   if (e.query) body.append(node("code", e.query));
   if (!media && e.quote) {
-    const context = byId(e.parent)?.detail;
+    const context = parent?.detail;
     const index = context?.indexOf(e.quote) ?? -1;
     if (index < 0) body.append(node("blockquote", e.quote));
     else {
@@ -818,6 +807,25 @@ function inspect(e) {
         ? markdownBody(e.detail)
         : node("p", e.detail),
     );
+  return title;
+}
+function inspect(e) {
+  const branch = thread(current.events, e.id);
+  $("expand").textContent = expanded.has(branch)
+    ? "Collapse branch"
+    : "Expand branch";
+  const body = $("inspector");
+  if (body.dataset.event !== e.id) $("detail").scrollTop = 0;
+  body.dataset.event = e.id;
+  body.tabIndex = -1;
+  $("detail").hidden = false;
+  renderInspector(
+    body,
+    e,
+    numbers.get(e.id),
+    byId(e.parent),
+    $("compose").hidden ? undefined : (text) => prepareCorrection(e.id, text),
+  ).id = "detail-title";
   if (
     !$("compose").hidden &&
     e.type === "question" &&
