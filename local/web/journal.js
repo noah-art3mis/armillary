@@ -99,7 +99,6 @@ function logEntry(
       e.type === "search" ? "Search details" : "Lookup details",
     );
     summary.append(el("code", e.query));
-    summary.open = activity;
     if (e.status === "complete" || e.status === "failed")
       summary.append(el("p", e.detail));
     article.append(summary);
@@ -152,12 +151,17 @@ export function renderLog(
     Math.ceil(top + container.clientHeight) >= container.scrollHeight;
   const expanded = new Set();
   if (sameCase)
-    for (const detail of container.querySelectorAll("details[open]"))
+    for (const detail of container.querySelectorAll(
+      "details[open]:not([data-auto])",
+    ))
       expanded.add(detail.closest("article").dataset.event);
   const rows = journal(state.events, activity).map((entry) => {
     const row = logEntry(entry, handlers);
-    if (expanded.has(entry.event.id))
-      for (const detail of row.querySelectorAll("details")) detail.open = true;
+    const manual = expanded.has(entry.event.id);
+    for (const detail of row.querySelectorAll("details")) {
+      detail.open = activity || manual;
+      detail.toggleAttribute("data-auto", activity && !manual);
+    }
     return row;
   });
   container.dataset.case = state.id;

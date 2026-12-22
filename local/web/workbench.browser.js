@@ -47,5 +47,23 @@ async (page) => {
   await page.locator("#methodology").waitFor();
   await page.click("#methodology > a");
   await page.locator("#node-claim").waitFor();
+  if (!(await page.isVisible("#activity"))) await page.click("#notes-toggle");
+  const rows = page.locator("#conversation .journal-item");
+  const details = page.locator("#conversation details[open]");
+  const grouped = await rows.count();
+  await page.click("#activity");
+  check(
+    (await rows.count()) > grouped && (await details.count()) > 0,
+    "Expand activity",
+  );
+  await page.click("#activity");
+  check(
+    (await rows.count()) === grouped && !(await details.count()),
+    "Restore grouped log",
+  );
+  await page.locator("#conversation summary").first().click();
+  await page.click("#activity");
+  await page.click("#activity");
+  check((await details.count()) === 1, "Keep manually opened details");
   return "Workbench passed";
 };
