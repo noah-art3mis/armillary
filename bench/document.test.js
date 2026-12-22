@@ -173,6 +173,34 @@ test("scripted schedule investigation follows saved links and recovers from unre
     ),
   );
   assert.equal(redirected.grounded, 3);
+  const opened = trace.find((e) => e.result?.url === master.url);
+  const via = { ...opened, result: { ...opened.result, url: alias } };
+  const cited = {
+    ...answer,
+    rows: rows.map((r) => (r.url === master.url ? { ...r, url: alias } : r)),
+  };
+  const both = [true, false].map(
+    (first) =>
+      trial(
+        cited,
+        trace.flatMap((e) =>
+          e === opened ? (first ? [via, e] : [e, via]) : [e],
+        ),
+      ).grounded,
+  );
+  const afterSubmit = trial(answer, [
+    ...trace.filter((e) => e !== opened),
+    opened,
+  ]);
+  assert.deepEqual(
+    {
+      both,
+      afterSubmit: afterSubmit.grounded,
+      uncited: guessed.byTrack.Doutorado.correct,
+      missing: wrong.byTrack.Doutorado.correct,
+    },
+    { both: [3, 3], afterSubmit: 1, uncited: 1, missing: 0 },
+  );
   const late = trial(answer, [
     ...trace.filter((e) => e.result?.text),
     ...trace.filter((e) => !e.result?.text),

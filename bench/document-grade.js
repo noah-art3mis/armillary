@@ -7,10 +7,13 @@ if (mode === "live" && !path) throw Error("Supply a dated live key");
 const key = JSON.parse(
   readFileSync(path ?? new URL("./schedule/key.json", import.meta.url), "utf8"),
 );
-const trace = read("trace.jsonl")
+const events = read("trace.jsonl")
   .trim()
   .split("\n")
   .map((line) => JSON.parse(line));
+const end = events.findIndex((e) => e.name === "submit" && !e.error);
+if (end < 0) throw Error("Missing completed submission");
+const trace = events.slice(0, end);
 const pages = new Map(),
   depth = new Map(),
   unreadable = new Set();
@@ -48,17 +51,24 @@ function matches(a, b) {
 }
 const aliases = new Map();
 for (const page of pages.values()) {
-  aliases.set(page.url, page);
-  if (!aliases.has(page.finalUrl)) aliases.set(page.finalUrl, page);
+  for (const url of new Set([page.url, page.finalUrl])) {
+    if (!aliases.has(url)) aliases.set(url, []);
+    aliases.get(url).push(page);
+  }
 }
 const byTrack = new Map();
 let retrieved = 0;
 for (const row of key.rows) {
   if (!byTrack.has(row.track))
-    byTrack.set(row.track, { expected: 0, retrieved: 0, grounded: 0 });
+    byTrack.set(row.track, {
+      expected: 0,
+      retrieved: 0,
+      correct: 0,
+      grounded: 0,
+    });
   const group = byTrack.get(row.track);
   group.expected++;
-  if (aliases.get(row.url)?.text?.includes(row.quote)) {
+  if (aliases.get(row.url)?.some((p) => p.text?.includes(row.quote))) {
     retrieved++;
     group.retrieved++;
   }
@@ -69,31 +79,35 @@ let grounded = 0,
   recovered = false;
 const unverified = [];
 for (const row of answer.rows) {
-  const page = aliases.get(row.url);
-  const i =
-    row.quote && page?.text?.includes(row.quote)
-      ? unmatched.findIndex(
-          (expected) =>
-            identity(row) === identity(expected) &&
-            page === aliases.get(expected.url) &&
-            row.locator === expected.locator &&
-            row.quote.includes(expected.quote),
-        )
-      : -1;
+  const captures = aliases
+    .get(row.url)
+    ?.filter((p) => row.quote && p.text?.includes(row.quote));
+  const i = unmatched.findIndex(
+    (expected) =>
+      identity(row) === identity(expected) &&
+      row.locator === expected.locator &&
+      row.quote?.includes(expected.quote) &&
+      captures?.some((p) => aliases.get(expected.url)?.includes(p)),
+  );
   if (i === -1) {
     unverified.push(row);
     continue;
   }
-  unmatched.splice(i, 1);
+  const [matched] = unmatched.splice(i, 1);
+  byTrack.get(row.track).correct++;
   grounded++;
   byTrack.get(row.track).grounded++;
-  if (page.afterGap) recovered = true;
+  if (captures.some((p) => p.afterGap && aliases.get(matched.url).includes(p)))
+    recovered = true;
 }
 for (const row of unverified) {
   const i = unmatched.findIndex(
     (expected) => identity(row) === identity(expected),
   );
-  if (i !== -1) unmatched.splice(i, 1);
+  if (i !== -1) {
+    unmatched.splice(i, 1);
+    byTrack.get(row.track).correct++;
+  }
 }
 const correct = key.rows.length - unmatched.length;
 const initial = trace.find((e) => e.name === "checkpoint" && !e.error)?.args;
