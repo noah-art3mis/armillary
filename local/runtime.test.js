@@ -170,6 +170,26 @@ test("a rejected finding and report give typed repair advice and leave a resumab
   assert.deepEqual(done.events.at(-1).links, ["e7"]);
   await assert.rejects(app.act(id, { action: "resume" }));
 });
+test("an unknown quote parent directs the investigator to a saved source", async (t) => {
+  let feedback;
+  const { app } = await setup(
+    t,
+    fake((ms) => {
+      if (ms.at(-1).isError) {
+        feedback = JSON.parse(ms.at(-1).content[0].text);
+        return ["Stop"];
+      }
+      return [
+        [
+          "quote",
+          { parent: "missing", title: "Quoted", quote: "No flight left" },
+        ],
+      ];
+    }),
+  );
+  await app.idle((await app.create(input)).id);
+  assert.match(feedback.invalid[0].action, /saved source/i);
+});
 test("reject invented quotations and evidence based only on a search hit", async (t) => {
   const replies = [];
   const { app } = await setup(

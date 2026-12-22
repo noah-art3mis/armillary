@@ -447,7 +447,9 @@ async (page) => {
         ...data,
         status: "incomplete",
         events: [
-          ...data.events.filter((e) => e.type !== "report"),
+          ...data.events.map((e) =>
+            e.type === "report" ? { ...e, status: "outdated" } : e,
+          ),
           ...["r1", "r2"].map((id) =>
             item(id, "execution", "Rejected record", "main", {
               actor: "reader",
@@ -484,6 +486,12 @@ async (page) => {
   check(
     (await page.innerText("#report")).includes("Incomplete investigation"),
     "Missing incomplete heading",
+  );
+  check(
+    (await page.innerText("#report")).includes(
+      "The earlier assessment needs review.",
+    ),
+    "Missing outdated assessment explanation",
   );
   if (problems.length) throw Error(problems.join(", "));
   if (errors.length) throw Error(errors.join("\n"));

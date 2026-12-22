@@ -54,6 +54,7 @@
 #conversation .journal-item.entry > .chip {
   display: flex;
   align-items: flex-start;
+  justify-content: flex-start;
   gap: var(--space-1);
   overflow-wrap: anywhere;
   padding: 0;

@@ -159,8 +159,12 @@ export function graphJSON(state) {
   const { graph, root, add, claim, assess } = investigation(data.title);
   const records = new Map();
   for (const e of data.events) {
-    if (e.type === "execution") continue;
     const parent = records.get(e.parent);
+    if (e.type === "execution") {
+      // Preserve the thread for replies to historical errors without exporting the error.
+      records.set(e.id, parent);
+      continue;
+    }
     const links = (e.links ?? []).map((id) => records.get(id));
     function project() {
       switch (e.type) {

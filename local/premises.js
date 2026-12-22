@@ -1,13 +1,21 @@
 // Tool feedback is data, not an evidence node. Only send the IDs, kinds
 // and corrective actions needed to retry, never a dump of the case.
-export function validateReferences(state, args, inactive) {
+export function validateReferences(state, args, inactive, operation) {
   const items = new Map(state.events.map((e) => [e.id, e]));
   const invalid = [];
   function reject(id, action) {
     invalid.push({ id, type: items.get(id)?.type ?? "unknown", action });
   }
   const parent = items.get(args.parent);
-  if (!parent || parent.type === "execution")
+  if (
+    operation === "quote" &&
+    (parent?.type !== "source" || inactive(state, parent))
+  )
+    reject(
+      args.parent,
+      "Choose a current saved source ID as parent. Read the source first if needed, then quote its exact text.",
+    );
+  else if (!parent || parent.type === "execution")
     reject(args.parent, "Choose a recorded question or claim as parent.");
   else if (inactive(state, parent))
     reject(

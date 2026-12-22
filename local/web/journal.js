@@ -302,10 +302,10 @@ export function renderReport(container, state, { chip }) {
     report.append(
       el(
         "p",
-        state.status === "incomplete"
-          ? "No report was accepted for this investigation."
-          : previous.length
-            ? "The earlier assessment needs review."
+        previous.length
+          ? "The earlier assessment needs review."
+          : state.status === "incomplete"
+            ? "No report was accepted for this investigation."
             : "No verdict has been proposed yet.",
       ),
     );

@@ -172,7 +172,7 @@ export function tools(session) {
                 },
                 true,
               );
-            const parent = validateReferences(state, args, inactive);
+            const parent = validateReferences(state, args, inactive, name);
             if (name === "record") return finish(record(state, args));
             if (name === "quote") {
               const doc = state.documents[parent.id];

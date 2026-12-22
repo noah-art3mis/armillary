@@ -42,6 +42,25 @@ test("reopening rejected actions keeps original numbering without presenting the
   const again = openArchive(archive(openArchive(archive(state))));
   assert.equal(again.status, "incomplete");
   assert.doesNotMatch(graphJSON(again), /Unsupported/);
+  state.events.push({
+    id: "e13",
+    type: "message",
+    actor: "user",
+    title: "Why?",
+    at: last.at,
+    parent: last.id,
+  });
+  const graph = JSON.parse(graphJSON(state))["@graph"];
+  const find = (id) => graph.find((n) => n["schema:identifier"] === id);
+  assert.equal(find("e13")["prov:used"]["@id"], find(last.parent)["@id"]);
+});
+test("a stopped premise invalidates the dependent verdict when reopened", async (t) => {
+  const state = await airport(t);
+  const report = state.events.at(-1);
+  state.events.find((e) => e.id === report.links[0]).status = "stopped";
+  const restored = openArchive(archive(state));
+  assert.equal(restored.status, "incomplete");
+  assert.equal(restored.events.at(-1).status, "outdated");
 });
 test("message references survive export and cannot point to a different event", async (t) => {
   const state = await airport(t);
