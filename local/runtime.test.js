@@ -123,6 +123,10 @@ test("stop and correct before a late return, and keep a changed conclusion open"
             { query: "cargo", parent: "e1", purpose: "Find alternatives" },
           ],
         ];
+        calls.splice(2, 0, [
+          "classify",
+          { message: "e3", intent: "correction" },
+        ]);
         return [calls[seen.length - 1] ?? "Unresolved"];
       },
       {
@@ -137,7 +141,7 @@ test("stop and correct before a late return, and keep a changed conclusion open"
   );
   const { id } = await app.create(input);
   await started.promise;
-  await app.act(id, { action: "correct", target: "claim", text: "13 May" });
+  await app.act(id, { action: "message", target: "claim", text: "13 May" });
   await app.act(id, { action: "stop", target: "e1" });
   release.resolve();
   const result = await app.idle(id);
@@ -186,7 +190,7 @@ test("a paused case reopens without work, then continues only on explicit resume
   const viewer = library({ dir, ...options });
   t.after(() => viewer.close());
   assert.equal(viewer.get(id).status, "paused");
-  await assert.rejects(viewer.act(id, { action: "instruct", text: "Find it" }));
+  await assert.rejects(viewer.act(id, { action: "message", text: "Find it" }));
   assert.equal(turns, 1);
   await viewer.act(id, { action: "resume" });
   const final = await viewer.idle(id);
@@ -332,18 +336,20 @@ test("correction while reading preserves an outdated capture and exposes citatio
     t,
     fake(
       () =>
-        ++turn <= 2
-          ? [
-              [
-                "read",
-                {
-                  url: "https://example.org",
-                  parent: "claim",
-                  purpose: "Check original",
-                },
-              ],
-            ]
-          : ["Done."],
+        ++turn === 2
+          ? [["classify", { message: "e2", intent: "correction" }]]
+          : turn <= 3
+            ? [
+                [
+                  "read",
+                  {
+                    url: "https://example.org",
+                    parent: "claim",
+                    purpose: "Check original",
+                  },
+                ],
+              ]
+            : ["Done."],
       {
         read: async () => {
           started.resolve();
@@ -360,7 +366,7 @@ test("correction while reading preserves an outdated capture and exposes citatio
   );
   const { id } = await app.create(input);
   await started.promise;
-  await app.act(id, { action: "correct", text: "13 May" });
+  await app.act(id, { action: "message", text: "13 May" });
   release.resolve();
   const { events } = await app.idle(id);
   assert.equal(events.find((e) => e.type === "source").status, "outdated");
@@ -516,7 +522,7 @@ test("correcting a pending direct read prevents new paid fallback work", async (
   const { app } = await setup(t, options);
   const { id } = await app.create(input);
   await started.promise;
-  await app.act(id, { action: "correct", text: "13 May" });
+  await app.act(id, { action: "message", text: "13 May" });
   release.resolve();
   await app.idle(id);
   assert.equal(calls, 0);
@@ -678,4 +684,68 @@ test("PDF passage carries the exact cited page for inspection", async (t) => {
   const { events } = await app.idle(id);
   assert.deepEqual(events[1].pages, ["Introduction", "Flight confirmed"]);
   assert.equal(events[2].pageText, "Flight confirmed");
+});
+test("the investigator classifies messages against their original targets and preserves references", async (t) => {
+  const { app } = await setup(t);
+  const { id } = await app.create({ provider: "airport" });
+  await app.idle(id);
+  for (const [text, intent] of [
+    ["What about #04 and #05?", "question"],
+    ["Check cargo.", "instruction"],
+    ["I meant 13 May.", "correction"],
+  ]) {
+    const sent = await app.act(id, {
+      action: "message",
+      text,
+      target: "claim",
+    });
+    assert.equal(sent.events.at(-1).type, "message");
+    const done = await app.idle(id);
+    const e = done.events.find((event) => event.title === text);
+    assert.equal(e.intent, intent);
+    assert.equal(e.parent, "claim");
+    if (intent === "question")
+      assert.deepEqual(e.references, [
+        { label: "#04", id: done.events[3].id },
+        { label: "#05", id: done.events[4].id },
+      ]);
+    assert.equal(
+      done.events.find((event) => event.type === "report").status,
+      intent === "correction" ? "outdated" : undefined,
+    );
+  }
+});
+test("unclassified messages block further research and surface a missing classification", async (t) => {
+  let reads = 0;
+  const { app } = await setup(
+    t,
+    fake(
+      (ms) =>
+        ms.filter((m) => m.role === "user").length === 2 &&
+        !ms.some((m) => m.role === "toolResult")
+          ? [
+              [
+                "read",
+                {
+                  parent: "claim",
+                  url: "https://example.org",
+                  purpose: "Read",
+                },
+              ],
+            ]
+          : ["Done."],
+      {
+        read: async () => {
+          reads++;
+          throw Error("unexpected");
+        },
+      },
+    ),
+  );
+  const { id } = await app.create(input);
+  await app.idle(id);
+  await app.act(id, { action: "message", text: "Wrong day" });
+  const done = await app.idle(id);
+  assert.equal(reads, 0);
+  assert.equal(done.status, "failed");
 });

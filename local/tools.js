@@ -5,7 +5,37 @@ import { searchCost, readCost } from "./research/index.js";
 const text = { type: "string", minLength: 1 };
 const choice = (...values) => ({ type: "string", enum: values });
 const links = { type: "array", items: text };
+export function awaitingIntent(state) {
+  return state.events.find(
+    (e) => e.type === "message" && e.actor === "user" && !e.intent,
+  );
+}
+function classify(state, args) {
+  const event = awaitingIntent(state);
+  if (!event || event.id !== args.message)
+    throw Error("Classify pending user messages in order.");
+  event.intent = args.intent;
+  if (args.intent !== "question") event.type = args.intent;
+  if (args.intent === "correction") {
+    revise(state, event.parent, "outdated");
+    // A read may have finished while its user's message waited for steering.
+    const related = affected(state, event.parent);
+    for (const e of state.events.slice(state.events.indexOf(event) + 1)) {
+      if (
+        related.has(e.id) &&
+        ["source", "lead", "passage"].includes(e.type) &&
+        e.status !== "stopped"
+      )
+        e.status = "outdated";
+    }
+  }
+  return event;
+}
 const operations = {
+  classify: [
+    "Classify a pending user message by its id before acting. A correction revises the original target.",
+    { message: text, intent: choice("instruction", "question", "correction") },
+  ],
   record: [
     "Record a question, lead, gap, finding, correction, progress note or advisory report. Use claim as root. Findings require relation and links to premises, reports link findings or gaps. Corrections target their parent.",
     {
@@ -147,8 +177,18 @@ export function tools(session) {
             return reply;
           }
           try {
-            const parent = valid(state, args);
             if (session.pausing) throw Error("Investigation paused.");
+            if (name === "classify") return finish(classify(state, args));
+            const pendingMessage = awaitingIntent(state);
+            if (pendingMessage)
+              return finish(
+                {
+                  error: "Classify the user message first.",
+                  message: pendingMessage,
+                },
+                true,
+              );
+            const parent = valid(state, args);
             if (name === "record") return finish(record(state, args));
             if (name === "quote") {
               const doc = state.documents[parent.id];
@@ -246,7 +286,7 @@ export function tools(session) {
               allowFallback: true,
               beforeFallback() {
                 signal.throwIfAborted();
-                if (inactive(state, pending))
+                if (awaitingIntent(state) || inactive(state, pending))
                   throw Error("The question changed before fallback.");
                 if (session.exhausted || !session.canSpend(readCost)) {
                   session.exhausted = true;

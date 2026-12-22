@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { openStore, append, snapshot, node, register } from "./store.js";
 import { airportModel, airportResearch, claim } from "./airport.js";
 import { createResearch } from "./research/index.js";
-import { revise } from "./tools.js";
+import { revise, awaitingIntent } from "./tools.js";
 import { runtime } from "./runtime.js";
 
 async function interpretImages(session, connection) {
@@ -199,7 +199,11 @@ export function library({
         }
         session.pi = await runtime(session, connection, path(id));
         if (!session.pausing) await session.pi.run(state.pendingInput);
-        state.status = "done";
+        if (awaitingIntent(state)) {
+          state.status = "failed";
+          state.error =
+            "The investigator did not classify your message. Resume to try again.";
+        } else state.status = "done";
       } catch {
         state.status = "failed";
         state.error =
@@ -362,17 +366,26 @@ export function library({
         text = "Pursue " + item.title;
       }
       if (action === "stop") revise(state, target, "stopped");
-      if (action === "correct") revise(state, target, "outdated");
+      if (!["message", "stop", "pursue"].includes(action))
+        throw Error("Unknown action");
+      const references =
+        action === "message"
+          ? Array.from(text.matchAll(/#(\d+)/g), ([label, n]) => ({
+              label,
+              id: state.events[Number(n) - 1]?.id,
+            })).filter((ref) => ref.id)
+          : [];
       const event = append(state, {
         parent: target,
         type:
-          action === "correct"
-            ? "correction"
+          action === "message"
+            ? "message"
             : action === "stop"
               ? "stop"
               : "instruction",
         actor: "user",
         title: text || "Stop " + item.title,
+        ...(references.length ? { references } : {}),
         detail: "",
       });
       if (!session) return launch(state, JSON.stringify(event));

@@ -65,6 +65,14 @@ test("loopback browser can investigate, stream, download and delete, cross-site 
   );
   const stream = await (await request(path + "/events?start=" + start)).text();
   assert.match(stream, /"status":"done"/);
+  assert.equal(
+    (await request(path, { action: "correct", text: "legacy" })).status,
+    400,
+  );
+  assert.equal(
+    (await request(path, { action: "message", text: "" })).status,
+    400,
+  );
   const saved = await (await request(path)).json();
   const file = await fetch(
     origin + saved.events.find((e) => e.original).original,
