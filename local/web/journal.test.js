@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mapEvents } from "./events.js";
 import { journal, assessment, outcome } from "./journal.js";
 
 test("only a completed investigation with an active report shows a proposed verdict", () => {
@@ -80,6 +81,67 @@ test("keep earlier verdicts separate from current evidence, unanswered questions
   assert.equal(assessment([...events, current]).verdict, current);
 });
 import { reportText } from "./journal.js";
+test("older whitespace turns stay out of log and graph without renumbering or inventing a verdict", () => {
+  const root = { id: "claim", type: "claim", title: "Closed?" };
+  const blank = {
+    id: "e1",
+    actor: "investigator",
+    type: "note",
+    title: "Investigator",
+    parent: "claim",
+    detail: "\n ",
+  };
+  const reply = { ...blank, id: "e2", detail: "## Answer\nNo evidence." };
+  const events = [root, blank, reply];
+  assert.deepEqual(
+    journal(events, true).map((r) => r.event.id),
+    ["claim", "e2"],
+  );
+  const cards = mapEvents(events, new Set(["claim"]));
+  assert.ok(!cards.e1);
+  assert.equal(cards.e2.code, "03");
+  const state = { title: "Closed?", status: "done", events };
+  assert.match(reportText(state), /No evidence/);
+  assert.doesNotMatch(
+    reportText({ ...state, status: "running" }),
+    /No evidence/,
+  );
+  assert.equal(outcome(state), "Provisional assessment");
+});
+test("a previous question does not hide a later provisional answer to a correction", () => {
+  const question = { actor: "user", type: "message", intent: "question" };
+  const correction = {
+    actor: "user",
+    type: "correction",
+    intent: "correction",
+  };
+  const reply = {
+    actor: "investigator",
+    type: "note",
+    title: "Investigator",
+    detail: "Cargo continued.",
+  };
+  const state = { status: "done", title: "Closed?", events: [question, reply] };
+  assert.doesNotMatch(reportText(state), /Cargo continued/);
+  state.events.push(correction, reply);
+  assert.match(reportText(state), /Cargo continued/);
+});
+test("reports distinguish investigator proposals from links scraped from a source", () => {
+  const proposed = {
+    ...lead,
+    id: "proposal",
+    actor: "investigator",
+    title: "Check cargo records",
+  };
+  const state = {
+    title: "Closed?",
+    status: "done",
+    events: [question, read, source, lead, proposed],
+  };
+  assert.match(reportText(state), /Check cargo records/);
+  assert.doesNotMatch(reportText(state), /Passenger schedule/);
+  assert.deepEqual(journal(state.events)[1].leads, [lead]);
+});
 test("a copied provisional assessment excludes an outdated verdict and retains evidence URLs", () => {
   const copy = reportText({
     title: "Airport",

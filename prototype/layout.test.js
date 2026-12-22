@@ -21,10 +21,11 @@ test("stream updates reuse unchanged geometry but not a new parent, size or drag
   sizes[2].width = 110;
   const wider = draw();
   assert.equal(wider.nodes[2].width, 110);
-  moves.set("source", { level: 2, angle: 0 });
-  assert.equal(draw().nodes[2].level, 2);
+  moves.set("source", { x: 238, y: -180 });
+  const [root, , source] = draw().nodes;
+  assert.equal(Math.round(source.x - root.x), 238);
 });
-test("a source edge avoids the intervening claim on shared rings", () => {
+test("a source edge avoids the intervening claim in free layouts", () => {
   const graph = {
     claim: { kind: "Main claim" },
     q: { parent: "claim" },
@@ -34,7 +35,14 @@ test("a source edge avoids the intervening claim on shared rings", () => {
   };
   const sizes = Object.keys(graph).map((id) => ({ id, width: 80, height: 40 }));
   for (const view of ["Radial", "Constellation"])
-    for (const moves of [new Map(), new Map([["q", { level: 1, angle: 0 }]])]) {
+    for (const moves of [
+      new Map(),
+      new Map([["q", { x: 113, y: 0 }]]),
+      new Map([
+        ["q", { x: 113, y: 0 }],
+        ["b", { x: -200, y: 0 }],
+      ]),
+    ]) {
       const {
         nodes: [root, q, , b],
       } = arrange(graph, view, sizes, 800, 600, moves);
@@ -107,7 +115,7 @@ test("evidence paths stay separate before and after moving the question in both 
       for (const example of [graph, records])
         for (const moves of [
           new Map(),
-          new Map([["question", { level: 2, angle: 0 }]]),
+          new Map([["question", { x: 238, y: -25 }]]),
         ]) {
           const measured = Object.keys(example).map((id) => ({
             id,
@@ -136,32 +144,43 @@ function positions(graph, view, width, height) {
   };
 }
 
-test("a chain can share rings and dragging can change its ring without changing its parent", () => {
-  const graph = { claim: { kind: "Main claim" } };
-  let parent = "claim";
-  for (let i = 0; i < 8; i++) {
-    graph["p" + i] = { parent };
-    parent = "p" + i;
-  }
-  const sizes = Object.keys(graph).map((id) => ({ id, width: 85, height: 80 }));
-  for (const view of ["Radial", "Constellation"]) {
-    const result = arrange(graph, view, sizes, 390, 630);
-    const [root, first, second] = result.nodes;
-    assert.equal(root.radius, 0);
-    assert.equal(first.radius, second.radius);
-    assert.ok(result.orbits.length > 1);
-    assert.ok(result.orbits.length < sizes.length - 1);
-    const moved = arrange(
-      graph,
-      view,
-      sizes,
-      390,
-      630,
-      new Map([["p0", { level: 2, angle: 0 }]]),
-    );
-    assert.equal(moved.nodes[1].radius, result.orbits[1].r);
-    assert.equal(moved.nodes[1].parent, "claim");
-    assert.equal(moved.nodes[1].angle, 0);
+test("streamed discoveries keep previous node coordinates relative to the claim", () => {
+  for (const view of ["Radial", "Constellation", "Pyramid"]) {
+    const layout = createLayout();
+    const graph = {
+      main: { kind: "Main claim" },
+      q: { parent: "main" },
+      a: { parent: "q" },
+      b: { parent: "q" },
+    };
+    const draw = () =>
+      layout(
+        graph,
+        view,
+        Object.keys(graph).map((id) => ({ id, width: 85, height: 80 })),
+        390,
+        630,
+      );
+    const before = draw();
+    for (const [id, parent] of [
+      ["early", "a"],
+      ["other", "q"],
+      ["fork", "main"],
+      ["tail", "other"],
+    ]) {
+      graph[id] = { parent };
+      const after = draw();
+      for (const [i, node] of before.nodes.entries())
+        for (const key of ["x", "y"])
+          assert.ok(
+            Math.abs(
+              node[key] -
+                before.nodes[0][key] -
+                (after.nodes[i][key] - after.nodes[0][key]),
+            ) < 1e-7,
+            view + " moved " + node.id,
+          );
+    }
   }
 });
 test("Pyramid card widths stay inside their leaf lanes", () => {
@@ -288,4 +307,69 @@ test("Pyramid keeps a returned thread in its own column across a switch", () => 
   assert.equal(a.x, a2.x);
   assert.notEqual(a.x, b.x);
   assert.ok(root.y < a.y && a.y < a1.y && a1.y < a2.y && b.y < b1.y);
+});
+
+test("Pyramid keeps a growing fork separate from the adjacent branch", () => {
+  const graph = { claim: {}, A: { parent: "claim" }, B: { parent: "claim" } };
+  const draw = () =>
+    arrange(
+      graph,
+      "Pyramid",
+      Object.keys(graph).map((id) => ({ id, width: 200, height: 80 })),
+      1440,
+      900,
+    ).nodes;
+  let before = draw();
+  for (const [id, parent] of [
+    ["A1", "A"],
+    ["A2", "A"],
+    ["A3", "A"],
+    ["B1", "B"],
+  ]) {
+    graph[id] = { parent };
+    const after = draw();
+    for (const [i, node] of before.entries()) {
+      assert.equal(after[i].x - after[0].x, node.x - before[0].x);
+      assert.equal(after[i].y - after[0].y, node.y - before[0].y);
+    }
+    before = after;
+  }
+  const [, a, b, a1, a2, a3, b1] = before;
+  assert.ok(
+    Math.max(a.x, a1.x, a2.x, a3.x) < Math.min(b.x, b1.x),
+    "A's connectors must end before B's branch",
+  );
+  assert.deepEqual(crossings(before), []);
+});
+
+test("Pyramid separates connector heights for a crowded middle fork", () => {
+  const graph = {
+    claim: {},
+    a: { parent: "claim" },
+    b: { parent: "claim" },
+    c: { parent: "claim" },
+    b1: { parent: "b" },
+    b2: { parent: "b" },
+    b3: { parent: "b" },
+    c1: { parent: "c" },
+    a1: { parent: "a" },
+  };
+  const { nodes } = arrange(
+    graph,
+    "Pyramid",
+    Object.keys(graph).map((id) => ({ id, width: 200, height: 80 })),
+    1440,
+    900,
+  );
+  for (const a of nodes.slice(4))
+    for (const b of nodes.slice(4)) {
+      if (a.parent === b.parent) continue;
+      const [x, y, x2] = a.route,
+        [u, v, u2] = b.route;
+      assert.ok(
+        y !== v ||
+          Math.max(x, x2) < Math.min(u, u2) ||
+          Math.max(u, u2) < Math.min(x, x2),
+      );
+    }
 });

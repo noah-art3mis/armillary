@@ -108,3 +108,28 @@
   color: var(--a);
   text-decoration: underline;
 }
+#conversation .report-link {
+  color: var(--a);
+  font-weight: 600;
+  padding: var(--space-1) 0;
+}
+.report-body :is(ol, ul) {
+  padding-inline-start: 1.5em;
+  margin-block: var(--space-2);
+}
+.report-body ol {
+  list-style: decimal;
+}
+.report-body ul {
+  list-style: disc;
+}
+.report-body li + li {
+  margin-top: var(--space-2);
+}
+.report-body h5 {
+  font-weight: 600;
+  margin-top: var(--space-3);
+}
+.report-body pre {
+  white-space: pre-wrap;
+}

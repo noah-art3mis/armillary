@@ -1,3 +1,4 @@
+import { routerModel } from "../catalog.js";
 import { imageReader } from "./image.js";
 import { plan } from "./plan.js";
 import { createModels } from "@earendil-works/pi-ai";
@@ -14,7 +15,7 @@ export const identity = {
 const choices = [
   {
     id: "openrouter",
-    label: "OpenRouter · DeepSeek Flash",
+    label: "OpenRouter",
     provider: "openrouter",
     modelId: "deepseek/deepseek-v4.1-flash",
     reason: "Set OPENROUTER_API_KEY on the local server.",
@@ -39,7 +40,20 @@ export async function createProviders({ env = process.env, ...settings }) {
       fileExists: async () => false,
     },
   });
-  models.setProvider(openrouterProvider());
+  const router = openrouterProvider();
+  function priced(model) {
+    const rates = routerModel(model.id);
+    if (!rates) return model;
+    const { input, output, cacheRead } = rates;
+    return { ...model, cost: { ...model.cost, input, output, cacheRead } };
+  }
+  const chat = router.getModels().map(priced);
+  const all = router.getAllModels().map(priced);
+  models.setProvider({
+    ...router,
+    getModels: () => chat,
+    getAllModels: () => all,
+  });
   const openai = openaiProvider();
   models.setProvider({ ...openai, auth: { oauth: openai.auth.oauth } });
   async function options() {
@@ -50,10 +64,17 @@ export async function createProviders({ env = process.env, ...settings }) {
       }),
     );
   }
-  async function connect(id) {
+  async function connect(id, selection) {
     const choice = choices.find((c) => c.id === id);
     if (!choice) throw Error("Unknown provider");
-    const { provider, modelId, reason } = choice;
+    const { provider, reason } = choice;
+    if (
+      selection !== undefined &&
+      (id !== "openrouter" || !routerModel(selection))
+    )
+      throw Error("Unknown model");
+    // Earlier investigations only saved the provider. Resume with their original model.
+    const modelId = selection ?? choice.modelId;
     if (!(await models.checkAuth(provider))) throw Error(reason);
     return {
       models,

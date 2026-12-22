@@ -1,9 +1,11 @@
-import { label, sourceLink } from "./events.js";
+import { reportBody } from "./report-markdown.js";
+import { emptyTurn, label, sourceLink } from "./events.js";
 
 export function journal(events, activity = false) {
   const entries = [],
     byId = new Map();
   for (const event of events) {
+    if (emptyTurn(event)) continue;
     const parent = byId.get(event.parent);
     if (
       !activity &&
@@ -65,7 +67,25 @@ function disclosure(title) {
   return details;
 }
 
-function logEntry({ event: e, sources, leads }, { chip, citation }) {
+function finalNote(state) {
+  if (state.status !== "done") return;
+  const last = state.events.findLast((e) => !emptyTurn(e));
+  if (
+    last?.type !== "note" ||
+    last.actor !== "investigator" ||
+    last.title !== "Investigator" ||
+    inactive(last)
+  )
+    return;
+  if (state.events.findLast((e) => e.actor === "user")?.intent === "question")
+    return;
+  return last;
+}
+
+function logEntry(
+  { event: e, sources, leads },
+  { chip, citation, openReport, answer, verdict },
+) {
   const article = el("article");
   article.className = "entry journal-item";
   article.dataset.event = e.id;
@@ -78,8 +98,18 @@ function logEntry({ event: e, sources, leads }, { chip, citation }) {
     el("strong", "#" + title.dataset.number),
     [role, status].filter(Boolean).join(" · "),
   );
-  article.append(meta, title);
-  if (e.query || e.type === "search") {
+  article.append(meta);
+  if (e !== answer) article.append(title);
+  if (e === answer || e === verdict) {
+    const link = el(
+      "button",
+      verdict ? "Open report" : "Open provisional report",
+    );
+    link.className = "report-link";
+    link.type = "button";
+    link.onclick = openReport;
+    article.append(link);
+  } else if (e.query || e.type === "search") {
     const summary = disclosure(
       e.type === "search" ? "Search details" : "Lookup details",
     );
@@ -94,7 +124,17 @@ function logEntry({ event: e, sources, leads }, { chip, citation }) {
     e.detail !== e.title &&
     e.detail !== e.url
   ) {
-    article.append(el("p", e.detail));
+    if (
+      e.detail &&
+      ["question", "lead", "gap"].includes(e.type) &&
+      e.actor !== "reader"
+    ) {
+      const more = disclosure(
+        e.type === "question" ? "Question details" : "Details",
+      );
+      more.append(el("p", e.detail));
+      article.append(more);
+    } else if (e.detail) article.append(el("p", e.detail));
   }
   const refs = new Set([...(e.links ?? []), ...sources.map((s) => s.id)]);
   if (
@@ -125,9 +165,15 @@ function logEntry({ event: e, sources, leads }, { chip, citation }) {
 export function renderLog(
   container,
   state,
-  { chip, citation, activity = false },
+  { chip, citation, openReport, activity = false },
 ) {
-  const handlers = { chip, citation };
+  const handlers = {
+    chip,
+    citation,
+    openReport,
+    answer: finalNote(state),
+    verdict: assessment(state.events).verdict,
+  };
   const sameCase = container.dataset.case === state.id;
   const top = container.scrollTop;
   const follow =
@@ -172,8 +218,11 @@ export function renderReport(container, state, { chip }) {
   function addEvidence(parent, e) {
     const line = el("p");
     line.append(el("strong", e.title), " ", jump(e.id));
-    if (e.detail && e.detail !== e.title) line.append(" ", e.detail);
     parent.append(line);
+    if (e.detail && e.detail !== e.title)
+      parent.append(
+        e.actor === "user" ? el("p", e.detail) : reportBody(e.detail),
+      );
     for (const id of e.links ?? []) {
       const evidence = byId.get(id);
       if (!evidence) continue;
@@ -211,6 +260,9 @@ export function renderReport(container, state, { chip }) {
           : "No verdict has been proposed yet.",
       ),
     );
+  const answer = finalNote(state);
+  if (answer)
+    report.append(el("h4", "Investigator response"), reportBody(answer.detail));
   const corrections = state.events.filter(
     (e) => e.type === "correction" && !inactive(e),
   );
@@ -218,7 +270,7 @@ export function renderReport(container, state, { chip }) {
     ["Corrections", corrections],
     ["Findings and evidence", findings],
     ["Open questions", unresolved],
-    ["Possible next steps", leads],
+    ["Possible next steps", leads.filter((e) => e.actor !== "reader")],
   ]) {
     if (!entries.length) continue;
     const group = el("section");
@@ -254,6 +306,8 @@ export function reportText(state) {
     return body.filter(Boolean).join("\n");
   }
   sections.push(verdict ? line(verdict) : "No current verdict.");
+  const answer = finalNote(state);
+  if (answer) sections.push("Investigator response", answer.detail);
   for (const [heading, entries] of [
     [
       "Corrections",
@@ -261,7 +315,7 @@ export function reportText(state) {
     ],
     ["Findings and evidence", findings],
     ["Open questions", unresolved],
-    ["Possible next steps", leads],
+    ["Possible next steps", leads.filter((e) => e.actor !== "reader")],
   ])
     if (entries.length)
       sections.push([heading, ...entries.map(line)].join("\n"));

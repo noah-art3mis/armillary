@@ -56,9 +56,6 @@ h2 {
 h3 {
   font-size: 21px;
 }
-.antares h1 {
-  font-style: italic;
-}
 code,
 small,
 .metadata,
@@ -1433,20 +1430,6 @@ header {
 }
 .canvas:has(#node-index h4:is(:hover, :focus-visible)) .point:not(.preview) {
   opacity: 0.25;
-}
-.orbits circle {
-  fill: none;
-  stroke: var(--line);
-  stroke-dasharray: 4 5;
-  vector-effect: non-scaling-stroke;
-}
-.map[data-moving] .orbits {
-  opacity: 0;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .orbits {
-    transition: opacity 0.2s ease-out;
-  }
 }
 #share:not([hidden]),
 #sharing form > div {

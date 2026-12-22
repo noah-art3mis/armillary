@@ -1,3 +1,5 @@
+import { installChoices } from "./models.js";
+import { routerModel } from "../catalog.js";
 import { graph } from "../../prototype/graph.js";
 import {
   mapEvents,
@@ -81,12 +83,13 @@ async function api(url, body, method = body ? "POST" : "GET") {
 }
 async function operation(control, task) {
   if (control.disabled) return;
+  const owner = revision;
   error("");
   control.disabled = true;
   try {
     await task();
   } catch (e) {
-    error(e.message);
+    if (owner === revision) error(e.message);
   } finally {
     control.disabled = false;
   }
@@ -143,8 +146,10 @@ for (const [id, type] of [
   ["context-toggle", "time"],
   ["attach", "attach"],
   ["budget", "budget"],
-  ["provider-field", "provider"],
+  ["provider", "provider"],
+  ["search-field", "search"],
   ["show-tokens", "tokens"],
+  ["random-averitec", "shuffle"],
   ["settings-toggle", "settings"],
   ["airport", "plane"],
   ["save", "save"],
@@ -167,6 +172,9 @@ $("context-toggle").onclick = () => {
   $("context").hidden = !$("context").hidden;
   $("context-toggle").setAttribute("aria-expanded", !$("context").hidden);
 };
+const header = document.querySelector("#workbench header");
+const brand = header.querySelector("h1");
+$("home-brand").append(header.querySelector(".byline"));
 $("filter").before($("new-case"));
 $("new-case").hidden = false;
 $("new-case").classList.add("control");
@@ -230,13 +238,12 @@ function providerSettings(provider, login) {
 }
 async function home() {
   const n = revision;
-  const { providers, cases, login } = await api("/api/config");
+  const { providers, cases, login, searchProviders } = await api("/api/config");
   if (n !== revision) return;
   caseTitles = new Map(cases.map((c) => [c.id, c.title]));
   const live = providers.filter((p) => p.id !== "airport");
   const select = $("provider");
-  const previous = select.value;
-  select.replaceChildren(...live.map((p) => new Option(p.label, p.id)));
+  installChoices(live, searchProviders);
   const update = () => {
     const p = live.find((p) => p.id === select.value);
     providerSettings(p, login);
@@ -245,11 +252,6 @@ async function home() {
     $("begin").dataset.available = String(!!p?.available);
     return p;
   };
-  select.value =
-    live.find((p) => p.id === previous)?.id ??
-    live.find((p) => p.available)?.id ??
-    live[0]?.id ??
-    "";
   select.onchange = () => {
     const provider = update();
     if (provider && !provider.available) $("settings").showModal();
@@ -293,6 +295,8 @@ async function create(sample) {
   const input = $("claim").value;
   const text = sample ? "" : input.trim();
   const provider = sample ? "airport" : $("provider").value;
+  const modelId = sample ? undefined : $("provider").dataset.modelId;
+  const searchProvider = sample ? undefined : $("search-provider").value;
   const amount = draftBudget;
   const time = $("source-date").value,
     place = $("source-place").value.trim();
@@ -307,6 +311,8 @@ async function create(sample) {
     if (n !== revision) return;
     const data = await api("/api/cases", {
       provider,
+      modelId,
+      searchProvider,
       text,
       files: encoded,
       time: sample ? undefined : time || undefined,
@@ -320,7 +326,10 @@ async function create(sample) {
       if ($("source-date").value === time) $("source-date").value = "";
       if ($("source-place").value.trim() === place)
         $("source-place").value = "";
-      if ($("claim").value === input) $("claim").value = "";
+      if ($("claim").value === input) {
+        $("claim").value = "";
+        $("sample-id").hidden = true;
+      }
     }
     history.pushState(null, "", caseHash(data.id));
     navigate(data);
@@ -335,6 +344,45 @@ $("submit-case").onsubmit = (e) => {
   e.preventDefault();
   if ($("begin").dataset.available === "false") $("settings").showModal();
   else create(false);
+};
+$("claim").oninput = () => ($("sample-id").hidden = true);
+$("random-averitec").onclick = () => {
+  $("menu").hidePopover();
+  if (submitting) return;
+  const n = revision;
+  operation($("random-averitec"), async () => {
+    const item = await api("/api/averitec");
+    if (n !== revision || submitting) return;
+    if (
+      $("message").value &&
+      !confirm("Discard your unsent message and open a random AVeriTeC claim?")
+    )
+      return;
+    const claim = $("claim"),
+      time = $("source-date"),
+      place = $("source-place");
+    if (
+      ((claim.value && $("sample-id").hidden) ||
+        files.length ||
+        time.value ||
+        place.value) &&
+      !confirm(
+        "Replace this draft, including files, time and place, with a random AVeriTeC claim?",
+      )
+    )
+      return;
+    files = [];
+    attachments();
+    time.value = place.value = "";
+    claim.value = item.claim;
+    $("sample-id").textContent = item.id;
+    $("sample-id").hidden = false;
+    if ($("home").hidden) {
+      history.pushState(null, "", "#start");
+      await navigate();
+    }
+    if (!$("home").hidden) claim.focus();
+  });
 };
 $("airport").onclick = () => {
   $("menu").hidePopover();
@@ -367,6 +415,7 @@ async function navigate(data) {
   const n = ++revision;
   $("saved").close();
   $("settings").close();
+  $("models").close();
   $("budget-sheet").close("cancel");
   hidePreview();
   $("token-page").hidden = location.hash !== "#tokens";
@@ -398,7 +447,7 @@ async function navigate(data) {
   canvas?.destroy();
   canvas = null;
   camera.held = false;
-  camera.orbitPositions?.clear();
+  camera.positions?.clear();
   selected = target = current = budget = undefined;
   expanded.clear();
   $("message").value = "";
@@ -411,9 +460,11 @@ async function navigate(data) {
       !location.hash.startsWith("#case=") &&
       !(location.hash === "#archive" && imported)
     ) {
+      $("home-brand").prepend(brand);
       await home();
       return;
     }
+    header.prepend(brand);
     $("airport").hidden = true;
     const snapshot =
       location.hash === "#archive"
@@ -453,7 +504,7 @@ function render(data) {
     data.provider === "airport"
       ? "Fictional airport"
       : data.provider === "openrouter"
-        ? "OpenRouter"
+        ? (routerModel(data.modelId)?.label ?? "OpenRouter")
         : "ChatGPT";
   const state = replaying
     ? "Replay " + (step + 1) + " / " + replaying.events.length
@@ -609,6 +660,7 @@ function notes() {
   renderLog($("conversation"), current, {
     chip,
     activity,
+    openReport: () => $("open-report").click(),
     citation,
   });
   drawers.select(selected);

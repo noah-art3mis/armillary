@@ -78,21 +78,29 @@ body button.control:hover:not(:disabled),
   margin: 0;
 }
 #provider-field {
-  position: relative;
+  display: flex;
+  gap: var(--space-2);
   min-width: 0;
 }
-#provider-field svg {
+#provider span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#search-field {
+  position: relative;
+  flex: none;
+  margin: 0;
+}
+#search-field svg {
   position: absolute;
-  left: var(--space-4);
   top: 50%;
+  left: var(--space-3);
   transform: translateY(-50%);
   pointer-events: none;
-  z-index: 1;
 }
-#provider {
-  width: 100%;
-  text-indent: var(--space-6);
-  text-overflow: ellipsis;
+#search-field #search-provider.control {
+  padding-left: 36px;
+  padding-right: var(--space-2);
   cursor: pointer;
 }
 #submit-case .row button {
@@ -126,7 +134,13 @@ body button.control:hover:not(:disabled),
   border: 1px solid var(--line);
   border-radius: 12px;
 }
+#amount::-webkit-inner-spin-button,
+#amount::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
 #budget-sheet #amount {
+  appearance: textfield;
   display: block;
   width: 100%;
   margin-top: var(--space-2);
@@ -322,9 +336,7 @@ body button.citation,
     grid-column: 1/-1;
     grid-row: 2;
   }
-  #provider-field svg {
-    left: var(--space-3);
-  }
+
   #budget {
     grid-row: 3;
     grid-column: 1;
@@ -363,9 +375,4 @@ body button.citation,
 }
 #workbench header .toolbar {
   margin-inline: auto;
-}
-@media (max-width: 640px) {
-  header .byline {
-    display: none;
-  }
 }

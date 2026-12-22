@@ -1,3 +1,4 @@
+import { defaultModel } from "./catalog.js";
 import { resolveReferences } from "./references.js";
 import { randomUUID } from "node:crypto";
 import { mkdir, rm } from "node:fs/promises";
@@ -187,7 +188,7 @@ export function library({
         connection ??=
           state.provider === "airport"
             ? airportModel()
-            : await providers.connect(state.provider);
+            : await providers.connect(state.provider, state.modelId);
         if (state.intake) {
           await interpretImages(session, connection);
           if (session.pausing || session.exhausted)
@@ -239,7 +240,16 @@ export function library({
   }
   return {
     async create(
-      { provider, text = "", files = [], budget, time, place },
+      {
+        provider,
+        modelId = provider === "openrouter" ? defaultModel : undefined,
+        searchProvider = "exa",
+        text = "",
+        files = [],
+        budget,
+        time,
+        place,
+      },
       signal = new AbortController().signal,
     ) {
       const id = randomUUID();
@@ -251,6 +261,7 @@ export function library({
         id,
         title,
         provider,
+        ...(!example && { modelId, searchProvider }),
         budget,
         events: [],
         operations: {},
@@ -261,7 +272,7 @@ export function library({
       };
       const connection = example
         ? airportModel()
-        : await providers.connect(provider);
+        : await providers.connect(provider, modelId);
       await mkdir(path(id), { mode: 0o700 });
       append(state, {
         type: "claim",

@@ -71,6 +71,8 @@ const file = z.object({
   format: z.literal(format),
   title: z.string(),
   provider: z.enum(["airport", "openrouter", "chatgpt"]),
+  modelId: z.string().optional(),
+  searchProvider: z.literal("exa").optional(),
   status: z
     .enum(["running", "paused", "done", "failed"])
     .transform((status) => (status === "running" ? "paused" : status)),
@@ -92,7 +94,12 @@ function snapshot(input) {
     if (e.references) {
       const expected = resolveReferences(data.events, e.title);
       if (
-        e.type !== "message" ||
+        (e.type !== "message" &&
+          !(
+            e.actor === "user" &&
+            e.intent === e.type &&
+            ["instruction", "correction"].includes(e.type)
+          )) ||
         expected.length !== e.references.length ||
         e.references.some(
           ({ label, id }, i) =>

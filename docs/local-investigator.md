@@ -8,8 +8,12 @@ Set the following variables in your shell or in a private `.env` in this checkou
 
 | Setting               | Purpose                                                                 |
 | --------------------- | ----------------------------------------------------------------------- |
-| `OPENROUTER_API_KEY`  | Use DeepSeek Flash through OpenRouter.                                   |
+| `OPENROUTER_API_KEY`  | Choose a model through OpenRouter.                                      |
 | `EXA_API_KEY`         | Search the web and request fallback copies when direct retrieval fails. |
+
+Open the model picker to compare input, output and cached input prices. The star marks the default for new investigations, DeepSeek V4.1 Flash 1214. The example estimates model costs for 100,000 uncached input tokens and 10,000 output tokens. Provider rates can change. Exa charges separately for search and fallback retrieval. Reopening an investigation keeps its original model.
+
+From the menu, choose **Random AVeriTeC item** to load a draft from `~/.armillary/averitec-dev.json`. The picker shows a claim and its ID and leaves the reference answer hidden. Choose **Submit** to start the investigation. See [benchmarks](benchmarks.md) for the development set and licence.
 
 For ChatGPT, choose that provider and sign in from Armillary. This route depends on your account's access to the model and the sign-in service. Both routes use Exa for discovery. Without Exa the investigator can still inspect uploaded material and direct public HTTPS links. Install `pdftotext` for PDFs with embedded text. For a scan, attach the relevant page as an image.
 

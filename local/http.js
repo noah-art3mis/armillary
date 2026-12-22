@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { json } from "node:stream/consumers";
 import { z } from "zod";
 import { createProviders } from "./providers/index.js";
+import { randomAVeriTeCItem } from "../bench/averitec.js";
 import { library } from "./library.js";
 
 const nonempty = z.string().trim().min(1);
@@ -12,6 +13,8 @@ const budget = z.number().nonnegative().nullable().optional();
 const submission = z
   .strictObject({
     provider: z.enum(["airport", "openrouter", "chatgpt"]),
+    modelId: nonempty.optional(),
+    searchProvider: z.literal("exa").optional(),
     text: z.string().default(""),
     time: nonempty.optional(),
     place: nonempty.optional(),
@@ -33,9 +36,9 @@ const submission = z
       .default([]),
     budget,
   })
-  .refine(({ provider, text, files, time, place }) =>
+  .refine(({ provider, modelId, searchProvider, text, files, time, place }) =>
     provider === "airport"
-      ? !files.length && !text && !time && !place
+      ? !modelId && !searchProvider && !files.length && !text && !time && !place
       : !!(text.trim() || files.length),
   );
 const action = z
@@ -51,7 +54,7 @@ const pages = new Map([
   ["/app.js", ["app.js", "text/javascript"]],
   ["/app.css", ["app.css", "text/css"]],
 ]);
-export async function serve({ dir, env = process.env }) {
+export async function serve({ dir, collectionDir = dir, env = process.env }) {
   const server = createServer();
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -113,10 +116,27 @@ export async function serve({ dir, env = process.env }) {
         res.end(bytes);
         return;
       }
+      if (method === "GET" && path === "/api/averitec") {
+        try {
+          return reply(200, randomAVeriTeCItem(collectionDir));
+        } catch {
+          return reply(503, {
+            error:
+              "Check that ~/.armillary/averitec-dev.json contains the AVeriTeC development set.",
+          });
+        }
+      }
       if (method === "GET" && path === "/api/config")
         return reply(200, {
           cases: app.list(),
           login: "/auth/chatgpt",
+          searchProviders: [
+            {
+              id: "exa",
+              label: "Exa",
+              available: Boolean(env.EXA_API_KEY?.trim()),
+            },
+          ],
           providers: [
             { id: "airport", label: "Airport example", available: true },
             ...(await providers.options()),

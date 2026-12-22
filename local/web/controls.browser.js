@@ -3,6 +3,12 @@ async (page) => {
   const url = page.url().split("#")[0];
   await page.goto(url);
   await page.waitForSelector("#home");
+  if (
+    !(await page.isVisible("#home h1 #symbol svg")) ||
+    !(await page.isVisible("#home a.byline")) ||
+    (await page.isVisible("header h1"))
+  )
+    throw Error("Main screen needs centered branding");
   if (await page.locator("#saved").isVisible())
     throw Error("Saved cases still inline");
   await page.click("#library");
@@ -20,9 +26,9 @@ async (page) => {
       .locator(
         "#budget svg,#context-toggle svg,#attach svg,#provider-field svg,#begin svg",
       )
-      .count()) !== 5
+      .count()) !== 6
   )
-    throw Error("Expected five icon controls and no inline budget input");
+    throw Error("Expected six icon controls and no inline budget input");
   await page.click("#budget");
   await page.fill("#amount", "0.5");
   await page.click("#budget-sheet [value=apply]");
@@ -38,6 +44,26 @@ async (page) => {
   await page.locator("#budget").filter({ hasText: "Budget" }).waitFor();
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
+    const centered = await page
+      .locator("#home h1 a,#home .byline,#home h2,#home .tagline")
+      .evaluateAll(
+        (items) =>
+          items.length === 4 &&
+          items.every((el) => {
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && Math.abs(r.left + r.right - innerWidth) < 2;
+          }),
+      );
+    if (!centered) throw Error("Off-center branding at " + width);
+    const overlap = await page.locator("#search-field").evaluate((field) => {
+      const select = field.querySelector("select");
+      return (
+        field.querySelector("svg").getBoundingClientRect().right >=
+        select.getBoundingClientRect().left +
+          parseFloat(getComputedStyle(select).paddingLeft)
+      );
+    });
+    if (overlap) throw Error("Search icon overlaps provider name at " + width);
     const stretched = await page
       .locator("#submit-case .row button")
       .evaluateAll((buttons) =>
@@ -59,9 +85,11 @@ async (page) => {
     if (stretched.length)
       throw Error("Buttons stretched past text: " + stretched);
     const heights = await page
-      .locator("#context-toggle,#attach,#budget,#provider,#begin")
+      .locator(
+        "#context-toggle,#attach,#budget,#provider,#search-provider,#begin",
+      )
       .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
-    if (heights.length !== 5 || heights.some((h) => h !== 43))
+    if (heights.length !== 6 || heights.some((h) => h !== 43))
       throw Error("Unequal control heights " + heights);
     if (
       await page.evaluate(

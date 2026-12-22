@@ -58,7 +58,7 @@ async (page) => {
       }),
       item("report", "report", "Refuted", "main", {
         detail:
-          "North Bay Airport remained open to cargo flights on 12 May. The flight log does not establish whether passenger flights operated.",
+          "## Answer\nNorth Bay stayed open. Check: (1) **cargo** flights; (2) passenger records.\n\n<img src=x onerror=alert(1)>",
         links: ["source", "fact"],
       }),
     ],
@@ -68,10 +68,13 @@ async (page) => {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/api/**", async (route) => {
     const req = route.request();
+    if (req.url().endsWith("/averitec"))
+      return route.fulfill({ json: { claim, id: "averitec-17" } });
     if (req.method() === "POST") requests.push(req.postDataJSON());
     await route.fulfill({
       json: req.url().endsWith("/config")
         ? {
+            searchProviders: [{ id: "exa", label: "Exa", available: true }],
             providers: [
               { id: "openrouter", label: "OpenRouter", available: true },
               { id: "chatgpt", label: "ChatGPT", available: true },
@@ -103,10 +106,64 @@ async (page) => {
   const check = (ok, message) => {
     if (!ok) problems.push(message);
   };
-  await page.locator("#provider").selectOption("chatgpt");
+  await page.click("#more");
+  if (!(await page.isVisible("#random-averitec")))
+    throw Error("Missing AVeriTeC menu item");
+  await page.click("#random-averitec");
+  await page.getByText("averitec-17", { exact: true }).waitFor();
+  check(
+    !requests.length && (await page.inputValue("#claim")) === claim,
+    "Random case did not stay a draft",
+  );
+  await page.fill("#claim", "My draft");
+  await page.click("#context-toggle");
+  await page.fill("#source-place", "North Bay");
+  await page.setInputFiles("#files", {
+    name: "draft.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("North Bay"),
+  });
+
+  await page.evaluate(() => (window.confirm = () => false));
+  await page.click("#more");
+  await page.click("#random-averitec");
+  await page.locator("#random-averitec:enabled").waitFor({ state: "attached" });
+  check(
+    (await page.inputValue("#claim")) === "My draft" &&
+      !(await page.isVisible("#sample-id")),
+    "Draft lost or mislabeled",
+  );
+  await page.evaluate(() => (window.confirm = () => true));
+  await page.click("#more");
+  await page.click("#random-averitec");
+  await page.waitForSelector("#sample-id");
+  check(
+    !(await page.inputValue("#source-place")) &&
+      !(await page.locator("#uploads button").count()) &&
+      !requests.length,
+    "Random claim inherited draft context or submitted",
+  );
+  await page.click("#context-toggle");
+  async function chooseModel(provider) {
+    await page.click("#provider");
+    check(
+      (await page.locator('#models [data-provider="openrouter"]').count()) ===
+        4,
+      "Expected four OpenRouter choices",
+    );
+    await page
+      .locator('#models [data-provider="' + provider + '"]')
+      .first()
+      .click();
+  }
+  check(
+    (await page.inputValue("#search-provider")) === "exa",
+    "Missing Exa search",
+  );
+  await chooseModel("chatgpt");
   if (await page.isVisible("#settings"))
     throw Error("Available provider interrupted selection");
-  await page.selectOption("#provider", "unconfigured");
+  await chooseModel("unconfigured");
   if (
     !(await page.isVisible("#settings")) ||
     (await page.innerText("#access")) !== "Missing provider key."
@@ -125,7 +182,7 @@ async (page) => {
     throw Error("Unavailable submission lost draft or sent data");
   await page.keyboard.press("Escape");
   await page.fill("#claim", "");
-  await page.selectOption("#provider", "chatgpt");
+  await chooseModel("chatgpt");
   if ((await page.innerText("#begin")) !== "Submit")
     throw Error("Submit missing for available provider");
   await page.click("#more");
@@ -141,17 +198,62 @@ async (page) => {
   ]);
   await page.click("#close-saved");
   check(
-    (await page.locator("#provider").inputValue()) === "chatgpt",
+    (await page.locator("#provider").evaluate((e) => e.value)) === "chatgpt",
     "Deleted case reset provider",
   );
-  await page.locator("#provider").selectOption("openrouter");
+  await chooseModel("openrouter");
+  await page.click("#more");
+  if (
+    await page
+      .locator("#claim")
+      .evaluate((el) => getComputedStyle(el).resize !== "none")
+  )
+    throw Error("Textarea resize");
+  let release;
+  const pending = new Promise((resolve) => (release = resolve));
+  await page.route(
+    "**/api/averitec",
+    async (route) => {
+      await pending;
+      await route.fulfill({
+        status: 503,
+        json: { error: "Stale picker error" },
+      });
+    },
+    { times: 1 },
+  );
+  await page.click("#random-averitec");
+  await page.waitForSelector("#random-averitec:disabled", {
+    state: "attached",
+  });
   await page.click("#more");
   await page.locator("#airport").click();
+  await page.waitForSelector("#node-photo");
+  release();
+  await page.waitForSelector("#random-averitec:enabled", { state: "attached" });
+  if (await page.isVisible("#error")) throw Error("Stale picker error");
+  if (!(await page.isVisible('[data-event="report"] .report-link')))
+    throw Error("Report link missing");
+  if (await page.isVisible('[data-event="cargo"] details p'))
+    throw Error("Question details expanded");
+  await page.click('[data-event="report"] .report-link');
+  check(
+    (await page.locator("#report[open] ol li").count()) === 2 &&
+      (await page.isVisible("#report strong")) &&
+      !(await page.locator("#report img").count()),
+    "Unsafe or missing list rendering",
+  );
+  await page.keyboard.press("Escape");
   await page.locator("#node-photo").press("Enter");
   const regions = page.locator("#inspector").getByText("Correct this reading");
   await regions.first().click();
   await page.locator("#message").fill("Keep my draft");
   await page.evaluate(() => (window.confirm = () => false));
+  await page.click("#more");
+  await page.click("#random-averitec");
+  await page.waitForSelector("#random-averitec:enabled", { state: "attached" });
+  if ((await page.inputValue("#message")) !== "Keep my draft")
+    throw Error("Picker lost message");
   await regions.last().click();
   check(
     (await page.locator("#message").inputValue()) === "Keep my draft",
@@ -251,7 +353,7 @@ async (page) => {
     };
   });
   await page.locator("#begin").click();
-  await page.locator("#provider").selectOption("chatgpt");
+  await chooseModel("chatgpt");
   check(
     await page.locator("#begin").isDisabled(),
     "Provider change enabled duplicate submission",
@@ -263,6 +365,8 @@ async (page) => {
   await page.locator("#node-main").waitFor();
   if (
     requests[3].provider !== "openrouter" ||
+    requests[3].modelId !== "deepseek/deepseek-v4.1-flash-1214" ||
+    requests[3].searchProvider !== "exa" ||
     requests[3].budget !== 0.5 ||
     requests[3].files[0].data !== "YWJj"
   )
