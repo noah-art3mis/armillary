@@ -15,17 +15,20 @@ const examplePrice = new Intl.NumberFormat("en-US", {
 export function modelRows(providers) {
   return providers.flatMap((provider) =>
     provider.id === "openrouter"
-      ? routerModels.map(({ id, label, input, output, cacheRead }) => ({
-          provider,
-          modelId: id,
-          label,
-          input: usd.format(input),
-          output: usd.format(output),
-          cached: usd.format(cacheRead),
-          example: examplePrice.format(
-            (input * 100_000 + output * 10_000) / 1_000_000,
-          ),
-        }))
+      ? routerModels.map(
+          ({ id, label, intelligence, input, output, cacheRead }) => ({
+            provider,
+            modelId: id,
+            intelligence,
+            label,
+            input: usd.format(input),
+            output: usd.format(output),
+            cached: usd.format(cacheRead),
+            example: examplePrice.format(
+              (input * 100_000 + output * 10_000) / 1_000_000,
+            ),
+          }),
+        )
       : [{ provider, label: provider.label }],
   );
 }
@@ -81,14 +84,20 @@ export function installChoices(providers, searchProviders) {
       };
       tr.insertCell().append(choose);
       if (row.modelId) {
-        for (const key of ["input", "output", "cached", "example"]) {
+        for (const key of [
+          "intelligence",
+          "input",
+          "output",
+          "cached",
+          "example",
+        ]) {
           const cell = tr.insertCell();
-          cell.dataset.label = key;
+          cell.dataset.label = key === "intelligence" ? "AA Index" : key;
           cell.textContent = row[key];
         }
       } else {
         const cell = tr.insertCell();
-        cell.colSpan = 4;
+        cell.colSpan = 5;
         cell.textContent = row.provider.available
           ? "Connected plan"
           : "Sign in";

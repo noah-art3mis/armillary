@@ -3,7 +3,7 @@
   color: var(--ink);
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
-  width: min(690px, 94vw);
+  width: min(740px, 94vw);
   max-width: 94vw;
   padding: var(--space-5);
 }
@@ -16,6 +16,14 @@
   margin-top: var(--space-4);
   color: var(--muted);
   font: 13px/1.5 var(--font-body);
+}
+#models footer a {
+  color: inherit;
+  text-decoration: underline;
+}
+#models td[data-label="AA Index"] {
+  color: var(--a);
+  font-weight: 600;
 }
 #models footer p {
   margin: 0;
@@ -55,7 +63,7 @@
   }
   #models tr {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
   }
   #models td {
     padding: var(--space-1) 0;
