@@ -1,0 +1,100 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { library } from "../library.js";
+import { archive, openArchive, graphJSON } from "./portable.js";
+
+async function airport(t) {
+  const dir = await mkdtemp(join(tmpdir(), "portable-"));
+  const app = library({ dir });
+  t.after(async () => {
+    await app.close();
+    await rm(dir, { recursive: true, force: true });
+  });
+  return app.idle((await app.create({ provider: "airport" })).id);
+}
+
+test("airport snapshots travel without local authority or attachment routes", async (t) => {
+  const state = await airport(t);
+  const file = archive({
+    ...state,
+    status: "running",
+    start: "dispatch",
+    documents: { secret: "private" },
+  });
+  assert.doesNotMatch(
+    file,
+    /dispatch|private|\/api\/cases|original"|\bcredentials\b/,
+  );
+  const restored = openArchive(file);
+  assert.equal(restored.readOnly, true);
+  assert.equal(restored.status, "paused");
+  assert.deepEqual(
+    restored.events.map((e) => e.id),
+    state.events.map((e) => e.id),
+  );
+  assert.equal(archive(restored), file);
+});
+
+test("untrusted files cannot restore case authority, invalid dependencies or unsafe URLs", async (t) => {
+  const file = archive(await airport(t));
+  for (const mutate of [
+    (x) => x.events.push(x.events[1]),
+    (x) => (x.events[1].parent = x.events[1].id),
+    (x) => (x.events[1].id = "constructor"),
+    (x) => (x.events[0].type = "question"),
+    (x) => (x.events.find((e) => e.type === "finding").links = ["claim"]),
+    (x) => (x.events.find((e) => e.type === "passage").pageText = "Forged"),
+    (x) => (x.events.find((e) => e.type === "passage").quote = "invented"),
+    (x) => (x.events[1].title = { html: "<a>" }),
+  ]) {
+    const x = JSON.parse(file);
+    mutate(x);
+    assert.throws(() => openArchive(JSON.stringify(x)));
+  }
+  const x = JSON.parse(file);
+  Object.assign(x, {
+    start: "dispatch",
+    readOnly: false,
+    status: "running",
+    id: "../local",
+  });
+  Object.assign(x.events[1], {
+    original: "/api/cases/example",
+    url: "javascript:alert(1)",
+    cases: ["private"],
+  });
+  x.events[2].results = [
+    { url: "https://user:pw@example.org", title: "Example" },
+  ];
+  const restored = openArchive(JSON.stringify(x));
+  assert.equal(restored.readOnly, true);
+  assert.doesNotMatch(
+    JSON.stringify(restored),
+    /dispatch|\.\.\/local|\/api\/cases|javascript:|private|user:pw/,
+  );
+});
+
+test("JSON-LD maps checked quotations, assessments and reports separately from searches", async (t) => {
+  const state = await airport(t);
+  const data = JSON.parse(graphJSON(state));
+  const node = (type) => data["@graph"].find((n) => n["arm:action"] === type);
+  assert.equal(
+    node("passage")["prov:wasQuotedFrom"]["@id"],
+    data["@graph"].find(
+      (n) =>
+        n["schema:identifier"] ===
+        state.events.find((e) => e.type === "passage").parent,
+    )["@id"],
+  );
+  assert.deepEqual(node("finding")["prov:wasDerivedFrom"], [
+    { "@id": node("passage")["@id"] },
+  ]);
+  assert.deepEqual(node("report")["prov:wasDerivedFrom"], [
+    { "@id": node("finding")["@id"] },
+  ]);
+  assert.equal(node("search")["@type"], "prov:Activity");
+  assert.ok(!JSON.stringify(data).includes("/api/cases/"));
+});
