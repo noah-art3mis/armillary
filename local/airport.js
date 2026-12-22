@@ -104,7 +104,34 @@ export function airportModel() {
       }
     });
     const id = (key) => found.find((e) => e.title === key)?.id;
-    if (messages.filter((m) => m.role === "user").length > 1)
+    // The offline transcript only simulates follow-ups to the North Bay story.
+    const users = messages.filter((m) => m.role === "user");
+    for (const user of users.slice(1)) {
+      const raw =
+        typeof user.content === "string" ? user.content : user.content[0]?.text;
+      let entry;
+      try {
+        entry = JSON.parse(raw);
+      } catch {
+        continue;
+      }
+      if (
+        entry.type !== "message" ||
+        found.some((e) => e.id === entry.id && e.intent)
+      )
+        continue;
+      const intent = entry.title.trim().endsWith("?")
+        ? "question"
+        : /13 May|I meant|correction|wrong date/i.test(entry.title)
+          ? "correction"
+          : "instruction";
+      return [["classify", { message: entry.id, intent }]];
+    }
+    if (users.length > 1 && found.at(-1)?.intent === "question")
+      return [
+        "The recorded flight log shows that NB24 departed on 12 May. It cannot establish what happened on other dates.",
+      ];
+    if (users.length > 1)
       return [
         "This recorded case only checks 12 May. I’ve saved your instruction. A different question needs a live investigation.",
       ];

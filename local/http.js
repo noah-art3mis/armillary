@@ -40,19 +40,12 @@ const submission = z
   );
 const action = z
   .strictObject({
-    action: z.enum([
-      "pause",
-      "resume",
-      "instruct",
-      "correct",
-      "stop",
-      "pursue",
-    ]),
+    action: z.enum(["pause", "resume", "message", "stop", "pursue"]),
     target: nonempty.optional(),
     text: nonempty.optional(),
     budget,
   })
-  .refine((v) => !["correct", "instruct"].includes(v.action) || v.text);
+  .refine((v) => v.action !== "message" || v.text);
 const pages = new Map([
   ["/", ["index.html", "text/html"]],
   ["/app.js", ["app.js", "text/javascript"]],
