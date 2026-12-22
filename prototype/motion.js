@@ -67,7 +67,7 @@ export function transitions(map, points, draw) {
     function tick(now) {
       const elapsed = Math.max(0, now - began) / 360;
       if (elapsed >= 1) return finish();
-      const t = elapsed * elapsed * (3 - 2 * elapsed);
+      const t = layoutEase(elapsed);
       moves.forEach((move, i) => move(points[i], t));
       draw();
       frame = requestAnimationFrame(tick);
@@ -76,4 +76,9 @@ export function transitions(map, points, draw) {
     tick(began);
   }
   return { start, cancel };
+}
+
+// Zero velocity and acceleration at both endpoints keep arrivals gentle.
+export function layoutEase(t) {
+  return t * t * t * (10 + t * (6 * t - 15));
 }

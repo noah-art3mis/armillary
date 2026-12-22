@@ -275,6 +275,7 @@ export function graph(
   const controls = document.querySelectorAll("[data-layout]");
   function layout(view, animate = false) {
     const source = previous ?? (animate ? snapshot(points, viewport) : null);
+    const changed = map.dataset.view !== view;
     previous = null;
     map.dataset.view = view;
 
@@ -367,6 +368,21 @@ export function graph(
       }
     }
     animation.start(motion.matches ? null : source, nodes, target.scale);
+    if (changed && animate && !motion.matches)
+      for (const { el } of points) {
+        for (const child of el.children) {
+          child
+            .getAnimations()
+            .filter((a) => a.id === "layout-label")
+            .forEach((a) => a.cancel());
+          if (child.getClientRects().length)
+            child.animate([{ opacity: 0 }, { opacity: 1 }], {
+              id: "layout-label",
+              duration: 360,
+              easing: "ease-in-out",
+            });
+        }
+      }
   }
   for (const button of controls)
     button.onclick = () => layout(button.dataset.layout, true);
