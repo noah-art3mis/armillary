@@ -19,8 +19,14 @@ import { instructions } from "./prompt.js";
 // reports final model cost after a turn, so a turn can cross the threshold.
 function guarded(models, session) {
   const gate = (model, context, options) => {
-    if (!session.pausing && !session.exhausted && session.canSpend(0))
+    if (!session.pausing && !session.exhausted && session.canSpend(0)) {
+      if (session.state.provider === "openrouter") {
+        if (session.state.modelPending) session.state.uncertain = true;
+        session.state.modelPending = true;
+        session.save();
+      }
       return models.streamSimple(model, context, options);
+    }
     if (!session.pausing) session.exhausted = true;
     const output = createAssistantMessageEventStream();
     const zero = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
@@ -59,6 +65,9 @@ export async function runtime(session, connection, dir) {
       hooks: [
         hook(GenerationTask, {
           afterResponse(message) {
+            if (session.state?.modelPending && message.stopReason === "aborted")
+              state.uncertain = true;
+            delete state.modelPending;
             const cost =
               state.provider === "chatgpt" ? 0 : message.usage.cost.total;
             if (

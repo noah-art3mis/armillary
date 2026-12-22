@@ -470,3 +470,177 @@ test("a turn without an OpenRouter receipt or cost marks spending uncertain", as
   const { id } = await app.create(input);
   assert.equal((await app.idle(id)).uncertain, true);
 });
+test("correcting a pending direct read prevents new paid fallback work", async (t) => {
+  const started = Promise.withResolvers(),
+    release = Promise.withResolvers();
+  let calls = 0;
+  const options = fake((ms) =>
+    ms.some((m) => m.role === "assistant")
+      ? ["Done."]
+      : [
+          [
+            "read",
+            {
+              parent: "claim",
+              url: "https://example.org/notice",
+              purpose: "Check the date",
+            },
+          ],
+        ],
+  );
+  options.research = (config) =>
+    createResearch({
+      ...config,
+      apiKey: "fictional",
+      download: async () => {
+        started.resolve();
+        await release.promise;
+        throw Error("HTTP 404");
+      },
+      fetch: async () => {
+        calls++;
+        throw Error("Unexpected fallback");
+      },
+    });
+  const { app } = await setup(t, options);
+  const { id } = await app.create(input);
+  await started.promise;
+  await app.act(id, { action: "correct", text: "13 May" });
+  release.resolve();
+  await app.idle(id);
+  assert.equal(calls, 0);
+});
+test("parallel direct reads cannot reserve the same fallback budget", async (t) => {
+  let calls = 0;
+  const options = fake((ms) =>
+    ms.some((m) => m.role === "assistant")
+      ? ["Done."]
+      : ["a", "b"].map((p) => [
+          "read",
+          { parent: "claim", url: "https://example.org/" + p, purpose: p },
+        ]),
+  );
+  options.research = (config) =>
+    createResearch({
+      ...config,
+      apiKey: "fictional",
+      download: async () => {
+        throw Error("HTTP 404");
+      },
+      fetch: async (_, init) => {
+        calls++;
+        return Response.json({
+          results: [{ url: JSON.parse(init.body).urls[0], text: "Flight log" }],
+        });
+      },
+    });
+  const { app } = await setup(t, options);
+  const { id } = await app.create({ ...input, budget: 0.001 });
+  const result = await app.idle(id);
+  assert.equal(calls, 1);
+  assert.equal(result.cost, 0.001);
+  assert.equal(result.status, "paused");
+});
+test("pausing an active model request preserves the unknown charge on reopen", async (t) => {
+  const started = Promise.withResolvers();
+  const connection = recorded(() => []);
+  connection.models.streamSimple = (_, __, { signal }) => ({
+    async *[Symbol.asyncIterator]() {
+      started.resolve();
+      await new Promise((resolve) => signal.addEventListener("abort", resolve));
+    },
+    result: () => ({ stopReason: "aborted" }),
+  });
+  const { app, dir } = await setup(t, {
+    providers: { connect: async () => connection },
+  });
+  const { id } = await app.create(input);
+  await started.promise;
+  await app.act(id, { action: "pause" });
+  await app.close();
+  const viewer = library({ dir });
+  t.after(() => viewer.close());
+  assert.equal(viewer.get(id).uncertain, true);
+});
+test("a live investigation cannot consult the fictional example by title or ID", async (t) => {
+  let airport, observed;
+  const { app } = await setup(
+    t,
+    fake((ms) => {
+      const replies = ms.filter((m) => m.role === "toolResult");
+      const args = {
+        parent: "claim",
+        query: "North Bay",
+        purpose: "Find similar claims",
+      };
+      if (!replies.length) return [["prior", args]];
+      if (replies.length === 1)
+        return [["prior", { ...args, caseId: airport }]];
+      observed = replies;
+      return ["Done."];
+    }),
+  );
+  airport = (await app.create({ provider: "airport" })).id;
+  await app.idle(airport);
+  await app.idle((await app.create(input)).id);
+  assert.deepEqual(JSON.parse(observed[0].content[0].text).cases, []);
+  assert.equal(observed[1].isError, true);
+});
+test("a gap on a stopped thread cannot authorize a new read", async (t) => {
+  let calls = 0,
+    turn = 0;
+  const started = Promise.withResolvers(),
+    release = Promise.withResolvers();
+  const options = fake(
+    () =>
+      [
+        [
+          [
+            "record",
+            {
+              parent: "claim",
+              type: "question",
+              title: "Cargo?",
+              detail: "Check log.",
+            },
+          ],
+        ],
+        [
+          [
+            "read",
+            {
+              parent: "e1",
+              url: "https://example.org/log",
+              purpose: "Check record",
+            },
+          ],
+        ],
+        [
+          [
+            "read",
+            {
+              parent: "e3",
+              url: "https://example.org/new",
+              purpose: "Try again",
+            },
+          ],
+        ],
+        ["Done."],
+      ][turn++],
+    {
+      read: async () => {
+        calls++;
+        started.resolve();
+        await release.promise;
+        throw Error("Unavailable");
+      },
+    },
+  );
+  const { app } = await setup(t, options);
+  const { id } = await app.create(input);
+  await started.promise;
+  await app.act(id, { action: "stop", target: "e1" });
+  release.resolve();
+  await app.idle(id);
+  assert.equal(calls, 1);
+});

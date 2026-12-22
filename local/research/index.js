@@ -66,7 +66,10 @@ export function createResearch({
   const { save, original } = originals(objects);
 
   const { search, contents } = exa(apiKey, fetch);
-  async function read(value, { signal, allowFallback = false } = {}) {
+  async function read(
+    value,
+    { signal, allowFallback = false, beforeFallback } = {},
+  ) {
     const url = address(value);
     let document, direct;
     try {
@@ -98,6 +101,7 @@ export function createResearch({
         };
       }
     }
+    if (apiKey) beforeFallback?.();
     return contents(url, signal, async (copy) => ({
       ...copy,
       ...(direct ? { direct } : {}),

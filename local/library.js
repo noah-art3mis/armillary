@@ -77,8 +77,10 @@ export function library({
   let closed = false;
   function current(id) {
     const state = sessions.get(id)?.state ?? store.load(id);
-    if (!sessions.has(id) && state.status === "running")
+    if (!sessions.has(id) && state.status === "running") {
       state.status = "paused";
+      if (state.modelPending) state.uncertain = true;
+    }
     return state;
   }
   function launch(state, input, connection, ready = false) {
@@ -122,7 +124,15 @@ export function library({
         };
       },
       recall({ query, caseId }) {
-        const prior = store.list().filter((c) => c.id !== id);
+        // All archive copies must first pass this lookup.
+        const prior = store
+          .list()
+          .filter(
+            (c) =>
+              c.id !== id &&
+              c.provider !== "airport" &&
+              state.provider !== "airport",
+          );
         if (caseId) {
           if (!prior.some((c) => c.id === caseId))
             throw Error("Previous case not found");
@@ -195,6 +205,10 @@ export function library({
           "Investigation interrupted. Check access to the selected provider and resume.";
       } finally {
         await session.pi?.close();
+        if (state.modelPending) {
+          state.uncertain = true;
+          delete state.modelPending;
+        }
         if (session.pausing) {
           state.status = "paused";
           delete state.error;
@@ -299,13 +313,11 @@ export function library({
     get: (id) => snapshot(current(id)),
     idle: (id) => sessions.get(id)?.task ?? snapshot(current(id)),
     list: () =>
-      store
-        .list()
-        .map((c) => ({
-          ...c,
-          status:
-            c.status === "running" && !sessions.has(c.id) ? "paused" : c.status,
-        })),
+      store.list().map((c) => ({
+        ...c,
+        status:
+          c.status === "running" && !sessions.has(c.id) ? "paused" : c.status,
+      })),
     async original(id, eventId) {
       const state = current(id);
       const doc = state.documents[eventId];

@@ -14,7 +14,7 @@ export function openStore(dir) {
   const save = db.prepare("INSERT OR REPLACE INTO investigations VALUES (?,?)");
   const drop = db.prepare("DELETE FROM investigations WHERE id=?");
   const all = db.prepare(
-    "SELECT id,json_extract(data,'$.title') title,json_extract(data,'$.updatedAt') updatedAt,json_extract(data,'$.status') status FROM investigations ORDER BY updatedAt DESC",
+    "SELECT id,json_extract(data,'$.provider') provider,json_extract(data,'$.title') title,json_extract(data,'$.updatedAt') updatedAt,json_extract(data,'$.status') status FROM investigations ORDER BY updatedAt DESC",
   );
   return {
     load(id) {
@@ -33,6 +33,7 @@ export function snapshot({
   operations,
   pendingInput,
   intake,
+  modelPending,
   ...data
 }) {
   return JSON.parse(JSON.stringify(data));

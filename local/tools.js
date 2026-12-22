@@ -67,15 +67,21 @@ export function revise(state, target, status) {
       event.status = status;
   }
 }
+function inactive(state, item) {
+  for (let e = item; e; e = e.parent && node(state, e.parent)) {
+    if (["stopped", "outdated"].includes(e.status)) return e.status;
+  }
+}
 function valid(state, args) {
   const parent = node(state, args.parent);
-  if (parent.status === "outdated")
+  const status = inactive(state, parent);
+  if (status === "outdated")
     throw Error("Review the corrected question before using this result.");
-  if (parent.status === "stopped") throw Error("This thread is stopped.");
+  if (status === "stopped") throw Error("This thread is stopped.");
   const refs = (args.links ?? []).map((id) => node(state, id));
   if (
-    refs.some((r) =>
-      ["stopped", "outdated", "pending", "failed"].includes(r.status),
+    refs.some(
+      (r) => inactive(state, r) || ["pending", "failed"].includes(r.status),
     )
   )
     throw Error("Reassess inactive premises.");
@@ -237,8 +243,20 @@ export function tools(session) {
             }
             const doc = await research.read(args.url, {
               signal,
-              allowFallback: session.canSpend(readCost),
+              allowFallback: true,
+              beforeFallback() {
+                signal.throwIfAborted();
+                if (inactive(state, pending))
+                  throw Error("The question changed before fallback.");
+                if (session.exhausted || !session.canSpend(readCost)) {
+                  session.exhausted = true;
+                  throw Error("No budget for a fallback copy.");
+                }
+                pending.cost = readCost;
+                save();
+              },
             });
+            pending.cost = 0;
             const source = register(
               state,
               pending.id,
@@ -267,8 +285,7 @@ export function tools(session) {
           } catch (error) {
             const reason = error.message;
             if (pending) {
-              pending.status =
-                pending.status === "stopped" ? "stopped" : "failed";
+              pending.status = inactive(state, pending) ?? "failed";
               if (error.uncertain) state.uncertain = true;
               pending.cost = error.cost ?? (error.uncertain ? pending.cost : 0);
               pending.detail =
@@ -278,6 +295,10 @@ export function tools(session) {
               type: "gap",
               actor: "reader",
               title: "Unable to complete " + name,
+              status: inactive(
+                state,
+                pending ?? state.events.find((e) => e.id === args.parent),
+              ),
               detail: reason,
               parent:
                 pending?.id ??
