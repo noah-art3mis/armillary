@@ -55,6 +55,15 @@ async (page) => {
           }),
       );
     if (!centered) throw Error("Off-center branding at " + width);
+    const overlap = await page.locator("#search-field").evaluate((field) => {
+      const select = field.querySelector("select");
+      return (
+        field.querySelector("svg").getBoundingClientRect().right >=
+        select.getBoundingClientRect().left +
+          parseFloat(getComputedStyle(select).paddingLeft)
+      );
+    });
+    if (overlap) throw Error("Search icon overlaps provider name at " + width);
     const stretched = await page
       .locator("#submit-case .row button")
       .evaluateAll((buttons) =>
