@@ -108,6 +108,24 @@ test("older whitespace turns stay out of log and graph without renumbering or in
   );
   assert.equal(outcome(state), "Provisional assessment");
 });
+test("a previous question does not hide a later provisional answer to a correction", () => {
+  const question = { actor: "user", type: "message", intent: "question" };
+  const correction = {
+    actor: "user",
+    type: "correction",
+    intent: "correction",
+  };
+  const reply = {
+    actor: "investigator",
+    type: "note",
+    title: "Investigator",
+    detail: "Cargo continued.",
+  };
+  const state = { status: "done", title: "Closed?", events: [question, reply] };
+  assert.doesNotMatch(reportText(state), /Cargo continued/);
+  state.events.push(correction, reply);
+  assert.match(reportText(state), /Cargo continued/);
+});
 test("a copied provisional assessment excludes an outdated verdict and retains evidence URLs", () => {
   const copy = reportText({
     title: "Airport",

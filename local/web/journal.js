@@ -77,7 +77,7 @@ function finalNote(state) {
     inactive(last)
   )
     return;
-  if (state.events.some((e) => e.type === "message" && e.intent === "question"))
+  if (state.events.findLast((e) => e.actor === "user")?.intent === "question")
     return;
   return last;
 }
