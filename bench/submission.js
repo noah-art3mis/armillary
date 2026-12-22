@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { classifications } from "../classifications.js";
 const text = z.string().refine((s) => !!s.trim());
 const citation = z.object({
   id: text,
@@ -7,12 +8,7 @@ const citation = z.object({
   quote: text,
 });
 export const submission = {
-  label: z.enum([
-    "Supported",
-    "Refuted",
-    "Conflicting Evidence/Cherrypicking",
-    "Not Enough Evidence",
-  ]),
+  label: z.enum(classifications),
   evidence: z.array(citation),
 };
 const prediction = z.object({

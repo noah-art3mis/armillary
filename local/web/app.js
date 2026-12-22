@@ -3,7 +3,8 @@ import { installChoices } from "./models.js";
 import { routerModel } from "../catalog.js";
 import { graph } from "../../prototype/graph.js";
 import {
-  mapEvents, extractedLink,
+  mapEvents,
+  extractedLink,
   number,
   references,
   label,
@@ -156,6 +157,7 @@ for (const [id, type] of [
   ["save", "save"],
   ["open-json", "open"],
   ["copy-link", "connect"],
+  ["copy-report", "copy"],
 ])
   $(id).insertAdjacentHTML("afterbegin", icon(type));
 let submitting = false;
@@ -562,7 +564,7 @@ function draw() {
   const focus = document.activeElement.closest(".point")?.id;
   const prior = canvas?.snapshot();
   canvas?.destroy();
-  cards = mapEvents(current.events, expanded,selected);
+  cards = mapEvents(current.events, expanded, selected);
   drawers.index(cards);
   canvas = graph(
     document.querySelector(".map"),
@@ -579,11 +581,11 @@ function draw() {
 }
 function select(id) {
   preview.clear();
-  const leavingLink=selected!==id && extractedLink(byId(selected));
+  const leavingLink = selected !== id && extractedLink(byId(selected));
   selected = id;
-  const reveal=id && !cards[id];
+  const reveal = id && !cards[id];
   if (reveal) expanded.add(thread(current.events, id));
-  if(reveal || leavingLink)draw();
+  if (reveal || leavingLink) draw();
   canvas?.select(id);
   drawers.select(id);
   detail();
@@ -610,20 +612,28 @@ function eventButton(id, text = byId(id)?.title) {
 function hidePreview() {
   $("citation-preview").hidePopover();
 }
-function citation(id) {
+function citation(id, result) {
   const b = chip(id),
     item = byId(id);
   b.classList.add("citation");
-  b.setAttribute("aria-label", "#" + numbers.get(id) + " " + item.title);
+  const label = result ? "Search result · " + result.title : item.title;
+  b.setAttribute("aria-label", "#" + numbers.get(id) + " " + label);
+  if (result)
+    b.addEventListener("click", () => {
+      const target = Array.from($("inspector").querySelectorAll("a")).find(
+        (a) => a.href === result.url,
+      );
+      target?.focus();
+      target?.scrollIntoView({ block: "nearest" });
+    });
   b.replaceChildren();
   b.innerHTML = icon(item.type, item.relation);
   b.append(numbers.get(id));
   const show = () => {
     const pop = $("citation-preview");
-    pop.replaceChildren(
-      node("strong", "#" + numbers.get(id) + " · " + item.title),
-    );
-    if (item.quote || item.detail)
+    pop.replaceChildren(node("strong", "#" + numbers.get(id) + " · " + label));
+    if (result) pop.append(node("p", result.url));
+    else if (item.quote || item.detail)
       pop.append(node("p", item.quote || item.detail));
     pop.showPopover();
     const r = b.getBoundingClientRect();

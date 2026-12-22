@@ -172,3 +172,12 @@
 .report-body pre {
   white-space: pre-wrap;
 }
+#report-classification {
+  display: block;
+  margin: 0 var(--space-6) var(--space-2) 0;
+  font: 600 16px/1.4 var(--font-body);
+  overflow-wrap: anywhere;
+}
+#report .report-body .citation {
+  margin: 0;
+}

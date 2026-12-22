@@ -216,6 +216,7 @@ export function airportModel() {
             {
               parent: "claim",
               type: "report",
+              classification: "Refuted",
               title: "The airport stayed open to cargo flights",
               detail:
                 item("write_report").text +

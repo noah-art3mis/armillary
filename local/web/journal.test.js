@@ -126,6 +126,19 @@ test("a previous question does not hide a later provisional answer to a correcti
   state.events.push(correction, reply);
   assert.match(reportText(state), /Cargo continued/);
 });
+test("the report starts with its recorded classification and never guesses from a finding or free text", () => {
+  const verdict = {
+    id: "v",
+    type: "report",
+    classification: "Refuted",
+    title: "Cargo flights continued",
+    detail: "The terminal closed.",
+  };
+  const state = { title: "Airport", status: "done", events: [verdict] };
+  assert.ok(reportText(state).startsWith("Refuted\n\nAirport"));
+  verdict.status = "outdated";
+  assert.ok(reportText(state).startsWith("Unclassified"));
+});
 test("reports distinguish investigator proposals from links scraped from a source", () => {
   const proposed = {
     ...lead,

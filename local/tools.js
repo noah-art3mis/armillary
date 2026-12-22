@@ -1,3 +1,4 @@
+import { classifications } from "../classifications.js";
 import { validateReferences } from "./premises.js";
 import { defineTool } from "@earendil-works/pi-durable";
 import { append, node, register } from "./store.js";
@@ -66,6 +67,7 @@ const operations = {
     },
     {
       links,
+      classification: choice(...classifications),
       stance: text,
       relation: choice("supports", "contradicts", "context", "insufficient"),
     },

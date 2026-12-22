@@ -461,6 +461,11 @@ async (page) => {
         ...data,
         status: "incomplete",
         events: [
+          item("publisher", "search", "Look for the schedule", "main", {
+            results: [
+              { url: "https://skywire.example/schedule", title: "Schedule" },
+            ],
+          }),
           ...data.events.map((e) =>
             e.type === "report" ? { ...e, status: "outdated" } : e,
           ),
@@ -472,7 +477,8 @@ async (page) => {
           ),
           item("end", "note", "Investigator", "main", {
             actor: "investigator",
-            detail: "No passage verified.",
+            detail:
+              "No passage verified. See [source] and Skywire. Unknown [e999].",
           }),
         ],
       },
@@ -506,6 +512,24 @@ async (page) => {
       "The earlier assessment needs review.",
     ),
     "Missing outdated assessment explanation",
+  );
+  check(
+    (await page.isVisible("#copy-report svg")) &&
+      (await page.innerText("#report-classification")) === "Unclassified",
+    "Missing copy icon or report classification",
+  );
+  const answer = page.locator("#report .report-body").first();
+  check(
+    (await answer.locator('button[data-node="source"]').count()) === 1 &&
+      (await answer.innerText()).includes("[e999]"),
+    "Missing inline reference",
+  );
+  await answer.locator('button[data-node="publisher"]').click();
+  check(
+    await page.isVisible(
+      '#inspector a[href="https://skywire.example/schedule"]',
+    ),
+    "Search match did not open",
   );
   if (problems.length) throw Error(problems.join(", "));
   if (errors.length) throw Error(errors.join("\n"));

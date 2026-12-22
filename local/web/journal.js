@@ -1,3 +1,5 @@
+import { classifications } from "../../classifications.js";
+import { annotateAnswer } from "./answer-links.js";
 import { reportBody } from "./report-markdown.js";
 import { emptyTurn, label, sourceLink } from "./events.js";
 
@@ -246,6 +248,12 @@ export function renderLog(
   container.scrollTop = follow ? container.scrollHeight : top;
 }
 
+function classification(verdict) {
+  return (
+    verdict?.classification ??
+    (classifications.includes(verdict?.title) ? verdict.title : "Unclassified")
+  );
+}
 function reportHeading(state, verdict) {
   if (state.status === "incomplete") return "Incomplete investigation";
   return verdict && state.status === "done"
@@ -260,8 +268,12 @@ export function renderReport(container, state, { chip }) {
   const byId = new Map(state.events.map((e) => [e.id, e]));
   const report = el("div");
   report.className = "journal-report";
-  const jump = (id) => {
-    const button = chip(id);
+  container
+    .closest("dialog")
+    .querySelector("#report-classification").textContent =
+    classification(verdict);
+  const jump = (id, result) => {
+    const button = chip(id, result);
     button.addEventListener(
       "click",
       () => container.closest("dialog")?.close(),
@@ -269,13 +281,22 @@ export function renderReport(container, state, { chip }) {
     );
     return button;
   };
+  function answerBody(text) {
+    const body = reportBody(text);
+    annotateAnswer(body, state.events, jump);
+    return body;
+  }
   function addEvidence(parent, e) {
     const line = el("p");
     line.append(el("strong", e.title), " ", jump(e.id));
     parent.append(line);
     if (e.detail && e.detail !== e.title)
       parent.append(
-        e.actor === "user" ? el("p", e.detail) : reportBody(e.detail),
+        e.actor === "user"
+          ? el("p", e.detail)
+          : e === verdict
+            ? answerBody(e.detail)
+            : reportBody(e.detail),
       );
     for (const id of e.links ?? []) {
       const evidence = byId.get(id);
@@ -311,7 +332,7 @@ export function renderReport(container, state, { chip }) {
     );
   const answer = finalNote(state);
   if (answer)
-    report.append(el("h4", "Investigator response"), reportBody(answer.detail));
+    report.append(el("h4", "Investigator response"), answerBody(answer.detail));
   const corrections = state.events.filter(
     (e) => e.type === "correction" && !inactive(e),
   );
@@ -340,7 +361,11 @@ export function renderReport(container, state, { chip }) {
 export function reportText(state) {
   const { findings, verdict, unresolved, leads } = assessment(state.events);
   const byId = new Map(state.events.map((e) => [e.id, e]));
-  const sections = [state.title, reportHeading(state, verdict)];
+  const sections = [
+    classification(verdict),
+    state.title,
+    reportHeading(state, verdict),
+  ];
   function line(event) {
     const body = [event.title, event.detail !== event.title && event.detail];
     for (const id of event.links ?? []) {

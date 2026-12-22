@@ -16,6 +16,13 @@ async function airport(t) {
   return app.idle((await app.create({ provider: "airport" })).id);
 }
 
+test("airport report classification survives export", async (t) => {
+  const state = await airport(t);
+  assert.equal(
+    openArchive(archive(state)).events.at(-1).classification,
+    "Refuted",
+  );
+});
 test("reopening rejected actions keeps original numbering without presenting them as evidence", async (t) => {
   const state = await airport(t);
   const last = state.events.at(-1);

@@ -1,3 +1,4 @@
+import { classifications } from "../../classifications.js";
 import { restoreHistory } from "../history.js";
 import { resolveReferences } from "../references.js";
 import { z } from "zod";
@@ -44,6 +45,7 @@ const event = z.object({
   url,
   results: z.array(z.object({ title: text, text, url })).optional(),
   stance: text,
+  classification: z.enum(classifications).optional(),
   relation: z
     .enum(["supports", "contradicts", "context", "insufficient"])
     .optional(),
