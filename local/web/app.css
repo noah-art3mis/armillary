@@ -1,0 +1,390 @@
+.local {
+  margin: 0;
+  min-height: 100dvh;
+  overflow-wrap: anywhere;
+}
+.local [hidden] {
+  display: none !important;
+}
+.local header,
+.local h1,
+.row,
+.toolbar,
+#margin-head,
+#cases > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.local header {
+  padding: 12px 22px;
+}
+.local h1 {
+  margin-right: auto;
+}
+.local button,
+.local input,
+.local select {
+  font: inherit;
+  line-height: 1.4;
+  max-width: 100%;
+}
+.local button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.local .primary {
+  background: var(--a);
+  color: var(--paper);
+  font-weight: 600;
+}
+.local a,
+.local button:hover,
+.local button[aria-pressed="true"] {
+  color: var(--a);
+}
+.local .primary:hover {
+  color: var(--paper);
+  filter: brightness(1.12);
+}
+.local textarea {
+  width: 100%;
+  display: block;
+  resize: vertical;
+  padding: 14px;
+  font: inherit;
+  background: var(--paper);
+  border-radius: 6px;
+}
+.local input[type="number"] {
+  width: 7em;
+  padding-inline: 7px;
+}
+#home {
+  width: min(760px, 92vw);
+  margin: clamp(40px, 12vh, 140px) auto;
+  padding-bottom: 60px;
+}
+#home h2 {
+  font-size: clamp(30px, 5vw, 48px);
+  margin-bottom: 26px;
+}
+#submit-case,
+#compose {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  overflow: hidden;
+}
+#claim {
+  font-size: 18px;
+}
+.row {
+  flex-wrap: wrap;
+  padding: 12px;
+}
+#begin,
+#send,
+#expand,
+#clear {
+  margin-left: auto;
+}
+#access,
+.hint,
+#uploads {
+  color: var(--muted);
+  font-size: 14px;
+  margin-top: 8px;
+}
+#uploads:empty {
+  display: none;
+}
+#uploads button {
+  margin: 0 5px;
+}
+#airport {
+  margin-top: 24px;
+  color: var(--a);
+  padding: 10px 16px;
+}
+#saved {
+  margin-top: 48px;
+}
+#saved h3 {
+  margin-bottom: 14px;
+}
+#cases > div {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+#cases a {
+  flex: 1;
+  min-width: 0;
+}
+#cases small {
+  display: block;
+  color: var(--muted);
+  margin-top: 4px;
+}
+#error {
+  margin: 0;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--a);
+  background: var(--panel);
+}
+.local:has(#case:not([hidden])) {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+#case {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.toolbar {
+  border-bottom: 1px solid var(--line);
+  padding: 10px 20px;
+  flex-wrap: wrap;
+}
+#spent {
+  margin-right: auto;
+  font: 12px Mono;
+  color: var(--muted);
+}
+.panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(360px, 32vw, 540px);
+  flex: 1;
+  min-height: 0;
+}
+#diagram,
+.local .map {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+#diagram {
+  background: radial-gradient(var(--grid) 1px, transparent 1px) center / 24px
+    24px;
+  overflow: hidden;
+}
+.local .plane,
+.local .plane > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.local .map .point {
+  width: 238px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.local .point[data-kind="Source"] {
+  font-family: Plex;
+}
+.local .point[data-inactive] {
+  border-style: dashed;
+  color: var(--muted);
+}
+#controls,
+#diagram #minimap {
+  position: absolute;
+  bottom: 12px;
+}
+#controls {
+  left: 12px;
+  display: flex;
+  gap: 4px;
+}
+#diagram #minimap {
+  right: 12px;
+  width: 86px;
+  height: 55px;
+  padding: 4px;
+}
+#margin {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+}
+#margin-head {
+  padding: 12px 16px;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+#margin-head button,
+.local #compose button,
+.local #compose select,
+#detail-panel button {
+  font-size: 14px;
+}
+#notes,
+#detail-panel,
+#detail-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#notes {
+  padding-inline: 18px;
+}
+#notes article {
+  padding-block: 18px;
+  border-bottom: 1px solid var(--line);
+}
+#notes button.jump,
+#detail-body .jump {
+  display: block;
+  border: none;
+  background: none;
+  text-align: left;
+  padding: 0;
+  color: var(--a);
+  font-weight: 600;
+  white-space: normal;
+}
+#notes small,
+#detail-body small {
+  color: var(--muted);
+  display: block;
+  margin-bottom: 6px;
+}
+#notes p,
+#detail-body p {
+  margin: 6px 0;
+  white-space: pre-wrap;
+}
+#detail-panel {
+  display: flex;
+  flex-direction: column;
+}
+#detail-body {
+  padding: 8px 18px 18px;
+}
+#detail-body > * {
+  margin-bottom: 14px;
+}
+#detail-body blockquote {
+  font-size: 19px;
+  line-height: 1.45;
+  border-left: 2px solid var(--a);
+  padding-left: 12px;
+}
+#detail-body a {
+  display: block;
+}
+#detail-body button {
+  margin: 8px 8px 8px 0;
+}
+#compose {
+  margin: 12px;
+  flex-shrink: 0;
+}
+#compose .row {
+  padding: 7px;
+  gap: 5px;
+}
+#compose textarea {
+  max-height: 22vh;
+}
+#target {
+  flex: 1;
+  font-size: 13px;
+  color: var(--a);
+}
+.local #budget-sheet {
+  width: min(430px, 90vw);
+  padding: 22px;
+  background: var(--panel);
+  color: var(--ink);
+  margin: auto;
+}
+#budget-sheet :is(p, h3, label) {
+  display: block;
+  margin-bottom: 18px;
+}
+@media (max-width: 760px) {
+  .local header,
+  .toolbar {
+    padding: 8px;
+    gap: 7px;
+  }
+  .local button,
+  .local select {
+    padding: 7px 9px;
+    font-size: 14px;
+  }
+  .local h1 {
+    font-size: 21px;
+  }
+  .panels {
+    display: flex;
+    flex-direction: column;
+  }
+  #diagram {
+    height: 36%;
+    flex-shrink: 0;
+  }
+  #margin {
+    flex: 1;
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+  #margin-head {
+    padding: 6px 12px;
+  }
+  #compose {
+    margin: 6px;
+  }
+  #message {
+    padding: 7px 10px;
+  }
+  #controls,
+  #diagram #minimap {
+    bottom: 5px;
+  }
+  #controls {
+    left: 6px;
+  }
+  #diagram #minimap {
+    height: 38px;
+    width: 60px;
+    right: 5px;
+  }
+  #spent {
+    font-size: 11px;
+  }
+  .row {
+    padding: 8px;
+  }
+  #compose select {
+    max-width: 70%;
+  }
+}
+.local #diagram.canvas .map {
+  height: calc(100% - 64px);
+  min-height: 0;
+}
+.local.investigation header h1 {
+  font-size: clamp(19px, 3vw, 24px);
+}
+.local #diagram {
+  background-color: var(--paper);
+}
+#target {
+  max-height: 10dvh;
+  overflow: auto;
+}
+@media (max-width: 760px) {
+  .local #diagram.canvas .map {
+    height: calc(100% - 45px);
+  }
+}
