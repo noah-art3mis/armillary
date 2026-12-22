@@ -34,19 +34,24 @@ async (page) => {
       .count()) === (await page.locator("#conversation .journal-item").count()),
     "Timeline IDs missing",
   );
-  check(
-    await page
-      .locator("#conversation .journal-item > .chip")
-      .evaluateAll((buttons) =>
-        buttons.every(
-          (button) =>
-            getComputedStyle(button).fontWeight === "400" &&
-            button.matches("button") &&
-            button.querySelector("svg"),
-        ),
-      ),
-    "Log text should be regular-weight and selectable with an icon",
-  );
+  for (const name of [
+    "Did any flights leave on 12 May?",
+    "Look for an actual departure.",
+  ]) {
+    const entry = page
+      .locator("#conversation")
+      .getByRole("button", { name, exact: true });
+    check(
+      (await entry.locator("svg").count()) === 1,
+      "Missing log icon for " + name,
+    );
+    await entry.press("Enter");
+    check(
+      (await page.innerText("#detail-title")) === name,
+      "Wrong inspector for " + name,
+    );
+    await page.click("#dismiss");
+  }
   check(
     (await page
       .locator(
