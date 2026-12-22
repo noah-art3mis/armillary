@@ -15,6 +15,7 @@ function publishers(events) {
     if (!urls.has(url) || event.type === "source")
       urls.set(url, {
         id: event.id,
+        title: item.title,
         result:
           event.type === "search"
             ? { title: item.title || host, url }
@@ -47,6 +48,15 @@ export function annotateAnswer(body, events, chip) {
     const text = walker.currentNode;
     if (!text.parentElement.closest("a,pre,code")) nodes.push(text);
   }
+  const explicit = new Set(
+    nodes
+      .filter((text) =>
+        Array.from(text.data.matchAll(/\[([\w-]+)\]/g)).some((m) =>
+          targets.has(m[1]),
+        ),
+      )
+      .map((text) => text.parentElement.closest("p,li") ?? text.parentElement),
+  );
   for (const text of nodes) {
     const parts = [];
     let start = 0;
@@ -60,19 +70,40 @@ export function annotateAnswer(body, events, chip) {
         if (!targets.has(id)) continue;
         parts.push(text.data.slice(start, match.index), chip(id));
       } else {
+        if (
+          explicit.has(text.parentElement.closest("p,li") ?? text.parentElement)
+        )
+          continue;
         let key = word.toLowerCase();
         let urls = names.get(key);
         // Publisher names can span adjacent title-cased words.
-        while (!urls) {
-          const next = /^ +([A-Z][a-zA-Z]*)\b/.exec(text.data.slice(end));
+        let cursor = end;
+        while (true) {
+          const next = /^ +([A-Z][a-zA-Z]*)\b/.exec(text.data.slice(cursor));
           if (!next) break;
           key += next[1].toLowerCase();
           if (![...names.keys()].some((name) => name.startsWith(key))) break;
-          end += next[0].length;
-          urls = names.get(key);
+          cursor += next[0].length;
+          if (names.has(key)) {
+            end = cursor;
+            urls = names.get(key);
+          }
         }
         if (urls?.size !== 1) continue;
         const ref = urls.values().next().value;
+        // Ordinary title-case words need corroboration from the article headline.
+        const name = text.data.slice(match.index, end);
+        if (!/[A-Z]/.test(name.slice(1))) {
+          const next = /^ +([a-zA-Z]+)\b/.exec(text.data.slice(end));
+          if (
+            !next ||
+            !ref.title
+              ?.toLowerCase()
+              .split(/[^a-z]+/)
+              .includes(next[1].toLowerCase())
+          )
+            continue;
+        }
         parts.push(
           text.data.slice(start, end),
           "\u00a0",

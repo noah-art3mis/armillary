@@ -463,6 +463,13 @@ async (page) => {
         events: [
           item("publisher", "search", "Look for the schedule", "main", {
             results: [
+              {
+                url: "https://time.example/",
+                title: "News",
+                text: "[Earlier](https://skywire.example/schedule)",
+              },
+              { url: "https://new.example/", title: "Short name" },
+              { url: "https://newbay.example/", title: "Airport" },
               { url: "https://skywire.example/schedule", title: "Schedule" },
             ],
           }),
@@ -478,7 +485,7 @@ async (page) => {
           item("end", "note", "Investigator", "main", {
             actor: "investigator",
             detail:
-              "No passage verified. See [source] and Skywire. Unknown [e999].",
+              "SkyWire [source]. Time will tell. Unknown [e999].\n\nSee SkyWire and New Bay.",
           }),
         ],
       },
@@ -524,7 +531,26 @@ async (page) => {
       (await answer.innerText()).includes("[e999]"),
     "Missing inline reference",
   );
-  await answer.locator('button[data-node="publisher"]').click();
+  const matches = answer.locator('button[data-node="publisher"]');
+  check(
+    (await matches.count()) === 2 &&
+      (await matches.last().getAttribute("aria-label")).endsWith("Airport"),
+    "Ambiguous or repeated publisher match",
+  );
+  await matches.last().click();
+  check(
+    await page.evaluate(() => document.activeElement.textContent === "Airport"),
+    "Wrong publisher",
+  );
+  await page.click("#dismiss");
+  await page.click("#open-report");
+  await matches.first().click();
+  check(
+    await page.evaluate(
+      () => document.activeElement.textContent === "Schedule",
+    ),
+    "Focused a snippet instead of the result",
+  );
   check(
     await page.isVisible(
       '#inspector a[href="https://skywire.example/schedule"]',

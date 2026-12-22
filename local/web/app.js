@@ -620,9 +620,9 @@ function citation(id, result) {
   b.setAttribute("aria-label", "#" + numbers.get(id) + " " + label);
   if (result)
     b.addEventListener("click", () => {
-      const target = Array.from($("inspector").querySelectorAll("a")).find(
-        (a) => a.href === result.url,
-      );
+      const target = Array.from(
+        $("inspector").querySelectorAll(":scope > a"),
+      ).find((a) => a.href === result.url);
       target?.focus();
       target?.scrollIntoView({ block: "nearest" });
     });
