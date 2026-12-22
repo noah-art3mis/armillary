@@ -1,0 +1,19 @@
+{
+  "question": "Quais turmas de disciplinas do programa de Informática da Universidade da Maré estão previstas para 2027.1 no mestrado e no doutorado? Informe código e professor. Exclua estágio e pesquisa.",
+  "before": "2026-12-23",
+  "country": "BR",
+  "entries": [
+    {
+      "url": "https://index.example.org/old",
+      "text": "Universidade da Maré Informática – Horários 2026.2",
+      "published": "2026-08-10",
+      "captured": "2026-12-21"
+    },
+    {
+      "url": "https://mare.example.org/office",
+      "text": "Universidade da Maré Informática – Secretaria",
+      "published": "2026-09-01",
+      "captured": "2026-12-22"
+    }
+  ]
+}
