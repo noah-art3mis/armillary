@@ -56,7 +56,7 @@ const pages = new Map([
 ]);
 export async function serve({ dir, collectionDir = dir, env = process.env }) {
   const server = createServer();
-  server.listen(0, "127.0.0.1");
+  server.listen(Number(env.ARMILLARY_PORT ?? 0), "127.0.0.1");
   await once(server, "listening");
   const host = "127.0.0.1:" + server.address().port,
     origin = "http://" + host;

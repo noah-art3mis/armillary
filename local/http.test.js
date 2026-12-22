@@ -4,6 +4,18 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { serve } from "./http.js";
+test("restarting the preview on a selected loopback port keeps saved links usable", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "restart-"));
+  t.after(() => rm(dir, { recursive: true }));
+  const first = await serve({ dir, env: {} });
+  await first.close();
+  const next = await serve({
+    dir,
+    env: { ARMILLARY_PORT: new URL(first.origin).port },
+  });
+  t.after(next.close);
+  assert.equal(next.origin, first.origin);
+});
 test("random AVeriTeC returns only a blind claim and never starts a case", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "picker-"));
   const { origin, close } = await serve({
