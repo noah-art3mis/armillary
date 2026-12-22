@@ -25,14 +25,27 @@ async (page) => {
       }),
       item("lookup", "search", "Look up 12 May departures", "cargo", {
         query: "North Bay departures",
+        results: [
+          {
+            title: "Departures by flight",
+            url: "https://example.org/list",
+            text: "Departure table",
+          },
+        ],
+        cases: ["prior"],
       }),
       item("source", "source", "Airport departure log", "lookup", {
+        detail: "Before Cargo flight NB24 departed at noon on 12 May. After",
         url: "https://example.org/airport/flight-log",
         quote: "Cargo flight NB24 departed at noon on 12 May.",
         locator: "12 May",
       }),
+      item("passage", "passage", "Noon departure", "source", {
+        quote: "Cargo flight NB24 departed at noon on 12 May.",
+      }),
       item("fact", "finding", "A cargo flight took off at noon", "source", {
         relation: "contradicts",
+        stance: "Unsupported",
         detail: "The departure rules out a closure to all flights.",
       }),
       item("dispatch", "lead", "Check the dispatch log", "cargo", {
@@ -93,12 +106,32 @@ async (page) => {
   await page.locator("#node-cargo").click();
   await page.locator("#expand").click();
   await page.locator("#node-lookup").waitFor();
+  await page.locator("#node-lookup").click();
+  check(
+    await page
+      .locator('#detail-body a[href="https://example.org/list"]')
+      .count(),
+    "Missing search links",
+  );
+  check(
+    await page.locator('#detail-body a[href="#case=prior"]').count(),
+    "Missing prior case links",
+  );
+  await page.locator("#node-passage").click();
+  check(
+    await page.locator("#detail-body mark").count(),
+    "Missing evidence highlight",
+  );
   await page.locator("#node-source").click();
   await page.locator("#message").fill("Check the dispatch log");
   await page.locator("#node-fact").click();
   check(
     (await page.locator("#detail-body").innerText()).includes("contradicts"),
     "Finding lacks relationship",
+  );
+  check(
+    (await page.locator("#detail-body").innerText()).includes("Unsupported"),
+    "Missing stance",
   );
   await Promise.all([
     page.locator("#send").click(),

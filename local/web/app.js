@@ -102,10 +102,12 @@ function encode(file) {
   });
 }
 let submitting = false;
+let caseTitles = new Map();
 async function home() {
   const n = revision;
   const { providers, cases, login } = await api("/api/config");
   if (n !== revision) return;
+  caseTitles = new Map(cases.map((c) => [c.id, c.title]));
   const live = providers.filter((p) => p.id !== "airport");
   const select = $("provider");
   const previous = select.value;
@@ -312,6 +314,7 @@ function description(e) {
     e.status,
     e.actor,
     e.relation,
+    e.stance,
     e.at && new Date(e.at).toLocaleTimeString(),
     e.cost != null && money(e.cost),
   ]
@@ -341,6 +344,13 @@ function notes() {
   );
   if (pinned) log.scrollTop = log.scrollHeight;
 }
+function externalLink(title, url) {
+  const link = node("a", title);
+  link.href = url;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  return link;
+}
 function detail() {
   const e = byId(selected);
   $("notes").hidden = !!e;
@@ -357,19 +367,39 @@ function detail() {
   const body = $("detail-body");
   body.replaceChildren(node("small", description(e)), node("h3", e.title));
   if (e.query) body.append(node("code", e.query));
-  if (e.quote) body.append(node("blockquote", e.quote));
+  if (e.quote) {
+    const context = byId(e.parent)?.detail;
+    const index = context?.indexOf(e.quote) ?? -1;
+    if (index < 0) body.append(node("blockquote", e.quote));
+    else {
+      const passage = node("p", context.slice(0, index));
+      passage.append(
+        node("mark", e.quote),
+        context.slice(index + e.quote.length),
+      );
+      body.append(passage);
+    }
+  }
+  for (const result of e.results ?? []) {
+    const url = sourceLink(result.url);
+    if (url) body.append(externalLink(result.title || url, url));
+    else body.append(node("strong", result.title || result.url));
+    if (result.text) body.append(node("p", result.text));
+  }
+  for (const id of e.cases ?? []) {
+    const link = node("a", caseTitles.get(id) ?? "Earlier case " + id);
+    link.href = caseHash(id);
+    body.append(link);
+  }
   if (e.locator) body.append(node("small", e.locator));
-  if (e.detail && e.detail !== e.title) body.append(node("p", e.detail));
+  if (e.detail && e.detail !== e.title && !e.results?.length)
+    body.append(node("p", e.detail));
   for (const [title, url] of [
     ["Open publisher", sourceLink(e.url)],
     ["Open saved original", sourceLink(e.original, true)],
   ]) {
     if (!url) continue;
-    const a = node("a", title);
-    a.href = url;
-    a.target = "_blank";
-    a.rel = "noopener noreferrer";
-    body.append(a);
+    body.append(externalLink(title, url));
   }
   if (!$("compose").hidden) {
     const action = (title, kind) => {
