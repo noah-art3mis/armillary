@@ -1,0 +1,40 @@
+{
+  "term": "2027.1",
+  "status": "provisional",
+  "probes": {
+    "pdfLink": {
+      "source": "https://sites.example.org/notice.pdf",
+      "target": "https://sheets.example.org/embed"
+    },
+    "embed": {
+      "source": "https://sites.example.org/grid",
+      "target": "https://sheets.example.org/embed"
+    }
+  },
+  "rows": [
+    {
+      "track": "Mestrado",
+      "code": "MAR731",
+      "teacher": "Iara",
+      "url": "https://sheets.example.org/view?gid=31",
+      "locator": "Mestrado!2",
+      "quote": "2 MAR731 Iara"
+    },
+    {
+      "track": "Mestrado",
+      "code": "MAR731",
+      "teacher": "Bento",
+      "url": "https://sheets.example.org/view?gid=31",
+      "locator": "Mestrado!3",
+      "quote": "3 MAR731 Bento"
+    },
+    {
+      "track": "Doutorado",
+      "code": "MAR810",
+      "teacher": "Eva",
+      "url": "https://sheets.example.org/view?gid=62",
+      "locator": "Doutorado!2",
+      "quote": "2 MAR810 Eva"
+    }
+  ]
+}

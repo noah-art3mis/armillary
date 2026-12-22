@@ -58,3 +58,40 @@ node bench/grade.js fever "$DATA/fever.jsonl" "$DATA/fever-predictions.json"
 FEVER predictions are a JSON array with id (`fever-` followed by the dataset ID), label and evidence pairs of page name and sentence number. A complete match covers an entire alternative group. For AVeriTeC, each reference question is flagged for matching wording, source URL, answer at that URL and all three together. These diagnostics can miss equivalent wording and alternative sources, and do not reproduce the official leaderboard metric.
 
 The ordinary investigator can load the [four Veritrace examples](https://github.com/noah-art3mis/veritrace/blob/6e139c4/components/workbench.tsx) with `list_examples` – these are unverified inputs with no benchmark labels.
+
+## Trace a course schedule across documents
+
+### Conclusions – 22 December 2026
+
+The fictional case separates finding a schedule from reading all its tabs. A scripted client retrieved and cited all three sections through the HTML views, while the reader missed the link inside the PDF, the embedded frame and the workbook text. Because the script knows the route and expected answers, it checks the tools and grader. No model was tested.
+
+### Run offline
+
+Run the fixture with a fresh output directory. The test deliberately attempts an unauthorized shortcut to verify that the server rejects it, so expect that failure in the trace.
+
+```sh
+ARMILLARY_FIXTURE_RUN="$DATA/probe" node --test bench/document.test.js
+node bench/document-grade.js "$DATA/probe"
+```
+
+For a blind trial, use the isolated driver described above and expose only this MCP server – keep the repository, answer key, output directory and other tools out of reach. The server provides the question, literal search over entry pages, document reading, link following, optional checkpoints and final submission.
+
+```sh
+"$DRIVER" node bench/document.js frozen "$DATA/run"
+node bench/document-grade.js "$DATA/run"
+```
+
+### Run with public documents
+
+```sh
+"$DRIVER" node bench/document.js live "$DATA/live-run" "$DATA/case.json"
+node bench/document-grade.js "$DATA/live-run" "$DATA/key.json"
+```
+
+Use `bench/schedule/case.json` and `bench/schedule/key.json` as templates, and keep real cases and captures outside the repository. Live mode searches a supplied index of starting pages, then fetches public HTTPS documents through the ordinary reader. The exclusive cutoff filters only the index, and pages can change after indexing, so date the key and compare each captured version with it before interpreting a miss.
+
+### Read the results
+
+Each section is identified by track, code and teacher. The grader matches spelling exactly and preserves repeated sections. An exact answer also requires the requested term and status. **Retrieved** counts reference passages in opened pages, while **grounded** counts correct sections with the expected URL, sheet and row plus a matching quotation – so a correct guess can score zero grounded sections.
+
+Inspect `trace.jsonl` for searches, failed calls, repeated reads and the paths to each source. **Recovery** records a grounded section first reached after an unreadable document. **Checkpoints** compare the first tentative schedule with the final answer (without a checkpoint, revision remains unknown). **Link probes** return `null` for any page the investigator never opened.
