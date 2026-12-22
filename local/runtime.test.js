@@ -690,7 +690,7 @@ test("the investigator classifies messages against their original targets and pr
   const { id } = await app.create({ provider: "airport" });
   await app.idle(id);
   for (const [text, intent] of [
-    ["What about #04 and #05?", "question"],
+    ["What about #04 and #05, #04 and https://example.org/#1?", "question"],
     ["Check cargo.", "instruction"],
     ["I meant 13 May.", "correction"],
   ]) {

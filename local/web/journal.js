@@ -119,6 +119,7 @@ function logEntry(
     e.parent
   )
     refs.add(e.parent);
+  for (const ref of e.references ?? []) refs.add(ref.id);
   if (refs.size) {
     const links = el("span");
     links.append(...Array.from(refs, (id) => citation(id)));

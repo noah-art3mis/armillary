@@ -1,3 +1,4 @@
+import { resolveReferences } from "../references.js";
 import { icon } from "./icons.js";
 const kinds = {
   claim: "Main claim",
@@ -198,12 +199,5 @@ export function evidenceLayers(events, cards) {
 }
 export const number = (i) => String(i).padStart(2, "0");
 export function references(events, text) {
-  const ids = new Set();
-  for (const [, n] of text.matchAll(/(?:^|[\s(,])#(\d+)\b/gu)) {
-    const item = events[Number(n) - 1];
-    if (!item)
-      throw Error("Unknown item #" + n + ". Check the investigation log.");
-    ids.add(item.id);
-  }
-  return [...ids];
+  return resolveReferences(events, text).map((ref) => ref.id);
 }

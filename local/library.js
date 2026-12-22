@@ -1,3 +1,4 @@
+import { resolveReferences } from "./references.js";
 import { randomUUID } from "node:crypto";
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -369,12 +370,7 @@ export function library({
       if (!["message", "stop", "pursue"].includes(action))
         throw Error("Unknown action");
       const references =
-        action === "message"
-          ? Array.from(text.matchAll(/#(\d+)/g), ([label, n]) => ({
-              label,
-              id: state.events[Number(n) - 1]?.id,
-            })).filter((ref) => ref.id)
-          : [];
+        action === "message" ? resolveReferences(state.events, text) : [];
       const event = append(state, {
         parent: target,
         type:

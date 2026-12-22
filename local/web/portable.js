@@ -1,3 +1,4 @@
+import { resolveReferences } from "../references.js";
 import { z } from "zod";
 import { investigation, ref } from "../../semantics.js";
 import { sourceLink } from "./events.js";
@@ -31,6 +32,7 @@ const event = z.object({
   detail: text,
   parent: id.optional(),
   links: z.array(id).optional(),
+  references: z.array(z.object({ label: z.string(), id })).optional(),
   actor: text,
   intent: z.enum(["question", "instruction", "correction"]).optional(),
   at: z.iso.datetime(),
@@ -87,6 +89,20 @@ function snapshot(input) {
     const links = (e.links ?? []).map((key) => seen.get(key));
     if (seen.has(e.id) || links.some((link) => !link))
       throw Error("Invalid archive reference");
+    if (e.references) {
+      const expected = resolveReferences(data.events, e.title);
+      if (
+        e.type !== "message" ||
+        expected.length !== e.references.length ||
+        e.references.some(
+          ({ label, id }, i) =>
+            !seen.has(id) ||
+            expected[i].id !== id ||
+            expected[i].label !== label,
+        )
+      )
+        throw Error("Invalid message reference");
+    }
     if (seen.size === 0) {
       if (e.type !== "claim" || e.id !== "claim" || e.parent)
         throw Error("Missing original claim");

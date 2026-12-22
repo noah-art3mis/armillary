@@ -16,6 +16,29 @@ async function airport(t) {
   return app.idle((await app.create({ provider: "airport" })).id);
 }
 
+test("message references survive export and cannot point to a different event", async (t) => {
+  const state = await airport(t);
+  const references = [
+    { label: "#01", id: "claim" },
+    { label: "#02", id: state.events[1].id },
+  ];
+  state.events.push({
+    id: "e999",
+    type: "message",
+    actor: "user",
+    title: "Compare #01 and #02",
+    parent: "claim",
+    at: state.updatedAt,
+    references,
+  });
+  assert.deepEqual(
+    openArchive(archive(state)).events.at(-1).references,
+    references,
+  );
+  references[1].id = "e999";
+  assert.throws(() => archive(state), /reference/i);
+});
+
 test("airport snapshots travel without local authority or attachment routes", async (t) => {
   const state = await airport(t);
   const file = archive({
