@@ -97,7 +97,10 @@ for (const row of answer.rows) {
   byTrack.get(row.track).correct++;
   grounded++;
   byTrack.get(row.track).grounded++;
-  if (captures.some((p) => p.afterGap && aliases.get(matched.url).includes(p)))
+  if (
+    aliases.get(matched.url).find((p) => p.text?.includes(matched.quote))
+      .afterGap
+  )
     recovered = true;
 }
 for (const row of unverified) {

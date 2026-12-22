@@ -188,6 +188,17 @@ test("scripted schedule investigation follows saved links and recovers from unre
         ),
       ).grounded,
   );
+  const gap = trace.find((e) => e.result?.url === workbook.url);
+  const recoveredTwice = trial({ ...answer, rows: [rows[0]] }, [
+    ...trace
+      .slice(0, trace.indexOf(gap))
+      .filter((e) => e.result?.url !== pdf.url),
+    opened,
+    { ...gap, result: { ...gap.result, text: null } },
+    via,
+    trace.at(-1),
+  ]);
+  assert.equal(recoveredTwice.recovered, false);
   const afterSubmit = trial(answer, [
     ...trace.filter((e) => e !== opened),
     opened,
