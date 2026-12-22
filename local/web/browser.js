@@ -58,7 +58,7 @@ async (page) => {
       }),
       item("report", "report", "Refuted", "main", {
         detail:
-          "North Bay Airport remained open to cargo flights on 12 May. The flight log does not establish whether passenger flights operated.",
+          "## Answer\nNorth Bay stayed open. Check: (1) **cargo** flights; (2) passenger records.\n\n<img src=x onerror=alert(1)>",
         links: ["source", "fact"],
       }),
     ],
@@ -186,6 +186,12 @@ async (page) => {
   );
   await page.locator("#provider").selectOption("openrouter");
   await page.click("#more");
+  if (
+    await page
+      .locator("#claim")
+      .evaluate((el) => getComputedStyle(el).resize !== "none")
+  )
+    throw Error("Textarea resize");
   let release;
   const pending = new Promise((resolve) => (release = resolve));
   await page.route(
@@ -209,6 +215,18 @@ async (page) => {
   release();
   await page.waitForSelector("#random-averitec:enabled", { state: "attached" });
   if (await page.isVisible("#error")) throw Error("Stale picker error");
+  if (!(await page.isVisible('[data-event="report"] .report-link')))
+    throw Error("Report link missing");
+  if (await page.isVisible('[data-event="cargo"] details p'))
+    throw Error("Question details expanded");
+  await page.click('[data-event="report"] .report-link');
+  check(
+    (await page.locator("#report[open] ol li").count()) === 2 &&
+      (await page.isVisible("#report strong")) &&
+      !(await page.locator("#report img").count()),
+    "Unsafe or missing list rendering",
+  );
+  await page.keyboard.press("Escape");
   await page.locator("#node-photo").press("Enter");
   const regions = page.locator("#inspector").getByText("Correct this reading");
   await regions.first().click();

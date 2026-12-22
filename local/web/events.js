@@ -19,6 +19,11 @@ export const label = (event) =>
     report: "Proposed verdict",
     gap: "Open question",
   })[event.type] ?? event.type[0].toUpperCase() + event.type.slice(1);
+export const emptyTurn = (e) =>
+  e.type === "note" &&
+  e.actor === "investigator" &&
+  e.title === "Investigator" &&
+  !e.detail?.trim();
 export const visible = (e) =>
   !secondary.has(e.type) || ["interrupted", "failed"].includes(e.status);
 
@@ -43,7 +48,10 @@ export function mapEvents(events, expanded) {
     ordinal++;
     const parent =
       nearest.get(e.parent) ?? (e === events[0] ? undefined : events[0].id);
-    if (parent && !visible(e) && !expanded.has(branch.get(e.id))) {
+    if (
+      parent &&
+      (emptyTurn(e) || (!visible(e) && !expanded.has(branch.get(e.id))))
+    ) {
       nearest.set(e.id, parent);
       continue;
     }

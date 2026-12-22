@@ -60,6 +60,25 @@ input[type="number"] {
   text-align: center;
   margin-bottom: 20px;
 }
+#submit-case:has(textarea:focus),
+#compose:has(textarea:focus) {
+  border-color: var(--a);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--a) 15%, transparent);
+}
+:is(#claim, #message):focus {
+  outline: none;
+  caret-color: var(--a);
+}
+:is(#claim, #message)::selection {
+  background: color-mix(in srgb, var(--a) 28%, var(--paper));
+  color: var(--ink);
+}
+@media (forced-colors: active) {
+  :is(#claim, #message):focus {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
 #submit-case,
 #compose {
   border: 1px solid var(--line);

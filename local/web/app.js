@@ -445,7 +445,7 @@ async function navigate(data) {
   canvas?.destroy();
   canvas = null;
   camera.held = false;
-  camera.orbitPositions?.clear();
+  camera.positions?.clear();
   selected = target = current = budget = undefined;
   expanded.clear();
   $("message").value = "";
@@ -658,6 +658,7 @@ function notes() {
   renderLog($("conversation"), current, {
     chip,
     activity,
+    openReport: () => $("open-report").click(),
     citation,
   });
   drawers.select(selected);
