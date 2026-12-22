@@ -82,6 +82,10 @@ input[type="number"] {
 }
 #access,
 .hint,
+#sample-id {
+  margin-inline: 14px;
+  color: var(--muted);
+}
 #uploads {
   color: var(--muted);
   font-size: 14px;

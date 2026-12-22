@@ -145,6 +145,7 @@ for (const [id, type] of [
   ["budget", "budget"],
   ["provider-field", "provider"],
   ["show-tokens", "tokens"],
+  ["random-averitec", "shuffle"],
   ["settings-toggle", "settings"],
   ["airport", "plane"],
   ["save", "save"],
@@ -323,7 +324,10 @@ async function create(sample) {
       if ($("source-date").value === time) $("source-date").value = "";
       if ($("source-place").value.trim() === place)
         $("source-place").value = "";
-      if ($("claim").value === input) $("claim").value = "";
+      if ($("claim").value === input) {
+        $("claim").value = "";
+        $("sample-id").hidden = true;
+      }
     }
     history.pushState(null, "", caseHash(data.id));
     navigate(data);
@@ -338,6 +342,40 @@ $("submit-case").onsubmit = (e) => {
   e.preventDefault();
   if ($("begin").dataset.available === "false") $("settings").showModal();
   else create(false);
+};
+$("claim").oninput = () => ($("sample-id").hidden = true);
+$("random-averitec").onclick = () => {
+  $("menu").hidePopover();
+  if (submitting) return;
+  const n = revision;
+  operation($("random-averitec"), async () => {
+    const item = await api("/api/averitec");
+    if (n !== revision || submitting) return;
+    const claim = $("claim"),
+      time = $("source-date"),
+      place = $("source-place");
+    if (
+      ((claim.value && $("sample-id").hidden) ||
+        files.length ||
+        time.value ||
+        place.value) &&
+      !confirm(
+        "Replace this draft, including files, time and place, with a random AVeriTeC claim?",
+      )
+    )
+      return;
+    files = [];
+    attachments();
+    time.value = place.value = "";
+    claim.value = item.claim;
+    $("sample-id").textContent = item.id;
+    $("sample-id").hidden = false;
+    if ($("home").hidden) {
+      history.pushState(null, "", "#start");
+      await navigate();
+    }
+    if (!$("home").hidden) claim.focus();
+  });
 };
 $("airport").onclick = () => {
   $("menu").hidePopover();

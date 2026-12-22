@@ -1,6 +1,6 @@
 import { embed } from "./embedded.js";
 import { graphs, finishedReport } from "./graph.js";
-import { randomInt } from "node:crypto";
+import { randomAVeriTeCItem } from "../bench/averitec.js";
 import { url } from "../live/report.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
@@ -113,17 +113,9 @@ export function createArmillary({ dir, remote = false }) {
       if (!state) {
         let caseId;
         if (randomAVeriTeC) {
-          try {
-            const rows = JSON.parse(
-              readFileSync(dir + "/averitec-dev.json", "utf8"),
-            );
-            if (!Array.isArray(rows) || !rows.length) throw Error();
-            const i = randomInt(rows.length);
-            source = text.parse(rows[i].claim);
-            caseId = "averitec-" + i;
-          } catch {
-            throw Error("AVeriTeC collection unavailable");
-          }
+          const item = randomAVeriTeCItem(dir);
+          source = item.claim;
+          caseId = item.id;
         }
         db.prepare(
           "INSERT INTO cases VALUES (?,?) ON CONFLICT(id) DO NOTHING",

@@ -68,6 +68,8 @@ async (page) => {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/api/**", async (route) => {
     const req = route.request();
+    if (req.url().endsWith("/averitec"))
+      return route.fulfill({ json: { claim, id: "averitec-17" } });
     if (req.method() === "POST") requests.push(req.postDataJSON());
     await route.fulfill({
       json: req.url().endsWith("/config")
@@ -103,6 +105,44 @@ async (page) => {
   const check = (ok, message) => {
     if (!ok) problems.push(message);
   };
+  await page.click("#more");
+  if (!(await page.isVisible("#random-averitec")))
+    throw Error("Missing AVeriTeC menu item");
+  await page.click("#random-averitec");
+  await page.getByText("averitec-17", { exact: true }).waitFor();
+  check(
+    !requests.length && (await page.inputValue("#claim")) === claim,
+    "Random case did not stay a draft",
+  );
+  await page.fill("#claim", "My draft");
+  await page.click("#context-toggle");
+  await page.fill("#source-place", "North Bay");
+  await page.setInputFiles("#files", {
+    name: "draft.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("North Bay"),
+  });
+
+  await page.evaluate(() => (window.confirm = () => false));
+  await page.click("#more");
+  await page.click("#random-averitec");
+  await page.locator("#random-averitec:enabled").waitFor({ state: "attached" });
+  check(
+    (await page.inputValue("#claim")) === "My draft" &&
+      !(await page.isVisible("#sample-id")),
+    "Draft lost or mislabeled",
+  );
+  await page.evaluate(() => (window.confirm = () => true));
+  await page.click("#more");
+  await page.click("#random-averitec");
+  await page.waitForSelector("#sample-id");
+  check(
+    !(await page.inputValue("#source-place")) &&
+      !(await page.locator("#uploads button").count()) &&
+      !requests.length,
+    "Random claim inherited draft context or submitted",
+  );
+  await page.click("#context-toggle");
   await page.locator("#provider").selectOption("chatgpt");
   if (await page.isVisible("#settings"))
     throw Error("Available provider interrupted selection");

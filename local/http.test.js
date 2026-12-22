@@ -1,9 +1,36 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { serve } from "./http.js";
+test("random AVeriTeC returns only a blind claim and never starts a case", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "picker-"));
+  const { origin, close } = await serve({
+    dir: join(dir, "local"),
+    collectionDir: dir,
+    env: {},
+  });
+  t.after(async () => {
+    await close();
+    await rm(dir, { recursive: true });
+  });
+  const pick = () => fetch(origin + "/api/averitec");
+  const path = join(dir, "averitec-dev.json");
+  assert.equal((await pick()).status, 503);
+  await writeFile(path, JSON.stringify([{ claim: " " }]));
+  assert.equal((await pick()).status, 503);
+  const claim = "North Bay reopened.";
+  await writeFile(
+    path,
+    JSON.stringify([{ claim, label: "Supported", questions: ["hidden"] }]),
+  );
+  assert.deepEqual(await (await pick()).json(), { claim, id: "averitec-0" });
+  assert.deepEqual(
+    (await (await fetch(origin + "/api/config")).json()).cases,
+    [],
+  );
+});
 test("loopback browser can investigate, stream, download and delete, cross-site callers cannot", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "browser-"));
   const { origin, close } = await serve({
