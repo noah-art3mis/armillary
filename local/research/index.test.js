@@ -207,6 +207,7 @@ test("a search highlight alone cannot be verified and Exa cannot substitute anot
       Response.json({
         results: [
           {
+            id: url,
             url: "https://example.org/other",
             text: "Not the requested record.",
           },
@@ -234,4 +235,96 @@ test("direct originals survive fallback when HTML has no extractable text", asyn
   assert.equal(source.origin, "exa");
   assert.deepEqual((await api.original(source.direct.key)).bytes, body);
   assert.equal(verify(source, "Third-party copy.").locator, "Characters 1–17");
+});
+
+test("quote verification preserves block boundaries without breaking inline words", async (t) => {
+  const reader = createResearch({ dir: await scratch(t) });
+  const html =
+    "<h4>North</h4><h5>bound</h5><h6>gate</h6><blockquote>South</blockquote><main>bound</main><p>Air<em>port</em></p>";
+  const source = await reader.upload({
+    type: "text/html",
+    name: "Notice",
+    data: Buffer.from(html).toString("base64"),
+  });
+  assert.equal(source.text, "North bound gate South bound Airport");
+  assert.equal(verify(source, "Northbound"), null);
+});
+
+test("late responses cannot publish or save cancelled work", async () => {
+  const url = "https://example.org/archive";
+  for (const stage of ["direct", "fallback", "search", "store"]) {
+    const controller = new AbortController();
+    const signal = controller.signal;
+    const writes = [];
+    const api = createResearch({
+      apiKey: "fictional",
+      objects: {
+        async put(key) {
+          writes.push(key);
+          if (stage === "store") controller.abort();
+        },
+      },
+      async download() {
+        if (stage === "fallback") throw Error("HTTP 404");
+        if (stage === "direct") controller.abort();
+        return { mime: "text/plain", body: Buffer.from("Gate A") };
+      },
+      async fetch() {
+        controller.abort();
+        return Response.json({
+          results: [{ url, text: "The terminal is open." }],
+          costDollars: { total: 0.002 },
+        });
+      },
+    });
+    await assert.rejects(
+      stage === "search"
+        ? api.search("airport", { signal })
+        : api.read(url, { allowFallback: true, signal }),
+      stage === "fallback" || stage === "search"
+        ? { name: "AbortError", cost: 0.002 }
+        : { name: "AbortError" },
+    );
+    assert.equal(writes.length, stage === "store" ? 1 : 0);
+  }
+});
+
+test("failed paid requests retain the billed amount or report uncertain cost", async (t) => {
+  const url = "https://example.org/airport";
+  const options = {
+    dir: await scratch(t),
+    apiKey: "fictional",
+    download: async () => {
+      throw Error("404");
+    },
+  };
+  const bad = createResearch({
+    ...options,
+    fetch: async () =>
+      Response.json({ results: [], costDollars: { total: 0.003 } }),
+  });
+  await assert.rejects(bad.read(url, { allowFallback: true }), { cost: 0.003 });
+  const offline = createResearch({
+    ...options,
+    fetch: async () => {
+      throw Error("dropped connection");
+    },
+  });
+  await assert.rejects(offline.search("airport"), { uncertain: true });
+  const disk = createResearch({
+    ...options,
+    objects: {
+      async put() {
+        throw Error("disk full");
+      },
+    },
+    fetch: async () =>
+      Response.json({
+        results: [{ url, text: "Gate B" }],
+        costDollars: { total: 0.004 },
+      }),
+  });
+  await assert.rejects(disk.read(url, { allowFallback: true }), {
+    cost: 0.004,
+  });
 });

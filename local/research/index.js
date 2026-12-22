@@ -80,11 +80,13 @@ export function createResearch({
       )
         throw error;
     }
+    signal?.throwIfAborted();
     if (document) {
       const { body, finalUrl } = document;
       const mime = document.mime.trim().toLowerCase();
       const details = describe(body, mime, finalUrl);
       direct = { ...(await save(body, mime)), finalUrl };
+      signal?.throwIfAborted();
       if (details.text || images.has(mime) || !allowFallback) {
         return {
           ...details,
@@ -96,15 +98,14 @@ export function createResearch({
         };
       }
     }
-    const copy = await contents(url, signal);
-    return {
+    return contents(url, signal, async (copy) => ({
       ...copy,
       ...(direct ? { direct } : {}),
       ...(await save(Buffer.from(copy.text), "text/plain")),
       origin: "exa",
       url,
       links: [],
-    };
+    }));
   }
   return {
     verify,

@@ -141,6 +141,37 @@ export function extract(body, mime, url) {
       "h1",
       "h2",
       "h3",
+      "h4",
+      "h5",
+      "h6",
+      "address",
+      "aside",
+      "blockquote",
+      "caption",
+      "dd",
+      "details",
+      "dialog",
+      "dl",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "form",
+      "header",
+      "hgroup",
+      "hr",
+      "legend",
+      "main",
+      "menu",
+      "nav",
+      "ol",
+      "pre",
+      "summary",
+      "table",
+      "th",
+      "tr",
+      "ul",
       "td",
       "title",
     ].includes(node.tagName)
@@ -162,6 +193,7 @@ export async function retrieve(value, download = fetchPage, cancel) {
     if (seen.has(finalUrl)) throw Error("Redirect loop");
     seen.add(finalUrl);
     response = await download(finalUrl, signal);
+    signal.throwIfAborted();
     if (!response.redirect) break;
     finalUrl = address(new URL(response.redirect, finalUrl));
   }
