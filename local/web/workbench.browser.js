@@ -302,6 +302,18 @@ async (page) => {
     ),
     "Zoom controls cover the mobile graph",
   );
+  const usable = await page.evaluate(async () => {
+    const claim = document.querySelector("#case-title");
+    claim.textContent = claim.textContent.repeat(80);
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
+    return (
+      !claim.closest(".graph-controls") &&
+      document.querySelector(".map").clientHeight > 0
+    );
+  });
+  check(usable, "Long claim collapsed the mobile constellation");
   await page.setViewportSize({ width: 1440, height: 900 });
   const api = "/api/cases/" + page.url().split("#case=")[1];
   await page.addInitScript(() => {

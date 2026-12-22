@@ -19,7 +19,7 @@ function lookup(root, selector) {
   }
 }
 function insert(target, id, after = false) {
-  const anchor = lookup(page, target),
+  const anchor = typeof target === "string" ? lookup(page, target) : target,
     children = anchor.parentNode.childNodes;
   const nodes = lookup(parts, "#" + id).content.childNodes;
   for (const n of nodes) n.parentNode = anchor.parentNode;
@@ -50,7 +50,7 @@ insert("#more", "history-toggle");
 insert("#methodology", "token-page");
 insert("#example", "landing");
 insert("nav", "status-bar");
-insert("#open-report", "case-title-slot");
+insert(lookup(page, "#open-report").parentNode, "case-title-slot");
 insert("#download", "files-menu", true);
 insert("#order-path", "leads", true);
 insert("#node-index", "paths", true);
