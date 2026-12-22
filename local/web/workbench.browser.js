@@ -30,7 +30,8 @@ async (page) => {
   );
   check(
     (await page
-      .locator("#conversation .journal-item > small strong")
+      .locator("#conversation .journal-item > small")
+      .filter({ hasText: /^#\d+ · \S/ })
       .count()) === (await page.locator("#conversation .journal-item").count()),
     "Timeline IDs missing",
   );
@@ -49,7 +50,8 @@ async (page) => {
       .locator("#conversation")
       .getByRole("button", { name, exact: true });
     check(
-      (await entry.locator("svg").count()) === 1,
+      (await entry.locator("..").locator(":scope > small > svg").count()) ===
+        1 && (await entry.locator("svg").count()) === 0,
       "Missing log icon for " + name,
     );
     await entry.press("Enter");
@@ -68,7 +70,7 @@ async (page) => {
     "Finding icon missing",
   );
   const finding = page.locator(
-    '.journal-item > .chip svg[data-relation="contradicts"]',
+    '.journal-item > small > svg[data-relation="contradicts"]',
   );
   check(
     (await finding.count()) === 1,

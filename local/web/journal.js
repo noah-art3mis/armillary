@@ -123,8 +123,12 @@ function logEntry(
         : e.status;
   const meta = el("small");
   meta.append(
-    el("strong", "#" + title.dataset.number),
-    [errors ? "Update" : e.type === "execution" ? "Tool error" : role, status]
+    title.querySelector("svg"),
+    [
+      "#" + title.dataset.number,
+      errors ? "Update" : e.type === "execution" ? "Tool error" : role,
+      status,
+    ]
       .filter(Boolean)
       .join(" · "),
   );
