@@ -1,5 +1,6 @@
 // Offline prototype. Only the model and source reads are scripted.
 // Pi runs the tool round and stores the conversation and case in SQLite.
+import { stat } from "node:fs/promises";
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/chord/context";
 import {
   createModels,
@@ -185,6 +186,9 @@ export async function openAirport(
     },
   });
   registry.install(defineExtension({ name: "airport", tools: [tool] }));
+  // Pi initializes SQLite even for a read-only harness. Do not create
+  // a missing case just because someone asked to view it.
+  if (readOnly) await stat(path);
   const harness = await Harness.open(
     await openNodeSqliteStorage(path),
     {
@@ -200,24 +204,37 @@ export async function openAirport(
     : await harness.root(ctx, {
         agent: { model: { provider: model.provider, modelId: model.id } },
       });
+  if (!root) {
+    await harness.close(ctx);
+    throw Error("No airport investigation");
+  }
+  // Admitting an input also wakes Pi. Only Start or Resume may do that.
+  let active = false;
   async function input(event, content) {
+    if (event.type !== "start" && !active)
+      throw Error("Resume before giving instructions");
     return root.commit(async (tx) => {
+      const { events } = await tx.doc(investigation, root.id);
+      if (event.type === "start" && events.length)
+        throw Error("Case already started");
       const id = await root.admit(
         tx,
         { type: "input", content, whenBusy: "steer" },
         ctx,
       );
-      (await tx.doc(investigation, root.id)).events.push(event);
+      events.push(event);
       return id;
     }, ctx);
   }
   return {
     async resume() {
       harness.resume();
+      active = true;
       await root.waitForIdle(ctx);
     },
     async start() {
       const id = await input({ type: "start", claim, requests }, claim);
+      active = true;
       const run = await harness.submission(id, ctx);
       return { wait: () => run.wait(ctx) };
     },

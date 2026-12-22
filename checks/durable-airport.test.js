@@ -2,7 +2,7 @@
 // stop just one thread and preserve the original questions across reopen?
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openAirport } from "./durable-airport.js";
@@ -109,6 +109,9 @@ test("a crashed case stays inert until Resume and never repeats an uncertain rea
   const writer = await openAirport(db, hooks);
   try {
     assert.equal(turns.length, 0);
+    await assert.rejects(writer.stop("cargo"), /Resume/);
+    await assert.rejects(writer.correct("14 May"), /Resume/);
+    await assert.rejects(writer.start(), /already started/);
     await writer.resume();
     assert.equal(turns.length, 1);
     const results = turns[0].filter((m) => m.role === "toolResult");
@@ -140,4 +143,16 @@ test("a crashed case stays inert until Resume and never repeats an uncertain rea
   } finally {
     await writer.close();
   }
+});
+
+test("looking up a missing case cannot create a database", async (t) => {
+  const db = scratch(t);
+  await assert.rejects(
+    async () => {
+      const viewer = await openAirport(db, { readOnly: true });
+      await viewer.close();
+    },
+    { code: "ENOENT" },
+  );
+  assert.equal(existsSync(db), false);
 });
