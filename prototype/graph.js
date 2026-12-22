@@ -90,6 +90,7 @@ export function graph(
   let origin;
   function movePoint(point) {
     const view = map.dataset.view;
+    previous = snapshot(points, viewport);
     const pinned = placements.get(view) ?? new Map();
     pinned.set(point.id, { x: point.x - origin.x, y: point.y - origin.y });
     placements.set(view, pinned);

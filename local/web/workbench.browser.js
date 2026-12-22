@@ -170,5 +170,46 @@ async (page) => {
   await page.click("#activity");
   await page.click("#activity");
   check((await details.count()) === 1, "Keep manually opened details");
+  await page.reload();
+  await page.waitForSelector("#node-e1");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.click("[data-layout=Constellation]");
+  await page.waitForSelector(".map:not([data-moving])");
+  const start = await page.locator("#node-e1").boundingBox();
+  const x = start.x + start.width / 2,
+    y = start.y + start.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 70, y + 42);
+  await page.mouse.up();
+  const settled = await page
+    .locator(".map")
+    .evaluate((m) => m.hasAttribute("data-moving"));
+  await page.waitForSelector(".map:not([data-moving])");
+  await page.click("#node-e1");
+  const frames = await page.evaluate(async () => {
+    document.getElementById("expand").click();
+    const point = document.getElementById("node-e2");
+    const frames = [];
+    do {
+      const style = getComputedStyle(point);
+      frames.push([
+        point.offsetLeft,
+        point.offsetTop,
+        new DOMMatrix(style.transform).a,
+      ]);
+      await new Promise(requestAnimationFrame);
+    } while (point.closest(".map").hasAttribute("data-moving"));
+    frames.push([point.offsetLeft, point.offsetTop, 1]);
+    return frames;
+  });
+  check(settled, "Constellation snapped after release");
+  check(
+    frames.some(([, , scale]) => scale > 1) &&
+      frames.every(
+        ([x, y]) => x === frames.at(-1)[0] && y === frames.at(-1)[1],
+      ),
+    "New node should pop in place",
+  );
   return "Workbench passed";
 };

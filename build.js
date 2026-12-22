@@ -72,6 +72,7 @@ const licenses =
     "@fontsource/ibm-plex-mono",
     "@fontsource/ibm-plex-sans",
     "zod",
+    "d3-ease",
     "d3-force",
     "d3-timer",
     "d3-dispatch",
