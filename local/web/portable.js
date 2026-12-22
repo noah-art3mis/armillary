@@ -94,7 +94,12 @@ function snapshot(input) {
     if (e.references) {
       const expected = resolveReferences(data.events, e.title);
       if (
-        e.type !== "message" ||
+        (e.type !== "message" &&
+          !(
+            e.actor === "user" &&
+            e.intent === e.type &&
+            ["instruction", "correction"].includes(e.type)
+          )) ||
         expected.length !== e.references.length ||
         e.references.some(
           ({ label, id }, i) =>

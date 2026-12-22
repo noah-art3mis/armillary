@@ -35,6 +35,14 @@ test("message references survive export and cannot point to a different event", 
     openArchive(archive(state)).events.at(-1).references,
     references,
   );
+  for (const intent of ["correction", "instruction"]) {
+    Object.assign(state.events.at(-1), { type: intent, intent });
+    assert.deepEqual(
+      openArchive(archive(state)).events.at(-1).references,
+      references,
+    );
+    assert.doesNotThrow(() => graphJSON(state));
+  }
   references[1].id = "e999";
   assert.throws(() => archive(state), /reference/i);
 });
