@@ -29,7 +29,7 @@ async (page) => {
           {
             title: "Departures by flight",
             url: "https://example.org/list",
-            text: "Departure table",
+            text: "| Departure table | |\n| --- | --- |\n| All times local | |\n| Gate | **B**<sup>[1]</sup> |\n\n<img src=x onerror=alert(1)> [unsafe](javascript:alert(1))\n\n| Flight | Time |\n|---|---|\n| NB24 | Noon |",
           },
         ],
         cases: ["prior"],
@@ -271,6 +271,20 @@ async (page) => {
   check(
     await page.locator('#inspector a[href="https://example.org/list"]').count(),
     "Missing search links",
+  );
+  check(
+    (await page.locator("#inspector table").count()) === 2 &&
+      (await page.locator("#inspector caption").innerText()) ===
+        "Departure table" &&
+      (await page.locator('#inspector td[colspan="2"]').innerText()) ===
+        "All times local" &&
+      (await page.locator("#inspector td strong").innerText()) === "B" &&
+      (await page.locator("#inspector sup").innerText()) === "[1]" &&
+      (await page.locator("#inspector thead th").count()) === 2 &&
+      !(await page
+        .locator('#inspector img,#inspector a[href^="javascript:"]')
+        .count()),
+    "Search card lost safe Markdown tables",
   );
   check(
     await page.locator('#inspector a[href="#case=prior"]').count(),

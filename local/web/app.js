@@ -1,3 +1,4 @@
+import { markdownBody } from "./report-markdown.js";
 import { installChoices } from "./models.js";
 import { routerModel } from "../catalog.js";
 import { graph } from "../../prototype/graph.js";
@@ -784,7 +785,7 @@ function inspect(e) {
     const url = sourceLink(result.url);
     if (url) body.append(externalLink(result.title || url, url));
     else body.append(node("strong", result.title || result.url));
-    if (result.text) body.append(node("p", result.text));
+    if (result.text) body.append(markdownBody(result.text));
   }
   for (const id of e.cases ?? []) {
     const link = node("a", caseTitles.get(id) ?? "Earlier case " + id);
@@ -793,7 +794,11 @@ function inspect(e) {
   }
   if (e.locator && !media) body.append(node("small", e.locator));
   if (!media && e.detail && e.detail !== e.title && !e.results?.length)
-    body.append(node("p", e.detail));
+    body.append(
+      e.type === "source" || e.actor === "investigator"
+        ? markdownBody(e.detail)
+        : node("p", e.detail),
+    );
   for (const [title, url] of [
     ["Open publisher", sourceLink(e.url)],
     ["Open saved original", sourceLink(e.original, true)],

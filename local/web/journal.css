@@ -113,6 +113,45 @@
 #conversation .journal-item > .control {
   align-self: flex-start;
 }
+#inspector > .report-body {
+  flex: 0 0 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#inspector .report-body > * + * {
+  margin-top: var(--space-3);
+}
+.report-body table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.report-body :is(th, td, caption) {
+  text-align: left;
+  vertical-align: top;
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--line);
+}
+.report-body :is(th, caption) {
+  font-weight: 600;
+}
+.report-body caption {
+  font-size: 15px;
+  padding-top: 0;
+}
+.report-body th[scope="row"] {
+  width: 32%;
+}
+.report-body td[colspan] {
+  color: var(--muted);
+}
+.report-body sup {
+  vertical-align: super;
+  font-size: smaller;
+  line-height: 0;
+}
 .report-body :is(ol, ul) {
   padding-inline-start: 1.5em;
   margin-block: var(--space-2);
