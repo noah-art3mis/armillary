@@ -270,7 +270,7 @@ export function renderReport(container, state, { chip }) {
     ["Corrections", corrections],
     ["Findings and evidence", findings],
     ["Open questions", unresolved],
-    ["Possible next steps", leads],
+    ["Possible next steps", leads.filter((e) => e.actor !== "reader")],
   ]) {
     if (!entries.length) continue;
     const group = el("section");
@@ -315,7 +315,7 @@ export function reportText(state) {
     ],
     ["Findings and evidence", findings],
     ["Open questions", unresolved],
-    ["Possible next steps", leads],
+    ["Possible next steps", leads.filter((e) => e.actor !== "reader")],
   ])
     if (entries.length)
       sections.push([heading, ...entries.map(line)].join("\n"));

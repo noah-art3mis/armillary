@@ -126,6 +126,22 @@ test("a previous question does not hide a later provisional answer to a correcti
   state.events.push(correction, reply);
   assert.match(reportText(state), /Cargo continued/);
 });
+test("reports distinguish investigator proposals from links scraped from a source", () => {
+  const proposed = {
+    ...lead,
+    id: "proposal",
+    actor: "investigator",
+    title: "Check cargo records",
+  };
+  const state = {
+    title: "Closed?",
+    status: "done",
+    events: [question, read, source, lead, proposed],
+  };
+  assert.match(reportText(state), /Check cargo records/);
+  assert.doesNotMatch(reportText(state), /Passenger schedule/);
+  assert.deepEqual(journal(state.events)[1].leads, [lead]);
+});
 test("a copied provisional assessment excludes an outdated verdict and retains evidence URLs", () => {
   const copy = reportText({
     title: "Airport",
