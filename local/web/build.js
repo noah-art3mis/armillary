@@ -1,0 +1,93 @@
+import { build } from "esbuild";
+import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { parse, parseFragment, serialize } from "parse5";
+const read = (path) => readFileSync(path, "utf8");
+const viewer = read("dist/index.html");
+const page = parse(viewer);
+const parts = parseFragment(read("local/web/index.html"));
+function lookup(root, selector) {
+  if (
+    root.tagName === selector ||
+    root.attrs?.some(
+      (attr) => attr.name === "id" && "#" + attr.value === selector,
+    )
+  )
+    return root;
+  for (const child of root.childNodes ?? []) {
+    const found = lookup(child, selector);
+    if (found) return found;
+  }
+}
+function insert(target, id, after = false) {
+  const anchor = lookup(page, target),
+    children = anchor.parentNode.childNodes;
+  const nodes = lookup(parts, "#" + id).content.childNodes;
+  for (const n of nodes) n.parentNode = anchor.parentNode;
+  children.splice(children.indexOf(anchor) + Number(after), 0, ...nodes);
+}
+function remove(selector) {
+  const item = lookup(page, selector);
+  const siblings = item.parentNode.childNodes;
+  siblings.splice(siblings.indexOf(item), 1);
+}
+const style = lookup(page, "style").childNodes[0].value;
+for (const id of [
+  "style",
+  "script",
+  "#start",
+  "#sharing",
+  "#source-dialog",
+  "#custom-source",
+  "#share",
+])
+  remove(id);
+// The standalone teaching example keeps its guided trace.
+const trace = lookup(page, "#trace").parentNode;
+trace.parentNode.childNodes = trace.parentNode.childNodes.filter(
+  (n) => n !== trace,
+);
+insert("#more", "history-toggle");
+insert("#methodology", "token-page");
+insert("#example", "landing");
+insert("nav", "status-bar");
+insert("#download", "files-menu", true);
+insert("#order-path", "leads", true);
+insert("#node-index", "paths", true);
+insert("#conversation", "log-options");
+insert("#conversation", "composer", true);
+insert("#connections", "inspect", true);
+const sheet = lookup(page, "#report-title").parentNode;
+const title = lookup(page, "#report-title");
+title.childNodes = [];
+const actions = sheet.childNodes.find((n) =>
+  n.attrs?.some((a) => a.value === "report-actions"),
+);
+sheet.childNodes.splice(
+  sheet.childNodes.indexOf(title) + 1,
+  sheet.childNodes.indexOf(actions) - sheet.childNodes.indexOf(title) - 1,
+  parseFragment('<div id="report-content"></div>').childNodes[0],
+);
+lookup(page, "head").childNodes.push(
+  ...parseFragment(
+    '<link rel="icon" href="data:,"><link rel="stylesheet" href="./app.css"><script defer src="./app.js"></script>',
+  ).childNodes,
+);
+const out = "dist/local";
+mkdirSync(out, { recursive: true });
+writeFileSync(out + "/index.html", serialize(page));
+writeFileSync(
+  out + "/app.css",
+  [
+    style,
+    ...["app", "journal", "media", "controls", "tokens"].map((name) =>
+      read("local/web/" + name + ".css"),
+    ),
+  ].join("\n"),
+);
+await build({
+  entryPoints: ["local/web/app.js"],
+  bundle: true,
+  outdir: out,
+  loader: { ".svg": "text" },
+  minify: true,
+});

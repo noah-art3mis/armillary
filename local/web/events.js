@@ -1,0 +1,171 @@
+import { resolveReferences } from "../references.js";
+import { icon } from "./icons.js";
+const kinds = {
+  claim: "Main claim",
+  question: "Question",
+  source: "Source",
+  finding: "Finding",
+  search: "Search",
+  passage: "Evidence",
+  report: "Fact-check",
+};
+const secondary = new Set(["note", "search", "lead", "instruction", "stop"]);
+export const label = (event) =>
+  ({
+    claim: "Claim",
+    message: event.intent === "question" ? "Question" : "Your message",
+    note: "Update",
+    lead: "Possible next step",
+    report: "Proposed verdict",
+    gap: "Open question",
+  })[event.type] ?? event.type[0].toUpperCase() + event.type.slice(1);
+export const visible = (e) =>
+  !secondary.has(e.type) || ["interrupted", "failed"].includes(e.status);
+
+function branches(events) {
+  const result = new Map();
+  for (const e of events)
+    result.set(
+      e.id,
+      e.type === "question" ? e.id : (result.get(e.parent) ?? events[0].id),
+    );
+  return result;
+}
+export function thread(events, id) {
+  return branches(events).get(id);
+}
+export function mapEvents(events, expanded) {
+  const branch = branches(events),
+    nearest = new Map();
+  const records = Object.create(null);
+  let ordinal = 0;
+  for (const e of events) {
+    ordinal++;
+    const parent =
+      nearest.get(e.parent) ?? (e === events[0] ? undefined : events[0].id);
+    if (parent && !visible(e) && !expanded.has(branch.get(e.id))) {
+      nearest.set(e.id, parent);
+      continue;
+    }
+    nearest.set(e.id, e.id);
+    records[e.id] = {
+      parent:
+        (["report", "finding"].includes(e.type) &&
+          e.links?.find((id) => records[id])) ||
+        parent,
+      stance: e.relation === "context" ? "contextualizes" : e.relation,
+      kind: kinds[e.type] ?? "Action",
+      kindName: label(e),
+      label: label(e),
+      code: number(ordinal),
+      icon: () => icon(e.type, e.relation),
+      summary: e.title,
+      place: e.place ?? "",
+      date: e.status ?? e.time ?? "",
+      inactive: ["outdated", "stopped"].includes(e.status)
+        ? e.status
+        : undefined,
+    };
+  }
+  return records;
+}
+
+export function sourceLink(value, local = false) {
+  if (typeof value !== "string") return null;
+  try {
+    if (local)
+      return value.startsWith("/") &&
+        new URL(value, "http://local").origin === "http://local"
+        ? value
+        : null;
+    const url = new URL(value);
+    return ["http:", "https:"].includes(url.protocol) &&
+      !url.username &&
+      !url.password
+      ? url.href
+      : null;
+  } catch {
+    return null;
+  }
+}
+const inactive = (e) => ["stopped", "outdated"].includes(e.status);
+export function frontier(events) {
+  return [
+    ["In progress", (e) => e.status === "pending"],
+    ["Open leads", (e) => e.type === "lead" && e.status === "open"],
+    ["Unresolved", (e) => e.type === "gap" && !inactive(e)],
+    [
+      "Needs reassessment",
+      (e) => e.type === "finding" && e.status === "outdated",
+    ],
+    ["Set aside", (e) => e.type === "question" && e.status === "stopped"],
+  ]
+    .map(([title, match]) => ({ title, items: events.filter(match) }))
+    .filter((g) => g.items.length);
+}
+export function impact(events, id) {
+  const change = events.find((e) => e.id === id);
+  if (change?.type !== "correction") return [];
+  const affected = new Set([change.parent]),
+    out = [];
+  for (const e of events) {
+    if (e === change) break;
+    if (affected.has(e.parent) || e.links?.some((link) => affected.has(link)))
+      affected.add(e.id);
+    if (affected.has(e.id) && ["finding", "report"].includes(e.type))
+      out.push(e.id);
+  }
+  return out;
+}
+export function connections(events, id) {
+  const event = events.find((e) => e.id === id);
+  const related = [];
+  // Only link the captures when an extracted reference led to the same URL.
+  const index = new Map(events.map((e) => [e.id, e]));
+  const extracted = new Map();
+  for (const link of events) {
+    if (link.type !== "lead" || link.actor !== "reader" || !link.url) continue;
+    if (!extracted.has(link.parent)) extracted.set(link.parent, new Set());
+    extracted.get(link.parent).add(link.url);
+  }
+  for (const source of events) {
+    if (source.type !== "source" || !source.url) continue;
+    const request = index.get(source.parent);
+    if (request?.url !== source.url) continue;
+    const parent = index.get(request.parent);
+    const citing =
+      parent?.type === "lead" && parent.url === source.url
+        ? index.get(parent.parent)
+        : parent;
+    if (citing?.type !== "source" || !extracted.get(citing.id)?.has(source.url))
+      continue;
+    if (citing.id === id) related.push({ id: source.id, label: "Cites" });
+    if (source.id === id) related.push({ id: citing.id, label: "Cited by" });
+  }
+  for (const e of events) {
+    if (event.links?.includes(e.id))
+      related.push({ id: e.id, label: "Evidence" });
+    else if (e.links?.includes(id))
+      related.push({ id: e.id, label: "Used in" });
+    else if (e.id === event.parent)
+      related.push({
+        id: e.id,
+        label:
+          event.type === "correction"
+            ? "Corrects"
+            : e.type === "search"
+              ? "Found via"
+              : "From",
+      });
+    else if (e.parent === id)
+      related.push({
+        id: e.id,
+        label: e.type === "correction" ? "Corrected by" : "Led to",
+      });
+  }
+  return related;
+}
+export const number = (i) => String(i).padStart(2, "0");
+export function references(events, text) {
+  return resolveReferences(events, text).map((ref) => ref.id);
+}

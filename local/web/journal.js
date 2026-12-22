@@ -1,0 +1,269 @@
+import { label, sourceLink } from "./events.js";
+
+export function journal(events, activity = false) {
+  const entries = [],
+    byId = new Map();
+  for (const event of events) {
+    const parent = byId.get(event.parent);
+    if (
+      !activity &&
+      parent &&
+      event.type === "source" &&
+      parent.event.type === "note"
+    ) {
+      parent.sources.push(event);
+      byId.set(event.id, parent);
+    } else if (
+      !activity &&
+      parent &&
+      event.type === "lead" &&
+      event.actor === "reader"
+    ) {
+      parent.leads.push(event);
+    } else {
+      const row = { event, sources: [], leads: [] };
+      entries.push(row);
+      byId.set(event.id, row);
+    }
+  }
+  return entries;
+}
+const inactive = (e) => ["stopped", "outdated"].includes(e.status);
+export function assessment(events) {
+  const active = events.filter((e) => !inactive(e));
+  const findings = active.filter((e) => e.type === "finding");
+  const answered = new Set(
+    findings
+      .filter((e) => e.relation !== "insufficient" && e.relation !== "context")
+      .map((e) => e.parent),
+  );
+  const verdict = active.findLast((e) => e.type === "report");
+  return {
+    findings,
+    verdict,
+    previous: events.filter((e) => e.type === "report" && e !== verdict),
+    unresolved: active.filter(
+      (e) => e.type === "gap" || (e.type === "question" && !answered.has(e.id)),
+    ),
+    leads: active.filter((e) => e.type === "lead" && e.status === "open"),
+  };
+}
+
+export function outcome({ status, events }) {
+  if (status !== "done") return status;
+  return assessment(events).verdict?.title || "Provisional assessment";
+}
+
+function el(tag, text) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  return node;
+}
+function disclosure(title) {
+  const details = el("details");
+  details.append(el("summary", title));
+  return details;
+}
+
+function logEntry({ event: e, sources, leads }, { chip, citation }) {
+  const article = el("article");
+  article.className = "entry journal-item";
+  article.dataset.event = e.id;
+  const title = chip(e.id);
+  const role =
+    e.actor === "user" ? "You" + (e.intent ? " · " + label(e) : "") : label(e);
+  const status = e.status === "pending" ? "In progress" : e.status;
+  const meta = el("small");
+  meta.append(
+    el("strong", "#" + title.dataset.number),
+    [role, status].filter(Boolean).join(" · "),
+  );
+  article.append(meta, title);
+  if (e.query || e.type === "search") {
+    const summary = disclosure(
+      e.type === "search" ? "Search details" : "Lookup details",
+    );
+    summary.append(el("code", e.query));
+    if (e.status === "complete" || e.status === "failed")
+      summary.append(el("p", e.detail));
+    article.append(summary);
+  } else if (e.type === "passage") {
+    article.append(el("blockquote", e.quote));
+  } else if (
+    e.type !== "source" &&
+    e.detail !== e.title &&
+    e.detail !== e.url
+  ) {
+    article.append(el("p", e.detail));
+  }
+  const refs = new Set([...(e.links ?? []), ...sources.map((s) => s.id)]);
+  if (
+    ["message", "correction", "instruction", "stop", "passage"].includes(
+      e.type,
+    ) &&
+    e.parent
+  )
+    refs.add(e.parent);
+  for (const ref of e.references ?? []) refs.add(ref.id);
+  if (refs.size) {
+    const links = el("span");
+    links.append(...Array.from(refs, (id) => citation(id)));
+    article.append(links);
+  }
+  if (leads.length) {
+    const more = disclosure("Links from this source");
+    for (const lead of leads) {
+      const line = el("div");
+      line.append(chip(lead.id));
+      more.append(line);
+    }
+    article.append(more);
+  }
+  return article;
+}
+
+export function renderLog(
+  container,
+  state,
+  { chip, citation, activity = false },
+) {
+  const handlers = { chip, citation };
+  const sameCase = container.dataset.case === state.id;
+  const top = container.scrollTop;
+  const follow =
+    !sameCase ||
+    Math.ceil(top + container.clientHeight) >= container.scrollHeight;
+  const expanded = new Set();
+  if (sameCase)
+    for (const detail of container.querySelectorAll(
+      "details[open]:not([data-auto])",
+    ))
+      expanded.add(detail.closest("article").dataset.event);
+  const rows = journal(state.events, activity).map((entry) => {
+    const row = logEntry(entry, handlers);
+    const manual = expanded.has(entry.event.id);
+    for (const detail of row.querySelectorAll("details")) {
+      detail.open = activity || manual;
+      detail.toggleAttribute("data-auto", activity && !manual);
+    }
+    return row;
+  });
+  container.dataset.case = state.id;
+  container.replaceChildren(...rows);
+  container.scrollTop = follow ? container.scrollHeight : top;
+}
+
+export function renderReport(container, state, { chip }) {
+  const { verdict, findings, unresolved, leads, previous } = assessment(
+    state.events,
+  );
+  const byId = new Map(state.events.map((e) => [e.id, e]));
+  const report = el("div");
+  report.className = "journal-report";
+  const jump = (id) => {
+    const button = chip(id);
+    button.addEventListener(
+      "click",
+      () => container.closest("dialog")?.close(),
+      { capture: true },
+    );
+    return button;
+  };
+  function addEvidence(parent, e) {
+    const line = el("p");
+    line.append(el("strong", e.title), " ", jump(e.id));
+    if (e.detail && e.detail !== e.title) line.append(" ", e.detail);
+    parent.append(line);
+    for (const id of e.links ?? []) {
+      const evidence = byId.get(id);
+      if (!evidence) continue;
+      parent.append(el("span", evidence.title), " ", jump(id));
+      if (evidence.type === "passage") {
+        const source = byId.get(evidence.parent);
+        if (source)
+          parent.append(" ", el("span", source.title), " ", jump(source.id));
+        const url = sourceLink(evidence.url);
+        if (url) {
+          const a = el("a", "Open publisher");
+          a.href = url;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          parent.append(a);
+        }
+      }
+    }
+  }
+  report.append(
+    el(
+      "small",
+      verdict && state.status === "done"
+        ? "Proposed verdict"
+        : "Provisional assessment",
+    ),
+  );
+  if (verdict) addEvidence(report, verdict);
+  else
+    report.append(
+      el(
+        "p",
+        previous.length
+          ? "The earlier assessment needs review."
+          : "No verdict has been proposed yet.",
+      ),
+    );
+  const corrections = state.events.filter(
+    (e) => e.type === "correction" && !inactive(e),
+  );
+  for (const [title, entries] of [
+    ["Corrections", corrections],
+    ["Findings and evidence", findings],
+    ["Open questions", unresolved],
+    ["Possible next steps", leads],
+  ]) {
+    if (!entries.length) continue;
+    const group = el("section");
+    group.append(el("h4", title));
+    for (const item of entries) addEvidence(group, item);
+    report.append(group);
+  }
+  if (previous.length) {
+    const history = disclosure("Earlier assessments");
+    history.open = !!container.querySelector("details[open]");
+    for (const old of previous) addEvidence(history, old);
+    report.append(history);
+  }
+  container.replaceChildren(report);
+}
+
+// Copy only the current assessment. Collapsed history is intentionally excluded.
+export function reportText(state) {
+  const { findings, verdict, unresolved, leads } = assessment(state.events);
+  const byId = new Map(state.events.map((e) => [e.id, e]));
+  const sections = [
+    state.title,
+    verdict && state.status === "done"
+      ? "Proposed verdict"
+      : "Provisional assessment",
+  ];
+  function line(event) {
+    const body = [event.title, event.detail !== event.title && event.detail];
+    for (const id of event.links ?? []) {
+      const item = byId.get(id);
+      if (item) body.push(item.quote ?? item.title, sourceLink(item.url));
+    }
+    return body.filter(Boolean).join("\n");
+  }
+  sections.push(verdict ? line(verdict) : "No current verdict.");
+  for (const [heading, entries] of [
+    [
+      "Corrections",
+      state.events.filter((e) => e.type === "correction" && !inactive(e)),
+    ],
+    ["Findings and evidence", findings],
+    ["Open questions", unresolved],
+    ["Possible next steps", leads],
+  ])
+    if (entries.length)
+      sections.push([heading, ...entries.map(line)].join("\n"));
+  return sections.join("\n\n");
+}

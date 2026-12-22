@@ -1,0 +1,110 @@
+#conversation .journal-item.entry {
+  margin: 0 14px 0 31px;
+  padding: 0 0 22px 30px;
+  position: relative;
+  border-left: 1px solid var(--line);
+}
+#conversation .journal-item.entry:first-child {
+  margin-top: 18px;
+}
+#conversation .journal-item.entry:last-child {
+  border-color: transparent;
+}
+#conversation .journal-item > :last-child {
+  margin-bottom: 0;
+}
+#conversation .journal-item > small strong {
+  position: absolute;
+  right: 100%;
+  transform: translateX(50%);
+  top: 0;
+  display: grid;
+  place-items: center;
+  color: var(--a);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  min-width: 39px;
+  height: 24px;
+  border-radius: var(--radius-control);
+  font: 500 12px/1 var(--font-mono);
+}
+#conversation .journal-item > small {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+  margin-bottom: var(--space-1);
+}
+#workbench #conversation .journal-item.entry > .chip > svg {
+  flex: none;
+  margin: calc((1.42em - 16px) / 2) 0 0;
+}
+.journal-report small {
+  display: block;
+  margin-bottom: 5px;
+}
+#conversation .journal-item > small,
+.journal-report small {
+  font:
+    13px/1.45 Mono,
+    monospace;
+  color: var(--muted);
+}
+#conversation .journal-item.entry > .chip {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+  font:
+    600 15px/1.42 Plex,
+    sans-serif;
+}
+#conversation
+  .journal-item.entry
+  > .chip:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  color: var(--a);
+  background: none;
+}
+.journal-item :is(p, blockquote, code) {
+  white-space: pre-wrap;
+}
+.journal-item blockquote {
+  border-inline-start: 2px solid var(--line);
+  padding-left: 10px;
+  margin-block: 6px;
+}
+.journal-item > span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+}
+.journal-item details,
+.journal-report details {
+  margin-block: 10px;
+}
+:is(.journal-report, .journal-item) summary {
+  cursor: pointer;
+  color: var(--a);
+}
+.journal-report {
+  overflow-wrap: anywhere;
+  margin-block: 12px;
+}
+.journal-report h4 {
+  margin-top: 22px;
+  padding-top: 15px;
+  border-top: 1px solid var(--line);
+  font-weight: 600;
+}
+.journal-report .chip {
+  text-align: left;
+  max-width: 100%;
+  white-space: normal;
+}
+.journal-report a {
+  color: var(--a);
+  text-decoration: underline;
+}

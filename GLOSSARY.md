@@ -28,6 +28,8 @@
 
 **Margin note** – A message beside the graph that links an action or a reviewer's comment to the item it concerns. The saved conversation keeps the note and any replies.
 
+**Lead** – A possible next step in an investigation, such as following a citation or checking a flight log. It identifies the question it could help answer and what prompted it.
+
 **Thread** – A line of inquiry the agent can pursue, set aside or reopen. Ending a Thread records why work stopped and leaves the Claim's Verdict separate.
 
 **Instruction** – A request from the Fact-checker attached to a selected node. The Investigation links the request to the actions it prompted.

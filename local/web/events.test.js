@@ -1,0 +1,214 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mapEvents, thread, sourceLink } from "./events.js";
+
+const history = [
+  { id: "claim", type: "claim", title: "All flights stopped" },
+  {
+    id: "cargo",
+    type: "question",
+    title: "Did cargo flights depart?",
+    parent: "claim",
+  },
+  {
+    id: "lookup",
+    type: "search",
+    title: "Look up departures",
+    parent: "cargo",
+  },
+  { id: "log", type: "source", title: "Flight log", parent: "lookup" },
+  { id: "more", type: "lead", title: "Check the archives", parent: "log" },
+  {
+    id: "passenger",
+    type: "question",
+    title: "What about passengers?",
+    parent: "claim",
+  },
+  { id: "extra", type: "lead", title: "Check for delays", parent: "passenger" },
+];
+test("collapse keeps sources and unresolved questions visible and expands only the selected branch", () => {
+  const cards = mapEvents(history, new Set());
+  assert.deepEqual(Object.keys(cards), ["claim", "cargo", "log", "passenger"]);
+  assert.equal(cards.log.parent, "cargo");
+  assert.equal(cards.cargo.summary, "Did cargo flights depart?");
+  assert.equal(thread(history, "more"), "cargo");
+  const expanded = mapEvents(history, new Set(["cargo"]));
+  assert.equal(expanded.log.parent, "lookup");
+  assert.equal(expanded.more.summary, "Check the archives");
+  assert.equal(expanded.extra, undefined);
+});
+test("only web addresses and local saved originals can be opened", () => {
+  assert.equal(sourceLink("javascript:alert(1)"), null);
+  assert.equal(sourceLink("//external.example"), null);
+  assert.equal(
+    sourceLink("https://example.org/log"),
+    "https://example.org/log",
+  );
+  assert.equal(sourceLink("/api/files/log", true), "/api/files/log");
+  assert.equal(sourceLink("//evil.org/", true), null);
+  assert.equal(sourceLink("/\\evil.org/", true), null);
+});
+import { frontier, impact, connections } from "./events.js";
+const investigation = [
+  ...history,
+  { id: "check", type: "passage", parent: "log", title: "The flight left" },
+  {
+    id: "proof",
+    type: "finding",
+    parent: "cargo",
+    links: ["check"],
+    relation: "contradicts",
+    title: "Cargo departed",
+  },
+  {
+    id: "final",
+    type: "report",
+    parent: "claim",
+    links: ["proof"],
+    title: "Open for cargo",
+  },
+  { id: "revise", type: "correction", parent: "log", title: "Wrong log" },
+  {
+    id: "later",
+    type: "finding",
+    parent: "cargo",
+    links: ["check"],
+    title: "Later reading",
+  },
+];
+test("open leads separate new paths from ongoing and blocked work", () => {
+  const work = frontier([
+    ...history.map((e) =>
+      e.id === "lookup"
+        ? { ...e, status: "pending" }
+        : e.id === "more"
+          ? { ...e, status: "pursued" }
+          : { ...e, status: "open" },
+    ),
+    { type: "gap", id: "gap", parent: "passenger" },
+  ]);
+  assert.deepEqual(
+    work.map((group) => group.items.map((e) => e.id)),
+    [["lookup"], ["extra"], ["gap"]],
+  );
+});
+test("correction impact follows premises into earlier conclusions only", () => {
+  assert.deepEqual(impact(investigation, "revise"), ["proof", "final"]);
+  assert.equal(mapEvents(investigation, new Set()).proof.parent, "check");
+  assert.equal(mapEvents(investigation, new Set()).proof.stance, "contradicts");
+  assert.ok(
+    connections(investigation, "proof").some(
+      (r) => r.id === "check" && r.label === "Evidence",
+    ),
+  );
+});
+test("provenance distinguishes an actual linked reference from a search route", () => {
+  const log = {
+    id: "e1",
+    type: "source",
+    parent: "claim",
+    title: "News report",
+  };
+  const link = {
+    id: "e2",
+    type: "lead",
+    actor: "reader",
+    parent: "e1",
+    title: "Flight log",
+    url: "https://example.org",
+  };
+  const path = [
+    history[0],
+    log,
+    link,
+    { id: "e3", type: "note", parent: "e2", url: link.url },
+    { id: "e4", type: "source", parent: "e3", url: link.url },
+  ];
+  assert.ok(
+    connections(path, "e1").some((r) => r.id === "e4" && r.label === "Cites"),
+  );
+  assert.ok(
+    connections(path, "e4").some(
+      (r) => r.id === "e1" && r.label === "Cited by",
+    ),
+  );
+  assert.ok(
+    connections(history, "log").some(
+      (r) => r.id === "lookup" && r.label === "Found via",
+    ),
+  );
+  assert.ok(!connections(history, "log").some((r) => r.label === "Cited by"));
+});
+test("a read directly under its citing document resolves only an extracted URL", () => {
+  const path = [
+    history[0],
+    { id: "article", type: "source", parent: "claim" },
+    {
+      id: "link",
+      type: "lead",
+      actor: "reader",
+      parent: "article",
+      url: "https://example.org/log",
+    },
+    {
+      id: "request",
+      type: "note",
+      parent: "article",
+      url: "https://example.org/log",
+    },
+    {
+      id: "log",
+      type: "source",
+      url: "https://example.org/log",
+      parent: "request",
+    },
+  ];
+  assert.ok(
+    connections(path, "article").some(
+      (r) => r.id === "log" && r.label === "Cites",
+    ),
+  );
+  assert.ok(
+    !connections(
+      path.filter((e) => e.id !== "link"),
+      "article",
+    ).some((r) => r.label === "Cites"),
+  );
+});
+test("log and graph item numbers do not change on expansion", () => {
+  const folded = mapEvents(history, new Set()),
+    expanded = mapEvents(history, new Set(["cargo"]));
+  assert.equal(folded.log.code, "04");
+  assert.equal(folded.log.code, expanded.log.code);
+  assert.equal(expanded.lookup.code, "03");
+});
+import { references } from "./events.js";
+test("numbered references resolve independently of graph selection and ignore URL fragments", () => {
+  assert.deepEqual(
+    references(history, "Compare #04 with #02 and #04. https://example.org/#1"),
+    ["log", "cargo"],
+  );
+  assert.throws(() => references(history, "#00 was wrong"), /Unknown/);
+  assert.throws(() => references(history, "Check #50"), /Unknown/);
+});
+test("findings distinguish support, contradiction and non-decisive evidence", () => {
+  const glyph = (relation) =>
+    mapEvents([{ id: "f", type: "finding", relation }], new Set()).f.icon();
+  assert.match(glyph("contradicts"), /M8 8l8 8M16 8l-8 8/);
+  assert.match(glyph("supports"), /M8 12l3 3 6-7/);
+  for (const relation of ["context", "insufficient", undefined]) {
+    assert.notEqual(glyph(relation), glyph("supports"));
+    assert.notEqual(glyph(relation), glyph("contradicts"));
+  }
+});
+test("every investigation node has an identifiable icon", () => {
+  const types =
+    "claim question instruction message source search finding correction report stop lead gap passage note".split(
+      " ",
+    );
+  const icons = types.map((type) =>
+    mapEvents([{ id: "one", type, title: type }], new Set()).one.icon(),
+  );
+  assert.ok(icons.every((icon) => icon?.includes("<svg")));
+  assert.equal(new Set(icons).size, types.length);
+});

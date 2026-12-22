@@ -1,0 +1,53 @@
+// Only these static paths may enter the graph glyph slot.
+const paths = {
+  claim: "M3 6h7v7l-4 5H3l3-5H3z M14 6h7v7l-4 5h-3l3-5h-3z",
+  question:
+    "M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3v.1 M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0",
+  instruction: "M3 3l19 9-19 9 3-9z M6 12h15",
+  message: "M4 4h16v13H9l-5 4z M8 9h8m-8 4h5",
+  source: "M5 2h9l5 5v15H5z M14 2v6h5 M9 12h6m-6 4h5",
+  search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6",
+  finding: "M8 12h8 M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0",
+  correction: "M4 16L17 3l4 4L8 20l-5 1z M14 6l4 4 M13 21h8",
+  report: "M8 5H4v17h16V5h-4 M8 3h8v4H8z M8 12h8m-8 5h6",
+  stop: "M8 3h8l5 5v8l-5 5H8l-5-5V8z M9 9h6v6H9z",
+  lead: "M5 22V3m0 1c5-4 9 4 15 0v10c-6 4-10-4-15 0",
+  gap: "M9 3H3v18h6 M15 3h6v18h-6 M8 12h.1m4 0h.1m4 0h.1",
+  passage: "M6 4h12v17l-6-4-6 4z M9 9h6m-6 4h4",
+  note: "M4 3h16v12l-6 6H4z M14 21v-6h6 M8 8h8m-8 4h4",
+};
+export const nodeTypes = Object.keys(paths);
+const actions = {
+  tokens: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+  settings:
+    "M3 7h3m6 0h9M3 17h9m6 0h3 M12 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0 M18 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
+  plane:
+    "M12 3c-1 0-2 1-2 3v3l-8 5v2l8-2v5l-2 2v1l4-1 4 1v-1l-2-2v-5l8 2v-2l-8-5V6c0-2-1-3-2-3Z",
+  save: "M4 3h12l5 5v13H3V3z M7 3v6h9V3 M7 21v-8h10v8",
+  open: "M3 18V5h7l2 3h8v3 M3 19l3-8h16l-3 8z",
+  time: "M12 22s8-8 8-13a8 8 0 1 0-16 0c0 5 8 13 8 13Z M12 5v4l3 2",
+  attach:
+    "M20 12 11 21a6 6 0 0 1-8-9l10-10a4 4 0 0 1 6 6L9 18a2 2 0 0 1-3-3l9-9",
+  budget:
+    "M20 8V5H5a2 2 0 0 1 0-4h12v4 M3 3v15a2 2 0 0 0 2 2h15v-5 M22 9h-6a3 3 0 1 0 0 6h6z M16 12h.1",
+  provider: "M12 2 2 7l10 5 10-5z M2 12l10 5 10-5 M2 17l10 5 10-5",
+  connect:
+    "M9 15l6-6 M8 10l-4 4a4 4 0 0 0 6 6l4-4 M10 8l4-4a4 4 0 0 1 6 6l-4 4",
+};
+const findings = {
+  supports: "M8 12l3 3 6-7 M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0",
+  contradicts: "M8 8l8 8M16 8l-8 8 M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0",
+};
+export function icon(type, relation) {
+  const finding = type === "finding" && Object.hasOwn(findings, relation);
+  const path = finding
+    ? findings[relation]
+    : (paths[type] ?? actions[type] ?? paths.note);
+  return (
+    "<svg " +
+    (finding ? 'data-relation="' + relation + '" ' : "") +
+    'viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+    path +
+    '"/></svg>'
+  );
+}

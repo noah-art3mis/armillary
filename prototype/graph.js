@@ -3,7 +3,7 @@ import { pan } from "./viewport.js";
 import { forceSimulation, forceX, forceY, forceCollide } from "d3-force";
 import { records as sample } from "./session.js";
 
-import { arrange } from "./layout.js";
+import { createLayout } from "./layout.js";
 const glyphs = {
   Action: "↗",
   Finding: "◆",
@@ -27,6 +27,29 @@ export function graph(
   previous,
   camera,
 ) {
+  const arrange = camera ? (camera.arrange ??= createLayout()) : createLayout();
+  const placements = camera ? (camera.orbitPositions ??= new Map()) : new Map();
+  let rings = [];
+  function moveToRing(point) {
+    const { cx, cy } = rings[0];
+    const dx = point.x - cx,
+      dy = point.y - cy;
+    const distance = Math.hypot(dx, dy);
+    const nearest = rings.reduce((best, o) =>
+      Math.abs(o.r - distance) < Math.abs(best.r - distance) ? o : best,
+    );
+    const view = map.dataset.view;
+    const pinned = placements.get(view) ?? new Map();
+    // Only explicit drag choices constrain the layout. The most recent sets rotation.
+    pinned.delete(point.id);
+    pinned.set(point.id, {
+      level: rings.indexOf(nearest) + 1,
+      angle: Math.atan2(dy, dx),
+    });
+    placements.set(view, pinned);
+    signature = undefined;
+    layout(view);
+  }
   const lifecycle = new AbortController();
   const plane = map.querySelector(".plane");
   const viewport = pan(map, plane, dismiss, lifecycle.signal, camera?.hold);
@@ -47,13 +70,13 @@ export function graph(
     const heading = kind === item.label ? kind : kind + " · " + item.label;
     el.innerHTML =
       '<span class="glyph" aria-hidden="true"></span><span class="metadata"><b></b></span><span class="summary"></span><small></small><time></time>';
-    el.querySelector(".glyph").innerHTML = glyphs[item.kind];
+    el.querySelector(".glyph").innerHTML =
+      typeof item.icon === "function" ? item.icon() : glyphs[item.kind];
     el.querySelector("b").textContent = item.code;
     el.querySelector(".metadata").append(" " + kind);
     el.querySelector(".summary").textContent = item.summary ?? item.detail;
     el.querySelector("small").textContent =
-      item.code +
-      " · " +
+      (item.code && !/^\d+$/.test(item.code) ? item.code + " · " : "") +
       (["Search", "Source"].includes(item.kind) ? kind : item.label);
     if (assessment) {
       const tag = document.createElement("span");
@@ -122,8 +145,11 @@ export function graph(
       dragged = false;
       if (
         map.hasAttribute("data-moving") ||
-        map.dataset.view !== "Pyramid" ||
-        event.pointerType === "touch"
+        (map.dataset.view === "Pyramid"
+          ? event.pointerType === "touch"
+          : !p.level) ||
+        !event.isPrimary ||
+        event.button !== 0
       )
         return;
       el.setPointerCapture(event.pointerId);
@@ -136,7 +162,7 @@ export function graph(
         y = el.offsetHeight / 2;
       p.fx = Math.max(x, (event.clientX - r.left) / viewport.scale());
       p.fy = Math.max(y, (event.clientY - r.top) / viewport.scale());
-      if (motion.matches) {
+      if (motion.matches || map.dataset.view !== "Pyramid") {
         p.x = p.fx;
         p.y = p.fy;
         draw();
@@ -145,6 +171,7 @@ export function graph(
     el.onlostpointercapture = () => {
       p.fx = p.fy = null;
       if (!dragged) return;
+      if (map.dataset.view !== "Pyramid") return moveToRing(p);
       if (motion.matches) {
         signature = undefined;
         layout(map.dataset.view);
@@ -247,6 +274,7 @@ export function graph(
   const controls = document.querySelectorAll("[data-layout]");
   function layout(view, animate = false) {
     const source = previous ?? (animate ? snapshot(points, viewport) : null);
+    const changed = map.dataset.view !== view;
     previous = null;
     map.dataset.view = view;
 
@@ -279,7 +307,9 @@ export function graph(
       dimensions,
       width,
       height,
+      placements.get(view),
     );
+    rings = orbits;
     guides.replaceChildren(
       ...orbits.map(({ cx, cy, r }) => {
         const circle = document.createElementNS(svg.namespaceURI, "circle");
@@ -292,6 +322,7 @@ export function graph(
     sim.stop().alphaTarget(0);
     const fitted = {};
     nodes.forEach(({ x, y, id }, i) => {
+      points[i].level = nodes[i].level;
       Object.assign(points[i], { vx: 0, vy: 0, fx: null, fy: null });
       fitted[id] = [((x * scale) / width) * 100, ((y * scale) / height) * 100];
     });
@@ -335,6 +366,21 @@ export function graph(
       }
     }
     animation.start(motion.matches ? null : source, nodes, target.scale);
+    if (changed && animate && !motion.matches)
+      for (const { el } of points) {
+        for (const child of el.children) {
+          child
+            .getAnimations()
+            .filter((a) => a.id === "layout-label")
+            .forEach((a) => a.cancel());
+          if (child.getClientRects().length)
+            child.animate([{ opacity: 0 }, { opacity: 1 }], {
+              id: "layout-label",
+              duration: 360,
+              easing: "ease-in-out",
+            });
+        }
+      }
   }
   for (const button of controls)
     button.onclick = () => layout(button.dataset.layout, true);

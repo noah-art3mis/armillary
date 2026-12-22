@@ -1,0 +1,92 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { serve } from "./http.js";
+test("loopback browser can investigate, stream, download and delete, cross-site callers cannot", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "browser-"));
+  const { origin, close } = await serve({
+    dir,
+    env: { OPENROUTER_API_KEY: "fictional" },
+  });
+  t.after(async () => {
+    await close();
+    await rm(dir, { recursive: true });
+  });
+  const request = (url, body, headers = {}) =>
+    fetch(origin + "/api/" + url, {
+      method: body ? "POST" : "GET",
+      body: body && JSON.stringify(body),
+      headers: { origin, "content-type": "application/json", ...headers },
+    });
+  const intake = await request("cases", {
+    provider: "openrouter",
+    text: "When?",
+    place: " North Bay ",
+    time: "2026-05-12T12:00",
+  });
+  assert.equal(intake.status, 201);
+  const submission = await intake.json();
+  const paused = await (await request("cases/" + submission.id)).json();
+  assert.equal(paused.status, "paused");
+  assert.equal(paused.events[0].time, "2026-05-12T12:00");
+  assert.equal(paused.events[0].place, "North Bay");
+  const sample = { provider: "airport" };
+  assert.equal(
+    (await request("cases", sample, { origin: "https://example.com" })).status,
+    403,
+  );
+  assert.equal(
+    (await request("config", undefined, { "Sec-Fetch-Site": "cross-site" }))
+      .status,
+    403,
+  );
+  assert.equal(
+    (await request("cases", { provider: "openrouter" })).status,
+    400,
+  );
+  assert.equal(
+    (
+      await request("cases", {
+        ...sample,
+        files: [{ name: "a", type: "image/png", data: "YWJj" }],
+      })
+    ).status,
+    400,
+  );
+  assert.equal((await (await request("config")).json()).providers.length, 3);
+  const { id, start } = await (await request("cases", sample)).json();
+  const path = "cases/" + id;
+  assert.equal((await (await request(path)).json()).status, "paused");
+  assert.match(
+    await (await request(path + "/events")).text(),
+    /"status":"paused"/,
+  );
+  const stream = await (await request(path + "/events?start=" + start)).text();
+  assert.match(stream, /"status":"done"/);
+  assert.equal(
+    (await request(path, { action: "correct", text: "legacy" })).status,
+    400,
+  );
+  assert.equal(
+    (await request(path, { action: "message", text: "" })).status,
+    400,
+  );
+  const saved = await (await request(path)).json();
+  const file = await fetch(
+    origin + saved.events.find((e) => e.original).original,
+  );
+  assert.match(file.headers.get("content-disposition"), /attachment/);
+  assert.ok((await file.text()).length);
+  assert.equal(
+    (
+      await fetch(origin + "/api/" + path, {
+        method: "DELETE",
+        headers: { origin },
+      })
+    ).status,
+    204,
+  );
+  assert.equal((await request(path)).status, 404);
+});

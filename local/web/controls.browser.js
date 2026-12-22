@@ -1,0 +1,108 @@
+// Start in the airport case. Check real computed dimensions in both themes.
+async (page) => {
+  const url = page.url().split("#")[0];
+  await page.goto(url);
+  await page.waitForSelector("#home");
+  if (await page.locator("#saved").isVisible())
+    throw Error("Saved cases still inline");
+  await page.click("#library");
+  await page.locator("#saved[open] #cases a").first().waitFor();
+  const drawer = await page.locator("#saved").boundingBox();
+  const trigger = await page.locator("#library").boundingBox();
+  const width = await page.evaluate(() => innerWidth);
+  if (Math.abs(drawer.x + drawer.width - width) > 1 || trigger.x < width / 2)
+    throw Error("Saved investigations must be on the right");
+  await page.mouse.click(drawer.x / 2, drawer.y + drawer.height / 2);
+  await page.waitForSelector("#saved", { state: "hidden" });
+  if (
+    (await page.locator("#home input[type=number]").count()) ||
+    (await page
+      .locator(
+        "#budget svg,#context-toggle svg,#attach svg,#provider-field svg,#begin svg",
+      )
+      .count()) !== 5
+  )
+    throw Error("Expected five icon controls and no inline budget input");
+  await page.click("#budget");
+  await page.fill("#amount", "0.5");
+  await page.click("#budget-sheet [value=apply]");
+  await page.locator("#budget").filter({ hasText: "$0.50" }).waitFor();
+  await page.click("#budget");
+  await page.fill("#amount", "1");
+  await page.keyboard.press("Escape");
+  await page.click("#budget");
+  if ((await page.inputValue("#amount")) !== "0.5")
+    throw Error("Cancelled budget was applied");
+  await page.fill("#amount", "");
+  await page.click("#budget-sheet [value=apply]");
+  await page.locator("#budget").filter({ hasText: "Budget" }).waitFor();
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const stretched = await page
+      .locator("#submit-case .row button")
+      .evaluateAll((buttons) =>
+        buttons
+          .filter((button) => {
+            const style = getComputedStyle(button);
+            const range = document.createRange();
+            range.selectNodeContents(button);
+            return (
+              button.clientWidth -
+                range.getBoundingClientRect().width -
+                parseFloat(style.paddingLeft) -
+                parseFloat(style.paddingRight) >
+              1
+            );
+          })
+          .map((b) => b.id),
+      );
+    if (stretched.length)
+      throw Error("Buttons stretched past text: " + stretched);
+    const heights = await page
+      .locator("#context-toggle,#attach,#budget,#provider,#begin")
+      .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+    if (heights.length !== 5 || heights.some((h) => h !== 43))
+      throw Error("Unequal control heights " + heights);
+    if (
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      )
+    )
+      throw Error("Horizontal overflow");
+  }
+  await page.click("#library");
+  await page.locator("#cases a").first().click();
+  await page.waitForSelector("#node-claim");
+  await page.click("#open-report");
+  const chip = page.locator("#report .citation").first();
+  if ((await chip.boundingBox())?.height !== 18)
+    throw Error("Oversized citation");
+  await chip.focus();
+  await page.locator("#citation-preview").waitFor();
+  await chip.press("Enter");
+  await page.locator("#detail-title").waitFor();
+  await page.click("#dismiss");
+  await page.click("#more");
+  await page.click("#show-tokens");
+  await page.locator("#tokens").waitFor();
+  if (
+    await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
+  )
+    throw Error("Tokens overflow");
+  await page.click("#tokens-back");
+  await page.locator("#node-claim").waitFor();
+  if (!(await page.locator("header h1 a[href='#start'] #symbol").count()))
+    throw Error("Logo has no home link");
+  await page.click("#library");
+  await page.waitForSelector("#saved[open]");
+  if (!(await page.isVisible("#saved #new-case")))
+    throw Error("New investigation missing from drawer");
+  await page.click("#new-case");
+  await page.waitForSelector("#home");
+  await page.click("#library");
+  await page.locator("#cases a").first().click();
+  await page.waitForSelector("#node-claim");
+  await page.click("#symbol");
+  await page.waitForSelector("#home");
+  return "Controls passed";
+};

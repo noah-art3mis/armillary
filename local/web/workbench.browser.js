@@ -1,0 +1,119 @@
+// Run against a populated local airport case in a disposable browser.
+async (page) => {
+  const check = (ok, message) => {
+    if (!ok) throw Error(message);
+  };
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await page.locator("#node-claim").waitFor();
+  check(
+    (await page.locator("[data-layout]").count()) === 3,
+    "Missing Armillary layouts",
+  );
+  check(
+    (await page.innerText("#status")).includes(
+      "The airport stayed open to cargo flights",
+    ),
+    "Completed case must show its proposed verdict",
+  );
+  check(
+    (await page.isVisible("#case-title")) &&
+      (await page.innerText("#case-title")).includes(
+        "North Bay Airport closed to all flights",
+      ),
+    "Missing investigation title",
+  );
+  check(
+    (await page.locator("#trace,#skip").count()) === 0,
+    "Evidence trace controls remain",
+  );
+  check(
+    (await page
+      .locator("#conversation .journal-item > small strong")
+      .count()) === (await page.locator("#conversation .journal-item").count()),
+    "Timeline IDs missing",
+  );
+  check(
+    (await page
+      .locator(
+        '.point[data-kind="Finding"] .glyph svg[data-relation="contradicts"]',
+      )
+      .count()) === 1,
+    "Finding icon missing",
+  );
+  const finding = page.locator(
+    '.journal-item > .chip svg[data-relation="contradicts"]',
+  );
+  check(
+    (await finding.count()) === 1,
+    "Log finding icon does not show contradiction",
+  );
+  check(
+    (await page
+      .locator("#conversation button")
+      .filter({ hasText: /^Pursue/ })
+      .count()) === 0,
+    "Lead action remains in timeline",
+  );
+  for (const view of ["Radial", "Constellation", "Pyramid"]) {
+    await page.click('[data-layout="' + view + '"]');
+    check((await page.getAttribute(".map", "data-view")) === view, view);
+  }
+  await page.click("#more");
+  await page.click("#appearance summary");
+  await page.selectOption("#theme", "Antares");
+  await page.selectOption("#logo", "Original");
+  await page.keyboard.press("Escape");
+  await page.click("#nodes-toggle");
+  await page.click("#open-leads");
+  await page
+    .getByRole("button", { name: "Check the passenger schedule", exact: true })
+    .first()
+    .click();
+  await page.locator("#detail-title").waitFor();
+  check(
+    (await page
+      .locator("#inspector button")
+      .filter({ hasText: /^Pursue/ })
+      .count()) === 0,
+    "Lead action remains in inspector",
+  );
+  await page.click("#connections");
+  await page.locator("#relations[open]").waitFor();
+  await page.keyboard.press("Escape");
+  await page.click("#dismiss");
+  await page.click("#nodes-close");
+  await page.click("#open-report");
+  await page.locator("#report[open] .chip").first().click();
+  await page.locator("#detail-title").waitFor();
+  await page.click("#dismiss");
+  await page.click("#play");
+  check(await page.isHidden("#compose"), "Replay must be read-only");
+  await page.click("#end");
+  check(await page.isVisible("#compose"), "End replay");
+  await page.click("#more");
+  await page.click(".method-link");
+  await page.locator("#methodology").waitFor();
+  await page.click("#methodology > a");
+  await page.locator("#node-claim").waitFor();
+  if (!(await page.isVisible("#activity"))) await page.click("#notes-toggle");
+  const rows = page.locator("#conversation .journal-item");
+  const details = page.locator("#conversation details[open]");
+  const grouped = await rows.count();
+  await page.click("#activity");
+  check(
+    (await rows.count()) > grouped && (await details.count()) > 0,
+    "Expand activity",
+  );
+  await page.click("#activity");
+  check(
+    (await rows.count()) === grouped && !(await details.count()),
+    "Restore grouped log",
+  );
+  await page.locator("#conversation summary").first().click();
+  await page.click("#activity");
+  await page.click("#activity");
+  check((await details.count()) === 1, "Keep manually opened details");
+  return "Workbench passed";
+};
