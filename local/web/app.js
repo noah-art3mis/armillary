@@ -167,6 +167,9 @@ $("context-toggle").onclick = () => {
   $("context").hidden = !$("context").hidden;
   $("context-toggle").setAttribute("aria-expanded", !$("context").hidden);
 };
+const header = document.querySelector("#workbench header");
+const brand = header.querySelector("h1");
+$("home-brand").append(header.querySelector(".byline"));
 $("filter").before($("new-case"));
 $("new-case").hidden = false;
 $("new-case").classList.add("control");
@@ -411,9 +414,11 @@ async function navigate(data) {
       !location.hash.startsWith("#case=") &&
       !(location.hash === "#archive" && imported)
     ) {
+      $("home-brand").prepend(brand);
       await home();
       return;
     }
+    header.prepend(brand);
     $("airport").hidden = true;
     const snapshot =
       location.hash === "#archive"

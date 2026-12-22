@@ -30,7 +30,8 @@ const actions = {
     "M20 12 11 21a6 6 0 0 1-8-9l10-10a4 4 0 0 1 6 6L9 18a2 2 0 0 1-3-3l9-9",
   budget:
     "M20 8V5H5a2 2 0 0 1 0-4h12v4 M3 3v15a2 2 0 0 0 2 2h15v-5 M22 9h-6a3 3 0 1 0 0 6h6z M16 12h.1",
-  provider: "M12 2 2 7l10 5 10-5z M2 12l10 5 10-5 M2 17l10 5 10-5",
+  provider:
+    "M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3",
   connect:
     "M9 15l6-6 M8 10l-4 4a4 4 0 0 0 6 6l4-4 M10 8l4-4a4 4 0 0 1 6 6l-4 4",
 };

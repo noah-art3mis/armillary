@@ -3,6 +3,12 @@ async (page) => {
   const url = page.url().split("#")[0];
   await page.goto(url);
   await page.waitForSelector("#home");
+  if (
+    !(await page.isVisible("#home h1 #symbol svg")) ||
+    !(await page.isVisible("#home a.byline")) ||
+    (await page.isVisible("header h1"))
+  )
+    throw Error("Main screen needs centered branding");
   if (await page.locator("#saved").isVisible())
     throw Error("Saved cases still inline");
   await page.click("#library");
@@ -38,6 +44,17 @@ async (page) => {
   await page.locator("#budget").filter({ hasText: "Budget" }).waitFor();
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
+    const centered = await page
+      .locator("#home h1 a,#home .byline,#home h2,#home .tagline")
+      .evaluateAll(
+        (items) =>
+          items.length === 4 &&
+          items.every((el) => {
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && Math.abs(r.left + r.right - innerWidth) < 2;
+          }),
+      );
+    if (!centered) throw Error("Off-center branding at " + width);
     const stretched = await page
       .locator("#submit-case .row button")
       .evaluateAll((buttons) =>

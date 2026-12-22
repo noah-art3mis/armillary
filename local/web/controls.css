@@ -126,7 +126,13 @@ body button.control:hover:not(:disabled),
   border: 1px solid var(--line);
   border-radius: 12px;
 }
+#amount::-webkit-inner-spin-button,
+#amount::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
 #budget-sheet #amount {
+  appearance: textfield;
   display: block;
   width: 100%;
   margin-top: var(--space-2);
@@ -363,9 +369,4 @@ body button.citation,
 }
 #workbench header .toolbar {
   margin-inline: auto;
-}
-@media (max-width: 640px) {
-  header .byline {
-    display: none;
-  }
 }
