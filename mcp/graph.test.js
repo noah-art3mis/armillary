@@ -1,4 +1,5 @@
 import test from "node:test";
+import { watch } from "node:fs";
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, readFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,9 +17,13 @@ test("the chat agent opens a private graph before searching, then leaves a porta
     dir + "/averitec-dev.json",
     JSON.stringify([{ claim: source, label: "SECRET" }]),
   );
-  writeFileSync(home + "/browser", '#!/bin/sh\necho "$1" >> "$HOME/opened"\n', {
-    mode: 0o700,
-  });
+  writeFileSync(
+    home + "/browser",
+    '#!/bin/sh\necho "$1" >> "$HOME/opened"\ntouch "$HOME/ready"\n',
+    {
+      mode: 0o700,
+    },
+  );
   const client = new Client({ name: "entry", version: "1" });
   await client.connect(
     new StdioClientTransport({
@@ -34,6 +39,12 @@ test("the chat agent opens a private graph before searching, then leaves a porta
     assert.equal(!!r.isError, error, r.content[0].text);
     if (!error) return JSON.parse(r.content[0].text);
   };
+  // The server returns before its detached browser process necessarily runs.
+  const launched = Promise.withResolvers();
+  const watcher = watch(home, (_, name) => {
+    if (name === "ready") launched.resolve();
+  });
+  t.after(() => watcher.close());
   const first = await call("start_investigation", { randomAVeriTeC: true });
   assert.equal(first.source, source);
   assert.equal(first.caseId, "averitec-0");
@@ -57,6 +68,7 @@ test("the chat agent opens a private graph before searching, then leaves a porta
   }
   await until(/Airport closed/);
   assert.equal((await call("viewer_status")).connected, true);
+  await launched.promise;
   assert.equal(readFileSync(home + "/opened", "utf8").trim(), first.url);
   await call("record_claim", { id: "claim", quote: source });
   await call("open_thread", {
