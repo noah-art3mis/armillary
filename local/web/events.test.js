@@ -120,6 +120,7 @@ test("open leads separate new paths from ongoing and blocked work", () => {
           ? { ...e, status: "pursued" }
           : { ...e, status: "open" },
     ),
+    { type: "lead", actor: "reader", id: "menu", status: "open" },
     { type: "gap", id: "gap", parent: "passenger" },
   ]);
   assert.deepEqual(
@@ -159,6 +160,7 @@ test("provenance distinguishes an actual linked reference from a search route", 
     { id: "e3", type: "note", parent: "e2", url: link.url },
     { id: "e4", type: "source", parent: "e3", url: link.url },
   ];
+  assert.ok(!connections(path, "e1").some((r) => r.id === link.id));
   assert.ok(
     connections(path, "e1").some((r) => r.id === "e4" && r.label === "Cites"),
   );

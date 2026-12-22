@@ -89,7 +89,7 @@ function fetchPage(url, signal) {
   });
 }
 const clean = (s) => s.replace(/\s+/gu, " ").trim();
-export function extract(body, mime, url) {
+export function extract(body, mime, url, { skipNavigation = false } = {}) {
   if (mime === "application/pdf") {
     const result = spawnSync("pdftotext", ["-", "-"], {
       input: body,
@@ -117,6 +117,14 @@ export function extract(body, mime, url) {
       ["script", "style", "noscript", "template", "svg"].includes(node.tagName)
     )
       return "";
+    if (
+      skipNavigation &&
+      (node.tagName === "nav" ||
+        node.attrs?.some(
+          (a) => a.name === "role" && a.value.toLowerCase() === "navigation",
+        ))
+    )
+      return " ";
     const href = node.attrs?.find((a) => a.name === "href")?.value;
     if (node.tagName === "base" && href)
       try {
@@ -178,7 +186,12 @@ export function extract(body, mime, url) {
       ? " " + value + " "
       : value;
   }
-  const text = clean(visit(parse(body.toString())));
+  const tree = parse(body.toString());
+  let text = clean(visit(tree));
+  if (skipNavigation && !text) {
+    skipNavigation = false;
+    text = clean(visit(tree));
+  }
   return { title, text, links: [...links.values()] };
 }
 export async function retrieve(value, download = fetchPage, cancel) {

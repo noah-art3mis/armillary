@@ -101,7 +101,7 @@ test("keep earlier verdicts separate from current evidence, unanswered questions
   assert.deepEqual(pending.previous, [old]);
   assert.deepEqual(pending.unresolved, [question, gap]);
   assert.deepEqual(pending.findings, [finding]);
-  assert.deepEqual(pending.leads, [lead]);
+  assert.deepEqual(pending.leads, []);
   assert.equal(assessment([...events, current]).verdict, current);
 });
 import { reportText } from "./journal.js";

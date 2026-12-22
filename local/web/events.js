@@ -135,10 +135,12 @@ export function sourceLink(value, local = false) {
   }
 }
 const inactive = (e) => ["stopped", "outdated"].includes(e.status);
+export const openLead = (e) =>
+  e.type === "lead" && e.status === "open" && !extractedLink(e);
 export function frontier(events) {
   return [
     ["In progress", (e) => e.status === "pending"],
-    ["Open leads", (e) => e.type === "lead" && e.status === "open"],
+    ["Open leads", openLead],
     ["Unresolved", (e) => e.type === "gap" && !inactive(e)],
     [
       "Needs reassessment",
@@ -189,7 +191,7 @@ export function connections(events, id) {
     if (source.id === id) related.push({ id: citing.id, label: "Cited by" });
   }
   for (const e of events) {
-    if (e.type === "execution") continue;
+    if (e.type === "execution" || extractedLink(e)) continue;
     if (event.links?.includes(e.id))
       related.push({ id: e.id, label: "Evidence" });
     else if (e.links?.includes(id))

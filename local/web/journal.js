@@ -1,7 +1,13 @@
 import { classifications } from "../../classifications.js";
 import { annotateAnswer } from "./answer-links.js";
 import { reportBody } from "./report-markdown.js";
-import { housekeeping, emptyTurn, label, sourceLink } from "./events.js";
+import {
+  openLead,
+  housekeeping,
+  emptyTurn,
+  label,
+  sourceLink,
+} from "./events.js";
 
 export function journal(events, activity = false) {
   const entries = [],
@@ -54,7 +60,7 @@ export function assessment(events) {
     unresolved: active.filter(
       (e) => e.type === "gap" || (e.type === "question" && !answered.has(e.id)),
     ),
-    leads: active.filter((e) => e.type === "lead" && e.status === "open"),
+    leads: active.filter(openLead),
   };
 }
 
@@ -379,7 +385,7 @@ export function renderReport(container, state, { chip }) {
     ["Corrections", corrections],
     ["Findings and evidence", findings],
     ["Open questions", unresolved],
-    ["Possible next steps", leads.filter((e) => e.actor !== "reader")],
+    ["Possible next steps", leads],
   ]) {
     if (!entries.length) continue;
     const group = el("section");
@@ -423,7 +429,7 @@ export function reportText(state) {
     ],
     ["Findings and evidence", findings],
     ["Open questions", unresolved],
-    ["Possible next steps", leads.filter((e) => e.actor !== "reader")],
+    ["Possible next steps", leads],
   ])
     if (entries.length)
       sections.push([heading, ...entries.map(line)].join("\n"));
