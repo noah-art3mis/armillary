@@ -186,12 +186,39 @@ async (page) => {
   );
   await page.locator("#provider").selectOption("openrouter");
   await page.click("#more");
+  let release;
+  const pending = new Promise((resolve) => (release = resolve));
+  await page.route(
+    "**/api/averitec",
+    async (route) => {
+      await pending;
+      await route.fulfill({
+        status: 503,
+        json: { error: "Stale picker error" },
+      });
+    },
+    { times: 1 },
+  );
+  await page.click("#random-averitec");
+  await page.waitForSelector("#random-averitec:disabled", {
+    state: "attached",
+  });
+  await page.click("#more");
   await page.locator("#airport").click();
+  await page.waitForSelector("#node-photo");
+  release();
+  await page.waitForSelector("#random-averitec:enabled", { state: "attached" });
+  if (await page.isVisible("#error")) throw Error("Stale picker error");
   await page.locator("#node-photo").press("Enter");
   const regions = page.locator("#inspector").getByText("Correct this reading");
   await regions.first().click();
   await page.locator("#message").fill("Keep my draft");
   await page.evaluate(() => (window.confirm = () => false));
+  await page.click("#more");
+  await page.click("#random-averitec");
+  await page.waitForSelector("#random-averitec:enabled", { state: "attached" });
+  if ((await page.inputValue("#message")) !== "Keep my draft")
+    throw Error("Picker lost message");
   await regions.last().click();
   check(
     (await page.locator("#message").inputValue()) === "Keep my draft",

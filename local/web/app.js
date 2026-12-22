@@ -81,12 +81,13 @@ async function api(url, body, method = body ? "POST" : "GET") {
 }
 async function operation(control, task) {
   if (control.disabled) return;
+  const owner = revision;
   error("");
   control.disabled = true;
   try {
     await task();
   } catch (e) {
-    error(e.message);
+    if (owner === revision) error(e.message);
   } finally {
     control.disabled = false;
   }
@@ -351,6 +352,11 @@ $("random-averitec").onclick = () => {
   operation($("random-averitec"), async () => {
     const item = await api("/api/averitec");
     if (n !== revision || submitting) return;
+    if (
+      $("message").value &&
+      !confirm("Discard your unsent message and open a random AVeriTeC claim?")
+    )
+      return;
     const claim = $("claim"),
       time = $("source-date"),
       place = $("source-place");
