@@ -42,6 +42,8 @@ for (const id of [
   "#new-case",
 ])
   remove(id);
+insert("h1", "history-toggle");
+insert("#methodology", "token-page");
 insert("#example", "landing");
 insert("#more", "navigation");
 insert("nav", "status-bar");
@@ -74,7 +76,7 @@ writeFileSync(
   out + "/app.css",
   [
     style,
-    ...["app", "journal", "media"].map((name) =>
+    ...["app", "journal", "media", "controls", "tokens"].map((name) =>
       read("local/web/" + name + ".css"),
     ),
   ].join("\n"),

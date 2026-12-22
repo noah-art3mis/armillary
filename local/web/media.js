@@ -19,6 +19,7 @@ function regionCard(region, onCorrect) {
   card.append(fields);
   if (onCorrect) {
     const correct = element("button", "Correct this reading");
+    correct.className = "control compact";
     correct.type = "button";
     correct.onclick = () =>
       onCorrect("In the image (" + region.location + "), ");

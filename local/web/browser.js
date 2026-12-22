@@ -99,16 +99,18 @@ async (page) => {
   };
   await page.locator("#provider").selectOption("chatgpt");
   await page.evaluate(() => (window.confirm = () => true));
+  await page.click("#library");
   await Promise.all([
     page.locator("#cases button").click(),
     page.waitForResponse((r) => r.url().endsWith("/config")),
   ]);
-  await page.locator("#airport").waitFor();
+  await page.click("#close-saved");
   check(
     (await page.locator("#provider").inputValue()) === "chatgpt",
     "Deleted case reset provider",
   );
   await page.locator("#provider").selectOption("openrouter");
+  await page.click("#more");
   await page.locator("#airport").click();
   await page.locator("#node-photo").press("Enter");
   const regions = page.locator("#inspector").getByText("Correct this reading");
@@ -122,7 +124,8 @@ async (page) => {
   );
   await page.locator("#message").fill("");
   await page.locator("#dismiss").click();
-  await page.locator("#intent").selectOption("instruct");
+  if (await page.locator("#intent").count())
+    throw Error("Manual classification");
   await page.locator("#node-cargo").click();
   await page.locator("#expand").click();
   await page.locator("#node-lookup").waitFor();
@@ -171,16 +174,8 @@ async (page) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.locator("#node-cargo").press("Enter");
-  await page.locator("#inspector").getByText("Reply", { exact: true }).click();
-  await page.locator("#clear").click();
-  await page.locator("#notes-close").click();
-  await page.locator("#node-source").press("Enter");
-  await page
-    .locator("#inspector")
-    .getByText("Correct", { exact: true })
-    .click();
-  await page.locator("#intent").selectOption("correct");
-  await page.locator("#message").fill("Check the date");
+  await page.locator("#notes-toggle").click();
+  await page.locator("#message").fill("#04 Check the date");
   await Promise.all([
     page.locator("#send").click(),
     page.waitForResponse(
@@ -188,7 +183,7 @@ async (page) => {
         r.url().endsWith("/api/cases/north") && r.request().method() === "POST",
     ),
   ]);
-  if (requests[2]?.target !== "source" || requests[2].action !== "correct")
+  if (requests[2]?.target !== "source" || requests[2].action !== "message")
     throw Error("Correction lost its target");
   await page.locator("#back").click();
   await page.locator("#claim").fill(claim);
@@ -237,6 +232,7 @@ async (page) => {
     (await page.locator("#claim").inputValue()) === "Next claim",
     "Cleared new draft",
   );
+  await page.click("#library");
   await page.locator("#cases a").click();
   await page.locator("#node-main").waitFor();
 
@@ -274,6 +270,7 @@ async (page) => {
   });
   Object.assign(data, { status: "running", start: "ticket?", revision: 2 });
   await page.locator("#back").click();
+  await page.click("#more");
   await page.locator("#airport").click();
   await page.locator("#node-main").waitFor();
   check(

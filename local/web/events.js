@@ -1,3 +1,4 @@
+import { icon } from "./icons.js";
 const kinds = {
   claim: "Main claim",
   question: "Question",
@@ -11,6 +12,7 @@ const secondary = new Set(["note", "search", "lead", "instruction", "stop"]);
 export const label = (event) =>
   ({
     claim: "Claim",
+    message: event.intent === "question" ? "Question" : "Your message",
     note: "Update",
     lead: "Possible next step",
     report: "Proposed verdict",
@@ -37,6 +39,7 @@ export function mapEvents(events, expanded) {
   const records = Object.create(null);
   let ordinal = 0;
   for (const e of events) {
+    ordinal++;
     const parent =
       nearest.get(e.parent) ?? (e === events[0] ? undefined : events[0].id);
     if (parent && !visible(e) && !expanded.has(branch.get(e.id))) {
@@ -53,7 +56,8 @@ export function mapEvents(events, expanded) {
       kind: kinds[e.type] ?? "Action",
       kindName: label(e),
       label: label(e),
-      code: String(++ordinal).padStart(2, "0"),
+      code: number(ordinal),
+      icon: () => icon(e.type),
       summary: e.title,
       place: e.place ?? "",
       date: e.status ?? e.time ?? "",
@@ -191,4 +195,15 @@ export function evidenceLayers(events, cards) {
   for (const id of included)
     if (depths.get(id)) (rows[depths.get(id)] ??= []).push(id);
   return rows.reverse().filter(Boolean);
+}
+export const number = (i) => String(i).padStart(2, "0");
+export function references(events, text) {
+  const ids = new Set();
+  for (const [, n] of text.matchAll(/(?:^|[\s(,])#(\d+)\b/gu)) {
+    const item = events[Number(n) - 1];
+    if (!item)
+      throw Error("Unknown item #" + n + ". Check the investigation log.");
+    ids.add(item.id);
+  }
+  return [...ids];
 }

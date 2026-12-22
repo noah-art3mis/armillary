@@ -186,3 +186,30 @@ test("a read directly under its citing document resolves only an extracted URL",
     ).some((r) => r.label === "Cites"),
   );
 });
+test("log and graph item numbers do not change on expansion", () => {
+  const folded = mapEvents(history, new Set()),
+    expanded = mapEvents(history, new Set(["cargo"]));
+  assert.equal(folded.log.code, "04");
+  assert.equal(folded.log.code, expanded.log.code);
+  assert.equal(expanded.lookup.code, "03");
+});
+import { references } from "./events.js";
+test("numbered references resolve independently of graph selection and ignore URL fragments", () => {
+  assert.deepEqual(
+    references(history, "Compare #04 with #02 and #04. https://example.org/#1"),
+    ["log", "cargo"],
+  );
+  assert.throws(() => references(history, "#00 was wrong"), /Unknown/);
+  assert.throws(() => references(history, "Check #50"), /Unknown/);
+});
+test("every investigation node has an identifiable icon", () => {
+  const types =
+    "claim question instruction message source search finding correction report stop lead gap passage note".split(
+      " ",
+    );
+  const icons = types.map((type) =>
+    mapEvents([{ id: "one", type, title: type }], new Set()).one.icon(),
+  );
+  assert.ok(icons.every((icon) => icon?.includes("<svg")));
+  assert.equal(new Set(icons).size, types.length);
+});

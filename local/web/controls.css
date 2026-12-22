@@ -1,0 +1,328 @@
+body {
+  --font-body: Plex, sans-serif;
+  --font-mono: Mono, monospace;
+  --font-display: Fraunces, serif;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --control-height: 43px;
+  --compact-height: 32px;
+  --chip-height: 18px;
+  --radius-control: 6px;
+  --hover: color-mix(in srgb, var(--ink) 5%, var(--panel));
+}
+body :is(button, input, select).control,
+#workbench .control:not(.chip) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: var(--control-height);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--line);
+  font: 400 15px/1.4 var(--font-body);
+  color: var(--ink);
+  background: var(--paper);
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+}
+body .control.compact,
+#workbench .control.compact:not(.chip) {
+  height: var(--compact-height);
+  font: 400 13px/1.4 var(--font-body);
+  padding: 0 var(--space-3);
+}
+body button.control.primary,
+#workbench button.control.primary {
+  background: var(--a);
+  color: var(--paper);
+  font-weight: 600;
+  border-color: transparent;
+}
+body button.control:hover:not(:disabled),
+#workbench
+  .control:not(.chip):is(
+    :hover,
+    [aria-expanded="true"],
+    [aria-pressed="true"]
+  ) {
+  border-color: var(--a);
+  background: var(--hover);
+  color: var(--ink);
+}
+#submit-case .row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  align-items: center;
+}
+#context {
+  grid-column: 1/-1;
+  order: 2;
+  display: flex;
+  gap: var(--space-2);
+  padding: 0;
+  flex-wrap: wrap;
+}
+#context label {
+  display: grid;
+  gap: var(--space-1);
+  flex: 1;
+  min-width: min(240px, 100%);
+  margin: 0;
+}
+#context-toggle,
+#attach {
+  grid-row: 1;
+}
+#provider {
+  grid-row: 1;
+  grid-column: 3/-1;
+  width: 100%;
+}
+#limit-label {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  grid-column: 1/3;
+  font: 15px var(--font-body);
+}
+#limit-label #budget {
+  flex: 1;
+  width: 0;
+}
+#begin {
+  grid-column: 4;
+}
+#saved,
+#settings {
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: var(--panel);
+  padding: var(--space-6);
+}
+#saved {
+  margin: 0;
+  inset: 0 auto 0 0;
+  max-height: none;
+  height: 100dvh;
+  width: min(420px, 96vw);
+  max-width: none;
+  overflow: auto;
+}
+#saved h3 {
+  padding-right: 32px;
+}
+#saved a {
+  overflow-wrap: anywhere;
+}
+#settings {
+  width: min(440px, 94vw);
+  border-radius: 12px;
+  margin: auto;
+}
+#settings h3 {
+  padding-right: var(--space-6);
+}
+#saved::backdrop,
+#settings::backdrop {
+  background: #0007;
+}
+#empty {
+  color: var(--muted);
+}
+#library svg {
+  flex: none;
+}
+#library span {
+  display: none;
+}
+#library:hover span,
+#library:focus-visible span {
+  display: block;
+  position: absolute;
+  top: 100%;
+  left: var(--space-3);
+  padding: var(--space-2);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  z-index: 50;
+}
+#workbench header {
+  position: relative;
+  z-index: 20;
+}
+#workbench header:has(#menu:popover-open) {
+  z-index: auto;
+}
+#token-page {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  z-index: 100;
+  background: var(--paper);
+}
+#token-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+#token-nav a {
+  color: var(--a);
+}
+#tokens .type-icons {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.type-icons h3 {
+  width: 100%;
+}
+.type-icons span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+#workbench .chip > svg,
+.type-icons svg {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: var(--space-1);
+  color: var(--a);
+}
+body button.citation,
+#workbench button.chip.citation {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: var(--chip-height);
+  min-height: 0;
+  padding: 0 5px;
+  font: 600 11px/1 var(--font-body);
+  font-variant-numeric: tabular-nums;
+  margin: 0 var(--space-1) 0 0;
+  vertical-align: middle;
+  white-space: nowrap;
+  color: var(--a);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+}
+#workbench button.chip.citation > svg {
+  width: 11px;
+  height: 11px;
+  margin: 0;
+}
+#workbench
+  button.chip.citation:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  background: var(--hover);
+  border-color: var(--a);
+  text-decoration: none;
+}
+#citation-preview {
+  position: fixed;
+  margin: 0;
+  inset: auto;
+  max-width: min(340px, 90vw);
+  max-height: 40dvh;
+  overflow: auto;
+  padding: var(--space-3);
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  font: 14px/1.5 var(--font-body);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+#inspector .chip svg,
+#frontier .chip svg {
+  flex: none;
+}
+#conversation .entry > .chip {
+  white-space: normal;
+  text-align: left;
+}
+.map[data-view="Pyramid"] .point .glyph {
+  display: inline-flex;
+  position: absolute;
+  top: 9px;
+  right: 10px;
+  color: var(--a);
+}
+.map[data-view="Pyramid"] .point .metadata {
+  padding-right: 18px;
+}
+.map[data-view="Pyramid"] .point[data-assessment] .glyph {
+  top: 10px;
+  left: 10px;
+  right: auto;
+}
+.map[data-view="Pyramid"] .point[data-assessment] .metadata {
+  padding-left: 20px;
+  padding-right: 0;
+}
+.map:not([data-view="Pyramid"]) .point .glyph svg {
+  width: 22px;
+  height: 22px;
+}
+@media (max-width: 640px) {
+  #submit-case .row {
+    grid-template-columns: auto 1fr;
+  }
+  #context-toggle,
+  #attach,
+  #begin,
+  #provider {
+    grid-column: auto;
+    width: 100%;
+  }
+  #provider,
+  #limit-label {
+    grid-column: 1/-1;
+    grid-row: auto;
+  }
+  #begin {
+    grid-column: 1/-1;
+  }
+  body :is(button, input, select).control,
+  #workbench .control:not(.chip) {
+    padding-inline: var(--space-3);
+  }
+  body .control.compact,
+  #workbench .control.compact:not(.chip) {
+    padding-inline: var(--space-2);
+  }
+  .map[data-view="Pyramid"] .point[data-assessment] .assessment {
+    align-self: end;
+  }
+  .map[data-view="Pyramid"] .point[data-assessment] .metadata {
+    padding-left: 0;
+  }
+}
+#conversation .entry blockquote {
+  font: 15px/1.5 var(--font-body);
+  letter-spacing: normal;
+}
+#workbench header {
+  justify-content: flex-start;
+}
+#workbench header .toolbar {
+  margin-inline: auto;
+}
+@media (max-width: 640px) {
+  header .byline {
+    display: none;
+  }
+}

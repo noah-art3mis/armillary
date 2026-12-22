@@ -1,6 +1,8 @@
 import { graph } from "../../prototype/graph.js";
 import {
   mapEvents,
+  number,
+  references,
   label,
   sourceLink,
   thread,
@@ -15,6 +17,8 @@ import { nodePreview } from "../../prototype/preview.js";
 import { renderLog, renderReport, reportText } from "./journal.js";
 import { renderMedia } from "./media.js";
 import { archive, openArchive, graphJSON } from "./portable.js";
+import { renderTokens } from "./tokens.js";
+import { icon, nodeTypes } from "./icons.js";
 const $ = (id) => document.getElementById(id);
 const compact = matchMedia("(max-width: 959px)");
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -35,6 +39,7 @@ const node = (tag, text) => {
 function button(title, run) {
   const b = node("button", title);
   b.type = "button";
+  b.className = "control compact";
   b.onclick = run;
   return b;
 }
@@ -136,13 +141,67 @@ function encode(file) {
   });
 }
 let submitting = false;
-let caseTitles = new Map();
+let caseTitles = new Map(),
+  numbers = new Map();
+for (const field of document.querySelectorAll(
+  "#home button,#home input:not([type=file]),#home select,#filter,#budget-sheet input,#budget-sheet button,#report .report-actions button",
+))
+  field.classList.add("control");
+for (const control of document.querySelectorAll(
+  ".toolbar button,#compose button,#activity,#connections,#expand",
+))
+  control.classList.add("control", "compact");
+$("context-toggle").onclick = () => {
+  $("context").hidden = !$("context").hidden;
+  $("context-toggle").setAttribute("aria-expanded", !$("context").hidden);
+};
+$("close-saved").onclick = () => $("saved").close();
+$("saved").onclick = (e) => {
+  if (
+    e.target === $("saved") &&
+    e.clientX > $("saved").getBoundingClientRect().right
+  )
+    $("saved").close();
+};
+$("library").onclick = async () => {
+  try {
+    await home();
+  } catch (e) {
+    error(e.message);
+    return;
+  }
+  $("filter").value = "";
+  $("filter").oninput();
+  $("saved").showModal();
+  $("filter").focus();
+};
+function tokens() {
+  renderTokens($("tokens"));
+  const list = node("section", "");
+  list.className = "type-icons";
+  list.append(node("h3", "Node icons"));
+  for (const type of nodeTypes) {
+    const item = node("span", "");
+    item.innerHTML = icon(type);
+    item.append(label({ type }));
+    list.append(item);
+  }
+  $("tokens").append(list);
+}
+$("token-theme").onclick = () => {
+  $("theme").value = $("theme").value === "Antares" ? "Polaris" : "Antares";
+  $("theme").onchange();
+  tokens();
+};
+$("show-tokens").onclick = () =>
+  ($("tokens-back").hash = location.hash || "#start");
 $("filter").oninput = () => {
   for (const row of $("cases").children)
     row.hidden = !row
       .querySelector("a")
       .textContent.toLowerCase()
       .includes($("filter").value.trim().toLowerCase());
+  $("empty").hidden = !!$("cases").querySelector("div:not([hidden])");
 };
 async function home() {
   const n = revision;
@@ -157,7 +216,9 @@ async function home() {
     const p = live.find((p) => p.id === select.value);
     $("access").textContent = p?.reason ?? "";
     $("airport").disabled = submitting;
-    $("begin").disabled = submitting || !p?.available;
+    $("begin").disabled = submitting;
+    $("begin").textContent = p?.available ? "Investigate" : "Connect";
+    $("begin").dataset.available = String(!!p?.available);
     $("login").hidden = !(p?.id === "chatgpt" && login);
     if (login) $("login").href = login;
   };
@@ -173,6 +234,7 @@ async function home() {
       const row = node("div", "");
       const link = node("a", c.title);
       link.href = caseHash(c.id);
+      link.onclick = () => $("saved").close();
       link.append(
         node(
           "small",
@@ -183,6 +245,10 @@ async function home() {
         if (confirm("Delete this local investigation?"))
           operation(remove, async () => {
             await api(caseUrl(c.id), undefined, "DELETE");
+            if (current?.id === c.id) {
+              location.hash = "";
+              return;
+            }
             await home();
           });
       });
@@ -191,8 +257,10 @@ async function home() {
     }),
   );
   $("filter").oninput();
-  $("saved").hidden = !cases.length;
-  $("home").hidden = false;
+  $("saved-title").textContent = "Saved investigations";
+  $("home").hidden = !!current;
+  $("settings-toggle").hidden = !!current;
+  $("airport").hidden = !!current;
 }
 async function create(sample) {
   if (submitting || (!sample && $("begin").disabled)) return;
@@ -240,15 +308,39 @@ async function create(sample) {
 }
 $("submit-case").onsubmit = (e) => {
   e.preventDefault();
-  create(false);
+  if ($("begin").dataset.available === "false") $("settings").showModal();
+  else create(false);
 };
-$("airport").onclick = () => create(true);
+$("airport").onclick = () => {
+  $("menu").hidePopover();
+  create(true);
+};
+$("settings-toggle").onclick = () => {
+  $("menu").hidePopover();
+  $("settings").showModal();
+};
+$("close-settings").onclick = () => $("settings").close();
 function disconnect() {
   connection?.close();
   connection = null;
 }
 async function navigate(data) {
   const n = ++revision;
+  $("saved").close();
+  hidePreview();
+  $("token-page").hidden = location.hash !== "#tokens";
+  if (!$("token-page").hidden) {
+    disconnect();
+    pauseReplay();
+    $("menu").hidePopover();
+    $("workbench").hidden = false;
+    $("methodology").hidden = true;
+    tokens();
+    $("workbench").inert = true;
+    window.scrollTo(0, 0);
+    return;
+  }
+  $("workbench").inert = false;
   disconnect();
   stopTrace();
   replaying = null;
@@ -266,10 +358,11 @@ async function navigate(data) {
   canvas?.destroy();
   canvas = null;
   camera.held = false;
+  camera.orbitPositions?.clear();
   selected = target = current = budget = undefined;
   expanded.clear();
   $("message").value = "";
-  $("intent").value = "instruct";
+
   $("example").hidden = $("home").hidden = $("back").hidden = true;
   error("");
   try {
@@ -282,6 +375,7 @@ async function navigate(data) {
       return;
     }
     $("back").hidden = false;
+    $("settings-toggle").hidden = $("airport").hidden = true;
     const snapshot =
       location.hash === "#archive"
         ? imported
@@ -309,6 +403,8 @@ function render(data) {
   if (data !== current && !replaying && current?.status !== "replaying")
     budget = data.budget;
   current = data;
+  hidePreview();
+  numbers = new Map(data.events.map((e, i) => [e.id, number(i + 1)]));
   $("example").hidden = $("case-status").hidden = false;
   $("copy-link").hidden = !!data.readOnly;
   $("download").hidden = $("save").hidden = !!replaying;
@@ -346,7 +442,7 @@ function render(data) {
     : "Provisional report";
   $("compose").hidden = !!data.readOnly || resumable;
   $("report-title").textContent = data.title;
-  renderReport($("report-content"), data, { chip });
+  renderReport($("report-content"), data, { chip: citation });
   draw();
   notes();
   detail();
@@ -413,6 +509,46 @@ function chip(id) {
   });
   b.className = "chip";
   b.dataset.node = id;
+  b.dataset.number = numbers.get(id);
+  if (byId(id)) b.insertAdjacentHTML("afterbegin", icon(byId(id).type));
+  return b;
+}
+function hidePreview() {
+  $("citation-preview").hidePopover();
+}
+function citation(id) {
+  const b = chip(id),
+    item = byId(id);
+  b.classList.add("citation");
+  b.setAttribute("aria-label", "#" + numbers.get(id) + " " + item.title);
+  b.replaceChildren();
+  b.innerHTML = icon(item.type);
+  b.append(numbers.get(id));
+  const show = () => {
+    const pop = $("citation-preview");
+    pop.replaceChildren(
+      node("strong", "#" + numbers.get(id) + " · " + item.title),
+    );
+    if (item.quote || item.detail)
+      pop.append(node("p", item.quote || item.detail));
+    pop.showPopover();
+    const r = b.getBoundingClientRect();
+    pop.style.left =
+      Math.max(8, Math.min(r.left, innerWidth - pop.offsetWidth - 8)) + "px";
+    pop.style.top =
+      Math.max(
+        8,
+        r.top > pop.offsetHeight + 8
+          ? r.top - pop.offsetHeight - 6
+          : r.bottom + 6,
+      ) + "px";
+  };
+  b.onpointerenter = (e) => {
+    if (e.pointerType !== "touch") show();
+  };
+  b.onfocus = show;
+  b.onblur = b.onpointerleave = hidePreview;
+  b.addEventListener("click", hidePreview);
   return b;
 }
 function jump(event) {
@@ -425,7 +561,7 @@ function description(e) {
     e.actor,
     e.relation,
     e.stance,
-    e.at && new Date(e.at).toLocaleTimeString(),
+    "#" + numbers.get(e.id),
     e.cost != null && money(e.cost),
   ]
     .filter(Boolean)
@@ -435,32 +571,39 @@ function notes() {
   renderLog($("conversation"), current, {
     chip,
     activity,
-    reply,
+    citation,
     pursue: (id, b) => send(b, { action: "pursue", target: id }),
   });
   drawers.select(selected);
 }
-function reply(id, correct = false, text = "") {
-  if ($("compose").hidden) return;
+function prepareCorrection(id, text) {
   if (
-    $("message").value &&
-    (target !== id || (text && text !== $("message").value)) &&
-    !confirm("Replace your current draft?")
+    $("compose").hidden ||
+    ($("message").value && !confirm("Replace your current draft?"))
   )
     return;
-  if (target !== id) $("message").value = "";
+  $("message").value = "#" + numbers.get(id) + " " + text;
   target = id;
-  $("intent").value = correct ? "correct" : "instruct";
-  if (text) $("message").value = text;
   if (compact.matches) select(null);
   if ($("notes").hidden) $("notes-toggle").click();
   syncTarget();
   $("message").focus();
 }
 function syncTarget() {
-  const pinned = byId(target === undefined ? selected : target);
+  let ids;
+  try {
+    ids = references(current.events, $("message").value);
+  } catch {
+    ids = [];
+  }
+  const pinned = byId(ids[0] ?? (target === undefined ? selected : target));
   $("target-row").hidden = !pinned;
-  $("target").textContent = pinned ? "Reply to " + pinned.title : "";
+  $("clear").hidden = ids.length > 0;
+  $("target").textContent = pinned
+    ? ids.length > 1
+      ? ids.map((id) => "#" + numbers.get(id)).join(" · ")
+      : "#" + numbers.get(pinned.id) + " · " + pinned.title
+    : "";
 }
 function updateFrontier() {
   const groups = frontier(current.events);
@@ -517,7 +660,7 @@ function inspect(e) {
   const media = renderMedia(
     body,
     e,
-    $("compose").hidden ? undefined : (text) => reply(e.id, true, text),
+    $("compose").hidden ? undefined : (text) => prepareCorrection(e.id, text),
   );
   if (e.time || e.place)
     body.append(node("small", [e.time, e.place].filter(Boolean).join(" · ")));
@@ -557,10 +700,6 @@ function inspect(e) {
     body.append(externalLink(title, url));
   }
   if (!$("compose").hidden) {
-    body.append(
-      button("Reply", () => reply(e.id)),
-      button("Correct", () => reply(e.id, true)),
-    );
     const action = (title, kind) => {
       const b = button(title, () => send(b, { action: kind, target: e.id }));
       body.append(b);
@@ -622,6 +761,7 @@ $("message").oninput = () => {
     target = undefined;
     detail();
   } else if (target === undefined) target = selected ?? null;
+  syncTarget();
 };
 function send(control, payload) {
   if (current.readOnly) return;
@@ -632,7 +772,6 @@ function send(control, payload) {
     if (payload.text && $("message").value.trim() === payload.text) {
       $("message").value = "";
       target = undefined;
-      $("intent").value = "instruct";
     }
     if (response.revision >= current.revision) render(response);
   });
@@ -640,12 +779,19 @@ function send(control, payload) {
 $("compose").onsubmit = (e) => {
   e.preventDefault();
   const text = $("message").value.trim();
-  if (text)
-    send($("send"), {
-      action: $("intent").value,
-      text,
-      target: (target === undefined ? selected : target) ?? undefined,
-    });
+  if (!text) return;
+  let ids;
+  try {
+    ids = references(current.events, text);
+  } catch (e) {
+    error(e.message);
+    return;
+  }
+  send($("send"), {
+    action: "message",
+    text,
+    target: ids[0] ?? (target === undefined ? selected : target) ?? undefined,
+  });
 };
 $("run").onclick = () =>
   send(
@@ -683,7 +829,7 @@ $("copy-report").onclick = async () => {
       "Copy failed. Select the report text to copy it manually.";
   }
 };
-$("open-file").onclick = $("open-json").onclick = () => {
+$("open-json").onclick = () => {
   $("menu").hidePopover();
   $("archive").click();
 };

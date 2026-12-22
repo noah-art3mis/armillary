@@ -57,6 +57,7 @@ function el(tag, text) {
 function action(title, onClick) {
   const b = el("button", title);
   b.type = "button";
+  b.className = "control compact";
   b.onclick = () => onClick(b);
   return b;
 }
@@ -77,17 +78,21 @@ function leadLine(event, { chip, pursue }) {
 
 function logEntry(
   { event: e, sources, leads },
-  { chip, activity, reply, pursue },
+  { chip, citation, activity, pursue },
 ) {
   const article = el("article");
   article.className = "entry journal-item";
   article.dataset.event = e.id;
-  const time = e.at && new Date(e.at).toLocaleTimeString();
-  const role = e.actor === "user" ? "You" : label(e);
+  const title = chip(e.id);
+  const role =
+    e.actor === "user" ? "You" + (e.intent ? " · " + label(e) : "") : label(e);
   const status = e.status === "pending" ? "In progress" : e.status;
   article.append(
-    el("small", [role, status, time].filter(Boolean).join(" · ")),
-    chip(e.id),
+    el(
+      "small",
+      ["#" + title.dataset.number, role, status].filter(Boolean).join(" · "),
+    ),
+    title,
   );
   if (e.query || e.type === "search") {
     const summary = disclosure(
@@ -109,13 +114,15 @@ function logEntry(
   }
   const refs = new Set([...(e.links ?? []), ...sources.map((s) => s.id)]);
   if (
-    ["correction", "instruction", "stop", "passage"].includes(e.type) &&
+    ["message", "correction", "instruction", "stop", "passage"].includes(
+      e.type,
+    ) &&
     e.parent
   )
     refs.add(e.parent);
   if (refs.size) {
     const links = el("span");
-    links.append(...Array.from(refs, (id) => chip(id)));
+    links.append(...Array.from(refs, (id) => citation(id)));
     article.append(links);
   }
   if (leads.length) {
@@ -123,11 +130,9 @@ function logEntry(
     for (const lead of leads) more.append(leadLine(lead, { chip, pursue }));
     article.append(more);
   }
-  if (reply && !inactive(e)) {
+  if (pursue && e.type === "lead" && e.status === "open") {
     const actions = el("footer");
-    actions.append(action("Reply", () => reply(e.id)));
-    if (e.type === "lead" && e.status === "open" && pursue)
-      actions.append(action("Pursue lead", (b) => pursue(e.id, b)));
+    actions.append(action("Pursue lead", (b) => pursue(e.id, b)));
     article.append(actions);
   }
   return article;
@@ -136,10 +141,10 @@ function logEntry(
 export function renderLog(
   container,
   state,
-  { chip, activity = false, reply, pursue },
+  { chip, citation, activity = false, pursue },
 ) {
   const locked = state.readOnly || ["paused", "failed"].includes(state.status);
-  const handlers = { chip, activity, ...(!locked && { reply, pursue }) };
+  const handlers = { chip, citation, activity, ...(!locked && { pursue }) };
   const sameCase = container.dataset.case === state.id;
   const top = container.scrollTop;
   const follow =
@@ -178,16 +183,17 @@ export function renderReport(container, state, { chip }) {
   };
   function addEvidence(parent, e) {
     const line = el("p");
-    line.append(jump(e.id));
+    line.append(el("strong", e.title), " ", jump(e.id));
     if (e.detail && e.detail !== e.title) line.append(" ", e.detail);
     parent.append(line);
     for (const id of e.links ?? []) {
       const evidence = byId.get(id);
       if (!evidence) continue;
-      parent.append(jump(id));
+      parent.append(el("span", evidence.title), " ", jump(id));
       if (evidence.type === "passage") {
         const source = byId.get(evidence.parent);
-        if (source) parent.append(jump(source.id));
+        if (source)
+          parent.append(" ", el("span", source.title), " ", jump(source.id));
         const url = sourceLink(evidence.url);
         if (url) {
           const a = el("a", "Open publisher");
