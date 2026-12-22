@@ -111,6 +111,12 @@ async (page) => {
   await chip.focus();
   if (!(await page.isVisible("#citation-preview h3")))
     throw Error("Missing full citation card");
+  await page.keyboard.press("Escape");
+  if (
+    (await page.isVisible("#citation-preview")) ||
+    !(await page.isVisible("#report[open]"))
+  )
+    throw Error("Escape should close only the citation preview");
   await chip.press("Enter");
   await page.locator("#detail-title").waitFor();
   if (!(await page.isVisible("#report[open]")))

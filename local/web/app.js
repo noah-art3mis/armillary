@@ -621,6 +621,7 @@ function refreshAfterDrag(event) {
   });
 }
 function select(id) {
+  if (id && timer) pauseReplay();
   hidePreview();
   const leavingLink = selected !== id && extractedLink(byId(selected));
   selected = id;
@@ -1085,8 +1086,13 @@ $("budget").onclick = () => editBudget(true);
 $("change-budget").onclick = () => editBudget(false);
 
 document.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape" || document.querySelector(":modal,:popover-open"))
+  if (event.key !== "Escape") return;
+  if ($("citation-preview").matches(":popover-open")) {
+    event.preventDefault();
+    hidePreview();
     return;
+  }
+  if (document.querySelector(":modal,:popover-open")) return;
   if (!drawers.escape($("detail").hidden) && selected) $("dismiss").click();
 });
 document.querySelector(".method-link").onclick = () => {

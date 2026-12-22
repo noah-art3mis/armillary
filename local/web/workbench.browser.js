@@ -174,6 +174,16 @@ async (page) => {
   check(await page.isVisible("#report[open]"), "Report lost its place");
   await page.click("#dismiss-report");
   await page.click("#play");
+  await page.click("#node-claim");
+  await page.click("#enlarge");
+  check(
+    (await page.getAttribute("#play", "aria-label")) === "Play" &&
+      (await page.isVisible("#reading:modal #detail-title")),
+    "Replay did not pause for reading",
+  );
+  await page.keyboard.press("Escape");
+  await page.click("#dismiss");
+  await page.click("#play");
   await page.selectOption("#speed", "16");
   await page.waitForFunction(
     () => Number(document.querySelector("#position").value) > 0,
