@@ -82,7 +82,8 @@ export async function runtime(session, connection, dir) {
             const text = message.content
               .filter((p) => p.type === "text")
               .map((p) => p.text)
-              .join("\n");
+              .join("\n")
+              .trim();
             if (text && state.events.at(-1)?.type !== "report")
               append(state, {
                 type: "note",

@@ -142,6 +142,7 @@ function toolReply(value, isError = false) {
 }
 export function tools(session) {
   const { state, research, save } = session;
+  let unavailable;
   return Object.entries(operations).map(
     ([name, [description, required, extra]]) =>
       defineTool({
@@ -239,6 +240,8 @@ export function tools(session) {
               }
               return finish({ id: event.id, cases });
             }
+            if (name === "search" && unavailable)
+              return finish(unavailable, true);
             const estimate =
               state.provider === "airport"
                 ? 0
@@ -345,6 +348,15 @@ export function tools(session) {
                 state.events.find((e) => e.id === args.parent)?.id ??
                 "claim",
             });
+            if (error.code === "EXA_UNCONFIGURED") {
+              unavailable = {
+                error: reason,
+                retryable: false,
+                action:
+                  "Do not retry search or Exa extraction until configured. You can still read public URLs directly and use supplied material. Record any remaining gaps.",
+              };
+              return finish(unavailable, true);
+            }
             return finish(reason, true);
           }
         },

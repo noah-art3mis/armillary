@@ -55,6 +55,43 @@ const document = {
   type: "text/plain",
   data: Buffer.from("NB24 departed").toString("base64"),
 };
+test("blank tool chatter is skipped and missing Exa configuration is not retried as a new query", async (t) => {
+  const replies = [];
+  const { app } = await setup(
+    t,
+    fake((messages) => {
+      if (messages.at(-1).role === "toolResult") replies.push(messages.at(-1));
+      if (replies.length === 2) return ["  Check public records.  "];
+      return [
+        "\n\n",
+        [
+          "search",
+          {
+            query: replies.length ? "other" : "first",
+            purpose: "Find records",
+            parent: "claim",
+          },
+        ],
+      ];
+    }),
+  );
+  const result = await app.idle((await app.create(input)).id);
+  assert.equal(result.status, "done");
+  assert.deepEqual(
+    result.events.filter((e) => e.type === "note").map((e) => e.detail),
+    ["Check public records."],
+  );
+  assert.equal(result.events.filter((e) => e.type === "search").length, 1);
+  assert.equal(result.cost, 0);
+  assert.equal(replies.length, 2);
+  for (const r of replies) {
+    const problem = JSON.parse(r.content[0].text);
+    assert.equal(r.isError, true);
+    assert.equal(problem.retryable, false);
+    assert.match(problem.error, /EXA_API_KEY/);
+    assert.match(problem.action, /direct/i);
+  }
+});
 test("reject invented quotations and evidence based only on a search hit", async (t) => {
   const replies = [];
   const { app } = await setup(

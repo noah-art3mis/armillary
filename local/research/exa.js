@@ -4,7 +4,13 @@ export const searchCost = 0.007,
 export function exa(apiKey, fetch) {
   // Keep the charge even when parsing, archiving or delivery fails after dispatch.
   async function request(path, body, signal, estimate, consume) {
-    if (!apiKey) throw Error("Exa requires EXA_API_KEY");
+    if (!apiKey?.trim()) {
+      const error = Error(
+        "Exa search is unavailable. Set EXA_API_KEY on the local server.",
+      );
+      error.code = "EXA_UNCONFIGURED";
+      throw error;
+    }
     signal?.throwIfAborted();
     let billed;
     try {
