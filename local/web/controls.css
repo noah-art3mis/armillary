@@ -285,8 +285,8 @@ body button.citation,
   position: fixed;
   margin: 0;
   inset: auto;
-  max-width: min(340px, 90vw);
-  max-height: 40dvh;
+  width: min(460px, 94vw);
+  max-height: min(53dvh, 480px);
   overflow: auto;
   padding: var(--space-3);
   color: var(--ink);

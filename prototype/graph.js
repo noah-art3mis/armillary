@@ -87,7 +87,7 @@ export function graph(
 ) {
   const arrange = camera ? (camera.arrange ??= createLayout()) : createLayout();
   const placements = camera ? (camera.positions ??= new Map()) : new Map();
-  let origin;
+  let origin, captured;
   function movePoint(point) {
     const view = map.dataset.view;
     previous = snapshot(points, viewport);
@@ -150,6 +150,7 @@ export function graph(
         return;
       press = { id: event.pointerId, x: event.clientX, y: event.clientY };
       el.setPointerCapture(event.pointerId);
+      captured = el;
     };
     el.onpointermove = (event) => {
       if (
@@ -177,6 +178,7 @@ export function graph(
     };
     el.onlostpointercapture = (event) => {
       if (press?.id !== event.pointerId) return;
+      captured = undefined;
       press = undefined;
       p.fx = p.fy = null;
       if (!dragged) return;
@@ -420,6 +422,9 @@ export function graph(
   return {
     select,
     fill,
+    get captured() {
+      return captured;
+    },
     recenter: viewport.reset,
     snapshot: () => snapshot(points, viewport),
     destroy() {

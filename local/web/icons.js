@@ -18,6 +18,10 @@ const paths = {
 };
 export const nodeTypes = Object.keys(paths);
 const actions = {
+  enlarge: "M4 10V4h6 M14 4h6v6 M20 14v6h-6 M10 20H4v-6",
+  play: "M6 4l13 8-13 8z",
+  pause: "M8 5v14M16 5v14",
+  end: "M5 5h14v14H5z",
   copy: "M9 9h12v12H9z M15 6V3H3v12h3",
   shuffle:
     "M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3c2 0 3-2 4-3m4-6c1-2 2-3 4-3h3m-3-3 3 3-3 3",

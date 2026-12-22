@@ -41,6 +41,35 @@ export function thread(events, id) {
   return branches(events).get(id);
 }
 export const extractedLink = (e) => e?.type === "lead" && e.actor === "reader";
+// Match only whole administrative updates. Mixed or unfamiliar prose stays visible.
+export function housekeeping(e) {
+  if (
+    e.type !== "note" ||
+    e.actor !== "investigator" ||
+    e.title !== "Investigator"
+  )
+    return false;
+  const task =
+    /^(?:(?:let me|i(?:'|’)ll|i will|now i can) )?(?:record (?:the |my )?findings|(?:fix|correct) (?:the )?citations(?: by quoting (?:the )?exact passages from (?:the )?saved sources)?|now filing the (?:advisory )?report(?: linked to the findings)?|i have the core record)$/i;
+  return (
+    !!e.detail?.trim() &&
+    e.detail
+      .trim()
+      .replace(/[.!]$/, "")
+      .split(/[.!]\s+/)
+      .every((sentence) => task.test(sentence))
+  );
+}
+// Prefix lengths keep the archived IDs intact when stepping over reader metadata.
+export function replayStops(events) {
+  const stops = [];
+  for (const [i, e] of events.entries()) {
+    if (i && (extractedLink(e) || emptyTurn(e) || housekeeping(e)))
+      stops[stops.length - 1] = i + 1;
+    else stops.push(i + 1);
+  }
+  return stops;
+}
 export function mapEvents(events, expanded, selected) {
   const followed = new Set(events.map((e) => e.parent));
   const branch = branches(events),

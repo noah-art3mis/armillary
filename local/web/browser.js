@@ -15,7 +15,10 @@ async (page) => {
     provider: "airport",
     title: claim,
     status: "done",
-    cost: 0,
+    cost: 0.031,
+    modelCost: 0.024,
+    tokens: 500,
+    searchProvider: "exa",
     revision: 1,
     events: [
       item("main", "claim", claim),
@@ -38,7 +41,10 @@ async (page) => {
         cases: ["prior"],
       }),
       item("source", "source", "Airport departure log", "lookup", {
-        detail: "Before Cargo flight NB24 departed at noon on 12 May. After",
+        detail:
+          "Before ".repeat(100) +
+          "Cargo flight NB24 departed at noon on 12 May." +
+          " After".repeat(100),
         url: "https://example.org/airport/flight-log",
         original: "/api/cases/abc/original/e2",
         quote: "Cargo flight NB24 departed at noon on 12 May.",
@@ -50,7 +56,11 @@ async (page) => {
       item("fact", "finding", "A cargo flight took off at noon", "source", {
         relation: "contradicts",
         stance: "Unsupported",
-        detail: "The departure rules out a closure to all flights.",
+        links: ["passage", "second"],
+        detail: "The departure rules out a closure to all flights [passage].",
+      }),
+      item("second", "passage", "Departure time", "source", {
+        quote: "at noon",
       }),
       item("dispatch", "lead", "Check the dispatch log", "cargo", {
         status: "open",
@@ -60,7 +70,8 @@ async (page) => {
         original: "/api/cases/abc/original/e1",
         regions: [{ location: "Top" }, { location: "Bottom" }],
       }),
-      item("report", "report", "Refuted", "main", {
+      item("report", "report", "Cargo flights continued", "main", {
+        classification: "Refuted",
         detail:
           "## Answer\nNorth Bay stayed open. Check: (1) **cargo** flights; (2) passenger records.\n\n<img src=x onerror=alert(1)>",
         links: ["source", "fact"],
@@ -240,7 +251,37 @@ async (page) => {
     throw Error("Report link missing");
   if (await page.isVisible('[data-event="cargo"] details p'))
     throw Error("Question details expanded");
+  await page.hover("#spent");
+  const costs = page.locator("#cost-details");
+  check(
+    (await costs.isVisible()) &&
+      (await costs.innerText()).includes("$0.024") &&
+      (await costs.innerText()).includes("$0.007") &&
+      (await costs.innerText()).includes("Exa"),
+    "Missing cost breakdown",
+  );
+  await page.mouse.move(0, 0);
   await page.click('[data-event="report"] .report-link');
+  check(
+    (await page.innerText("#report-title")).includes(
+      "Cargo flights continued",
+    ) && (await page.isVisible('#report-title [data-node="report"]')),
+    "Verdict title missing",
+  );
+  check(
+    (await page.locator(".evidence-source").count()) === 1 &&
+      (await page.locator(".evidence-source li").count()) === 2 &&
+      (await page.locator(".evidence-source a").count()) === 1,
+    "Passages not grouped by source",
+  );
+  check(
+    await page.isVisible('.report-entry .report-body [data-node="passage"]'),
+    "Finding paragraph lacks its citation",
+  );
+  check(
+    await page.isVisible('[data-event="report"][data-verdict="Refuted"]'),
+    "Verdict missing from timeline",
+  );
   check(
     (await page.locator("#report[open] ol li").count()) === 2 &&
       (await page.isVisible("#report strong")) &&
@@ -305,6 +346,10 @@ async (page) => {
     await page.locator("#inspector mark").count(),
     "Missing evidence highlight",
   );
+  check(
+    (await page.innerText("#inspector p")).length === 480,
+    "Unbounded passage",
+  );
   await page.locator("#dismiss").click();
   await page.locator("#node-source").click();
   check(
@@ -343,7 +388,7 @@ async (page) => {
   if (requests[1]?.target !== "source") throw Error("Draft target moved");
   await page.reload();
   await page.locator("#node-source").click();
-  await page.getByRole("link", { name: "Open publisher" }).waitFor();
+  await page.getByRole("link", { name: "Original ↗" }).waitFor();
   await page.locator("#dismiss").click();
   await page.locator("#notes-close").click();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -464,6 +509,22 @@ async (page) => {
       "/api/cases/north/events?start=ticket%3F",
     "Missing start ticket",
   );
+  await page.setViewportSize({ width: 1440, height: 900 });
+  if (await page.isVisible("#message")) await page.click("#notes-close");
+  await page.click('[data-layout="Constellation"]');
+  await page.waitForSelector(".map:not([data-moving])");
+  const point = await page.locator("#node-cargo").elementHandle();
+  const box = await point.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 30, box.y + box.height / 2);
+  await page.evaluate(
+    (next) => window.stream.onmessage({ data: JSON.stringify(next) }),
+    data,
+  );
+  await page.mouse.move(box.x + box.width / 2 + 55, box.y + box.height / 2);
+  check(await point.evaluate((p) => p.isConnected), "Stream interrupted drag");
+  await page.mouse.up();
   await page.locator("#notes-toggle").click();
   await page.locator("#message").fill("Check bulletin");
   await page.route("**/api/cases/north", async (route) => {
@@ -567,7 +628,7 @@ async (page) => {
     "Wrong publisher",
   );
   await page.click("#dismiss");
-  await page.click("#open-report");
+  check(await page.isVisible("#report[open]"), "Citation closed report");
   await matches.first().click();
   check(
     await page.evaluate(

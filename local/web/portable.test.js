@@ -18,6 +18,9 @@ async function airport(t) {
 
 test("airport report classification survives export", async (t) => {
   const state = await airport(t);
+  const copy = openArchive(archive(state));
+  assert.equal(copy.tokens, state.tokens);
+  assert.equal(copy.modelCost, state.modelCost);
   assert.equal(
     openArchive(archive(state)).events.at(-1).classification,
     "Refuted",

@@ -12,9 +12,7 @@ async (page) => {
     "Missing Armillary layouts",
   );
   check(
-    (await page.innerText("#status")).includes(
-      "The airport stayed open to cargo flights",
-    ),
+    (await page.innerText("#status")).includes("Refuted"),
     "Completed case must show its proposed verdict",
   );
   check(
@@ -143,7 +141,24 @@ async (page) => {
   await page.locator("#report[open] .chip").first().click();
   await page.locator("#detail-title").waitFor();
   await page.click("#dismiss");
+  check(await page.isVisible("#report[open]"), "Report lost its place");
+  await page.click("#dismiss-report");
   await page.click("#play");
+  await page.selectOption("#speed", "16");
+  await page.waitForFunction(
+    () => Number(document.querySelector("#position").value) > 0,
+  );
+  await page.locator("#position").press("Home");
+  await page.selectOption("#speed", "2");
+  check(
+    (await page.inputValue("#position")) === "0" &&
+      (await page.getAttribute("#play", "aria-label")) === "Play",
+    "Speed change resumed paused replay",
+  );
+  check(
+    (await page.locator('#conversation [aria-current="step"]').count()) === 1,
+    "Missing replay highlight",
+  );
   check(await page.isHidden("#compose"), "Replay must be read-only");
   await page.click("#end");
   check(await page.isVisible("#compose"), "End replay");

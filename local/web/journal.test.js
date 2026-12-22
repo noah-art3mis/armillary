@@ -4,9 +4,13 @@ import { mapEvents } from "./events.js";
 import { journal, assessment, outcome, logText } from "./journal.js";
 
 test("only a completed investigation with an active report shows a proposed verdict", () => {
-  const report = { type: "report", title: "Cargo flights continued" };
+  const report = {
+    type: "report",
+    title: "Cargo flights continued",
+    classification: "Refuted",
+  };
   const state = { status: "done", events: [report] };
-  assert.equal(outcome(state), report.title);
+  assert.equal(outcome(state), "Refuted");
   for (const status of ["running", "paused", "failed"])
     assert.equal(outcome({ ...state, status }), status);
   for (const status of ["outdated", "stopped"])
@@ -17,6 +21,26 @@ test("only a completed investigation with an active report shows a proposed verd
   assert.equal(outcome({ ...state, events: [] }), "Provisional assessment");
 });
 
+test("routine recordkeeping stays in activity while interpretations stay in the main log", () => {
+  const updates = [
+    "Now filing the advisory report linked to the findings.",
+    "I have the core record. Let me record findings.",
+    "Let me fix the citations by quoting the exact passages from the saved sources.",
+    "Let me check the alternative reading – whether the closure applied only to passengers – and record it as a note.",
+    "Let me record findings. Cargo departed at noon.",
+  ].map((detail, i) => ({
+    id: String(i),
+    type: "note",
+    actor: "investigator",
+    title: "Investigator",
+    detail,
+  }));
+  assert.deepEqual(
+    journal(updates).map((row) => row.event),
+    updates.slice(3),
+  );
+  assert.equal(journal(updates, true).length, updates.length);
+});
 const question = { type: "question", id: "q", title: "Did flights leave?" };
 const read = {
   type: "note",

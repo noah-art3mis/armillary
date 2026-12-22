@@ -82,6 +82,8 @@ const file = z.object({
     .transform((status) => (status === "running" ? "paused" : status)),
   updatedAt: z.iso.datetime(),
   cost: z.number().nonnegative(),
+  modelCost: z.number().nonnegative().optional(),
+  tokens: z.number().int().nonnegative().optional(),
   budget: z.number().nonnegative().nullish(),
   uncertain: z.boolean().optional(),
   events: z.array(event).nonempty(),

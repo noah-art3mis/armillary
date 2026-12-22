@@ -106,10 +106,17 @@ async (page) => {
   if ((await chip.boundingBox())?.height !== 18)
     throw Error("Oversized citation");
   await chip.focus();
-  await page.locator("#citation-preview").waitFor();
+  if (!(await page.isVisible("#citation-preview h3")))
+    throw Error("Missing full citation card");
   await chip.press("Enter");
   await page.locator("#detail-title").waitFor();
+  if (!(await page.isVisible("#report[open]")))
+    throw Error("Report disappeared");
+  await page.click("#enlarge");
+  await page.locator("#reading:modal #detail-title").waitFor();
+  await page.keyboard.press("Escape");
   await page.click("#dismiss");
+  await page.click("#dismiss-report");
   await page.click("#more");
   await page.click("#show-tokens");
   await page.locator("#tokens").waitFor();
@@ -140,6 +147,14 @@ async (page) => {
       throw Error("Missing example table");
     await page.keyboard.press("Escape");
   }
+  await page
+    .locator("#tokens .point")
+    .filter({ hasText: "Passenger notice" })
+    .first()
+    .click();
+  if (!(await page.isVisible("#tokens dialog[open] .media-inspector summary")))
+    throw Error("Missing notice transcription");
+  await page.keyboard.press("Escape");
   const chipHeight = await page
     .locator("#tokens .token-log .citation")
     .first()

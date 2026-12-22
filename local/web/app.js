@@ -1,8 +1,11 @@
+import { highlightedPassage } from "./excerpt.js";
+import { costPopover } from "./costs.js";
 import { markdownBody } from "./report-markdown.js";
 import { installChoices } from "./models.js";
 import { routerModel } from "../catalog.js";
 import { graph } from "../../prototype/graph.js";
 import {
+  replayStops,
   mapEvents,
   extractedLink,
   number,
@@ -30,6 +33,7 @@ let cards = {},
   showLeads = false,
   imported,
   replaying,
+  stops = [],
   timer,
   step = 0;
 const node = (tag, text) => {
@@ -50,6 +54,7 @@ const money = (n) =>
     currency: "USD",
     maximumFractionDigits: 6,
   });
+const costs = costPopover($("spent"), $("cost-details"), money);
 const caseUrl = (id) => "/api/cases/" + encodeURIComponent(id);
 const caseHash = (id) => "#case=" + encodeURIComponent(id);
 let current,
@@ -158,6 +163,7 @@ for (const [id, type] of [
   ["open-json", "open"],
   ["copy-link", "connect"],
   ["copy-report", "copy"],
+  ["enlarge", "enlarge"],
 ])
   $(id).insertAdjacentHTML("afterbegin", icon(type));
 let submitting = false;
@@ -421,6 +427,7 @@ async function navigate(data) {
   $("models").close();
   $("budget-sheet").close("cancel");
   hidePreview();
+  costs.hide();
   $("token-page").hidden = location.hash !== "#tokens";
   if (!$("token-page").hidden) {
     disconnect();
@@ -440,6 +447,7 @@ async function navigate(data) {
   pauseReplay();
   preview.clear();
   drawers.hideAll();
+  reading.close();
   report.close();
   $("relations").close();
   $("menu").hidePopover();
@@ -503,7 +511,8 @@ function render(data) {
   $("download").hidden = $("save").hidden = !!replaying;
   $("play").hidden = data.status === "running";
   $("end").hidden = !replaying;
-  $("position").hidden = !replaying;
+  $("case-status").toggleAttribute("data-replaying", !!replaying);
+  $("speed-field").hidden = $("position").hidden = !replaying;
   const provider =
     data.provider === "airport"
       ? "Fictional airport"
@@ -511,12 +520,15 @@ function render(data) {
         ? (routerModel(data.modelId)?.label ?? "OpenRouter")
         : "ChatGPT";
   const state = replaying
-    ? "Replay " + (step + 1) + " / " + replaying.events.length
+    ? "Replay " + (step + 1) + " / " + stops.length
     : outcome(data);
   $("status").replaceChildren(
-    node("small", provider + (data.readOnly ? " · Read-only archive" : "")),
-    node("span", state),
+    node(data.status === "done" ? "strong" : "span", state),
+    ...(data.readOnly && !replaying
+      ? [node("small", "Read-only archive")]
+      : []),
   );
+  costs.render(replaying ?? data, provider, budget);
   $("spent").textContent =
     money(data.cost ?? 0) +
     (budget != null ? " / " + money(budget) : "") +
@@ -537,7 +549,7 @@ function render(data) {
   $("compose").hidden =
     !!data.readOnly || (resumable && data.status !== "incomplete");
   $("case-title").textContent = $("case-title").title = data.title;
-  $("report-title").textContent = data.title;
+  $("status").dataset.verdict = data.status === "done" ? state : "";
   renderReport($("report-content"), data, { chip: citation });
   draw();
   notes();
@@ -561,6 +573,12 @@ function render(data) {
   }
 }
 function draw() {
+  if (canvas?.captured) {
+    canvas.captured.addEventListener("lostpointercapture", refreshAfterDrag, {
+      once: true,
+    });
+    return;
+  }
   preview.clear();
   const focus = document.activeElement.closest(".point")?.id;
   const prior = canvas?.snapshot();
@@ -580,6 +598,12 @@ function draw() {
   if (focus) $(focus)?.focus({ preventScroll: true });
   updateFrontier();
 }
+function refreshAfterDrag(event) {
+  // Let the browser dispatch the click before replacing its target.
+  requestAnimationFrame(() => {
+    if (event.target.isConnected) draw();
+  });
+}
 function select(id) {
   preview.clear();
   const leavingLink = selected !== id && extractedLink(byId(selected));
@@ -598,9 +622,17 @@ function chip(id) {
 function eventButton(id, text = byId(id)?.title) {
   const b = button(text || "Unavailable", () => {
     if (!byId(id)) return;
-    if (report.open) report.close();
     $("relations").close();
-    drawers.reveal(id);
+    if (report.open && !$("reading").open) {
+      if (report.contains(b)) returnChip = b;
+      const panel = $("detail");
+      if (!report.contains(panel)) {
+        panel.popover = "manual";
+        report.append(panel);
+      }
+      panel.hidden = false;
+      if (!panel.matches(":popover-open")) panel.showPopover();
+    } else if (!$("reading").open) drawers.reveal(id);
     select(id);
   });
   b.className = "chip";
@@ -632,20 +664,31 @@ function citation(id, result) {
   b.append(numbers.get(id));
   const show = () => {
     const pop = $("citation-preview");
-    pop.replaceChildren(node("strong", "#" + numbers.get(id) + " · " + label));
-    if (result) pop.append(node("p", result.url));
-    else if (item.quote || item.detail)
-      pop.append(node("p", item.quote || item.detail));
-    pop.showPopover();
+    if ($("reading").open || report.contains($("detail"))) return;
+    const body = node("div");
+    body.className = "token-inspector";
+    renderInspector(body, item, numbers.get(id), byId(item.parent));
+    pop.replaceChildren(body);
     const r = b.getBoundingClientRect();
+    const above = r.top > innerHeight - r.bottom;
+    pop.style.maxHeight =
+      "min(480px,53dvh," +
+      Math.max(0, (above ? r.top : innerHeight - r.bottom) - 16) +
+      "px)";
+    pop.showPopover();
+    pop.scrollTop = 0;
+    if (result)
+      Array.from(body.querySelectorAll(":scope > a"))
+        .find((a) => a.href === result.url)
+        ?.scrollIntoView({ block: "nearest" });
     pop.style.left =
       Math.max(8, Math.min(r.left, innerWidth - pop.offsetWidth - 8)) + "px";
     pop.style.top =
       Math.max(
         8,
-        r.top > pop.offsetHeight + 8
+        above
           ? r.top - pop.offsetHeight - 6
-          : r.bottom + 6,
+          : Math.min(r.bottom + 6, innerHeight - pop.offsetHeight - 8),
       ) + "px";
   };
   b.onpointerenter = (e) => {
@@ -688,6 +731,12 @@ function notes() {
     openReport: () => $("open-report").click(),
     citation,
   });
+  if (replaying) {
+    const row = $("conversation").lastElementChild;
+    row?.setAttribute("aria-current", "step");
+    if (row)
+      $("node-" + row.dataset.event)?.setAttribute("aria-current", "step");
+  }
   drawers.select(selected);
 }
 function prepareCorrection(id, text) {
@@ -766,8 +815,8 @@ function renderInspector(body, e, code, parent, onCorrect) {
   body.replaceChildren(node("small", description(e, code)), title);
 
   for (const [title, url] of [
-    ["Open publisher", sourceLink(e.url)],
-    ["Open saved original", sourceLink(e.original, true)],
+    ["Original ↗", sourceLink(e.url)],
+    ["Archived ↗", sourceLink(e.original, true)],
   ]) {
     if (!url) continue;
     body.append(externalLink(title, url));
@@ -777,17 +826,10 @@ function renderInspector(body, e, code, parent, onCorrect) {
     body.append(node("small", [e.time, e.place].filter(Boolean).join(" · ")));
   if (e.query) body.append(node("code", e.query));
   if (!media && e.quote) {
-    const context = parent?.detail;
-    const index = context?.indexOf(e.quote) ?? -1;
-    if (index < 0) body.append(node("blockquote", e.quote));
-    else {
-      const passage = node("p", context.slice(0, index));
-      passage.append(
-        node("mark", e.quote),
-        context.slice(index + e.quote.length),
-      );
-      body.append(passage);
-    }
+    body.append(
+      highlightedPassage(parent?.detail ?? "", e.quote) ??
+        node("blockquote", e.quote),
+    );
   }
   for (const result of e.results ?? []) {
     const url = sourceLink(result.url);
@@ -871,7 +913,46 @@ $("activity").onclick = () => {
   $("activity").setAttribute("aria-pressed", activity);
   notes();
 };
+const panel = $("detail"),
+  panelHome = panel.parentNode,
+  reading = $("reading");
+$("dismiss").after($("enlarge"));
+let returnChip;
+function closeReference() {
+  if (!report.contains(panel)) return;
+  panel.removeAttribute("popover");
+  panelHome.append(panel);
+  select(null);
+  if (report.open) returnChip?.focus({ preventScroll: true });
+  hidePreview();
+  returnChip = undefined;
+}
+report.addEventListener("close", closeReference);
+report.addEventListener("cancel", (event) => {
+  if (!report.contains(panel)) return;
+  event.preventDefault();
+  closeReference();
+});
+$("enlarge").onclick = () => {
+  const scroll = panel.scrollTop;
+  panel.removeAttribute("popover");
+  reading.append(panel);
+  reading.showModal();
+  panel.scrollTop = scroll;
+};
+reading.onclose = () => {
+  const scroll = panel.scrollTop;
+  if (report.open) {
+    panel.popover = "manual";
+    report.append(panel);
+    panel.showPopover();
+  } else panelHome.append(panel);
+  panel.scrollTop = scroll;
+  $("enlarge").focus({ preventScroll: true });
+};
 $("dismiss").onclick = () => {
+  if (reading.open) return reading.close();
+  if (report.contains(panel)) return closeReference();
   const id = selected;
   select(null);
   $("node-" + id)?.focus({ preventScroll: true });
@@ -1016,8 +1097,24 @@ $("menu").addEventListener("toggle", () => {
 function pauseReplay() {
   clearInterval(timer);
   timer = null;
-  $("play").textContent = replaying ? "Play" : "Replay";
+  setPlayback(false);
 }
+$("end").innerHTML = icon("end");
+function setPlayback(playing) {
+  const play = $("play");
+  play.title = playing ? "Pause" : replaying ? "Play" : "Replay";
+  play.setAttribute("aria-label", play.title);
+  if (replaying) play.innerHTML = icon(playing ? "pause" : "play");
+  else play.textContent = play.title;
+}
+function startPlayback() {
+  clearInterval(timer);
+  setPlayback(true);
+  timer = setInterval(() => showStep(step + 1), 850 / Number($("speed").value));
+}
+$("speed").onchange = () => {
+  if (timer) startPlayback();
+};
 function showStep(i) {
   selected = undefined;
   step = i;
@@ -1026,9 +1123,9 @@ function showStep(i) {
     ...replaying,
     readOnly: true,
     status: "replaying",
-    events: replaying.events.slice(0, step + 1),
+    events: replaying.events.slice(0, stops[step]),
   });
-  if (step === replaying.events.length - 1) pauseReplay();
+  if (step === stops.length - 1) pauseReplay();
 }
 $("position").oninput = () => {
   pauseReplay();
@@ -1036,14 +1133,14 @@ $("position").oninput = () => {
 };
 $("play").onclick = () => {
   if (timer) return pauseReplay();
-  if (!replaying || step === replaying.events.length - 1) {
+  if (!replaying || step === stops.length - 1) {
     replaying = current.readOnly && replaying ? replaying : current;
-    $("position").max = replaying.events.length - 1;
+    stops = replayStops(replaying.events);
+    $("position").max = stops.length - 1;
     showStep(0);
   }
-  if (step < replaying.events.length - 1) {
-    $("play").textContent = "Pause replay";
-    timer = setInterval(() => showStep(step + 1), 850);
+  if (step < stops.length - 1) {
+    startPlayback();
   }
 };
 $("end").onclick = () => {
