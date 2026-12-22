@@ -4,6 +4,8 @@ import { sourceLink } from "./events.js";
 
 // Both directions pass through the same allowlist. A file has no local case
 // identity, links to other cases, original-file routes or scheduling authority.
+// Browser CSP forbids dynamic code generation, including Zod’s capability probe.
+z.config({ jitless: true });
 const text = z.string().optional();
 const url = text.transform((value) => sourceLink(value) ?? undefined);
 const id = z.string().regex(/^(?:claim|(?:source-)?e\d+)$/u);

@@ -1,150 +1,130 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <link rel="icon" href="data:," />
-    <title>Armillary · Local investigations</title>
-    <link rel="stylesheet" href="./app.css" />
-    <script defer src="./app.js"></script>
-  </head>
-  <body class="local investigation">
-    <header>
-      <h1><span id="symbol"></span>Armillary</h1>
-      <button id="back" hidden>All cases</button>
-      <button id="switch-theme" title="Switch theme" aria-label="Switch theme">
-        ◐
-      </button>
-    </header>
-    <p id="error" role="alert" hidden></p>
-    <main id="home" hidden>
-      <h2>What would you like to check?</h2>
-      <form id="submit-case">
-        <textarea
-          aria-label="Claim or public URL"
-          id="claim"
-          placeholder="Paste a message, ask a question or add a public link."
-          rows="4"
-        ></textarea>
-        <div id="uploads"></div>
-        <div class="row">
-          <input
-            type="file"
-            id="files"
-            hidden
-            multiple
-            accept="image/*,.pdf,.txt,.md"
-          />
-          <button type="button" id="attach">＋ Add files</button>
-          <select id="provider" aria-label="Model provider"></select>
-          <label
-            >Budget $
-            <input
-              id="budget"
-              type="number"
-              min="0"
-              step="any"
-              placeholder="Optional"
-          /></label>
-          <button class="primary" id="begin">Investigate</button>
-        </div>
-      </form>
-      <p id="access"></p>
-      <a id="login" hidden>Sign in with ChatGPT</a>
-      <p class="hint">
-        Live checks send submitted material to the configured providers. The
-        budget pauses work after costs are reported. A final call can take
-        spending over budget.
-      </p>
-      <button id="airport">
-        Try the fictional airport case <span>↗</span>
-      </button>
-      <section id="saved">
-        <h3>Saved investigations</h3>
-        <div id="cases"></div>
-      </section>
-    </main>
-    <main id="case" hidden>
-      <div class="toolbar">
-        <strong id="status" role="status"></strong><span id="spent"></span>
-        <button id="change-budget" hidden>Budget</button
-        ><button id="run">Pause</button>
-        <button id="verdict" hidden>Open report</button>
-      </div>
-      <div class="panels">
-        <section id="diagram" class="canvas" aria-label="Investigation graph">
-          <div class="map">
-            <div class="plane"><svg aria-hidden="true"></svg></div>
-          </div>
-          <div id="controls">
-            <button id="zoom-out" aria-label="Zoom out">−</button
-            ><button id="pan-mode" aria-pressed="false">Pan</button
-            ><button id="zoom-in" aria-label="Zoom in">+</button
-            ><button id="center-map">Fit</button>
-          </div>
-          <button id="minimap" aria-label="Move around graph">
-            <svg viewBox="0 0 100 60" aria-hidden="true">
-              <g></g>
-              <rect />
-            </svg>
-          </button>
-        </section>
-        <section id="margin" aria-label="Conversation">
-          <div id="margin-head">
-            <h3>Investigation log</h3>
-            <button id="activity" aria-pressed="false">All activity</button>
-          </div>
-          <div id="notes" tabindex="0" aria-label="Investigation history"></div>
-          <section id="detail-panel" hidden>
-            <div class="row">
-              <button id="close-detail">← Log</button
-              ><button id="expand">Expand branch</button>
-            </div>
-            <div id="detail-body" tabindex="-1"></div>
-          </section>
-          <form id="compose">
-            <div class="row" id="target-row" hidden>
-              <span id="target"></span
-              ><button id="clear" type="button" aria-label="Remove target">
-                ×
-              </button>
-            </div>
-            <textarea
-              id="message"
-              aria-label="Message to the investigator"
-              placeholder="Ask about the evidence or redirect the search"
-              rows="2"
-              required
-            ></textarea>
-            <div class="row">
-              <select id="intent" aria-label="Message type">
-                <option value="instruct">Instruction or question</option>
-                <option value="correct">Correction</option></select
-              ><button id="send" class="primary">Send</button>
-            </div>
-          </form>
-        </section>
-      </div>
-    </main>
-    <dialog id="budget-sheet">
-      <form method="dialog">
-        <h3>Spending budget</h3>
+<template id="landing"
+  ><p id="error" role="alert" hidden></p>
+  <section id="home" hidden>
+    <h2>What would you like to check?</h2>
+    <form id="submit-case">
+      <textarea
+        aria-label="Claim or public URL"
+        id="claim"
+        placeholder="Paste a message, ask a question or add a public link."
+        rows="4"
+      ></textarea>
+      <details id="context">
+        <summary>Time and place</summary>
+        <label>Time <input type="datetime-local" id="source-date" /></label
+        ><label>Place <input id="source-place" /></label>
+      </details>
+      <div id="uploads"></div>
+      <div class="row">
+        <input
+          type="file"
+          id="files"
+          hidden
+          multiple
+          accept="image/*,.pdf,.txt,.md"
+        />
+        <button type="button" id="attach">＋ Add files</button>
+        <select id="provider" aria-label="Model provider"></select>
         <label
-          >USD
+          >Budget $
           <input
-            id="amount"
+            id="budget"
             type="number"
             min="0"
             step="any"
             placeholder="Optional"
         /></label>
-        <p>
-          Leave blank to clear the budget. The new amount applies when you
-          resume.
-        </p>
-        <button value="cancel" formnovalidate>Cancel</button>
-        <button value="apply" class="primary">Apply</button>
-      </form>
-    </dialog>
-  </body>
-</html>
+        <button class="primary" id="begin">Investigate</button>
+      </div>
+    </form>
+    <p id="access"></p>
+    <a id="login" hidden>Sign in with ChatGPT</a>
+    <p class="hint">
+      Live checks send submitted material to the configured providers. The
+      budget pauses work after costs are reported. A final call can take
+      spending over budget.
+    </p>
+    <button id="airport">Try the fictional airport case <span>↗</span></button>
+    <button id="open-file">Open saved JSON</button>
+    <section id="saved">
+      <h3>Saved investigations</h3>
+      <input
+        id="filter"
+        type="search"
+        placeholder="Search saved cases"
+        aria-label="Search saved cases"
+      />
+      <div id="cases"></div>
+    </section>
+  </section>
+  <dialog id="budget-sheet">
+    <form method="dialog">
+      <h3>Spending budget</h3>
+      <label
+        >USD
+        <input
+          id="amount"
+          type="number"
+          min="0"
+          step="any"
+          placeholder="Optional"
+      /></label>
+      <p>
+        Leave blank to clear the budget. The new amount applies when you resume.
+      </p>
+      <button value="cancel" formnovalidate>Cancel</button>
+      <button value="apply" class="primary">Apply</button>
+    </form>
+  </dialog>
+  <input type="file" id="archive" accept=".json" hidden
+/></template>
+<template id="composer"
+  ><form id="compose">
+    <div class="row" id="target-row" hidden>
+      <span id="target"></span
+      ><button id="clear" type="button" aria-label="Remove target">×</button>
+    </div>
+    <textarea
+      id="message"
+      aria-label="Message to the investigator"
+      placeholder="Ask about the evidence or redirect the search"
+      rows="2"
+      required
+    ></textarea>
+    <div class="row">
+      <select id="intent" aria-label="Message type">
+        <option value="instruct">Instruction or question</option>
+        <option value="correct">Correction</option></select
+      ><button id="send" class="primary">Send</button>
+    </div>
+  </form></template
+>
+<template id="status-bar"
+  ><div class="toolbar" hidden id="case-status">
+    <strong id="status" role="status"></strong><span id="spent"></span>
+    <button id="change-budget" hidden>Budget</button
+    ><button id="run">Pause</button>
+    <input
+      id="position"
+      type="range"
+      min="0"
+      aria-label="Replay step"
+      hidden
+    /><button id="play">Replay</button
+    ><button id="end" hidden>End replay</button>
+  </div></template
+>
+<template id="files-menu">
+  <button id="save">Save case JSON</button>
+  <button id="open-json">Open saved JSON</button>
+  <button id="copy-link">Copy local case link</button>
+</template>
+<template id="navigation"><button id="back" hidden>All cases</button></template>
+<template id="leads"
+  ><button id="open-leads" aria-pressed="false">Open leads</button></template
+>
+<template id="paths"><div id="frontier" hidden></div></template>
+<template id="log-options"
+  ><button id="activity" aria-pressed="false">All activity</button></template
+>
+<template id="inspect"><button id="expand">Expand branch</button></template>

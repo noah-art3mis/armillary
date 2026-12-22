@@ -48,3 +48,105 @@ test("only web addresses and local saved originals can be opened", () => {
   assert.equal(sourceLink("//evil.org/", true), null);
   assert.equal(sourceLink("/\\evil.org/", true), null);
 });
+import { frontier, impact, evidenceLayers, connections } from "./events.js";
+const investigation = [
+  ...history,
+  { id: "check", type: "passage", parent: "log", title: "The flight left" },
+  {
+    id: "proof",
+    type: "finding",
+    parent: "cargo",
+    links: ["check"],
+    relation: "contradicts",
+    title: "Cargo departed",
+  },
+  {
+    id: "final",
+    type: "report",
+    parent: "claim",
+    links: ["proof"],
+    title: "Open for cargo",
+  },
+  { id: "revise", type: "correction", parent: "log", title: "Wrong log" },
+  {
+    id: "later",
+    type: "finding",
+    parent: "cargo",
+    links: ["check"],
+    title: "Later reading",
+  },
+];
+test("open leads separate new paths from ongoing and blocked work", () => {
+  const work = frontier([
+    ...history.map((e) =>
+      e.id === "lookup"
+        ? { ...e, status: "pending" }
+        : e.id === "more"
+          ? { ...e, status: "pursued" }
+          : { ...e, status: "open" },
+    ),
+    { type: "gap", id: "gap", parent: "passenger" },
+  ]);
+  assert.deepEqual(
+    work.map((group) => group.items.map((e) => e.id)),
+    [["lookup"], ["extra"], ["gap"]],
+  );
+});
+test("correction impact follows premises into earlier conclusions only", () => {
+  assert.deepEqual(impact(investigation, "revise"), ["proof", "final"]);
+  assert.equal(mapEvents(investigation, new Set()).proof.parent, "check");
+  assert.equal(mapEvents(investigation, new Set()).proof.stance, "contradicts");
+  assert.ok(
+    connections(investigation, "proof").some(
+      (r) => r.id === "check" && r.label === "Evidence",
+    ),
+  );
+});
+test("trace only current evidence paths, never an unrelated question or stale verdict", () => {
+  const active = investigation.slice(0, -2);
+  assert.deepEqual(
+    evidenceLayers(active, mapEvents(active, new Set())).flat(),
+    ["final", "proof", "check", "log", "cargo"],
+  );
+  const stale = active.map((e) =>
+    e.id === "proof" ? { ...e, status: "outdated" } : e,
+  );
+  assert.deepEqual(evidenceLayers(stale, mapEvents(stale, new Set())), []);
+});
+test("provenance distinguishes an actual linked reference from a search route", () => {
+  const log = {
+    id: "e1",
+    type: "source",
+    parent: "claim",
+    title: "News report",
+  };
+  const link = {
+    id: "e2",
+    type: "lead",
+    actor: "reader",
+    parent: "e1",
+    title: "Flight log",
+    url: "https://example.org",
+  };
+  const path = [
+    history[0],
+    log,
+    link,
+    { id: "e3", type: "note", parent: "e2", url: link.url },
+    { id: "e4", type: "source", parent: "e3", url: link.url },
+  ];
+  assert.ok(
+    connections(path, "e1").some((r) => r.id === "e4" && r.label === "Cites"),
+  );
+  assert.ok(
+    connections(path, "e4").some(
+      (r) => r.id === "e1" && r.label === "Cited by",
+    ),
+  );
+  assert.ok(
+    connections(history, "log").some(
+      (r) => r.id === "lookup" && r.label === "Found via",
+    ),
+  );
+  assert.ok(!connections(history, "log").some((r) => r.label === "Cited by"));
+});

@@ -84,6 +84,8 @@ async (page) => {
         : data,
     });
   });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(page.url().split("#")[0]);
 
   const problems = [];
@@ -106,31 +108,33 @@ async (page) => {
   await page.locator("#node-cargo").click();
   await page.locator("#expand").click();
   await page.locator("#node-lookup").waitFor();
+  await page.locator("#dismiss").click();
   await page.locator("#node-lookup").click();
   check(
-    await page
-      .locator('#detail-body a[href="https://example.org/list"]')
-      .count(),
+    await page.locator('#inspector a[href="https://example.org/list"]').count(),
     "Missing search links",
   );
   check(
-    await page.locator('#detail-body a[href="#case=prior"]').count(),
+    await page.locator('#inspector a[href="#case=prior"]').count(),
     "Missing prior case links",
   );
+  await page.locator("#dismiss").click();
   await page.locator("#node-passage").click();
   check(
-    await page.locator("#detail-body mark").count(),
+    await page.locator("#inspector mark").count(),
     "Missing evidence highlight",
   );
+  await page.locator("#dismiss").click();
   await page.locator("#node-source").click();
   await page.locator("#message").fill("Check the dispatch log");
+  await page.locator("#dismiss").click();
   await page.locator("#node-fact").click();
   check(
-    (await page.locator("#detail-body").innerText()).includes("contradicts"),
+    (await page.locator("#inspector").innerText()).includes("contradicts"),
     "Finding lacks relationship",
   );
   check(
-    (await page.locator("#detail-body").innerText()).includes("Unsupported"),
+    (await page.locator("#inspector").innerText()).includes("Unsupported"),
     "Missing stance",
   );
   await Promise.all([
@@ -144,12 +148,19 @@ async (page) => {
   await page.reload();
   await page.locator("#node-source").click();
   await page.getByRole("link", { name: "Open publisher" }).waitFor();
-  await page.locator("#close-detail").click();
+  await page.locator("#dismiss").click();
+  await page.locator("#notes-close").click();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.locator("#node-cargo").press("Enter");
+  await page.locator("#inspector").getByText("Reply", { exact: true }).click();
   await page.locator("#clear").click();
+  await page.locator("#notes-close").click();
   await page.locator("#node-source").press("Enter");
+  await page
+    .locator("#inspector")
+    .getByText("Correct", { exact: true })
+    .click();
   await page.locator("#intent").selectOption("correct");
   await page.locator("#message").fill("Check the date");
   await Promise.all([
@@ -250,6 +261,7 @@ async (page) => {
       "/api/cases/north/events?start=ticket%3F",
     "Missing start ticket",
   );
+  await page.locator("#notes-toggle").click();
   await page.locator("#message").fill("Check bulletin");
   await page.route("**/api/cases/north", async (route) => {
     await page.evaluate(

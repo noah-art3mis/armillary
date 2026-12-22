@@ -15,7 +15,7 @@ export const label = (event) =>
     lead: "Possible next step",
     report: "Proposed verdict",
     gap: "Open question",
-  })[event.type] ?? event.type;
+  })[event.type] ?? event.type[0].toUpperCase() + event.type.slice(1);
 export const visible = (e) =>
   !secondary.has(e.type) || ["interrupted", "failed"].includes(e.status);
 
@@ -35,6 +35,7 @@ export function mapEvents(events, expanded) {
   const branch = branches(events),
     nearest = new Map();
   const records = Object.create(null);
+  let ordinal = 0;
   for (const e of events) {
     const parent =
       nearest.get(e.parent) ?? (e === events[0] ? undefined : events[0].id);
@@ -44,14 +45,18 @@ export function mapEvents(events, expanded) {
     }
     nearest.set(e.id, e.id);
     records[e.id] = {
-      parent,
+      parent:
+        (["report", "finding"].includes(e.type) &&
+          e.links?.find((id) => records[id])) ||
+        parent,
+      stance: e.relation === "context" ? "contextualizes" : e.relation,
       kind: kinds[e.type] ?? "Action",
       kindName: label(e),
       label: label(e),
-      code: "",
+      code: String(++ordinal).padStart(2, "0"),
       summary: e.title,
-      place: "",
-      date: e.status ?? "",
+      place: e.place ?? "",
+      date: e.status ?? e.time ?? "",
       inactive: ["outdated", "stopped"].includes(e.status)
         ? e.status
         : undefined,
@@ -77,4 +82,108 @@ export function sourceLink(value, local = false) {
   } catch {
     return null;
   }
+}
+const inactive = (e) => ["stopped", "outdated"].includes(e.status);
+export function frontier(events) {
+  return [
+    ["In progress", (e) => e.status === "pending"],
+    ["Open leads", (e) => e.type === "lead" && e.status === "open"],
+    ["Unresolved", (e) => e.type === "gap" && !inactive(e)],
+    [
+      "Needs reassessment",
+      (e) => e.type === "finding" && e.status === "outdated",
+    ],
+    ["Set aside", (e) => e.type === "question" && e.status === "stopped"],
+  ]
+    .map(([title, match]) => ({ title, items: events.filter(match) }))
+    .filter((g) => g.items.length);
+}
+export function impact(events, id) {
+  const change = events.find((e) => e.id === id);
+  if (change?.type !== "correction") return [];
+  const affected = new Set([change.parent]),
+    out = [];
+  for (const e of events) {
+    if (e === change) break;
+    if (affected.has(e.parent) || e.links?.some((link) => affected.has(link)))
+      affected.add(e.id);
+    if (affected.has(e.id) && ["finding", "report"].includes(e.type))
+      out.push(e.id);
+  }
+  return out;
+}
+export function connections(events, id) {
+  const event = events.find((e) => e.id === id);
+  const related = [];
+  // Only link the captures when an extracted reference led to the same URL.
+  const index = new Map(events.map((e) => [e.id, e]));
+  for (const source of events) {
+    if (source.type !== "source" || !source.url) continue;
+    const request = index.get(source.parent);
+    const link = index.get(request?.parent);
+    if (
+      link?.type !== "lead" ||
+      link.actor !== "reader" ||
+      link.url !== source.url ||
+      request.url !== source.url
+    )
+      continue;
+    if (index.get(link.parent)?.type !== "source") continue;
+    if (link.parent === id) related.push({ id: source.id, label: "Cites" });
+    if (source.id === id) related.push({ id: link.parent, label: "Cited by" });
+  }
+  for (const e of events) {
+    if (event.links?.includes(e.id))
+      related.push({ id: e.id, label: "Evidence" });
+    else if (e.links?.includes(id))
+      related.push({ id: e.id, label: "Used in" });
+    else if (e.id === event.parent)
+      related.push({
+        id: e.id,
+        label:
+          event.type === "correction"
+            ? "Corrects"
+            : e.type === "search"
+              ? "Found via"
+              : "From",
+      });
+    else if (e.parent === id)
+      related.push({
+        id: e.id,
+        label: e.type === "correction" ? "Corrected by" : "Led to",
+      });
+  }
+  return related;
+}
+export function evidenceLayers(events, cards) {
+  const depths = new Map(),
+    included = new Set(),
+    invalid = new Set();
+  for (const e of events) {
+    if (inactive(e) || e.links?.some((id) => invalid.has(id)))
+      invalid.add(e.id);
+    if (cards[e.id])
+      depths.set(e.id, (depths.get(cards[e.id].parent) ?? -1) + 1);
+  }
+  const index = new Map(events.map((e) => [e.id, e]));
+  const stack = events
+    .filter(
+      (e) =>
+        ["finding", "report"].includes(e.type) &&
+        e.links?.length &&
+        !invalid.has(e.id),
+    )
+    .map((e) => e.id);
+  while (stack.length) {
+    const id = stack.pop(),
+      e = index.get(id);
+    if (!e || included.has(id) || invalid.has(id)) continue;
+    included.add(id);
+    stack.push(...(e.links ?? []));
+    if (cards[id]?.parent) stack.push(cards[id].parent);
+  }
+  const rows = [];
+  for (const id of included)
+    if (depths.get(id)) (rows[depths.get(id)] ??= []).push(id);
+  return rows.reverse().filter(Boolean);
 }
