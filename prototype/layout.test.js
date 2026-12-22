@@ -308,3 +308,68 @@ test("Pyramid keeps a returned thread in its own column across a switch", () => 
   assert.notEqual(a.x, b.x);
   assert.ok(root.y < a.y && a.y < a1.y && a1.y < a2.y && b.y < b1.y);
 });
+
+test("Pyramid keeps a growing fork separate from the adjacent branch", () => {
+  const graph = { claim: {}, A: { parent: "claim" }, B: { parent: "claim" } };
+  const draw = () =>
+    arrange(
+      graph,
+      "Pyramid",
+      Object.keys(graph).map((id) => ({ id, width: 200, height: 80 })),
+      1440,
+      900,
+    ).nodes;
+  let before = draw();
+  for (const [id, parent] of [
+    ["A1", "A"],
+    ["A2", "A"],
+    ["A3", "A"],
+    ["B1", "B"],
+  ]) {
+    graph[id] = { parent };
+    const after = draw();
+    for (const [i, node] of before.entries()) {
+      assert.equal(after[i].x - after[0].x, node.x - before[0].x);
+      assert.equal(after[i].y - after[0].y, node.y - before[0].y);
+    }
+    before = after;
+  }
+  const [, a, b, a1, a2, a3, b1] = before;
+  assert.ok(
+    Math.max(a.x, a1.x, a2.x, a3.x) < Math.min(b.x, b1.x),
+    "A's connectors must end before B's branch",
+  );
+  assert.deepEqual(crossings(before), []);
+});
+
+test("Pyramid separates connector heights for a crowded middle fork", () => {
+  const graph = {
+    claim: {},
+    a: { parent: "claim" },
+    b: { parent: "claim" },
+    c: { parent: "claim" },
+    b1: { parent: "b" },
+    b2: { parent: "b" },
+    b3: { parent: "b" },
+    c1: { parent: "c" },
+    a1: { parent: "a" },
+  };
+  const { nodes } = arrange(
+    graph,
+    "Pyramid",
+    Object.keys(graph).map((id) => ({ id, width: 200, height: 80 })),
+    1440,
+    900,
+  );
+  for (const a of nodes.slice(4))
+    for (const b of nodes.slice(4)) {
+      if (a.parent === b.parent) continue;
+      const [x, y, x2] = a.route,
+        [u, v, u2] = b.route;
+      assert.ok(
+        y !== v ||
+          Math.max(x, x2) < Math.min(u, u2) ||
+          Math.max(u, u2) < Math.min(x, x2),
+      );
+    }
+});

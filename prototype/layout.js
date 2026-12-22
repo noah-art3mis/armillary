@@ -75,22 +75,55 @@ function columns({ root, nodes, groups, byId }) {
 // Reserve a card's lane when it appears. Adding a leaf to an earlier
 // branch must not switch the whole tree from rows to stacked columns.
 function pyramid({ order, root, byId }) {
-  const rows = Map.groupBy(order, (n) => n.depth);
+  // Work in discovery order. A later sibling must not reverse the direction
+  // in which an existing fork has already grown.
+  const rows = new Map();
+  for (const node of order) {
+    if (!rows.has(node.depth)) rows.set(node.depth, []);
+    const row = rows.get(node.depth);
+    const parent = byId.get(node.parent);
+    node.x = parent?.x ?? 0;
+    if (parent) {
+      const above = rows.get(parent.depth);
+      const growLeft =
+        above.some((n) => n.x > parent.x) && !above.some((n) => n.x < parent.x);
+      const direction = growLeft ? -1 : 1;
+      for (const other of growLeft ? row.toReversed() : row) {
+        const clearance = (other.width + node.width) / 2 + 24;
+        if (Math.abs(node.x - other.x) < clearance)
+          node.x = other.x + direction * clearance;
+      }
+    }
+    row.push(node);
+    row.sort((a, b) => a.x - b.x);
+  }
+
   let top = 0;
   for (const row of rows.values()) {
     const height = Math.max(...row.map((n) => n.height));
-    const occupied = [];
-    for (const n of row) {
-      const parent = byId.get(n.parent);
-      n.y = top + height / 2;
-      n.x = parent?.x ?? 0;
-      for (const other of occupied) {
-        const clearance = (other.width + n.width) / 2 + 24;
-        if (Math.abs(n.x - other.x) < clearance) n.x = other.x + clearance;
-      }
-      occupied.push(n);
-      occupied.sort((a, b) => a.x - b.x);
-      if (n !== root) n.route = [parent.x, top - 14, n.x, top - 14];
+    const junctions = new Map();
+    // Interior forks can outgrow the gap between neighbours. Give overlapping
+    // horizontal connectors separate tracks within the existing row gutter.
+    const tracks = [];
+    for (const [id, children] of Map.groupBy(row, (n) => n.parent)) {
+      if (children[0] === root) continue;
+      const parent = byId.get(id);
+      const left = Math.min(parent.x, children[0].x);
+      const right = Math.max(parent.x, children.at(-1).x);
+      let track = 0;
+      while (
+        tracks[track]?.some(([start, end]) => start <= right && left <= end)
+      )
+        track++;
+      (tracks[track] ??= []).push([left, right]);
+      junctions.set(id, track);
+    }
+    for (const node of row) {
+      node.y = top + height / 2;
+      if (node === root) continue;
+      const junction =
+        top - (28 * (junctions.get(node.parent) + 1)) / (tracks.length + 1);
+      node.route = [byId.get(node.parent).x, junction, node.x, junction];
     }
     top += height + 28;
   }
