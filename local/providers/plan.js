@@ -66,6 +66,7 @@ export async function plan({
   const credentials = new Account(join(dir, "chatgpt.json"));
   await credentials.load();
   const hostFile = join(dir, "chatgpt-host");
+  const registration = join(dir, "chatgpt-client");
   let pending;
   const redirect_uri = origin + "/auth/callback";
   async function start() {
@@ -78,13 +79,16 @@ export async function plan({
     const state = random(),
       nonce = random(),
       verifier = random();
-    pending = { state, nonce, verifier, account };
+    const issued = account?.clientId ?? (await optional(registration));
+    pending = { state, nonce, verifier, account, issued };
     const url = new URL("/api/accounts/authorize", issuer);
     url.search = new URLSearchParams({
-      client_id: account?.clientId ?? "dynamic_agent_client",
+      client_id: issued ?? "dynamic_agent_client",
       ...(account
         ? { id_token_hint: account.idToken }
-        : { agent_name_hint: "Armillary" }),
+        : issued
+          ? {}
+          : { agent_name_hint: "Armillary" }),
       ext_agent_host_id: "urn:uuid:" + host,
       redirect_uri,
       resource,
@@ -97,23 +101,26 @@ export async function plan({
     });
     return url.href;
   }
-  async function finish(params) {
+  async function finish(params, signal) {
     if (!pending || params.get("state") !== pending.state) throw Error();
-    const { account, nonce, verifier } = pending;
+    const { account, nonce, verifier, issued } = pending;
     pending = undefined;
-    const clientId = params.get("client_id") ?? account?.clientId;
+    const clientId = params.get("client_id") ?? issued;
     const code = params.get("code");
     if (
       !code ||
       params.has("error") ||
       !clientId ||
       clientId === "dynamic_agent_client" ||
-      (account && account.clientId !== clientId)
+      (issued && issued !== clientId)
     )
       throw Error();
+    if (!issued)
+      await writeFile(registration, clientId, { mode: 0o600, flag: "wx" });
     const response = await exchange(issuer + "/api/accounts/oauth/token", {
       method: "POST",
       redirect: "error",
+      signal,
       body: new URLSearchParams({
         grant_type: "authorization_code",
         code,
@@ -146,6 +153,7 @@ export async function plan({
       )
     )
       throw Error();
+    signal.throwIfAborted();
     await credentials.modify("openai", async () => ({
       type: "oauth",
       clientId,
@@ -174,16 +182,26 @@ export async function plan({
       res.end("Start sign-in from Armillary.");
       return true;
     }
+    const controller = new AbortController();
+    const disconnect = () => controller.abort();
     try {
-      if (!login) await finish(searchParams);
+      if (!login) {
+        res.once("close", disconnect);
+        if (res.destroyed) return true;
+        await finish(searchParams, controller.signal);
+        controller.signal.throwIfAborted();
+      }
       res.writeHead(303, {
         ...headers,
         Location: login ? await start() : origin + "/",
       });
       res.end();
     } catch {
+      if (controller.signal.aborted) return true;
       res.writeHead(400, headers);
       res.end("ChatGPT connection failed. Return to Armillary and try again.");
+    } finally {
+      if (!login) res.off("close", disconnect);
     }
     return true;
   }

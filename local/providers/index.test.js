@@ -1,3 +1,4 @@
+import { EventEmitter } from "node:events";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { mkdtemp, rm, stat, readFile, writeFile } from "node:fs/promises";
@@ -39,14 +40,14 @@ test("ChatGPT cannot silently bill an API key and an unconfigured router stays o
 });
 
 async function route(p, url, site = "same-origin") {
-  const res = {
+  const res = Object.assign(new EventEmitter(), {
     writeHead(status, headers) {
       Object.assign(this, { status, headers });
     },
     end(body) {
       this.body = body;
     },
-  };
+  });
   const handled = await p.authorize(
     { method: "GET", url, headers: { "sec-fetch-site": site } },
     res,
@@ -243,4 +244,86 @@ test("separate intake reads an image once and reports attributed observations an
   assert.doesNotMatch(instructions, /eA==/);
   answer = "Not JSON";
   await assert.rejects(session.interpret(image, {}), { cost: 0.003 });
+});
+
+test("an expired first grant retains the issued registration across restart without granting access", async (t) => {
+  const config = await scratch(t);
+  config.exchange = async () =>
+    Response.json({ error: "invalid_grant" }, { status: 400 });
+  const app = await createProviders(config);
+  const state = new URL(
+    (await route(app, "/auth/chatgpt")).headers.Location,
+  ).searchParams.get("state");
+  assert.equal(
+    (await route(app, "/auth/callback?code=x&client_id=issued&state=" + state))
+      .status,
+    400,
+  );
+  const reopened = await createProviders(config);
+  await assert.rejects(reopened.connect("chatgpt"));
+  const retry = new URL(
+    (await route(reopened, "/auth/chatgpt")).headers.Location,
+  ).searchParams;
+  assert.equal(retry.get("client_id"), "issued");
+  assert.equal(retry.has("agent_name_hint"), false);
+  assert.equal(retry.has("id_token_hint"), false);
+  assert.notEqual(retry.get("state"), state);
+});
+
+test("leaving a stalled callback cancels the exchange", async (t) => {
+  const config = await scratch(t);
+  const entered = Promise.withResolvers();
+  config.exchange = async (url, { signal }) => {
+    entered.resolve(signal);
+    return new Promise((resolve, reject) =>
+      signal.addEventListener("abort", () => reject(signal.reason)),
+    );
+  };
+  const app = await createProviders(config);
+  const state = new URL(
+    (await route(app, "/auth/chatgpt")).headers.Location,
+  ).searchParams.get("state");
+  const res = new EventEmitter();
+  const done = app.authorize(
+    {
+      method: "GET",
+      url: "/auth/callback?code=x&client_id=issued&state=" + state,
+    },
+    res,
+  );
+  const signal = await entered.promise;
+  res.emit("close");
+  assert.equal(signal?.aborted, true);
+  assert.equal(await done, true);
+  await assert.rejects(app.connect("chatgpt"));
+});
+
+test("missing image receipts flag uncertain spend and hide upstream errors", async (t) => {
+  const session = await (
+    await createProviders(await scratch(t, { OPENROUTER_API_KEY: "fixture" }))
+  ).connect("openrouter");
+  let status;
+  t.mock.method(globalThis, "fetch", async () => {
+    if (!status) throw Error("sensitive");
+    return new Response("sensitive", { status });
+  });
+  for (const [code, pattern] of [
+    [undefined, /connection/i],
+    [401, /key/i],
+    [402, /credit/i],
+    [403, /access/i],
+    [503, /later/i],
+  ]) {
+    status = code;
+    await assert.rejects(
+      session.interpret({ type: "image/jpeg", data: "eA==" }),
+      (error) => {
+        assert.equal(error.uncertain, true);
+        assert.equal(error.cost, undefined);
+        assert.match(error.message, pattern);
+        assert.doesNotMatch(error.message, /sensitive/);
+        return true;
+      },
+    );
+  }
 });
