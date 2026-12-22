@@ -83,7 +83,11 @@ async (page) => {
   const saved = {
     id: "old",
     title: "Old case",
-    graph: [[-1, "Main claim"]],
+    graph: [
+      [-1, "Main claim"],
+      [0, "Question"],
+      [0, "Source"],
+    ],
     status: "done",
     updatedAt: data.events[0].at,
   };
@@ -217,6 +221,18 @@ async (page) => {
   await page.click("#close-settings");
   await page.click("#library");
   await page.waitForSelector("#saved[open]");
+  const thumbnail = page.locator("#cases svg");
+  const dots = await thumbnail
+    .locator("circle")
+    .evaluateAll((els) =>
+      els.map((el) => [el.cx.baseVal.value, el.cy.baseVal.value]),
+    );
+  if (
+    dots.length !== 3 ||
+    dots[0][0] === dots[1][0] ||
+    dots[1][1] === dots[2][1]
+  )
+    throw Error("Expected a branching constellation thumbnail");
   if (await page.isVisible("#saved input[type=search]"))
     throw Error("Saved search still visible");
   if ((await page.innerText("#cases a")) !== "Old case")

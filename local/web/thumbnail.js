@@ -1,6 +1,6 @@
 import { arrange } from "../../prototype/layout.js";
 
-// The same discovery tree and layout as the initial map, with uniform dots
+// The saved discovery tree in Constellation layout, with uniform dots
 // in place of measured cards. Only parent indexes and kinds leave the store.
 export function thumbnail(graph) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -15,7 +15,7 @@ export function thumbnail(graph) {
     width: 72,
     height: 44,
   }));
-  const { nodes, scale } = arrange(records, "Pyramid", sizes, 100, 80);
+  const { nodes, scale } = arrange(records, "Constellation", sizes, 100, 80);
   function shape(tag, attrs) {
     const el = document.createElementNS(svg.namespaceURI, tag);
     for (const [key, value] of Object.entries(attrs))
