@@ -1,3 +1,5 @@
+import { installChoices } from "./models.js";
+import { routerModel } from "../catalog.js";
 import { graph } from "../../prototype/graph.js";
 import {
   mapEvents,
@@ -144,7 +146,8 @@ for (const [id, type] of [
   ["context-toggle", "time"],
   ["attach", "attach"],
   ["budget", "budget"],
-  ["provider-field", "provider"],
+  ["provider", "provider"],
+  ["search-field", "search"],
   ["show-tokens", "tokens"],
   ["random-averitec", "shuffle"],
   ["settings-toggle", "settings"],
@@ -235,13 +238,12 @@ function providerSettings(provider, login) {
 }
 async function home() {
   const n = revision;
-  const { providers, cases, login } = await api("/api/config");
+  const { providers, cases, login, searchProviders } = await api("/api/config");
   if (n !== revision) return;
   caseTitles = new Map(cases.map((c) => [c.id, c.title]));
   const live = providers.filter((p) => p.id !== "airport");
   const select = $("provider");
-  const previous = select.value;
-  select.replaceChildren(...live.map((p) => new Option(p.label, p.id)));
+  installChoices(live, searchProviders);
   const update = () => {
     const p = live.find((p) => p.id === select.value);
     providerSettings(p, login);
@@ -250,11 +252,6 @@ async function home() {
     $("begin").dataset.available = String(!!p?.available);
     return p;
   };
-  select.value =
-    live.find((p) => p.id === previous)?.id ??
-    live.find((p) => p.available)?.id ??
-    live[0]?.id ??
-    "";
   select.onchange = () => {
     const provider = update();
     if (provider && !provider.available) $("settings").showModal();
@@ -298,6 +295,8 @@ async function create(sample) {
   const input = $("claim").value;
   const text = sample ? "" : input.trim();
   const provider = sample ? "airport" : $("provider").value;
+  const modelId = sample ? undefined : $("provider").dataset.modelId;
+  const searchProvider = sample ? undefined : $("search-provider").value;
   const amount = draftBudget;
   const time = $("source-date").value,
     place = $("source-place").value.trim();
@@ -312,6 +311,8 @@ async function create(sample) {
     if (n !== revision) return;
     const data = await api("/api/cases", {
       provider,
+      modelId,
+      searchProvider,
       text,
       files: encoded,
       time: sample ? undefined : time || undefined,
@@ -414,6 +415,7 @@ async function navigate(data) {
   const n = ++revision;
   $("saved").close();
   $("settings").close();
+  $("models").close();
   $("budget-sheet").close("cancel");
   hidePreview();
   $("token-page").hidden = location.hash !== "#tokens";
@@ -502,7 +504,7 @@ function render(data) {
     data.provider === "airport"
       ? "Fictional airport"
       : data.provider === "openrouter"
-        ? "OpenRouter"
+        ? (routerModel(data.modelId)?.label ?? "OpenRouter")
         : "ChatGPT";
   const state = replaying
     ? "Replay " + (step + 1) + " / " + replaying.events.length

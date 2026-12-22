@@ -79,7 +79,7 @@ writeFileSync(
   out + "/app.css",
   [
     style,
-    ...["app", "journal", "media", "controls", "tokens"].map((name) =>
+    ...["app", "journal", "media", "controls", "models", "tokens"].map((name) =>
       read("local/web/" + name + ".css"),
     ),
   ].join("\n"),

@@ -117,3 +117,39 @@ test("loopback browser can investigate, stream, download and delete, cross-site 
   );
   assert.equal((await request(path)).status, 404);
 });
+test("case intake saves the chosen model and exposes only Exa availability", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "choice-"));
+  const { origin, close } = await serve({
+    dir,
+    env: { OPENROUTER_API_KEY: "sample", EXA_API_KEY: "private" },
+  });
+  t.after(async () => {
+    await close();
+    await rm(dir, { recursive: true });
+  });
+  const config = await (await fetch(origin + "/api/config")).json();
+  assert.deepEqual(config.searchProviders, [
+    { id: "exa", label: "Exa", available: true },
+  ]);
+  const submit = (fields) =>
+    fetch(origin + "/api/cases", {
+      method: "POST",
+      headers: { origin, "content-type": "application/json" },
+      body: JSON.stringify({
+        provider: "openrouter",
+        text: "Fictional",
+        ...fields,
+      }),
+    });
+  assert.equal((await submit({ modelId: "invalid" })).status, 400);
+  assert.equal((await submit({ searchProvider: "invalid" })).status, 400);
+  const modelId = "meta/muse-ember-1.1";
+  const { id } = await (
+    await submit({ modelId, searchProvider: "exa" })
+  ).json();
+  const state = await (await fetch(origin + "/api/cases/" + id)).json();
+  assert.equal(state.modelId, modelId);
+  assert.equal(state.searchProvider, "exa");
+  const sample = await (await submit({})).json();
+  assert.equal(sample.modelId, "deepseek/deepseek-v4.1-flash-1214");
+});

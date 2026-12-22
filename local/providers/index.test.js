@@ -342,3 +342,25 @@ test("missing image receipts flag uncertain spend and hide upstream errors", asy
     );
   }
 });
+test("approved router models resolve exact image-capable IDs and rate estimates", async (t) => {
+  const p = await createProviders(
+    await scratch(t, { OPENROUTER_API_KEY: "fictional" }),
+  );
+  for (const [id, example] of [
+    ["deepseek/deepseek-v4.1-flash-1214", 0.021],
+    ["meta/muse-ember-1.1", 0.0105],
+    ["openai/gpt-6-luna", 0.015],
+    ["anthropic/claude-opus-5.5", 0.6],
+  ]) {
+    const { models, model } = await p.connect("openrouter", id);
+    assert.equal(model.modelId, id);
+    const entry = models.getModel("openrouter", id);
+    assert.ok(entry.input.includes("image"));
+    assert.equal(
+      Number((entry.cost.input * 0.1 + entry.cost.output * 0.01).toFixed(5)),
+      example,
+    );
+  }
+  await assert.rejects(p.connect("openrouter", "unknown"));
+  await assert.rejects(p.connect("chatgpt", "meta/muse-ember-1.1"));
+});

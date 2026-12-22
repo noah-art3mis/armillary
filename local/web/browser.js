@@ -74,6 +74,7 @@ async (page) => {
     await route.fulfill({
       json: req.url().endsWith("/config")
         ? {
+            searchProviders: [{ id: "exa", label: "Exa", available: true }],
             providers: [
               { id: "openrouter", label: "OpenRouter", available: true },
               { id: "chatgpt", label: "ChatGPT", available: true },
@@ -143,10 +144,26 @@ async (page) => {
     "Random claim inherited draft context or submitted",
   );
   await page.click("#context-toggle");
-  await page.locator("#provider").selectOption("chatgpt");
+  async function chooseModel(provider) {
+    await page.click("#provider");
+    check(
+      (await page.locator('#models [data-provider="openrouter"]').count()) ===
+        4,
+      "Expected four OpenRouter choices",
+    );
+    await page
+      .locator('#models [data-provider="' + provider + '"]')
+      .first()
+      .click();
+  }
+  check(
+    (await page.inputValue("#search-provider")) === "exa",
+    "Missing Exa search",
+  );
+  await chooseModel("chatgpt");
   if (await page.isVisible("#settings"))
     throw Error("Available provider interrupted selection");
-  await page.selectOption("#provider", "unconfigured");
+  await chooseModel("unconfigured");
   if (
     !(await page.isVisible("#settings")) ||
     (await page.innerText("#access")) !== "Missing provider key."
@@ -165,7 +182,7 @@ async (page) => {
     throw Error("Unavailable submission lost draft or sent data");
   await page.keyboard.press("Escape");
   await page.fill("#claim", "");
-  await page.selectOption("#provider", "chatgpt");
+  await chooseModel("chatgpt");
   if ((await page.innerText("#begin")) !== "Submit")
     throw Error("Submit missing for available provider");
   await page.click("#more");
@@ -181,10 +198,10 @@ async (page) => {
   ]);
   await page.click("#close-saved");
   check(
-    (await page.locator("#provider").inputValue()) === "chatgpt",
+    (await page.locator("#provider").evaluate((e) => e.value)) === "chatgpt",
     "Deleted case reset provider",
   );
-  await page.locator("#provider").selectOption("openrouter");
+  await chooseModel("openrouter");
   await page.click("#more");
   if (
     await page
@@ -336,7 +353,7 @@ async (page) => {
     };
   });
   await page.locator("#begin").click();
-  await page.locator("#provider").selectOption("chatgpt");
+  await chooseModel("chatgpt");
   check(
     await page.locator("#begin").isDisabled(),
     "Provider change enabled duplicate submission",
@@ -348,6 +365,8 @@ async (page) => {
   await page.locator("#node-main").waitFor();
   if (
     requests[3].provider !== "openrouter" ||
+    requests[3].modelId !== "deepseek/deepseek-v4.1-flash-1214" ||
+    requests[3].searchProvider !== "exa" ||
     requests[3].budget !== 0.5 ||
     requests[3].files[0].data !== "YWJj"
   )

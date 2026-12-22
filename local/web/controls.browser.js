@@ -26,9 +26,9 @@ async (page) => {
       .locator(
         "#budget svg,#context-toggle svg,#attach svg,#provider-field svg,#begin svg",
       )
-      .count()) !== 5
+      .count()) !== 6
   )
-    throw Error("Expected five icon controls and no inline budget input");
+    throw Error("Expected six icon controls and no inline budget input");
   await page.click("#budget");
   await page.fill("#amount", "0.5");
   await page.click("#budget-sheet [value=apply]");
@@ -76,9 +76,11 @@ async (page) => {
     if (stretched.length)
       throw Error("Buttons stretched past text: " + stretched);
     const heights = await page
-      .locator("#context-toggle,#attach,#budget,#provider,#begin")
+      .locator(
+        "#context-toggle,#attach,#budget,#provider,#search-provider,#begin",
+      )
       .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
-    if (heights.length !== 5 || heights.some((h) => h !== 43))
+    if (heights.length !== 6 || heights.some((h) => h !== 43))
       throw Error("Unequal control heights " + heights);
     if (
       await page.evaluate(

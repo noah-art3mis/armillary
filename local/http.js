@@ -13,6 +13,8 @@ const budget = z.number().nonnegative().nullable().optional();
 const submission = z
   .strictObject({
     provider: z.enum(["airport", "openrouter", "chatgpt"]),
+    modelId: nonempty.optional(),
+    searchProvider: z.literal("exa").optional(),
     text: z.string().default(""),
     time: nonempty.optional(),
     place: nonempty.optional(),
@@ -34,9 +36,9 @@ const submission = z
       .default([]),
     budget,
   })
-  .refine(({ provider, text, files, time, place }) =>
+  .refine(({ provider, modelId, searchProvider, text, files, time, place }) =>
     provider === "airport"
-      ? !files.length && !text && !time && !place
+      ? !modelId && !searchProvider && !files.length && !text && !time && !place
       : !!(text.trim() || files.length),
   );
 const action = z
@@ -128,6 +130,13 @@ export async function serve({ dir, collectionDir = dir, env = process.env }) {
         return reply(200, {
           cases: app.list(),
           login: "/auth/chatgpt",
+          searchProviders: [
+            {
+              id: "exa",
+              label: "Exa",
+              available: Boolean(env.EXA_API_KEY?.trim()),
+            },
+          ],
           providers: [
             { id: "airport", label: "Airport example", available: true },
             ...(await providers.options()),

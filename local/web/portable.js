@@ -71,6 +71,8 @@ const file = z.object({
   format: z.literal(format),
   title: z.string(),
   provider: z.enum(["airport", "openrouter", "chatgpt"]),
+  modelId: z.string().optional(),
+  searchProvider: z.literal("exa").optional(),
   status: z
     .enum(["running", "paused", "done", "failed"])
     .transform((status) => (status === "running" ? "paused" : status)),
