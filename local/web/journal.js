@@ -49,6 +49,11 @@ export function assessment(events) {
   };
 }
 
+export function outcome({ status, events }) {
+  if (status !== "done") return status;
+  return assessment(events).verdict?.title || "Provisional assessment";
+}
+
 function el(tag, text) {
   const node = document.createElement(tag);
   if (text) node.textContent = text;

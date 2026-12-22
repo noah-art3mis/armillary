@@ -75,6 +75,12 @@ async (page) => {
             providers: [
               { id: "openrouter", label: "OpenRouter", available: true },
               { id: "chatgpt", label: "ChatGPT", available: true },
+              {
+                id: "unconfigured",
+                label: "Unconfigured",
+                available: false,
+                reason: "Missing provider key.",
+              },
               { id: "airport", available: true, label: "Airport" },
             ],
             cases: [
@@ -98,6 +104,21 @@ async (page) => {
     if (!ok) problems.push(message);
   };
   await page.locator("#provider").selectOption("chatgpt");
+  if (await page.isVisible("#settings"))
+    throw Error("Available provider interrupted selection");
+  await page.selectOption("#provider", "unconfigured");
+  if (
+    !(await page.isVisible("#settings")) ||
+    (await page.innerText("#access")) !== "Missing provider key."
+  )
+    throw Error("Missing setup on unavailable provider selection");
+  await page.keyboard.press("Escape");
+  await page.selectOption("#provider", "chatgpt");
+  await page.click("#more");
+  await page.click("#settings-toggle");
+  if (await page.innerText("#access"))
+    throw Error("Provider settings show stale requirements");
+  await page.click("#close-settings");
   await page.evaluate(() => (window.confirm = () => true));
   await page.click("#library");
   await Promise.all([
@@ -185,14 +206,23 @@ async (page) => {
   ]);
   if (requests[2]?.target !== "source" || requests[2].action !== "message")
     throw Error("Correction lost its target");
-  await page.locator("#back").click();
+  await page.locator("#symbol").click();
   await page.locator("#claim").fill(claim);
   await page.locator("#files").setInputFiles({
     name: "note.txt",
     mimeType: "text/plain",
     buffer: Buffer.from("abc"),
   });
-  await page.locator("#budget").fill("0.5");
+  async function setBudget(value) {
+    await page.click("#budget");
+    await page.fill("#amount", value);
+    await page.click("#budget-sheet [value=apply]");
+    await page
+      .locator("#budget")
+      .filter({ hasText: "$" + Number(value).toFixed(2) })
+      .waitFor();
+  }
+  await setBudget("0.5");
 
   Object.assign(data, {
     provider: "openrouter",
@@ -212,7 +242,7 @@ async (page) => {
     await page.locator("#begin").isDisabled(),
     "Provider change enabled duplicate submission",
   );
-  await page.locator("#budget").fill("2");
+  await setBudget("2");
   await page.locator("#claim").fill("Next claim");
   await page.evaluate(() => window.finishRead());
 
@@ -226,7 +256,7 @@ async (page) => {
   await page.locator("#zoom-in").click();
   if (await page.evaluate(() => "held" in window))
     throw Error("Zoom wrote camera state to window");
-  await page.locator("#back").click();
+  await page.locator("#symbol").click();
   await page.locator("#claim").waitFor();
   check(
     (await page.locator("#claim").inputValue()) === "Next claim",
@@ -269,7 +299,7 @@ async (page) => {
     };
   });
   Object.assign(data, { status: "running", start: "ticket?", revision: 2 });
-  await page.locator("#back").click();
+  await page.locator("#symbol").click();
   await page.click("#more");
   await page.locator("#airport").click();
   await page.locator("#node-main").waitFor();
@@ -290,7 +320,7 @@ async (page) => {
   await page.locator("#send").click();
   await page.waitForFunction(() => !document.getElementById("send").disabled);
   check(
-    (await page.locator("#status").innerText()).includes("done"),
+    (await page.locator("#status").innerText()).includes("Refuted"),
     "Stale POST rolled back terminal snapshot",
   );
   if (problems.length) throw Error(problems.join(", "));

@@ -17,8 +17,25 @@ const paths = {
   note: "M4 3h16v12l-6 6H4z M14 21v-6h6 M8 8h8m-8 4h4",
 };
 export const nodeTypes = Object.keys(paths);
+const actions = {
+  tokens: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+  settings:
+    "M3 7h3m6 0h9M3 17h9m6 0h3 M12 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0 M18 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
+  plane:
+    "M12 3c-1 0-2 1-2 3v3l-8 5v2l8-2v5l-2 2v1l4-1 4 1v-1l-2-2v-5l8 2v-2l-8-5V6c0-2-1-3-2-3Z",
+  save: "M4 3h12l5 5v13H3V3z M7 3v6h9V3 M7 21v-8h10v8",
+  open: "M3 18V5h7l2 3h8v3 M3 19l3-8h16l-3 8z",
+  time: "M12 22s8-8 8-13a8 8 0 1 0-16 0c0 5 8 13 8 13Z M12 5v4l3 2",
+  attach:
+    "M20 12 11 21a6 6 0 0 1-8-9l10-10a4 4 0 0 1 6 6L9 18a2 2 0 0 1-3-3l9-9",
+  budget:
+    "M20 8V5H5a2 2 0 0 1 0-4h12v4 M3 3v15a2 2 0 0 0 2 2h15v-5 M22 9h-6a3 3 0 1 0 0 6h6z M16 12h.1",
+  provider: "M12 2 2 7l10 5 10-5z M2 12l10 5 10-5 M2 17l10 5 10-5",
+  connect:
+    "M9 15l6-6 M8 10l-4 4a4 4 0 0 0 6 6l4-4 M10 8l4-4a4 4 0 0 1 6 6l-4 4",
+};
 export function icon(type) {
-  const path = paths[type] ?? paths.note;
+  const path = paths[type] ?? actions[type] ?? paths.note;
   return (
     '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' +
     path +

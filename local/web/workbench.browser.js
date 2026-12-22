@@ -11,6 +11,12 @@ async (page) => {
     (await page.locator("[data-layout]").count()) === 3,
     "Missing Armillary layouts",
   );
+  check(
+    (await page.innerText("#status")).includes(
+      "The airport stayed open to cargo flights",
+    ),
+    "Completed case must show its proposed verdict",
+  );
   for (const view of ["Radial", "Constellation", "Pyramid"]) {
     await page.click('[data-layout="' + view + '"]');
     check((await page.getAttribute(".map", "data-view")) === view, view);

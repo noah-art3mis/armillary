@@ -39,13 +39,11 @@ for (const id of [
   "#source-dialog",
   "#custom-source",
   "#share",
-  "#new-case",
 ])
   remove(id);
-insert("h1", "history-toggle");
+insert("#more", "history-toggle");
 insert("#methodology", "token-page");
 insert("#example", "landing");
-insert("#more", "navigation");
 insert("nav", "status-bar");
 insert("#download", "files-menu", true);
 insert("#order-path", "leads", true);

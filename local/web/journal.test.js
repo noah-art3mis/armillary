@@ -1,6 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { journal, assessment } from "./journal.js";
+import { journal, assessment, outcome } from "./journal.js";
+
+test("only a completed investigation with an active report shows a proposed verdict", () => {
+  const report = { type: "report", title: "Cargo flights continued" };
+  const state = { status: "done", events: [report] };
+  assert.equal(outcome(state), report.title);
+  for (const status of ["running", "paused", "failed"])
+    assert.equal(outcome({ ...state, status }), status);
+  for (const status of ["outdated", "stopped"])
+    assert.equal(
+      outcome({ ...state, events: [{ ...report, status }] }),
+      "Provisional assessment",
+    );
+  assert.equal(outcome({ ...state, events: [] }), "Provisional assessment");
+});
 
 const question = { type: "question", id: "q", title: "Did flights leave?" };
 const read = {

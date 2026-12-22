@@ -50,7 +50,7 @@ function audit(container, samples, result) {
       item.closest(
         "#menu,.graph-controls,.minimap-slot,.node-order,#node-index,.map",
       ) ||
-      item.matches(".close,.chip:not(.citation),#more,#back")
+      item.matches(".close,.chip:not(.citation),#more")
     )
       continue;
     const name = item.id

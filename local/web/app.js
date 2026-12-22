@@ -14,7 +14,7 @@ import {
 import { report } from "../../prototype/workbench.js";
 import { installDrawers } from "../../prototype/drawers.js";
 import { nodePreview } from "../../prototype/preview.js";
-import { renderLog, renderReport, reportText } from "./journal.js";
+import { outcome, renderLog, renderReport, reportText } from "./journal.js";
 import { renderMedia } from "./media.js";
 import { archive, openArchive, graphJSON } from "./portable.js";
 import { renderTokens } from "./tokens.js";
@@ -140,6 +140,20 @@ function encode(file) {
     reader.readAsDataURL(file);
   });
 }
+let draftBudget;
+for (const [id, type] of [
+  ["context-toggle", "time"],
+  ["attach", "attach"],
+  ["budget", "budget"],
+  ["provider-field", "provider"],
+  ["show-tokens", "tokens"],
+  ["settings-toggle", "settings"],
+  ["airport", "plane"],
+  ["save", "save"],
+  ["open-json", "open"],
+  ["copy-link", "connect"],
+])
+  $(id).insertAdjacentHTML("afterbegin", icon(type));
 let submitting = false;
 let caseTitles = new Map(),
   numbers = new Map();
@@ -155,11 +169,14 @@ $("context-toggle").onclick = () => {
   $("context").hidden = !$("context").hidden;
   $("context-toggle").setAttribute("aria-expanded", !$("context").hidden);
 };
-$("close-saved").onclick = () => $("saved").close();
+$("filter").before($("new-case"));
+$("new-case").hidden = false;
+$("new-case").classList.add("control");
+$("new-case").onclick = $("close-saved").onclick = () => $("saved").close();
 $("saved").onclick = (e) => {
   if (
     e.target === $("saved") &&
-    e.clientX > $("saved").getBoundingClientRect().right
+    e.clientX < $("saved").getBoundingClientRect().left
   )
     $("saved").close();
 };
@@ -203,6 +220,15 @@ $("filter").oninput = () => {
       .includes($("filter").value.trim().toLowerCase());
   $("empty").hidden = !!$("cases").querySelector("div:not([hidden])");
 };
+function providerSettings(provider, login) {
+  $("access").textContent = provider?.reason ?? "";
+  $("login").hidden = !(
+    provider?.id === "chatgpt" &&
+    login &&
+    !provider.available
+  );
+  if (login) $("login").href = login;
+}
 async function home() {
   const n = revision;
   const { providers, cases, login } = await api("/api/config");
@@ -214,20 +240,26 @@ async function home() {
   select.replaceChildren(...live.map((p) => new Option(p.label, p.id)));
   const update = () => {
     const p = live.find((p) => p.id === select.value);
-    $("access").textContent = p?.reason ?? "";
+    providerSettings(p, login);
     $("airport").disabled = submitting;
     $("begin").disabled = submitting;
     $("begin").textContent = p?.available ? "Investigate" : "Connect";
+    $("begin").insertAdjacentHTML(
+      "afterbegin",
+      icon(p?.available ? "search" : "connect"),
+    );
     $("begin").dataset.available = String(!!p?.available);
-    $("login").hidden = !(p?.id === "chatgpt" && login);
-    if (login) $("login").href = login;
+    return p;
   };
   select.value =
     live.find((p) => p.id === previous)?.id ??
     live.find((p) => p.available)?.id ??
     live[0]?.id ??
     "";
-  select.onchange = update;
+  select.onchange = () => {
+    const provider = update();
+    if (provider && !provider.available) $("settings").showModal();
+  };
   update();
   $("cases").replaceChildren(
     ...cases.map((c) => {
@@ -259,7 +291,6 @@ async function home() {
   $("filter").oninput();
   $("saved-title").textContent = "Saved investigations";
   $("home").hidden = !!current;
-  $("settings-toggle").hidden = !!current;
   $("airport").hidden = !!current;
 }
 async function create(sample) {
@@ -268,14 +299,14 @@ async function create(sample) {
   const input = $("claim").value;
   const text = sample ? "" : input.trim();
   const provider = sample ? "airport" : $("provider").value;
-  const amount = $("budget").value;
+  const amount = draftBudget;
   const time = $("source-date").value,
     place = $("source-place").value.trim();
   const uploads = sample ? [] : [...files];
   if (!sample && !text && !uploads.length)
     return error("Enter a claim or attach a file.");
   submitting = true;
-  $("provider").onchange();
+  $("begin").disabled = $("airport").disabled = true;
   error("");
   try {
     const encoded = await Promise.all(uploads.map(encode));
@@ -286,7 +317,7 @@ async function create(sample) {
       files: encoded,
       time: sample ? undefined : time || undefined,
       place: sample ? undefined : place || undefined,
-      budget: !sample && amount ? Number(amount) : undefined,
+      budget: sample ? undefined : amount,
     });
     if (n !== revision) return;
     if (!sample) {
@@ -303,7 +334,7 @@ async function create(sample) {
     if (n === revision) error(e.message);
   } finally {
     submitting = false;
-    $("provider").onchange();
+    $("begin").disabled = $("airport").disabled = false;
   }
 }
 $("submit-case").onsubmit = (e) => {
@@ -315,8 +346,22 @@ $("airport").onclick = () => {
   $("menu").hidePopover();
   create(true);
 };
-$("settings-toggle").onclick = () => {
+$("settings-toggle").onclick = async () => {
   $("menu").hidePopover();
+  if (current) {
+    const owner = revision;
+    try {
+      const { providers, login } = await api("/api/config");
+      if (owner !== revision) return;
+      providerSettings(
+        providers.find((p) => p.id === current.provider),
+        login,
+      );
+    } catch (e) {
+      error(e.message);
+      return;
+    }
+  }
   $("settings").showModal();
 };
 $("close-settings").onclick = () => $("settings").close();
@@ -327,6 +372,8 @@ function disconnect() {
 async function navigate(data) {
   const n = ++revision;
   $("saved").close();
+  $("settings").close();
+  $("budget-sheet").close("cancel");
   hidePreview();
   $("token-page").hidden = location.hash !== "#tokens";
   if (!$("token-page").hidden) {
@@ -363,7 +410,7 @@ async function navigate(data) {
   expanded.clear();
   $("message").value = "";
 
-  $("example").hidden = $("home").hidden = $("back").hidden = true;
+  $("example").hidden = $("home").hidden = true;
   error("");
   try {
     if ($("workbench").hidden) return;
@@ -374,8 +421,7 @@ async function navigate(data) {
       await home();
       return;
     }
-    $("back").hidden = false;
-    $("settings-toggle").hidden = $("airport").hidden = true;
+    $("airport").hidden = true;
     const snapshot =
       location.hash === "#archive"
         ? imported
@@ -392,7 +438,6 @@ async function navigate(data) {
     if (n === revision) error(e.message);
   }
 }
-$("back").onclick = () => (location.hash = "");
 window.onhashchange = () => navigate();
 window.addEventListener("pagehide", disconnect);
 window.addEventListener("pageshow", (e) => {
@@ -411,18 +456,19 @@ function render(data) {
   $("play").hidden = data.status === "running";
   $("end").hidden = !replaying;
   $("position").hidden = !replaying;
-  $("status").textContent =
-    (data.provider === "airport"
+  const provider =
+    data.provider === "airport"
       ? "Fictional airport"
       : data.provider === "openrouter"
         ? "OpenRouter"
-        : "ChatGPT") +
-    " · " +
-    (replaying
-      ? "Replay " + (step + 1) + " / " + replaying.events.length
-      : data.readOnly
-        ? "Read-only archive"
-        : data.status);
+        : "ChatGPT";
+  const state = replaying
+    ? "Replay " + (step + 1) + " / " + replaying.events.length
+    : outcome(data);
+  $("status").replaceChildren(
+    node("small", provider + (data.readOnly ? " · Read-only archive" : "")),
+    node("span", state),
+  );
   $("spent").textContent =
     money(data.cost ?? 0) +
     (budget != null ? " / " + money(budget) : "") +
@@ -800,17 +846,32 @@ $("run").onclick = () =>
       ? { action: "pause" }
       : { action: "resume", budget: budget ?? null },
   );
-$("change-budget").onclick = () => {
-  $("amount").value = budget ?? "";
-  $("budget-sheet").showModal();
-};
-$("budget-sheet").onclose = () => {
-  if ($("budget-sheet").returnValue === "apply") {
-    budget = $("amount").value ? Number($("amount").value) : null;
-    render(current);
-  }
-  $("budget-sheet").returnValue = "";
-};
+function editBudget(isDraft) {
+  const sheet = $("budget-sheet");
+  const owner = revision;
+  $("amount").value = (isDraft ? draftBudget : budget) ?? "";
+  $("resume-hint").hidden = isDraft;
+  sheet.returnValue = "";
+  sheet.onclose = () => {
+    if (sheet.returnValue !== "apply" || owner !== revision) return;
+    const value = $("amount").value ? Number($("amount").value) : undefined;
+    if (isDraft) {
+      draftBudget = value;
+      const label = value == null ? "Budget" : money(value);
+      $("budget").querySelector("span").textContent = label;
+      $("budget").setAttribute(
+        "aria-label",
+        value == null ? label : "Budget " + label,
+      );
+    } else {
+      budget = value ?? null;
+      render(current);
+    }
+  };
+  sheet.showModal();
+}
+$("budget").onclick = () => editBudget(true);
+$("change-budget").onclick = () => editBudget(false);
 
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape" || document.querySelector(":modal,:popover-open"))
@@ -843,7 +904,7 @@ $("archive").onchange = async () => {
     history.pushState(null, "", "#archive");
     navigate();
   } catch {
-    error("Choose a saved Armillary case JSON file.");
+    error("Choose a saved Armillary case data file.");
   }
 };
 function download(contents, name, type) {
@@ -865,13 +926,14 @@ $("download").onclick = (event) => {
 $("copy-link").onclick = async () => {
   try {
     await navigator.clipboard.writeText(location.href);
-    $("copy-link").textContent = "Copied · opens on this device";
+    $("copy-link").querySelector("span").textContent =
+      "Copied · opens on this device";
   } catch {
     error("Copy this local address from your browser.");
   }
 };
 $("menu").addEventListener("toggle", () => {
-  $("copy-link").textContent = "Copy local case link";
+  $("copy-link").querySelector("span").textContent = "Copy local case link";
 });
 function stopTrace() {
   cancelAnimationFrame(frame);
