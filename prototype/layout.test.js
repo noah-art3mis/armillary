@@ -1,7 +1,29 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { records } from "./session.js";
-import { arrange } from "./layout.js";
+import { arrange, createLayout } from "./layout.js";
+test("stream updates reuse unchanged geometry but not a new parent, size or drag", () => {
+  const layout = createLayout();
+  const graph = {
+    claim: { kind: "Main claim" },
+    question: { parent: "claim" },
+    source: { parent: "question" },
+  };
+  const sizes = Object.keys(graph).map((id) => ({ id, width: 80, height: 60 }));
+  const moves = new Map();
+  const draw = () => layout(graph, "Radial", sizes, 900, 600, moves);
+  const first = draw();
+  graph.source.label = "Updated";
+  assert.equal(draw(), first);
+  graph.source.parent = "claim";
+  const fork = draw();
+  assert.equal(fork.nodes[2].parent, "claim");
+  sizes[2].width = 110;
+  const wider = draw();
+  assert.equal(wider.nodes[2].width, 110);
+  moves.set("source", { level: 2, angle: 0 });
+  assert.equal(draw().nodes[2].level, 2);
+});
 test("a source edge avoids the intervening claim on shared rings", () => {
   const graph = {
     claim: { kind: "Main claim" },

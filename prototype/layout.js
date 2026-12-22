@@ -265,7 +265,18 @@ function untangle(nodes, movable, diameter) {
   while (best.count) {
     let next;
     for (const a of best.conflicts) {
+      // Try swaps on the intersecting branches and their immediate children.
+      const nearby = new Set();
+      for (const [u, v] of best.pairs) {
+        const ends = [u, v, byId.get(u.parent), byId.get(v.parent)];
+        if (!ends.includes(a)) continue;
+        for (const n of ends) {
+          nearby.add(n);
+          for (const child of n.children) nearby.add(child);
+        }
+      }
       for (const b of movable) {
+        if (!nearby.has(b)) continue;
         if (a === b) continue;
         // Every slot reserves the same disc, so a swap only moves incident links.
         const edges = new Set([a, b, ...a.children, ...b.children]);
@@ -326,6 +337,29 @@ function routeRings(nodes, diameter, byId, edges, r) {
       end.route.push(bend.x, bend.y);
   }
 }
+// Each workbench keeps its last geometry across streamed updates. Text and
+// status affect the layout only through the dimensions measured by the view.
+export function createLayout() {
+  let key, geometry;
+  return (records, view, sizes, width, height, placements = new Map()) => {
+    const next = JSON.stringify([
+      view,
+      width,
+      height,
+      [...placements],
+      sizes.map(({ id, width, height }) => {
+        const { parent, thread, kind } = records[id];
+        return [id, width, height, parent, thread, kind];
+      }),
+    ]);
+    if (next !== key) {
+      geometry = arrange(records, view, sizes, width, height, placements);
+      key = next;
+    }
+    return geometry;
+  };
+}
+
 export function arrange(
   records,
   view,

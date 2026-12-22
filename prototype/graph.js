@@ -3,7 +3,7 @@ import { pan } from "./viewport.js";
 import { forceSimulation, forceX, forceY, forceCollide } from "d3-force";
 import { records as sample } from "./session.js";
 
-import { arrange } from "./layout.js";
+import { createLayout } from "./layout.js";
 const glyphs = {
   Action: "↗",
   Finding: "◆",
@@ -27,9 +27,9 @@ export function graph(
   previous,
   camera,
 ) {
+  const arrange = camera ? (camera.arrange ??= createLayout()) : createLayout();
   const placements = camera ? (camera.orbitPositions ??= new Map()) : new Map();
-  let rings = [],
-    anchors = [];
+  let rings = [];
   function moveToRing(point) {
     const { cx, cy } = rings[0];
     const dx = point.x - cx,
@@ -39,10 +39,9 @@ export function graph(
       Math.abs(o.r - distance) < Math.abs(best.r - distance) ? o : best,
     );
     const view = map.dataset.view;
-    const pinned = new Map();
-    for (const node of anchors)
-      if (node.level && node.id !== point.id)
-        pinned.set(node.id, { level: node.level, angle: node.angle });
+    const pinned = placements.get(view) ?? new Map();
+    // Only explicit drag choices constrain the layout. The most recent sets rotation.
+    pinned.delete(point.id);
     pinned.set(point.id, {
       level: rings.indexOf(nearest) + 1,
       angle: Math.atan2(dy, dx),
@@ -311,7 +310,6 @@ export function graph(
       placements.get(view),
     );
     rings = orbits;
-    anchors = nodes;
     guides.replaceChildren(
       ...orbits.map(({ cx, cy, r }) => {
         const circle = document.createElementNS(svg.namespaceURI, "circle");
