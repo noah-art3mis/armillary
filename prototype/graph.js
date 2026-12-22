@@ -88,6 +88,24 @@ export function graph(
   const arrange = camera ? (camera.arrange ??= createLayout()) : createLayout();
   const placements = camera ? (camera.positions ??= new Map()) : new Map();
   let origin, captured;
+  // Project an obstructed drag onto the edge of the neighbouring label.
+  // Keep the last clear position if the projection hits another neighbour.
+  function clearDrag(point, x, y) {
+    const others = points.filter((other) => other !== point);
+    const hit = (p) =>
+      Math.abs(x - p.x) < (p.width + point.width) / 2 &&
+      Math.abs(y - p.y) < (p.height + point.height) / 2;
+    const obstacle = others.find(hit);
+    if (!obstacle) return { x, y };
+    const dx = x - obstacle.x,
+      dy = y - obstacle.y;
+    const width = (obstacle.width + point.width) / 2,
+      height = (obstacle.height + point.height) / 2;
+    if (width - Math.abs(dx) < height - Math.abs(dy))
+      x = obstacle.x + Math.sign(dx || point.x - obstacle.x || 1) * width;
+    else y = obstacle.y + Math.sign(dy || point.y - obstacle.y || 1) * height;
+    return others.some(hit) ? point : { x, y };
+  }
   function movePoint(point) {
     const view = map.dataset.view;
     previous = snapshot(points, viewport);
@@ -170,6 +188,11 @@ export function graph(
         y = el.offsetHeight / 2;
       p.fx = Math.max(x, (event.clientX - r.left) / viewport.scale());
       p.fy = Math.max(y, (event.clientY - r.top) / viewport.scale());
+      if (map.dataset.view === "Constellation") {
+        const clear = clearDrag(p, p.fx, p.fy);
+        p.fx = clear.x;
+        p.fy = clear.y;
+      }
       if (motion.matches || map.dataset.view !== "Pyramid") {
         p.x = p.fx;
         p.y = p.fy;

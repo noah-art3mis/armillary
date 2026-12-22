@@ -183,6 +183,29 @@ test("streamed discoveries keep previous node coordinates relative to the claim"
     }
   }
 });
+test("sibling evidence runs down one source column with separate incoming and outgoing routes", () => {
+  const graph = {
+    s: { kind: "Source" },
+    a: { parent: "s", kind: "Evidence" },
+    b: { parent: "s", kind: "Evidence" },
+    f: { parent: "a", kind: "Finding" },
+  };
+  const {
+    nodes: [s, a, b, f],
+  } = arrange(
+    graph,
+    "Pyramid",
+    Object.keys(graph).map((id) => ({ id, width: 88, height: 60 })),
+    800,
+    600,
+  );
+  assert.equal(a.x, b.x);
+  assert.ok(b.y > a.y + a.height);
+  assert.ok(f.y > b.y + b.height);
+  assert.equal(b.parent, s.id);
+  assert.ok(b.route.some((x, i) => i % 2 === 0 && x < a.x - a.width / 2));
+  assert.ok(f.route.some((x, i) => i % 2 === 0 && x > b.x + b.width / 2));
+});
 test("Pyramid card widths stay inside their leaf lanes", () => {
   const trail = {
     ...records,

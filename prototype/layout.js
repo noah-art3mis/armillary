@@ -2,6 +2,7 @@
 function tree(records, sizes) {
   const nodes = sizes.map((item) => ({
     ...item,
+    kind: records[item.id].kind,
     parent: records[item.id].parent,
     children: [],
     route: [],
@@ -77,8 +78,27 @@ function columns({ root, nodes, groups, byId }) {
 function pyramid({ order, root, byId }) {
   // Work in discovery order. A later sibling must not reverse the direction
   // in which an existing fork has already grown.
+  // Reserve one lane per set of sibling passages, even when findings
+  // appear between passages in the event stream.
+  const stacks = new Map();
+  for (const parent of order) {
+    if (parent.kind !== "Source") continue;
+    const items = parent.children.filter((n) => n.kind === "Evidence");
+    if (items.length < 2) continue;
+    const stack = {
+      items,
+      width: Math.max(...items.map((n) => n.width)),
+      height: items.reduce((h, n) => h + n.height, 0) + 22 * (items.length - 1),
+    };
+    for (const n of items) stacks.set(n, stack);
+  }
   const rows = new Map();
   for (const node of order) {
+    const stack = stacks.get(node);
+    if (stack && stack.items[0] !== node) {
+      node.x = stack.items[0].x;
+      continue;
+    }
     if (!rows.has(node.depth)) rows.set(node.depth, []);
     const row = rows.get(node.depth);
     const parent = byId.get(node.parent);
@@ -89,7 +109,8 @@ function pyramid({ order, root, byId }) {
         above.some((n) => n.x > parent.x) && !above.some((n) => n.x < parent.x);
       const direction = growLeft ? -1 : 1;
       for (const other of growLeft ? row.toReversed() : row) {
-        const clearance = (other.width + node.width) / 2 + 24;
+        const clearance =
+          ((stacks.get(other) ?? other).width + (stack ?? node).width) / 2 + 24;
         if (Math.abs(node.x - other.x) < clearance)
           node.x = other.x + direction * clearance;
       }
@@ -100,7 +121,7 @@ function pyramid({ order, root, byId }) {
 
   let top = 0;
   for (const row of rows.values()) {
-    const height = Math.max(...row.map((n) => n.height));
+    const height = Math.max(...row.map((n) => (stacks.get(n) ?? n).height));
     const junctions = new Map();
     // Interior forks can outgrow the gap between neighbours. Give overlapping
     // horizontal connectors separate tracks within the existing row gutter.
@@ -123,7 +144,24 @@ function pyramid({ order, root, byId }) {
       if (node === root) continue;
       const junction =
         top - (28 * (junctions.get(node.parent) + 1)) / (tracks.length + 1);
-      node.route = [byId.get(node.parent).x, junction, node.x, junction];
+      const parent = byId.get(node.parent);
+      const from = stacks.get(parent);
+      const start = from ? parent.x + from.width / 2 + 8 : parent.x;
+      const route = from
+        ? [start, parent.y, start, junction]
+        : [start, junction];
+      const stack = stacks.get(node);
+      if (!stack) {
+        node.route = [...route, node.x, junction];
+        continue;
+      }
+      const left = node.x - stack.width / 2 - 8;
+      let y = top;
+      for (const passage of stack.items) {
+        passage.y = y + passage.height / 2;
+        passage.route = [...route, left, junction, left, passage.y];
+        y += passage.height + 22;
+      }
     }
     top += height + 28;
   }
