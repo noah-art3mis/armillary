@@ -28,24 +28,12 @@ export function graph(
   camera,
 ) {
   const arrange = camera ? (camera.arrange ??= createLayout()) : createLayout();
-  const placements = camera ? (camera.orbitPositions ??= new Map()) : new Map();
-  let rings = [];
-  function moveToRing(point) {
-    const { cx, cy } = rings[0];
-    const dx = point.x - cx,
-      dy = point.y - cy;
-    const distance = Math.hypot(dx, dy);
-    const nearest = rings.reduce((best, o) =>
-      Math.abs(o.r - distance) < Math.abs(best.r - distance) ? o : best,
-    );
+  const placements = camera ? (camera.positions ??= new Map()) : new Map();
+  let origin;
+  function movePoint(point) {
     const view = map.dataset.view;
     const pinned = placements.get(view) ?? new Map();
-    // Only explicit drag choices constrain the layout. The most recent sets rotation.
-    pinned.delete(point.id);
-    pinned.set(point.id, {
-      level: rings.indexOf(nearest) + 1,
-      angle: Math.atan2(dy, dx),
-    });
+    pinned.set(point.id, { x: point.x - origin.x, y: point.y - origin.y });
     placements.set(view, pinned);
     signature = undefined;
     layout(view);
@@ -147,7 +135,7 @@ export function graph(
         map.hasAttribute("data-moving") ||
         (map.dataset.view === "Pyramid"
           ? event.pointerType === "touch"
-          : !p.level) ||
+          : !item.parent) ||
         !event.isPrimary ||
         event.button !== 0
       )
@@ -171,7 +159,7 @@ export function graph(
     el.onlostpointercapture = () => {
       p.fx = p.fy = null;
       if (!dragged) return;
-      if (map.dataset.view !== "Pyramid") return moveToRing(p);
+      if (map.dataset.view !== "Pyramid") return movePoint(p);
       if (motion.matches) {
         signature = undefined;
         layout(map.dataset.view);
@@ -268,9 +256,6 @@ export function graph(
   }
   const animation = transitions(map, points, draw);
   let signature;
-  const guides = document.createElementNS(svg.namespaceURI, "g");
-  guides.setAttribute("class", "orbits");
-  svg.prepend(guides);
   const controls = document.querySelectorAll("[data-layout]");
   function layout(view, animate = false) {
     const source = previous ?? (animate ? snapshot(points, viewport) : null);
@@ -301,7 +286,7 @@ export function graph(
     ]);
     if (key === signature) return;
     signature = key;
-    const { nodes, scale, orbits } = arrange(
+    const { nodes, scale } = arrange(
       records,
       view,
       dimensions,
@@ -309,20 +294,10 @@ export function graph(
       height,
       placements.get(view),
     );
-    rings = orbits;
-    guides.replaceChildren(
-      ...orbits.map(({ cx, cy, r }) => {
-        const circle = document.createElementNS(svg.namespaceURI, "circle");
-        circle.setAttribute("cx", cx);
-        circle.setAttribute("cy", cy);
-        circle.setAttribute("r", r);
-        return circle;
-      }),
-    );
+    origin = nodes.find((n) => !n.parent);
     sim.stop().alphaTarget(0);
     const fitted = {};
     nodes.forEach(({ x, y, id }, i) => {
-      points[i].level = nodes[i].level;
       Object.assign(points[i], { vx: 0, vy: 0, fx: null, fy: null });
       fitted[id] = [((x * scale) / width) * 100, ((y * scale) / height) * 100];
     });

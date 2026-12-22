@@ -9,23 +9,20 @@ async (page) => {
     await page.waitForSelector("#node-claim");
     for (const view of ["Radial", "Constellation"]) {
       await page.click("[data-layout=" + view + "]");
-      const [cx, cy, x, y, tx, ty] = await page.evaluate(() => {
+      const [x, y, tx, ty, dx, dy] = await page.evaluate(() => {
         const center = (el) => {
           const b = el.getBoundingClientRect();
           return [b.x + b.width / 2, b.y + b.height / 2];
         };
         const node = document.querySelector(".point[data-kind=Question]");
         const root = document.querySelector("#node-claim");
-        const orbit = document.querySelector(".orbits circle:last-child");
-        if (!orbit) throw Error("missing orbit");
-        const [cx, cy] = center(root);
-        return [
-          cx,
-          cy,
-          ...center(node),
-          cx + orbit.getBoundingClientRect().width / 2,
-          cy,
-        ];
+        if (document.querySelector(".orbits")) throw Error("unexpected guides");
+        const [cx, cy] = center(root),
+          [x, y] = center(node);
+        const tx = x + (x - cx) * 0.2,
+          ty = y + (y - cy) * 0.2;
+        const scale = root.getBoundingClientRect().width / root.offsetWidth;
+        return [x, y, tx, ty, (tx - cx) / scale, (ty - cy) / scale];
       });
       await page.mouse.move(x, y);
       await page.mouse.down();
@@ -57,17 +54,20 @@ async (page) => {
       });
       if (crossings.length)
         throw Error(view + " drag crossed " + JSON.stringify(crossings));
-      const box = await page
-        .locator(".point[data-kind=Question]")
-        .boundingBox();
-      const actual = await page.evaluate(() => {
-        const orbit = document
-          .querySelector(".orbits circle:last-child")
-          .getBoundingClientRect();
-        return orbit.x + orbit.width;
+      const [mx, my] = await page.evaluate(() => {
+        const root = document.querySelector("#node-claim");
+        const a = root.getBoundingClientRect(),
+          b = document
+            .querySelector(".point[data-kind=Question]")
+            .getBoundingClientRect();
+        const scale = a.width / root.offsetWidth;
+        return [
+          (b.x + b.width / 2 - a.x - a.width / 2) / scale,
+          (b.y + b.height / 2 - a.y - a.height / 2) / scale,
+        ];
       });
-      if (Math.abs(box.x + box.width / 2 - actual) > 2)
-        throw Error(view + " node did not change levels");
+      if (Math.hypot(mx - dx, my - dy) > 3)
+        throw Error(view + " drag shifted " + [mx, my, dx, dy]);
     }
   }
   return "drag passed";

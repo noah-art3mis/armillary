@@ -311,7 +311,20 @@ async (page) => {
     "skip completes every connection",
   );
   await page.click("#trace");
-  await page.waitForSelector(".edge.filling");
+  // A vertical SVG path has zero bounding-box width even when stroked.
+  await page.waitForSelector(".edge.filling", { state: "attached" });
+  test(
+    await page
+      .locator(".edge.filling")
+      .first()
+      .evaluate(
+        (path) =>
+          path.checkVisibility() &&
+          path.getTotalLength() > 0 &&
+          getComputedStyle(path).stroke !== "none",
+      ),
+    "the trace draws a visible connection",
+  );
   test(
     (await page.locator(".edge.filling").count()) === 3,
     "trace starts at evidence",
