@@ -1,0 +1,34 @@
+# Investigate in a local browser
+
+Use Node.js 24. Run `npm ci` and `npm start`, then open the printed address. Choose the fictional airport example to try the whole investigation without accounts. The recorded investigator checks a fixed claim about 12 May. It can save a correction, but it cannot research a different date.
+
+## Check a real claim
+
+Set the following variables in your shell or in a private `.env` in this checkout, then restart the server.
+
+| Setting               | Purpose                                                                 |
+| --------------------- | ----------------------------------------------------------------------- |
+| `OPENROUTER_API_KEY`  | Use DeepSeek Flash through OpenRouter.                                   |
+| `EXA_API_KEY`         | Search the web and request fallback copies when direct retrieval fails. |
+
+For ChatGPT, choose that provider and sign in from Armillary. This route depends on your account's access to the model and the sign-in service. Both routes use Exa for discovery. Without Exa the investigator can still inspect uploaded material and direct public HTTPS links. Install `pdftotext` for PDFs with embedded text. For a scan, attach the relevant page as an image.
+
+Submit a claim, public link or files together. The selected provider receives the submission and the material the investigator inspects, including relevant earlier evidence it chooses to consult. A separate call reads each submitted image. Exa receives queries and any URLs requested for fallback copies. Avoid sensitive material. The browser connects to a loopback server for a single trusted local user. Run one server per library and keep it private.
+
+## Follow the evidence
+
+Open a question to see its sources and the work under way. Choose a passage to compare the saved words with the publisher's page. A text highlight can fail if a publisher edits the page. Corrections preserve earlier judgements and mark affected findings for review. Stop a thread to leave the other questions running. A report is a recommendation. You decide whether to accept it or pursue another lead.
+
+The dollar budget is a threshold. A request already in flight can take the total past it. The display combines reported or estimated model and research costs. ChatGPT plan usage is separate. If a charge is unconfirmed, check the provider before resuming. Leaving the last connected view pauses work. Reopening a paused case starts no calls.
+
+Armillary keeps local cases, credentials and originals under `~/.armillary/local`. Local storage is unencrypted. Deleting a case removes its records and files from the app. A copy already consulted in another case stays with that case. Deletion cannot recall material already sent to a provider.
+
+## Implementation and checks
+
+[The epic](https://github.com/noah-art3mis/armillary/issues/27) connects the following work.
+
+- [Runtime check](https://github.com/noah-art3mis/armillary/pull/26), storage (#2), record (#3) and investigator (#4) – Pi Durable schedules one investigator. Armillary saves the [investigation history](adr/0002-investigation-memory.md) separately from execution checkpoints. Only explicit submissions and resumes receive a start ticket. Reading a snapshot never opens the scheduler.
+- [Browser](https://github.com/noah-art3mis/armillary/pull/34) (#28) – the graph, log and inspector read the same events. [Session scenarios](session.md) describe the intended experience.
+- [Research](https://github.com/noah-art3mis/armillary/pull/32) (#29) – [discovery and quotation checks](adr/0001-research-tools.md) use [archived originals](adr/0003-investigation-and-media-storage.md).
+- [Providers](https://github.com/noah-art3mis/armillary/pull/33) (#30) – Pi AI handles model access. The investigator only sees a reading of each submitted image.
+- Integration (#31) – run `npm test` and `npm run build:local`. The tests use fictional data and recorded model output. They check the tool contracts and recovery, not the accuracy of a live model. Live sign-in, billing and research need separate verification.

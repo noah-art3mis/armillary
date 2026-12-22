@@ -6,6 +6,10 @@ Follow a rumour back through the articles and messages that repeated it. Inspect
 
 ## Try Armillary locally
 
+Run `npm ci` and `npm start` with Node.js 24, then open the printed address. Try the fictional airport case without credentials or [connect a provider and investigate a claim](docs/local-investigator.md).
+
+## Try the embedded graph
+
 Run the embedded graph in a local sample conversation with Node.js 24. No agent or account is required.
 
 ```bash
