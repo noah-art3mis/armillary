@@ -713,10 +713,19 @@ function bindPreview(b, id, result) {
             .getBoundingClientRect().bottom,
         )
       : 0;
-    const above = r.top - topEdge > innerHeight - r.bottom;
+    const bottomEdge = card
+      ? Math.min(
+          innerHeight,
+          b
+            .closest(".canvas")
+            .querySelector(".minimap-slot")
+            .getBoundingClientRect().top,
+        )
+      : innerHeight;
+    const above = r.top - topEdge > bottomEdge - r.bottom;
     pop.style.maxHeight =
       "min(480px,53dvh," +
-      Math.max(0, (above ? r.top - topEdge : innerHeight - r.bottom) - 16) +
+      Math.max(0, (above ? r.top - topEdge : bottomEdge - r.bottom) - 16) +
       "px)";
     pop.showPopover();
     pop.scrollTop = 0;

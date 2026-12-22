@@ -50,6 +50,7 @@ insert("#more", "history-toggle");
 insert("#methodology", "token-page");
 insert("#example", "landing");
 insert("nav", "status-bar");
+insert("#open-report", "case-title-slot");
 insert("#download", "files-menu", true);
 insert("#order-path", "leads", true);
 insert("#node-index", "paths", true);

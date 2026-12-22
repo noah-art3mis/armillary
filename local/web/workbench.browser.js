@@ -15,6 +15,32 @@ async (page) => {
     (await page.innerText("#status")).includes("Refuted"),
     "Completed case must show its proposed verdict",
   );
+  for (const [width, height] of [
+    [390, 844],
+    [1024, 768],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => document.fonts.ready);
+    const verdict = await page.locator("#status strong").boundingBox();
+    check(
+      Math.round(verdict.x + verdict.width / 2) === width / 2,
+      "Verdict is off center at " + width,
+    );
+    check(
+      await page.isVisible("#example #case-title"),
+      "Claim should sit with the graph",
+    );
+    if (width >= 960) {
+      if (await page.isHidden("#notes")) await page.click("#notes-toggle");
+      const report = await page.locator("#open-report").boundingBox();
+      const log = await page.locator("#notes").boundingBox();
+      check(
+        report.x + report.width <= log.x,
+        "Report button under investigation log",
+      );
+    }
+  }
   check(
     (await page.isVisible("#case-title")) &&
       (await page.innerText("#case-title")).includes(
