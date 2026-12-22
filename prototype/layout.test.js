@@ -2,6 +2,43 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { records } from "./session.js";
 import { arrange } from "./layout.js";
+test("a source edge avoids the intervening claim on shared rings", () => {
+  const graph = {
+    claim: { kind: "Main claim" },
+    q: { parent: "claim" },
+    a: { parent: "q" },
+    b: { parent: "q" },
+    c: { parent: "q" },
+  };
+  const sizes = Object.keys(graph).map((id) => ({ id, width: 80, height: 40 }));
+  for (const view of ["Radial", "Constellation"])
+    for (const moves of [new Map(), new Map([["q", { level: 1, angle: 0 }]])]) {
+      const {
+        nodes: [root, q, , b],
+      } = arrange(graph, view, sizes, 800, 600, moves);
+      let x = q.x,
+        y = q.y;
+      const path = [...b.route, b.x, b.y];
+      for (let i = 0; i < path.length; i += 2) {
+        const dx = path[i] - x,
+          dy = path[i + 1] - y;
+        const t = Math.max(
+          0,
+          Math.min(
+            1,
+            ((root.x - x) * dx + (root.y - y) * dy) / (dx * dx + dy * dy),
+          ),
+        );
+        assert.ok(
+          Math.hypot(x + t * dx - root.x, y + t * dy - root.y) >
+            Math.hypot(40, 20),
+        );
+        x = path[i];
+        y = path[i + 1];
+      }
+    }
+});
+
 function positions(graph, view, width, height) {
   const { nodes } = arrange(
     graph,

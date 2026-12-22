@@ -196,7 +196,39 @@ function rings({ nodes, root }, records, view, placements, portrait) {
       n.y = radius * Math.sin(n.angle);
     }
   }
+  routeRings(nodes, diameter);
   return radii;
+}
+
+// A chord can run straight through the claim or an unrelated inner ring.
+// Bend towards the nearer side of each obstructing disc in travel order.
+function routeRings(nodes, diameter) {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  for (const end of nodes) {
+    const start = byId.get(end.parent);
+    if (!start) continue;
+    const dx = end.x - start.x,
+      dy = end.y - start.y;
+    const length = Math.hypot(dx, dy);
+    const ux = dx / length,
+      uy = dy / length;
+    const bends = [];
+    for (const n of nodes) {
+      if (n === start || n === end) continue;
+      const x = n.x - start.x,
+        y = n.y - start.y;
+      const along = x * ux + y * uy,
+        side = y * ux - x * uy;
+      const r = Math.hypot(n.width, n.height) / 2 + 2;
+      if (along <= 0 || along >= length || Math.abs(side) > r) continue;
+      // Leave room for the incoming and outgoing tangents at minimum spacing.
+      const offset =
+        ((side > 0 ? -1 : 1) * r) / Math.sqrt(1 - (r / diameter) ** 2);
+      bends.push({ along, x: n.x - uy * offset, y: n.y + ux * offset });
+    }
+    for (const bend of bends.sort((a, b) => a.along - b.along))
+      end.route.push(bend.x, bend.y);
+  }
 }
 export function arrange(
   records,
