@@ -87,7 +87,14 @@ export function imageReader(models, model) {
         receipt !== undefined || (Number.isFinite(cost) && cost > 0)
           ? { cost }
           : { uncertain: true };
-      return { text, observations, reader: model.id, usage, ...billing };
+      return {
+        regions,
+        text,
+        observations,
+        reader: model.id,
+        usage,
+        ...billing,
+      };
     } catch {
       throw Object.assign(
         Error(failure(status, plan)),

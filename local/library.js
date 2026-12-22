@@ -39,6 +39,7 @@ async function interpretImages(session, connection) {
         { type: mime, data: bytes.toString("base64") },
         { signal },
       );
+      doc.regions = reading.regions;
       Object.assign(event, {
         status: "complete",
         actor: reading.reader || "visual interpreter",
@@ -233,7 +234,7 @@ export function library({
   }
   return {
     async create(
-      { provider, text = "", files = [], budget },
+      { provider, text = "", files = [], budget, time, place },
       signal = new AbortController().signal,
     ) {
       const id = randomUUID();
@@ -260,6 +261,8 @@ export function library({
       append(state, {
         type: "claim",
         id: "claim",
+        time,
+        place,
         title,
         detail: "",
         actor: "user",

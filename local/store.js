@@ -36,7 +36,22 @@ export function snapshot({
   modelPending,
   ...data
 }) {
-  return JSON.parse(JSON.stringify(data));
+  const result = JSON.parse(JSON.stringify(data));
+  // Keep page breaks and visual annotations out of the investigator's raw transcript.
+  for (const event of result.events) {
+    if (event.type === "source") {
+      const doc = documents[event.id];
+      if (doc?.mime) event.mime = doc.mime;
+      if (doc?.regions) event.regions = doc.regions;
+      if (doc?.pages) event.pages = doc.pages;
+    }
+    if (event.type === "passage") {
+      const pages = documents[event.parent]?.pages;
+      if (pages)
+        event.pageText = pages.find((page) => page.includes(event.quote));
+    }
+  }
+  return result;
 }
 export function append(state, event) {
   const at = new Date().toISOString();

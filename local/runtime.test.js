@@ -207,6 +207,14 @@ test("image observations reach the text model and the saved image stays local", 
       {
         interpret: async () => ({
           text: "Flights cancelled",
+          regions: [
+            {
+              location: "Banner",
+              text: "Flights cancelled",
+              description: "",
+              uncertainty: "Date obscured",
+            },
+          ],
           observations: ["The date is obscured."],
           reader: "reader",
           cost: 0.04,
@@ -225,6 +233,9 @@ test("image observations reach the text model and the saved image stays local", 
   assert.match(prompt, /obscured/);
   assert.ok(!prompt.includes(image.data));
   assert.equal(result.cost, 0.04);
+  assert.equal(result.events[1].mime, "image/png");
+  assert.equal(result.events[1].regions[0].uncertainty, "Date obscured");
+  assert.ok(!JSON.stringify(result).includes(image.data));
   assert.equal(
     (await app.original(id, "e1")).bytes.toString("base64"),
     image.data,
@@ -643,4 +654,28 @@ test("a gap on a stopped thread cannot authorize a new read", async (t) => {
   release.resolve();
   await app.idle(id);
   assert.equal(calls, 1);
+});
+test("PDF passage carries the exact cited page for inspection", async (t) => {
+  const { app } = await setup(
+    t,
+    fake(
+      (ms) =>
+        ms.some((m) => m.role === "assistant")
+          ? ["Done."]
+          : [["quote", { parent: "e1", title: "Departure", quote: "Flight" }]],
+      {
+        upload: async () => ({
+          origin: "upload",
+          mime: "application/pdf",
+          title: "Log",
+          pages: ["Introduction", "Flight confirmed"],
+          text: "Introduction Flight confirmed",
+        }),
+      },
+    ),
+  );
+  const { id } = await app.create({ ...input, files: [document] });
+  const { events } = await app.idle(id);
+  assert.deepEqual(events[1].pages, ["Introduction", "Flight confirmed"]);
+  assert.equal(events[2].pageText, "Flight confirmed");
 });

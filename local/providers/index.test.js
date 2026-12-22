@@ -234,6 +234,7 @@ test("separate intake reads an image once and reports attributed observations an
   const image = { name: "do not trust.jpg", type: "image/jpeg", data: "eA==" };
   const result = await session.interpret(image, {});
   assert.equal(result.text, "Airport closed");
+  assert.deepEqual(result.regions, JSON.parse(answer).regions);
   assert.match(result.observations.join(" "), /top.*Empty hall/);
   assert.match(result.observations.join(" "), /Date cropped/);
   assert.equal(result.cost, 0.003);
