@@ -1,0 +1,237 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, rm, readFile, rename } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { createResearch, verify } from "./index.js";
+
+async function scratch(t) {
+  const dir = await mkdtemp(join(tmpdir(), "armillary-research-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  return dir;
+}
+const data = Buffer.from(
+  "NB24 departed at noon.\nThe terminal was closed.",
+).toString("base64");
+
+test("different appearances retain the same portable bytes and check the original passage", async (t) => {
+  const dir = await scratch(t);
+  const reader = createResearch({ dir });
+  const doc = await reader.upload({ type: "text/plain", name: "Log", data });
+  const other = await reader.upload({
+    type: "text/plain",
+    name: "Manifest",
+    data,
+  });
+  assert.equal(other.key, doc.key);
+  assert.equal(other.title, "Manifest");
+  assert.equal(doc.title, "Log");
+  assert.equal(doc.origin, "upload");
+  assert.equal(doc.byteLength, Buffer.from(data, "base64").length);
+  assert.equal(doc.cost, 0);
+  assert.deepEqual(verify(doc, "NB24 departed at noon."), {
+    quote: "NB24 departed at noon.",
+    locator: "Characters 1–22",
+  });
+  assert.equal(verify(doc, "NB24 arrived at noon."), null);
+  assert.equal(verify(doc, "  "), null);
+  const moved = join(await scratch(t), "moved");
+  await rename(dir, moved);
+  const reopened = createResearch({ dir: moved });
+  assert.deepEqual(await reopened.original(doc.key), {
+    bytes: Buffer.from(data, "base64"),
+    mime: "text/plain",
+  });
+  await assert.rejects(reader.original(doc.key));
+  await assert.rejects(reopened.original("../secret"), /key/);
+});
+
+test("image intake retains bytes without inventing a transcript and refuses forged formats", async (t) => {
+  const reader = createResearch({ dir: await scratch(t) });
+  const image = {
+    name: "Gate",
+    type: "image/png",
+    data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+B9wsAAAAASUVORK5CYII=",
+  };
+  const result = await reader.upload(image);
+  assert.equal(result.text, "");
+  assert.equal((await reader.original(result.key)).mime, image.type);
+  await assert.rejects(reader.upload({ ...image, data }), /image/i);
+  await assert.rejects(reader.upload({ ...image, data: "!!!" }), /base64/);
+  await assert.rejects(
+    reader.upload({ ...image, type: "text/html", data: "" }),
+    /empty/i,
+  );
+  const html = await reader.upload({
+    ...image,
+    type: "text/html",
+    data: Buffer.from(
+      '<p>Check</p><script>avoid</script><a href="https://example.org/a">Flight</a>',
+    ).toString("base64"),
+  });
+  assert.equal(html.text, "Check Flight");
+  assert.equal(html.links[0].url, "https://example.org/a");
+});
+
+test("PDF claims are located on their page without joining across page boundaries", async (t) => {
+  if (spawnSync("pdftotext", ["-v"]).error) return t.skip("no pdftotext");
+  const reader = createResearch({ dir: await scratch(t) });
+  const bytes = await readFile(
+    new URL("../../bench/schedule/notice.pdf", import.meta.url),
+  );
+  const source = await reader.upload({
+    name: "Notice",
+    type: "application/pdf",
+    data: bytes.toString("base64"),
+  });
+  assert.match(source.pages[0], /Universidade/);
+  assert.equal(verify(source, "Consultar turmas").locator, "Page 1");
+  assert.equal(
+    verify(
+      { origin: "upload", text: "one two", pages: ["one", "two"] },
+      "one two",
+    ),
+    null,
+  );
+});
+
+test("read follows public redirects, retains the original and resolves links relative to the final page", async (t) => {
+  const bytes = Buffer.from(
+    '<title>Airport</title><a href="log">View departures</a>',
+  );
+  const api = createResearch({
+    dir: await scratch(t),
+    download: async (url) =>
+      url.endsWith("/start")
+        ? { redirect: "/public/bulletin" }
+        : { mime: "text/html", body: bytes },
+  });
+  const doc = await api.read("https://example.org/start");
+  assert.equal(doc.origin, "direct");
+  assert.equal(doc.url, "https://example.org/start");
+  assert.equal(doc.finalUrl, "https://example.org/public/bulletin");
+  assert.equal(doc.title, "Airport");
+  assert.equal(doc.links[0].url, "https://example.org/public/log");
+  assert.deepEqual((await api.original(doc.key)).bytes, bytes);
+  assert.equal(doc.cost, 0);
+});
+
+test("no fallback request for blocked, redirected private or cancelled reads", async (t) => {
+  let count = 0;
+  const api = createResearch({
+    dir: await scratch(t),
+    apiKey: "fictional",
+    fetch: () => {
+      count++;
+      throw Error("unexpected");
+    },
+    download: async () => ({ redirect: "https://127.0.0.1/secret" }),
+  });
+  for (const url of [
+    "https://localhost",
+    "https://user@example.org",
+    "https://10.0.0.1/",
+    "http://example.org/",
+    "https://example.org/redirect",
+  ]) {
+    await assert.rejects(
+      api.read(url, { allowFallback: true }),
+      /public HTTPS/,
+    );
+  }
+  await assert.rejects(
+    api.read("https://example.org/cancelled", {
+      allowFallback: true,
+      signal: AbortSignal.abort(),
+    }),
+    { name: "AbortError" },
+  );
+  assert.equal(count, 0);
+});
+
+test("search returns leads, read uses Exa text only after direct failure with explicit fallback permission", async (t) => {
+  const calls = [];
+  const url = "https://example.org/bulletin";
+  const api = createResearch({
+    dir: await scratch(t),
+    apiKey: "fictional",
+    download: async () => {
+      throw Error("HTTP 404");
+    },
+    fetch: async (endpoint, init) => {
+      calls.push([endpoint, JSON.parse(init.body)]);
+      assert.equal(init.redirect, "error");
+      assert.equal(init.headers["x-api-key"], "fictional");
+      return Response.json(
+        endpoint.endsWith("search")
+          ? {
+              results: [{ url, title: "Flight", highlights: ["A lead"] }],
+              costDollars: { total: 0.005 },
+            }
+          : {
+              results: [{ url, title: "Flight", text: "The actual passage." }],
+            },
+      );
+    },
+  });
+  const leads = await api.search("flight");
+  assert.deepEqual(leads, {
+    results: [{ url, title: "Flight", text: "A lead" }],
+    cost: 0.005,
+  });
+  await assert.rejects(api.read(url), /404/);
+  const copy = await api.read(url, { allowFallback: true });
+  assert.equal(copy.origin, "exa");
+  assert.equal(copy.text, "The actual passage.");
+  assert.equal(copy.cost, 0.001);
+  assert.equal((await api.original(copy.key)).bytes.toString(), copy.text);
+  assert.deepEqual(calls, [
+    [
+      "https://api.exa.ai/search",
+      { query: "flight", type: "auto", contents: { highlights: true } },
+    ],
+    ["https://api.exa.ai/contents", { urls: [url], text: true }],
+  ]);
+});
+
+test("a search highlight alone cannot be verified and Exa cannot substitute another URL", async (t) => {
+  const url = "https://example.org/airport";
+  const api = createResearch({
+    dir: await scratch(t),
+    apiKey: "fictional",
+    download: async () => {
+      throw Error("404");
+    },
+    fetch: async () =>
+      Response.json({
+        results: [
+          {
+            url: "https://example.org/other",
+            text: "Not the requested record.",
+          },
+        ],
+      }),
+  });
+  const [lead] = (await api.search("airport")).results;
+  assert.equal(verify(lead, lead.text), null);
+  await assert.rejects(
+    api.read(url, { allowFallback: true }),
+    /matching Exa text/,
+  );
+});
+test("direct originals survive fallback when HTML has no extractable text", async (t) => {
+  const url = "https://example.org/airport";
+  const body = Buffer.from("<script>render()</script>");
+  const api = createResearch({
+    dir: await scratch(t),
+    apiKey: "fictional",
+    download: async () => ({ mime: "text/html", body }),
+    fetch: async () =>
+      Response.json({ results: [{ url, text: "Third-party copy." }] }),
+  });
+  const source = await api.read(url, { allowFallback: true });
+  assert.equal(source.origin, "exa");
+  assert.deepEqual((await api.original(source.direct.key)).bytes, body);
+  assert.equal(verify(source, "Third-party copy.").locator, "Characters 1–17");
+});

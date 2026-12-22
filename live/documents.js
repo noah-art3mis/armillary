@@ -9,11 +9,13 @@ import { parse } from "parse5";
 import ip from "ipaddr.js";
 
 const limit = 20 * 1024 * 1024;
-const digest = (value) => createHash("sha256").update(value).digest("hex");
+export const digest = (value) =>
+  createHash("sha256").update(value).digest("hex");
 export function publicAddress(address) {
   return ip.process(address).range() === "unicast";
 }
-function address(value) {
+export class BlockedDocument extends Error {}
+export function address(value) {
   const target = new URL(value);
   const host = target.hostname.replace(/^\[|\]$/g, "");
   if (
@@ -21,9 +23,10 @@ function address(value) {
     target.username ||
     target.password ||
     target.port ||
+    /(^|\.)localhost\.?$/i.test(host) ||
     (isIP(host) && !publicAddress(host))
   )
-    throw Error("Use a public HTTPS document");
+    throw new BlockedDocument("Use a public HTTPS document");
   target.hash = "";
   return target.href;
 }
@@ -41,7 +44,7 @@ function fetchPage(url, signal) {
             if (error) return done(error);
             const allowed = results.filter((r) => publicAddress(r.address));
             if (!allowed.length)
-              return done(Error("Use a public HTTPS document"));
+              return done(new BlockedDocument("Use a public HTTPS document"));
             if (opts.all) return done(null, allowed);
             done(null, allowed[0].address, allowed[0].family);
           }),
@@ -86,7 +89,7 @@ function fetchPage(url, signal) {
   });
 }
 const clean = (s) => s.replace(/\s+/gu, " ").trim();
-function extract(body, mime, url) {
+export function extract(body, mime, url) {
   if (mime === "application/pdf") {
     const result = spawnSync("pdftotext", ["-", "-"], {
       input: body,
@@ -96,6 +99,10 @@ function extract(body, mime, url) {
     });
     return {
       text: result.status === 0 ? clean(result.stdout) || null : null,
+      pages:
+        result.status === 0
+          ? result.stdout.replace(/\f$/, "").split("\f").map(clean)
+          : [],
       links: [],
     };
   }
@@ -143,6 +150,26 @@ function extract(body, mime, url) {
   const text = clean(visit(parse(body.toString())));
   return { title, text, links: [...links.values()] };
 }
+export async function retrieve(value, download = fetchPage, cancel) {
+  const url = address(value);
+  const deadline = AbortSignal.timeout(30000),
+    signal = cancel ? AbortSignal.any([cancel, deadline]) : deadline,
+    seen = new Set();
+  let finalUrl = url,
+    response;
+  for (;;) {
+    signal.throwIfAborted();
+    if (seen.has(finalUrl)) throw Error("Redirect loop");
+    seen.add(finalUrl);
+    response = await download(finalUrl, signal);
+    if (!response.redirect) break;
+    finalUrl = address(new URL(response.redirect, finalUrl));
+  }
+  const { mime, body } = response;
+  if (body.length > limit) throw Error("Document exceeds 20 MiB");
+
+  return { mime, body, finalUrl };
+}
 export function documents(dir, download = fetchPage) {
   const folder = join(dir, "documents");
   mkdirSync(folder, { recursive: true, mode: 0o700 });
@@ -156,19 +183,7 @@ export function documents(dir, download = fetchPage) {
     const url = address(value);
     const prior = saved(url);
     if (prior) return prior;
-    const signal = AbortSignal.timeout(30000),
-      seen = new Set();
-    let finalUrl = url,
-      response;
-    for (;;) {
-      if (seen.has(finalUrl)) throw Error("Redirect loop");
-      seen.add(finalUrl);
-      response = await download(finalUrl, signal);
-      if (!response.redirect) break;
-      finalUrl = address(new URL(response.redirect, finalUrl));
-    }
-    const { mime, body } = response;
-    if (body.length > limit) throw Error("Document exceeds 20 MiB");
+    const { mime, body, finalUrl } = await retrieve(url, download);
     const sha256 = digest(body),
       file = "documents/" + sha256 + ".bin";
     const result = {
