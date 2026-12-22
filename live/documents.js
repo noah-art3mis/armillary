@@ -110,6 +110,7 @@ export function extract(body, mime, url, { skipNavigation = false } = {}) {
   if (mime === "text/plain") return { text: body.toString(), links: [] };
   if (mime !== "text/html") return { text: null, links: [] };
   let title,
+    hasBodyText = false,
     base = url;
   function visit(node) {
     if (node.nodeName === "#text") return node.value;
@@ -132,6 +133,7 @@ export function extract(body, mime, url, { skipNavigation = false } = {}) {
       } catch {}
     const value = (node.childNodes ?? []).map(visit).join("");
     if (node.tagName === "title") title = clean(value);
+    if (node.tagName === "body") hasBodyText = /\S/u.test(value);
     if (node.tagName === "a" && href) {
       try {
         const target = address(new URL(href, base));
@@ -188,7 +190,7 @@ export function extract(body, mime, url, { skipNavigation = false } = {}) {
   }
   const tree = parse(body.toString());
   let text = clean(visit(tree));
-  if (skipNavigation && !text) {
+  if (skipNavigation && !hasBodyText) {
     skipNavigation = false;
     text = clean(visit(tree));
   }

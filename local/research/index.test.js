@@ -95,6 +95,11 @@ test("navigation stays out of research while citations and non-navigation pages 
   ]);
   assert.equal(doc.text, "Departures Log");
   assert.equal((await upload("<nav>" + link + "</nav>")).text, "Log");
+  const index = await upload(
+    "<title>Airport index</title><nav>" + link + "</nav>",
+  );
+  assert.deepEqual(index.links, doc.links);
+  assert.match(index.text, /Log/);
 });
 test("PDF claims are located on their page without joining across page boundaries", async (t) => {
   if (spawnSync("pdftotext", ["-v"]).error) return t.skip("no pdftotext");
