@@ -8,6 +8,7 @@ import { highlightedPassage } from "./excerpt.js";
 import { costPopover, costSummary } from "./costs.js";
 import { markdownBody, reportBody } from "./report-markdown.js";
 import { installChoices } from "./models.js";
+import { pulse } from "./pulse.js";
 import { graph } from "../../prototype/graph.js";
 import {
   replayStops,
@@ -999,6 +1000,8 @@ function draw() {
     cards,
     prior,
     camera,
+    (links, motion, signal) =>
+      pulse(links, cards, $("animate-connections"), motion, signal),
   );
   $("node-claim")?.setAttribute(
     "aria-busy",

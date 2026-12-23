@@ -274,8 +274,14 @@ input[type="number"] {
   display: grid;
   gap: var(--space-1);
 }
-#example .map .plane .edge[data-assessment] {
+#example .map .point[data-assessment] {
+  background: color-mix(in srgb, var(--assessment) 20%, var(--panel));
+  border-color: color-mix(in srgb, var(--assessment) 60%, var(--panel));
+}
+#example .map .plane .edge {
   stroke-width: 3px;
+}
+#example .map .plane .edge[data-assessment] {
   stroke-linecap: round;
   filter: drop-shadow(
     0 0 var(--glow-radius, 2px)
