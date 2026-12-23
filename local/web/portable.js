@@ -51,6 +51,7 @@ const event = z.object({
     .enum(["supports", "contradicts", "context", "insufficient"])
     .optional(),
   origin: text,
+  sourceGroup: z.number().int().positive().optional(),
   capturedAt: text,
   sha256: text,
   quote: text,
@@ -153,7 +154,13 @@ function snapshot(input) {
 }
 
 export function archive(state) {
-  return JSON.stringify(snapshot({ ...state, format }), null, 2);
+  const groups = new Map();
+  const events = state.events.map((e) => {
+    if (e.type !== "source" || !e.fromCase) return e;
+    if (!groups.has(e.fromCase)) groups.set(e.fromCase, groups.size + 1);
+    return { ...e, sourceGroup: groups.get(e.fromCase) };
+  });
+  return JSON.stringify(snapshot({ ...state, events, format }), null, 2);
 }
 
 export function openArchive(value) {

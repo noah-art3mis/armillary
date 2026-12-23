@@ -475,3 +475,34 @@ test("report coverage distinguishes opened fact checks, saved documents and acti
   );
   assert.doesNotMatch(copy, /Searches/);
 });
+
+test("a historical question cannot replace the report through a root-level record", () => {
+  const events = [
+    { id: "claim", type: "claim", title: "Airport" },
+    { id: "e1", type: "gap", title: "Date unknown", parent: "claim" },
+    {
+      id: "e2",
+      type: "report",
+      parent: "claim",
+      title: "Date unknown",
+      links: ["e1"],
+    },
+    {
+      id: "e3",
+      type: "message",
+      parent: "claim",
+      actor: "user",
+      intent: "question",
+      title: "Why?",
+    },
+    {
+      id: "e4",
+      type: "report",
+      parent: "claim",
+      title: "Explanation",
+      links: ["e1"],
+    },
+  ];
+  assert.equal(assessment(events).verdict.id, "e2");
+  assert.ok(assessment(events).conversation.has("e4"));
+});

@@ -397,6 +397,10 @@ export function library({
         throw Error("Unknown action");
       const references =
         action === "message" ? resolveReferences(state.events, text) : [];
+      const lastUser = state.events.findLast((e) => e.actor === "user");
+      // Another question can arrive before the first one has even been classified.
+      const steering =
+        session && (lastUser?.type !== "message" || lastUser.duringRun);
       const event = append(state, {
         parent: target,
         type:
@@ -406,7 +410,7 @@ export function library({
               ? "stop"
               : "instruction",
         actor: "user",
-        ...(session && action === "message" ? { duringRun: true } : {}),
+        ...(steering && action === "message" ? { duringRun: true } : {}),
         title: text || "Stop " + item.title,
         ...(references.length ? { references } : {}),
         detail: "",

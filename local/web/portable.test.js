@@ -194,3 +194,17 @@ test("JSON-LD maps checked quotations, assessments and reports separately from s
   assert.equal(node("search")["@type"], "prov:Activity");
   assert.ok(!JSON.stringify(data).includes("/api/cases/"));
 });
+
+test("an archive preserves reused document counts without exposing case IDs", async (t) => {
+  const { reportText } = await import("./journal.js");
+  const state = await airport(t);
+  for (const e of state.events.filter((e) => e.type === "source")) {
+    e.fromCase = "private-case-id";
+    delete e.url;
+  }
+  const file = archive(state);
+  assert.doesNotMatch(file, /private-case-id/);
+  const copy = reportText(openArchive(file));
+  assert.match(copy, /Earlier cases consulted 1/);
+  assert.doesNotMatch(copy, /Uploads/);
+});

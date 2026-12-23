@@ -679,6 +679,18 @@ async (page) => {
           ...data.events.map((e) =>
             e.type === "report" ? { ...e, status: "outdated" } : e,
           ),
+          item("asked", "message", "Why?", "main", {
+            actor: "user",
+            intent: "question",
+          }),
+          item("explanation", "note", "Investigator", "main", {
+            actor: "investigator",
+            detail: "See the record [passage].",
+          }),
+          item("proceed", "instruction", "Check departures", "main", {
+            actor: "user",
+            intent: "instruction",
+          }),
           item("progress", "note", "Investigator", "main", {
             actor: "investigator",
             detail: "Checking the date of the departure.",
@@ -701,6 +713,12 @@ async (page) => {
   await page.reload();
   await page.waitForSelector("#node-main");
   if (!(await page.isVisible("#activity"))) await page.click("#notes-toggle");
+  check(
+    await page.isVisible(
+      '[data-event="explanation"] .citation[data-node="passage"]',
+    ),
+    "Missing citation on saved answer",
+  );
   const progress = page.locator('[data-event="progress"]');
   check(
     (await progress.locator("button").first().innerText()) ===

@@ -188,7 +188,7 @@ function logEntry(
     return article;
   }
   if (!chat && e !== answer) article.append(title);
-  if (reply) {
+  if (chat && (e.type === "note" || e.type === "report")) {
     const body = reportBody(e.detail || text);
     annotateAnswer(body, events, citation);
     article.append(body);
@@ -350,7 +350,8 @@ function searchCoverage(events) {
 
 function coverageRows(events) {
   const docs = events.filter((e) => e.type === "source");
-  const cases = new Set(docs.map((e) => e.fromCase).filter(Boolean));
+  const priorCase = (e) => e.fromCase ?? e.sourceGroup;
+  const cases = new Set(docs.map(priorCase).filter(Boolean));
   const active = events.filter((e) => !inactive(e));
   const findings = active.filter((e) => e.type === "finding");
   const context = findings.filter((e) => e.relation === "context").length;
@@ -366,7 +367,7 @@ function coverageRows(events) {
       ["PDFs", docs.filter((e) => e.mime === "application/pdf").length],
       [
         "Uploads",
-        docs.filter((e) => e.origin === "upload" && !e.fromCase && !e.url)
+        docs.filter((e) => e.origin === "upload" && !priorCase(e) && !e.url)
           .length,
       ],
       [

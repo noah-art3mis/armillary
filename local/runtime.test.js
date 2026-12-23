@@ -1026,3 +1026,47 @@ test("resuming an incomplete check after an answer allows investigation again", 
   await app.act(id, { action: "resume" });
   assert.ok((await app.idle(id)).events.some((e) => e.type === "gap"));
 });
+
+test("overlapping questions keep the follow-up read-only", async (t) => {
+  const steps = [
+    ["Initial answer"],
+    [["classify", { message: "e2", intent: "question" }]],
+    [["classify", { message: "e3", intent: "question" }]],
+    [
+      [
+        "record",
+        {
+          type: "gap",
+          title: "Unexpected gap",
+          detail: "Not evidence",
+          parent: "claim",
+        },
+      ],
+    ],
+    ["Combined reply"],
+  ];
+  const { app } = await setup(
+    t,
+    fake(() => steps.shift() ?? ["End"]),
+  );
+  const { id } = await app.create(input);
+  await app.idle(id);
+  await app.act(id, { action: "message", text: "Where?" });
+  let second;
+  app.watch(id, (state) => {
+    if (
+      !second &&
+      state.events.at(-1).intent === "question" &&
+      state.events.length === 3
+    )
+      second = app.act(id, { action: "message", text: "When?" });
+  });
+  const result = await app.idle(id);
+  assert.ok(second);
+  await second;
+  assert.equal(
+    result.events.some((e) => e.type === "gap"),
+    false,
+  );
+  assert.equal(result.events.at(-1).parent, "e3");
+});
