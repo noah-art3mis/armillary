@@ -283,7 +283,7 @@ export async function start({
             exa: !!auth.key(session, "exa"),
           };
           return reply(200, {
-            cases: lease?.app.list() ?? [],
+            cases: lease?.app.titles() ?? [],
             hosted: {
               accounts: config.accounts,
               storageLow: low,

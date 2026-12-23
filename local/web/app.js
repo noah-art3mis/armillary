@@ -283,7 +283,7 @@ $("saved").onclick = (e) => {
 $("home-library").prepend($("library").querySelector("svg").cloneNode(true));
 $("library").onclick = $("home-library").onclick = async () => {
   try {
-    await home();
+    if (!(await showCases())) return;
   } catch (e) {
     error(e.message);
     return;
@@ -319,7 +319,7 @@ function confirmDeletion(trigger, id) {
       deletion.hidePopover();
       await api(caseUrl(id), undefined, "DELETE");
       if (current?.id === id) location.hash = "";
-      else await home();
+      else await showCases();
     });
   deletion.onbeforetoggle = (event) =>
     trigger.setAttribute("aria-expanded", event.newState === "open");
@@ -362,12 +362,36 @@ async function home() {
     if (provider && !provider.available) $("settings").showModal();
   };
   update();
+  $("home").hidden = !!current;
+}
+const previews = new WeakMap();
+const visible = new IntersectionObserver((entries) => {
+  for (const { target, isIntersecting } of entries)
+    if (isIntersecting && target.isConnected && previews.has(target)) {
+      visible.unobserve(target);
+      target.replaceWith(thumbnail(previews.get(target)));
+    }
+});
+$("saved").addEventListener("close", () => visible.disconnect());
+async function showCases() {
+  const n = revision;
+  const cases = await api("/api/cases");
+  if (n !== revision) return;
+  visible.disconnect();
+  caseTitles = new Map(cases.map((c) => [c.id, c.title]));
   $("cases").replaceChildren(
     ...cases.map((c) => {
       const row = node("div", "");
       const link = node("a");
       const title = node("span", c.title);
-      link.append(thumbnail(c.graph), title);
+      const slot = document.createElementNS(
+        "http://www.w3.org/2000/svg",
+        "svg",
+      );
+      slot.setAttribute("aria-hidden", "true");
+      previews.set(slot, c.graph);
+      visible.observe(slot);
+      link.append(slot, title);
       link.href = caseHash(c.id);
       link.onclick = () => $("saved").close();
       const timestamp = node(
@@ -396,10 +420,10 @@ async function home() {
     }),
   );
   $("empty").hidden = cases.length > 0;
-  $("backup").hidden = !hosted || !cases.length;
-  $("guest-history").hidden = !!hosted?.email;
+  $("backup").hidden = !account.enabled || !cases.length;
+  $("guest-history").hidden = account.signedIn;
   $("export-error").textContent = "";
-  $("home").hidden = !!current;
+  return true;
 }
 async function create() {
   if (submitting || $("begin").disabled) return;

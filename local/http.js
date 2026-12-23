@@ -104,7 +104,7 @@ export async function serve({ dir, collectionDir = dir, env = process.env }) {
       }
       if (method === "GET" && path === "/api/config")
         return reply(200, {
-          cases: app.list(),
+          cases: app.titles(),
           searchProviders: [
             {
               id: "exa",

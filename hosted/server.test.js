@@ -478,3 +478,14 @@ test("expiry removes guest cases and saved keys but preserves refreshed guests",
     db.close();
   }
 });
+test("configuration lists titles without loading graphs, the library includes graphs", async (t) => {
+  const { browser } = await site(t);
+  const client = await browser();
+  const { id } = await (await client("cases", { provider: "airport" })).json();
+  await (await client("cases/" + id + "/events")).text();
+  const config = await (await client("config")).json();
+  assert.equal(config.cases[0].id, id);
+  assert.ok(!("graph" in config.cases[0]));
+  const rows = await (await client("cases")).json();
+  assert.ok(rows[0].graph.length);
+});

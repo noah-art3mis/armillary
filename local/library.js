@@ -1,4 +1,3 @@
-import { mapEvents } from "./web/events.js";
 import { completion } from "./history.js";
 import { defaultModel } from "./catalog.js";
 import { resolveReferences } from "./references.js";
@@ -10,16 +9,6 @@ import { airportModel, airportResearch, claim } from "./airport.js";
 import { createResearch } from "./research/index.js";
 import { revise, awaitingIntent } from "./tools.js";
 import { runtime } from "./runtime.js";
-
-function thumbnail(events) {
-  const cards = mapEvents(events, new Set());
-  const indexes = new Map(Object.keys(cards).map((id, i) => [id, i]));
-  return Object.values(cards).map((c) => [
-    indexes.get(c.parent) ?? -1,
-    c.kind,
-    c.inactive ? null : (c.verdict ?? c.stance ?? null),
-  ]);
-}
 
 async function interpretImages(session, connection) {
   const { state, research, signal, save } = session;
@@ -374,6 +363,7 @@ export function library({
       };
     },
     ids: store.ids,
+    titles: store.titles,
     exportCase(id) {
       const state = store.load(id);
       const files = [];
@@ -393,7 +383,7 @@ export function library({
     busy: () => sessions.size > 0,
     idle: (id) => sessions.get(id)?.task ?? snapshot(current(id)),
     list: () =>
-      store.list(thumbnail).map((c) => ({
+      store.list(true).map((c) => ({
         ...c,
         status:
           c.status === "running" && !sessions.has(c.id) ? "paused" : c.status,

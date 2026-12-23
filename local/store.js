@@ -1,8 +1,19 @@
+import { mapEvents } from "./web/events.js";
 import { annualReportTitle } from "../live/documents.js";
 import { restoreHistory } from "./history.js";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+
+function thumbnail(events) {
+  const cards = mapEvents(events, new Set());
+  const indexes = new Map(Object.keys(cards).map((id, i) => [id, i]));
+  return Object.values(cards).map((c) => [
+    indexes.get(c.parent) ?? -1,
+    c.kind,
+    c.inactive ? null : (c.verdict ?? c.stance ?? null),
+  ]);
+}
 
 // Only the public investigation and private capture metadata live here.
 // Durable owns its execution checkpoints in each case directory.
@@ -13,13 +24,40 @@ export function openStore(dir) {
     "CREATE TABLE IF NOT EXISTS investigations(id TEXT PRIMARY KEY,data TEXT NOT NULL)",
   );
   const select = db.prepare("SELECT data FROM investigations WHERE id=?");
-  const save = db.prepare("INSERT OR REPLACE INTO investigations VALUES (?,?)");
+  // A derived index keeps large captures off the list path. Invalidate it
+  // even when an older local installation writes the same library.
+  db.exec(`
+  CREATE TABLE IF NOT EXISTS case_index(id TEXT PRIMARY KEY,summary TEXT NOT NULL,graph TEXT NOT NULL);
+  CREATE TRIGGER IF NOT EXISTS invalidate_index AFTER INSERT ON investigations BEGIN
+    DELETE FROM case_index WHERE id=NEW.id;
+  END;
+  CREATE TRIGGER IF NOT EXISTS drop_index AFTER DELETE ON investigations BEGIN
+    DELETE FROM case_index WHERE id=OLD.id;
+  END;`);
+  const save = db.prepare(
+    "INSERT OR REPLACE INTO investigations(id,data) VALUES(?,?)",
+  );
+  function project({ provider, title, updatedAt, status, events }) {
+    const state = restoreHistory({
+      status,
+      events: events.map((e) => ({ ...e })),
+    });
+    return [
+      JSON.stringify({ provider, title, updatedAt, status: state.status }),
+      JSON.stringify(thumbnail(state.events)),
+    ];
+  }
+  const index = db.prepare(
+    "INSERT INTO case_index(id,summary,graph) VALUES(?,?,?)",
+  );
+  for (const { id } of db
+    .prepare("SELECT id FROM investigations EXCEPT SELECT id FROM case_index")
+    .all()) {
+    index.run(id, ...project(JSON.parse(select.get(id).data)));
+  }
   const drop = db.prepare("DELETE FROM investigations WHERE id=?");
   const all = db.prepare(
-    `SELECT id,json_extract(data,'$.provider') provider,json_extract(data,'$.title') title,
-        json_extract(data,'$.updatedAt') updatedAt,json_extract(data,'$.status') status,
-        CASE WHEN ? OR json_extract(data,'$.status')='done' THEN json_extract(data,'$.events') END events
-        FROM investigations ORDER BY updatedAt DESC`,
+    "SELECT id,summary,CASE WHEN ? THEN graph END graph FROM case_index ORDER BY json_extract(summary,'$.updatedAt') DESC",
   );
   return {
     ids: () =>
@@ -32,19 +70,31 @@ export function openStore(dir) {
       if (!row) throw Error("Unknown investigation");
       return restoreHistory(JSON.parse(row.data));
     },
-    list: (project) =>
-      all.all(project ? 1 : 0).map(({ events, ...summary }) => {
-        if (events) {
-          const state = restoreHistory({
-            status: summary.status,
-            events: JSON.parse(events),
-          });
-          summary.status = state.status;
-          if (project) summary.graph = project(state.events);
-        }
-        return summary;
-      }),
-    save: (value) => save.run(value.id, JSON.stringify(value)),
+    titles: () =>
+      db
+        .prepare(
+          "SELECT id,json_extract(summary,'$.title') title FROM case_index",
+        )
+        .all(),
+    list: (graphs = false) =>
+      all.all(Number(graphs)).map(({ id, summary, graph }) => ({
+        id,
+        ...JSON.parse(summary),
+        ...(graph ? { graph: JSON.parse(graph) } : {}),
+      })),
+    save(value) {
+      const data = JSON.stringify(value);
+      const fields = project(value);
+      db.exec("BEGIN");
+      try {
+        save.run(value.id, data);
+        index.run(value.id, ...fields);
+        db.exec("COMMIT");
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw error;
+      }
+    },
     drop: (id) => drop.run(id),
     close: () => db.close(),
   };

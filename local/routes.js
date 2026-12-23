@@ -92,6 +92,7 @@ export async function caseRequest({
 }) {
   const { method } = req,
     path = url.pathname;
+  if (method === "GET" && path === "/api/cases") return reply(200, app.list());
   if (method === "POST" && path === "/api/cases") {
     const controller = new AbortController();
     res.once("close", () => {
