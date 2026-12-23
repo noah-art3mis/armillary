@@ -1,0 +1,143 @@
+import { z } from "zod";
+const nonempty = z.string().trim().min(1);
+const budget = z.number().nonnegative().nullable().optional();
+const fields = z.strictObject({
+  provider: z.enum(["airport", "openrouter"]),
+  modelId: nonempty.optional(),
+  searchProvider: z.literal("exa").optional(),
+  endPublishedDate: z.iso.datetime().optional(),
+  text: z.string().default(""),
+  time: nonempty.optional(),
+  place: nonempty.optional(),
+  files: z
+    .array(
+      z
+        .strictObject({ name: nonempty, type: z.string(), data: nonempty })
+        .transform((file) => ({
+          ...file,
+          type:
+            file.type ||
+            {
+              md: "text/markdown",
+              txt: "text/plain",
+              pdf: "application/pdf",
+            }[file.name.split(".").pop().toLowerCase()],
+        })),
+    )
+    .default([]),
+  budget,
+});
+function valid({
+  provider,
+  modelId,
+  searchProvider,
+  text,
+  files,
+  time,
+  place,
+  endPublishedDate,
+}) {
+  return provider === "airport"
+    ? !modelId &&
+        !searchProvider &&
+        !files.length &&
+        !text &&
+        !time &&
+        !place &&
+        !endPublishedDate
+    : !!(text.trim() || files.length);
+}
+const submission = fields.refine(valid);
+const payer = z.enum(["guest", "personal"]);
+const hostedSubmission = fields
+  .extend({
+    sampleId: z
+      .string()
+      .regex(/^averitec-\d+$/)
+      .optional(),
+    funding: z.strictObject({ openrouter: payer, exa: payer }).optional(),
+  })
+  .refine(valid)
+  .refine((s) =>
+    s.provider === "airport"
+      ? !s.funding
+      : s.provider === "openrouter" && !!s.funding,
+  );
+
+const action = z
+  .strictObject({
+    action: z.enum(["pause", "resume", "message", "stop", "pursue"]),
+    target: nonempty.optional(),
+    text: nonempty.optional(),
+    budget,
+  })
+  .refine((v) => v.action !== "message" || v.text);
+export const pages = new Map([
+  ["/", ["index.html", "text/html"]],
+  ["/app.js", ["app.js", "text/javascript"]],
+  ["/app.css", ["app.css", "text/css"]],
+]);
+export async function caseRequest({
+  app,
+  req,
+  res,
+  url,
+  read,
+  reply,
+  hosted = false,
+}) {
+  const { method } = req,
+    path = url.pathname;
+  if (method === "POST" && path === "/api/cases") {
+    const controller = new AbortController();
+    res.once("close", () => {
+      if (!res.writableFinished) controller.abort();
+    });
+    const result = await app.create(
+      (hosted ? hostedSubmission : submission).parse(await read()),
+      controller.signal,
+    );
+    return reply(201, result);
+  }
+  const match =
+    /^\/api\/cases\/([a-f0-9-]+)(?:\/(events|original\/([\w-]+)))?$/u.exec(
+      path,
+    );
+  if (match) {
+    const [, id, resource, event] = match;
+    if (method === "GET" && resource === "events") {
+      app.get(id);
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      const unsubscribe = app.watch(
+        id,
+        (state) => {
+          res.write("data: " + JSON.stringify(state) + "\n\n");
+          if (state.status !== "running") res.end();
+        },
+        url.searchParams.get("start"),
+      );
+      res.once("close", unsubscribe);
+      return;
+    }
+    if (method === "GET" && event) {
+      const { bytes, mime } = await app.original(id, event);
+      res.writeHead(200, {
+        "Content-Type": mime,
+        "Content-Disposition": "attachment",
+        "Content-Security-Policy": "sandbox; default-src 'none'",
+      });
+      res.end(bytes);
+      return;
+    }
+    if (!resource) {
+      if (method === "GET") return reply(200, app.get(id));
+      if (method === "POST")
+        return reply(200, await app.act(id, action.parse(await read())));
+      if (method === "DELETE") {
+        await app.remove(id);
+        return reply(204);
+      }
+    }
+  }
+  reply(404, { error: "Page unavailable." });
+}

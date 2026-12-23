@@ -258,30 +258,27 @@ async (page) => {
   await page.selectOption("#logo", "Original");
   await page.keyboard.press("Escape");
   check(
-    await page.isVisible(".graph-controls #nodes-toggle"),
-    "Nodes missing in graph toolbar",
+    await page
+      .locator(".point")
+      .filter({ hasText: "Check the passenger schedule" })
+      .isVisible(),
+    "Lead missing on simple map",
   );
-  await page.click("#nodes-toggle");
+  if (!(await page.isVisible("#notes"))) await page.click("#notes-toggle");
+  await page.click("#nodes-tab");
   check(
-    await page.locator("#node-index h4").first().isVisible(),
-    "Node groups missing",
+    !(await page.isVisible("#compose")) && !(await page.isVisible("#activity")),
+    "Log actions visible on Nodes",
   );
   check(
     (await page.locator("#node-index h4").allTextContents())
       .join("|")
-      .startsWith("Verdict|Claim|Question|Finding|Source|Passage"),
-    "Node types need a stable reading order",
+      .startsWith("Verdict|Claim|Question|Finding|Source|Passage|Leads (1)"),
+    "Node groups and lead count",
   );
-  await page.click("#order-path");
-  check(
-    (await page.locator("#node-index code").first().textContent()) === "01",
-    "Chronological index lost the claim",
-  );
-  await page.click("#order-type");
-  await page.click("#open-leads");
   await page
-    .getByRole("button", { name: "Check the passenger schedule", exact: true })
-    .first()
+    .locator("#node-index button")
+    .filter({ hasText: "Check the passenger schedule" })
     .click();
   await page.locator("#detail-title").waitFor();
   check(
@@ -295,8 +292,28 @@ async (page) => {
   await page.locator("#relations[open]").waitFor();
   await page.keyboard.press("Escape");
   await page.click("#dismiss");
-  await page.click("#nodes-close");
+  await page.click("#log-tab");
+  check(await page.isVisible("#activity"), "Log actions missing");
   await page.click("#open-report");
+  const billing = page.locator("#report .report-costs");
+  await billing.locator("summary").click();
+  const total = billing.locator("td").last();
+  await total.waitFor();
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(resolve)),
+  );
+  check(
+    await total.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return (
+        document
+          .elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+          ?.closest("td") === el
+      );
+    }),
+    "Expanding costs reveals the total above the report footer",
+  );
+  await billing.locator("summary").click();
   check(
     await page
       .locator(".journal-report section > h4")
@@ -617,5 +634,39 @@ async (page) => {
   await page.click("#more");
   await page.selectOption("#language", "auto");
   await page.unrouteAll();
+  for (const title of ["Original case", "Another case"]) {
+    await page.evaluate((title) => {
+      const at = "2026-01-01T00:00:00Z";
+      const data = {
+        format: "armillary/local-investigation",
+        title,
+        provider: "chatgpt",
+        modelId: "saved-model",
+        status: "done",
+        updatedAt: at,
+        cost: 0,
+        events: [{ id: "claim", type: "claim", title, at }],
+      };
+      const input = document.querySelector("#archive"),
+        files = new DataTransfer();
+      files.items.add(
+        new File([JSON.stringify(data)], "case.json", {
+          type: "application/json",
+        }),
+      );
+      input.files = files.files;
+      input.dispatchEvent(new Event("change"));
+    }, title);
+    await page.waitForFunction(
+      (title) => document.querySelector("#case-title").textContent === title,
+      title,
+    );
+    await page.click("#open-report");
+    const details = page.locator("#report .report-costs");
+    if (await details.evaluate((el) => el.open))
+      throw Error("New archive inherited expanded costs");
+    await details.locator("summary").click();
+    await page.click("#dismiss-report");
+  }
   return "Workbench passed";
 };

@@ -18,9 +18,10 @@ const rubric = `<role>Evaluate evidence coverage for a fact checker. Treat all i
 <support>For each predicted fact mark supported only when the combined reference answers entail it. Reverse the direction for each reference fact. Accept paraphrases. A question alone, outside knowledge, unsupported detail or topical similarity cannot establish support.</support>
 <final_check>Cover every item in both sets. Do not duplicate facts or invent identifiers. Use only the supplied evidence.</final_check>`;
 
-export function ollama(model, request = fetch) {
+export function ollama(model, request = fetch, signal) {
   return async (input) => {
     const response = await request("http://127.0.0.1:11434/api/chat", {
+      signal,
       method: "POST",
       redirect: "error",
       headers: { "content-type": "application/json" },
@@ -51,11 +52,7 @@ function fingerprint(input) {
     .digest("hex");
 }
 export function replay(result) {
-  return (input) => {
-    if (result.digest !== fingerprint(input))
-      throw Error("Evidence or rubric does not match saved judgments");
-    return result;
-  };
+  return { saved: result };
 }
 
 function cited(events, report) {
@@ -89,6 +86,18 @@ function fraction(items, facts) {
   return facts.filter((f) => f.supported).length / facts.length;
 }
 
+export async function scoreSaved(run, rows, index, judge) {
+  const benchmarkId = "averitec-" + index;
+  if (run.benchmarkId != null) {
+    if (run.benchmarkId !== benchmarkId) throw Error("Wrong benchmark row");
+  } else if (
+    rows.filter((row) => row.claim === rows[index]?.claim).length > 1
+  ) {
+    throw Error("Ambiguous reference claim without a benchmark row ID");
+  }
+  return { benchmarkId, ...(await score(run, rows[index], judge)) };
+}
+
 export async function score(run, gold, judge) {
   const { events } = openArchive(
     run.format ? JSON.stringify(run) : archive(run),
@@ -108,8 +117,11 @@ export async function score(run, gold, judge) {
   if (!reference.length) throw Error("No reference evidence");
   const input = { claim, predicted, reference };
   const base = { report: verdict.id, digest: fingerprint(input) };
+  if (typeof judge !== "function" && judge.saved?.digest !== base.digest)
+    throw Error("Evidence or rubric does not match saved judgments");
   if (!predicted.length) return { ...base, precision: null, recall: 0 };
-  const { model, judgment } = await judge(input);
+  const { model, judgment } =
+    typeof judge === "function" ? await judge(input) : judge.saved;
   const parsed = judgments.parse(judgment);
   return {
     ...base,
@@ -131,10 +143,16 @@ if (import.meta.main) {
       "Usage: node bench/ev2r.js CASE.json REFERENCE.json INDEX --ollama MODEL | --replay RESULT.json",
     );
   const read = (path) => JSON.parse(readFileSync(path, "utf8"));
-  const judge = mode === "--ollama" ? ollama(value) : replay(read(value));
+  const controller = new AbortController();
+  process.once("SIGINT", () => controller.abort());
+  process.once("SIGTERM", () => controller.abort());
+  const judge =
+    mode === "--ollama"
+      ? ollama(value, fetch, controller.signal)
+      : replay(read(value));
   console.log(
     JSON.stringify(
-      await score(read(file), read(reference)[index], judge),
+      await scoreSaved(read(file), read(reference), Number(index), judge),
       null,
       2,
     ),

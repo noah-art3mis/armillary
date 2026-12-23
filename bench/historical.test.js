@@ -1,3 +1,8 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { investigateHistorical } from "./averitec.js";
@@ -39,7 +44,36 @@ test("runner waits for the submitted case and returns the saved investigation", 
     },
   };
   assert.deepEqual(
-    await runHistorical(app, row, { provider: "openrouter", budget: 1 }),
-    { id: "terminal", status: "done" },
+    await runHistorical(app, [row], 0, { provider: "openrouter", budget: 1 }),
+    { id: "terminal", status: "done", benchmarkId: "averitec-0" },
+  );
+});
+
+test("the historical CLI requires dedicated Armillary credentials before opening data", (t) => {
+  const home = mkdtempSync(join(tmpdir(), "historical-cli-"));
+  t.after(() => rmdirSync(home));
+  const run = (env) =>
+    spawnSync(
+      process.execPath,
+      [
+        fileURLToPath(new URL("./historical.js", import.meta.url)),
+        join(home, "missing.json"),
+        "0",
+        join(home, "output"),
+        "fixture",
+        "1",
+      ],
+      { encoding: "utf8", env: { HOME: home, ...env } },
+    ).stderr;
+  assert.match(
+    run({ OPENROUTER_API_KEY: "other", EXA_API_KEY: "other" }),
+    /Missing provider configuration/,
+  );
+  assert.match(
+    run({
+      ARMILLARY_OPENROUTER_API_KEY: "fixture",
+      ARMILLARY_EXA_API_KEY: "fixture",
+    }),
+    /ENOENT.*missing.json/,
   );
 });

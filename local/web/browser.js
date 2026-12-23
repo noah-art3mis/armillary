@@ -12,7 +12,9 @@ async (page) => {
   });
   const data = {
     id: "north",
-    provider: "airport",
+    provider: "openrouter",
+    modelId: "openai/gpt-6-luna",
+    budget: 1,
     title: claim,
     status: "done",
     cost: 0.031,
@@ -66,6 +68,7 @@ async (page) => {
       item("dispatch", "lead", "Check the dispatch log", "cargo", {
         status: "open",
       }),
+      item("roster", "lead", "Read the roster", "cargo", { status: "pursued" }),
       item("photo", "source", "Notice image", "main", {
         mime: "image/png",
         original: "/api/cases/abc/original/e1",
@@ -201,7 +204,6 @@ async (page) => {
             searchProviders: [{ id: "exa", label: "Exa", available: true }],
             providers: [
               { id: "openrouter", label: "OpenRouter", available: true },
-              { id: "chatgpt", label: "ChatGPT", available: true },
               {
                 id: "unconfigured",
                 label: "Unconfigured",
@@ -534,7 +536,7 @@ async (page) => {
     "Example ignored filter, inherited draft context or submitted",
   );
   await page.click("#context-toggle");
-  async function chooseModel(provider) {
+  async function chooseModel(provider, index = 0) {
     await page.click("#provider");
     check(
       (await page.locator('#models [data-provider="openrouter"]').count()) ===
@@ -543,14 +545,14 @@ async (page) => {
     );
     await page
       .locator('#models [data-provider="' + provider + '"]')
-      .first()
+      .nth(index)
       .click();
   }
   check(
     (await page.inputValue("#search-provider")) === "exa",
     "Missing Exa search",
   );
-  await chooseModel("chatgpt");
+  await chooseModel("openrouter");
   if (await page.isVisible("#settings"))
     throw Error("Available provider interrupted selection");
   await chooseModel("unconfigured");
@@ -572,7 +574,7 @@ async (page) => {
     throw Error("Unavailable submission lost draft or sent data");
   await page.keyboard.press("Escape");
   await page.fill("#claim", "");
-  await chooseModel("chatgpt");
+  await chooseModel("openrouter");
   if ((await page.innerText("#begin")) !== "Submit")
     throw Error("Submit missing for available provider");
   await page.click("#more");
@@ -625,7 +627,7 @@ async (page) => {
     throw Error("Expected only the confirmed investigation to be deleted");
   await page.click("#close-saved");
   check(
-    (await page.locator("#provider").evaluate((e) => e.value)) === "chatgpt",
+    (await page.locator("#provider").evaluate((e) => e.value)) === "openrouter",
     "Deleted case reset provider",
   );
   await chooseModel("openrouter");
@@ -653,8 +655,8 @@ async (page) => {
   await page.click("#browse-averitec");
   await page.waitForSelector("#benchmark-shuffle:disabled");
   await page.keyboard.press("Escape");
-  await page.click("#more");
-  await page.locator("#airport").click();
+  await page.fill("#claim", claim);
+  await page.click("#begin");
   await page.waitForSelector("#node-photo");
   release();
   await page.waitForLoadState("networkidle");
@@ -663,6 +665,20 @@ async (page) => {
     throw Error("Report link missing");
   if (await page.isVisible('[data-event="cargo"] details p'))
     throw Error("Question details expanded");
+  await page.click("#nodes-tab");
+  if (
+    !(await page.locator("#node-index h4").allTextContents()).includes(
+      "Leads (2)",
+    ) ||
+    !(await page.innerText("#node-index [data-node=roster]")).includes(
+      "pursued",
+    ) ||
+    (await page.innerText("#node-index [data-node=dispatch]")).includes(
+      "pursued",
+    )
+  )
+    throw Error("Distinguish pursued and open leads");
+  await page.click("#log-tab");
   await page.hover("#spent");
   const costs = page.locator("#cost-details");
   check(
@@ -674,6 +690,46 @@ async (page) => {
   );
   await page.mouse.move(0, 0);
   await page.click('[data-event="report"] .report-link');
+  const reportCosts = page.locator("#report .report-costs");
+  if (
+    !(await reportCosts.isVisible()) ||
+    (await reportCosts.locator("table").first().isVisible())
+  )
+    throw Error("Model and costs should start collapsed");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await reportCosts.locator("summary").click();
+  await page.waitForFunction(() => {
+    const el = document.querySelector(
+      ".report-costs table:last-child tr:last-child td",
+    );
+    const r = el.getBoundingClientRect();
+    return (
+      document
+        .elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+        ?.closest("td") === el
+    );
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const breakdown = await reportCosts.innerText();
+  for (const text of [
+    "GPT-6 Luna",
+    "openai/gpt-6-luna",
+    "OpenRouter",
+    "Exa",
+    "500",
+    "$1.00",
+    "Model cost",
+    "$0.024",
+    "$0.007",
+    "$0.031",
+    "Reference rates per million tokens",
+    "$0.10",
+    "$0.01",
+    "$0.50",
+  ])
+    if (!breakdown.includes(text))
+      throw Error("Missing model or cost detail " + text);
+  await reportCosts.locator("summary").click();
   check(
     (await page.innerText("#report-title")) === "Cargo flights continued" &&
       (await page.innerText("#report .report-summary q")) === claim &&
@@ -686,7 +742,7 @@ async (page) => {
   );
   check(
     (await page
-      .locator("#report table.coverage tbody:first-child tr")
+      .locator("#report .journal-report > table.coverage tbody:first-child tr")
       .evaluateAll((rows) =>
         rows
           .map((row) =>
@@ -963,7 +1019,7 @@ async (page) => {
     "Missing multiline draft",
   );
   await page.locator("#claim").press("Enter");
-  await chooseModel("chatgpt");
+  await chooseModel("openrouter", 1);
   check(
     await page.locator("#begin").isDisabled(),
     "Provider change enabled duplicate submission",
@@ -1035,8 +1091,8 @@ async (page) => {
   });
   Object.assign(data, { status: "running", start: "ticket?", revision: 2 });
   await page.locator("#symbol").click();
-  await page.click("#more");
-  await page.locator("#airport").click();
+  await page.fill("#claim", claim);
+  await page.click("#begin");
   await page.locator("#node-main").waitFor();
   check(
     (await page.evaluate(() => window.streamUrl)) ===

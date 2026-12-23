@@ -2,6 +2,7 @@
   ><p id="error" role="alert" hidden></p>
   <section id="home" hidden>
     <div id="home-brand">
+      <span class="beta-label">Beta</span>
       <p class="tagline">observable fact checking AI harness</p>
     </div>
     <h2>What would you like to check?</h2>
@@ -75,7 +76,74 @@
         <button class="primary" id="begin" type="submit">Submit</button>
       </div>
     </form>
+    <section id="beta" hidden>
+      <div id="hosted-actions" hidden>
+        <button
+          id="funding-button"
+          type="button"
+          class="compact"
+          aria-haspopup="dialog"
+        ></button
+        ><button
+          id="account-action"
+          type="button"
+          class="compact"
+          aria-haspopup="dialog"
+        ></button>
+      </div>
+
+      <section id="guest-options" hidden>
+        <p>Guest credits are unavailable.</p>
+        <button class="compact" id="use-keys">Use my keys</button>
+      </section>
+      <p id="low-storage" role="status" hidden>
+        Storage is nearly full. New work is paused. You can still export or
+        delete cases.
+      </p>
+    </section>
+    <footer id="home-footer">
+      <p id="usage-line">
+        <span id="allowance"></span> ·
+        <span>Resets at midnight UTC</span>
+      </p>
+      <nav>
+        <a
+          href="https://github.com/noah-art3mis/armillary"
+          target="_blank"
+          rel="noreferrer"
+          >GitHub ↗</a
+        >
+        <button
+          class="text-action"
+          id="open-privacy"
+          type="button"
+          aria-haspopup="dialog"
+        >
+          Privacy
+        </button>
+      </nav>
+    </footer>
   </section>
+  <dialog id="privacy" aria-labelledby="privacy-title">
+    <h3 id="privacy-title">Privacy</h3>
+    <button
+      id="close-privacy"
+      class="close"
+      aria-label="Close privacy notice"
+    ></button>
+    <p>
+      We use a cookie for access and a daily hash of your IP address to limit
+      guest use. Saved provider keys are encrypted on the server.
+    </p>
+    <p>
+      The server stores your cases, uploads and captured pages. Service
+      operators can access them. Losing browser access does not delete them.
+    </p>
+    <p>
+      Live checks can send your text, files and evidence to OpenRouter and its
+      model providers, and searches and URLs to Exa. Avoid sensitive material.
+    </p>
+  </dialog>
   <dialog id="models" aria-labelledby="models-title">
     <h3 id="models-title">Choose a model</h3>
     <button type="button" class="close" aria-label="Close models"></button>
@@ -117,7 +185,85 @@
       aria-label="Close settings"
     ></button>
     <p id="access"></p>
-    <a id="login" hidden>Sign in with ChatGPT</a>
+    <section id="hosted-settings" hidden>
+      <form id="email-form">
+        <label for="account-email">Sign in by email</label>
+        <p>Guest cases and keys stay separate from your account.</p>
+        <div>
+          <input
+            id="account-email"
+            type="email"
+            required
+            autocomplete="email"
+            placeholder="Email"
+            class="control compact"
+          /><button class="control compact primary" id="send-link">
+            Send link
+          </button>
+        </div>
+      </form>
+      <div id="signed-in" hidden>
+        <span id="account-name"></span
+        ><button class="control compact" id="sign-out">Sign out</button>
+      </div>
+      <section>
+        <strong>OpenRouter</strong>
+        <form id="openrouter-connect">
+          <div>
+            <input
+              id="openrouter-key"
+              type="password"
+              required
+              class="control compact"
+              placeholder="OpenRouter API key"
+              aria-label="OpenRouter API key"
+              autocomplete="off"
+            /><button class="control compact" id="save-openrouter">
+              Save key
+            </button>
+          </div>
+        </form>
+        <div id="openrouter-saved" hidden>
+          <label
+            ><input type="checkbox" id="openrouter-guest" /> Use guest
+            credits</label
+          ><button class="control compact" id="forget-openrouter">
+            Disconnect
+          </button>
+        </div>
+      </section>
+      <section>
+        <strong>Exa</strong>
+        <form id="exa-connect">
+          <div>
+            <input
+              id="exa-key"
+              type="password"
+              required
+              class="control compact"
+              placeholder="Exa API key"
+              aria-label="Exa API key"
+              autocomplete="off"
+            /><button class="control compact" id="save-exa">Save key</button>
+          </div>
+        </form>
+        <div id="exa-saved" hidden>
+          <label
+            ><input type="checkbox" id="exa-guest" /> Use guest credits</label
+          ><button class="control compact" id="forget-exa">Disconnect</button>
+        </div>
+      </section>
+      <p id="provider-message" role="status"></p>
+      <section>
+        <strong>Guest credits</strong>
+        <p id="guest-limits"></p>
+        <p>People on the same network share the daily limit.</p>
+        <p>
+          Your credit choice applies to new investigations. Saved cases keep
+          their original setting.
+        </p>
+      </section>
+    </section>
     <p class="hint">
       Live checks send submitted material to the configured providers. The
       budget pauses work after costs are reported. A final call can take
@@ -182,6 +328,19 @@
         class="close"
       ></button>
     </div>
+    <section id="backup" hidden>
+      <p id="guest-history">
+        <strong>Keep a copy</strong><br />Guest access is tied to this browser.
+        Clearing cookies or 30 days of inactivity ends access. Export cases you
+        want to keep.
+      </p>
+      <button id="export-all" class="control compact">Export all</button>
+      <p id="zip-help">
+        Unzip the download and import a case.json file to reopen a case.
+        Original files are stored separately in the ZIP.
+      </p>
+      <p role="alert" id="export-error"></p>
+    </section>
     <div id="cases"></div>
     <p id="empty">No saved investigations</p>
     <div
@@ -304,18 +463,16 @@
   <button id="open-json">Import data</button>
   <button id="copy-link"><span>Copy local case link</span></button>
   <a id="show-tokens" href="#tokens">Design tokens</a
-  ><button id="settings-toggle">Provider settings</button
-  ><button id="airport">Try the airport example</button>
+  ><button id="settings-toggle">Provider settings</button>
   <details id="advanced">
     <summary id="advanced-label">Advanced</summary>
-    <button id="browse-averitec" aria-haspopup="dialog">Benchmark cases</button>
+    <button id="hosted-sample" hidden>Random AVeriTeC item</button>
+    <button hidden id="browse-averitec" aria-haspopup="dialog">
+      Benchmark cases
+    </button>
     <button id="download">Export knowledge graph</button>
   </details>
 </template>
-<template id="leads"
-  ><button id="open-leads" aria-pressed="false">Open leads</button></template
->
-<template id="paths"><div id="frontier" hidden></div></template>
 <template id="log-options"
   ><button id="activity" aria-pressed="false">All activity</button></template
 >
@@ -375,4 +532,11 @@
       ><button id="token-theme" class="control compact">Switch theme</button>
     </div>
     <section id="tokens"></section></main
+></template>
+<template id="motion-option"
+  ><label
+    >Animate connections<input
+      type="checkbox"
+      id="animate-connections"
+      checked /></label
 ></template>
