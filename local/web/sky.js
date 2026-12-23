@@ -104,7 +104,10 @@ function starButtons() {
   return { stars, hide, paused: () => !!active };
 }
 
-const travelTime = 650;
+// CSS runs the same timeline backwards on return, including the fade.
+function travelAnimation(element) {
+  return element.getAnimations().find((a) => a.animationName === "sky-travel");
+}
 
 // A figure shares one depth so the projected stars keep their relative spacing.
 export function perspective(inverseDepth, travel) {
@@ -156,16 +159,17 @@ export function homeSky(canvas, motion) {
   }
 
   const targets = starButtons();
-  let returnStart;
+  let returning;
+  let drift = 0,
+    lastFrame;
   function draw(time) {
     ctx.clearRect(0, 0, width, height);
-    const t = time * 0.000045;
-    const elapsed = time - returnStart;
-    const travel =
-      returnStart !== undefined && motion.matches && elapsed < travelTime
-        ? 1 - Math.max(0, elapsed) / travelTime
-        : 0;
-    project(stars, width, height, t, travel, targets);
+    const travel = returning?.effect.getComputedTiming().progress;
+    if (travel == null && lastFrame != null && motion.matches)
+      drift += (time - lastFrame) * 0.000045;
+    lastFrame = time;
+    const t = motion.matches ? drift : 0;
+    project(stars, width, height, t, travel ?? 0, targets);
     paint(ctx, stars, lines, t);
     if (motion.matches) frame = requestAnimationFrame(draw);
   }
@@ -201,6 +205,7 @@ export function homeSky(canvas, motion) {
   }
   function refresh() {
     cancelAnimationFrame(frame);
+    lastFrame = undefined;
     pointer = undefined;
     if (width && height && !document.hidden)
       draw(motion.matches ? performance.now() : 0);
@@ -208,10 +213,7 @@ export function homeSky(canvas, motion) {
   new ResizeObserver(([{ contentRect }]) => {
     targets.hide();
     if (!width && contentRect.width)
-      returnStart =
-        canvas.closest(".returning") && motion.matches
-          ? performance.now()
-          : undefined;
+      returning = travelAnimation(canvas.closest("#home"));
     width = contentRect.width;
     height = contentRect.height;
     if (width && height) {
@@ -308,21 +310,20 @@ export function homeSky(canvas, motion) {
     layer.width = canvas.width;
     layer.height = canvas.height;
     document.body.append(layer);
-    const start = performance.now();
+    const animation = travelAnimation(layer);
+    const time = drift;
     const field = stars;
     const paths = lines;
     const w = width,
       h = height;
     pen.scale(devicePixelRatio, devicePixelRatio);
-    function fly(now) {
-      const t = Math.max(0, (now - start) / travelTime);
-      if (!layer.isConnected || t >= 1 || !motion.matches) {
+    function fly() {
+      const t = animation?.effect.getComputedTiming().progress;
+      if (!layer.isConnected || t == null || !motion.matches) {
         layer.remove();
         return;
       }
-      layer.style.opacity = 1 - t * (1 + t - t * t);
       pen.clearRect(0, 0, w, h);
-      const time = now * 0.000045;
       project(field, w, h, time, t);
       paint(pen, field, paths, time);
       requestAnimationFrame(fly);

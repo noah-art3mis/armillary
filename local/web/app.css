@@ -59,12 +59,19 @@ input[type="number"] {
   mask-image: radial-gradient(ellipse at 50% 45%, transparent 12%, black 64%);
 }
 @media (prefers-reduced-motion: no-preference) {
+  .star-flight,
   #home.returning {
-    animation: reveal-home 420ms ease-out;
+    animation: sky-travel 650ms linear;
   }
-
-  @keyframes reveal-home {
+  #home.returning {
+    animation-direction: reverse;
+  }
+  @keyframes sky-travel {
     from {
+      opacity: 1;
+      animation-timing-function: cubic-bezier(0.333333, 0.333333, 0.666667, 1);
+    }
+    to {
       opacity: 0;
     }
   }

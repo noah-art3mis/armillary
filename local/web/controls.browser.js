@@ -187,7 +187,10 @@ async (page) => {
     new MutationObserver((records) => {
       for (const { addedNodes } of records)
         for (const node of addedNodes)
-          if (node.matches?.(".star-flight")) window.flights++;
+          if (node.matches?.(".star-flight")) {
+            window.flights++;
+            window.outbound = node.getAnimations()[0]?.animationName;
+          }
     }).observe(document.body, { childList: true });
   });
   await page.locator("#cases a").first().click();
@@ -338,5 +341,14 @@ async (page) => {
   await frames();
   if ((await page.evaluate(() => window.returns)) !== 1)
     throw Error("Missing return to home animation");
+  const reversed = await page.evaluate(() => {
+    const back = document.getElementById("home").getAnimations()[0];
+    return (
+      window.outbound &&
+      back?.animationName === window.outbound &&
+      back.effect.getTiming().direction === "reverse"
+    );
+  });
+  if (!reversed) throw Error("Home must reverse the same flight");
   return "Controls passed";
 };
