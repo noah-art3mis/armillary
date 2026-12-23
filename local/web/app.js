@@ -1508,10 +1508,21 @@ $("clear").onclick = () => {
   target = message.value ? null : undefined;
   select(null);
 };
+const allowMotion = matchMedia("(prefers-reduced-motion: no-preference)");
+let messageResize;
 function sizeMessage() {
+  const start = message.offsetHeight;
+  messageResize?.cancel();
   message.style.height = "auto";
   if (message.value && message.clientWidth)
     message.style.height = message.scrollHeight + "px";
+  const end = message.offsetHeight;
+  if (start && end && start !== end && allowMotion.matches) {
+    messageResize = message.animate(
+      { height: [start + "px", end + "px"] },
+      { duration: 160, easing: "ease-out" },
+    );
+  }
 }
 let messageWidth;
 new ResizeObserver(([entry]) => {

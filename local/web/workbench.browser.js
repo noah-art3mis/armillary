@@ -135,6 +135,25 @@ async (page) => {
         .evaluate((log) => log.scrollWidth === log.clientWidth),
       "Log scrolls sideways",
     );
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    for (const value of ["First line\nSecond line", ""]) {
+      const moved = await draft.evaluate(async (input, text) => {
+        const start = input.clientHeight;
+        input.value = text;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        const animations = input.getAnimations();
+        await Promise.all(animations.map((animation) => animation.finished));
+        return (
+          animations.length > 0 &&
+          (text ? input.clientHeight > start : input.clientHeight < start)
+        );
+      }, value);
+      check(
+        moved,
+        value ? "Draft did not animate open" : "Draft did not animate closed",
+      );
+    }
+    await page.emulateMedia({ reducedMotion: "reduce" });
     const full = await page
       .locator("#conversation .report-link")
       .first()
