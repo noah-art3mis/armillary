@@ -152,11 +152,26 @@ async (page) => {
     throw Error("Missing saved investigations menu action");
   if (await page.isVisible("#menu-new-case"))
     throw Error("Redundant new investigation in home menu");
+  let releaseList;
+  const pendingList = new Promise((resolve) => (releaseList = resolve));
+  await page.route(
+    "**/api/cases",
+    async (route) => {
+      await pendingList;
+      await route.continue();
+    },
+    { times: 1 },
+  );
   await page
     .getByRole("button", { name: "Saved investigations", exact: true })
     .and(page.locator("#menu button"))
     .click();
   await page.waitForSelector("#saved[open] #import-case");
+  const loading = await page.isVisible("#saved [role=status]");
+  releaseList();
+  if (!loading)
+    throw Error("No loading status while fetching saved investigations");
+  await page.waitForSelector("#saved [role=status]", { state: "hidden" });
   if (
     (await page.isVisible("#guest-history")) ||
     (await page.isVisible("#export-all"))

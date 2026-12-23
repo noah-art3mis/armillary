@@ -354,12 +354,15 @@ async function showCases() {
   $("cases").replaceChildren();
   $("empty").hidden = $("export-all").hidden = true;
   $("list-error").textContent = "";
+  $("list-loading").hidden = false;
   let cases;
   try {
     cases = await api("/api/cases");
   } catch (e) {
     if (active()) $("list-error").textContent = e.message;
     return;
+  } finally {
+    if (active()) $("list-loading").hidden = true;
   }
   if (!active()) return;
   caseTitles = new Map(cases.map((c) => [c.id, c.title]));
