@@ -1,5 +1,4 @@
 import { append, awaitingIntent } from "../domain/investigation.js";
-import { snapshot } from "../projections/snapshot.js";
 
 import { completion } from "../domain/history.js";
 
@@ -66,7 +65,7 @@ async function interpretImages(session, connection) {
 
 export async function run(
   session,
-  { connection, account, openInvestigator, reload },
+  { connection, account, openInvestigator, snapshot, reload },
 ) {
   const { state } = session;
   const { incident, runFailure } = session.diagnostics;

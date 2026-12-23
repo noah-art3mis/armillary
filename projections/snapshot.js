@@ -8,7 +8,6 @@ export function snapshot({
   ...data
 }) {
   const result = JSON.parse(JSON.stringify(data));
-  if (result.provider === "chatgpt") result.readOnly = true;
   // Keep page breaks and visual annotations out of the investigator's raw transcript.
   const resultTitles = new Map();
   for (const event of result.events) {

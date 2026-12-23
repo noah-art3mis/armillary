@@ -65,3 +65,22 @@ test("a case runs, reopens and resumes through injected ports alone", async () =
   assert.equal(assets.size, 0);
   await reopened.close();
 });
+
+test("read-only policy agrees for snapshots, exports and commands", async () => {
+  const state = {
+    id: "saved",
+    provider: "fixture",
+    status: "paused",
+    events: [{ type: "claim", id: "claim" }],
+    documents: {},
+  };
+  const app = createCases({
+    store: { load: () => structuredClone(state), close() {} },
+    assets: {},
+    settings: (provider) => ({ readOnly: provider === "fixture" }),
+  });
+  assert.equal(app.get(state.id).readOnly, true);
+  assert.equal(app.exportCase(state.id).state.readOnly, true);
+  await assert.rejects(app.act(state.id, { action: "resume" }), /read-only/);
+  await app.close();
+});

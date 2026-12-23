@@ -4,7 +4,7 @@ import { thumbnail } from "../projections/graph.js";
 import { resolveReferences } from "../domain/references.js";
 import { append, node, revise } from "../domain/investigation.js";
 import { registerSource } from "./sources.js";
-import { snapshot } from "../projections/snapshot.js";
+import { snapshot as project } from "../projections/snapshot.js";
 import { totalCost, canSpend } from "../domain/spending.js";
 
 // Store reads and writes are synchronous. Assets own the original files.
@@ -26,6 +26,12 @@ export function createCases({
     tickets = new Map();
   const sources = assets.sources;
   let closed = false;
+  const readOnly = (state) => settings(state.provider).readOnly;
+  function snapshot(state) {
+    const data = project(state);
+    if (readOnly(state)) data.readOnly = true;
+    return data;
+  }
   function current(id) {
     const state = sessions.get(id)?.state ?? store.load(id);
     if (!sessions.has(id) && state.status === "running") {
@@ -155,6 +161,7 @@ export function createCases({
       connection,
       account,
       openInvestigator,
+      snapshot,
       reload: () => store.load(id),
     })
       .finally(() => {
@@ -312,7 +319,7 @@ export function createCases({
     async act(id, { action, target = "claim", text, budget }) {
       const state = current(id),
         session = sessions.get(id);
-      if (settings(state.provider).readOnly)
+      if (readOnly(state))
         throw new PublicError("This investigation is read-only.");
       const item = node(state, target);
       if (action === "pause") {
