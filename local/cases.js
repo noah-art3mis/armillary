@@ -1,5 +1,8 @@
+import { PublicError } from "../failure.js";
+import { incident } from "../diagnostics.js";
+import { run } from "./run.js";
 import { mapEvents } from "./web/events.js";
-import { completion } from "./history.js";
+
 import { defaultModel } from "./catalog.js";
 import { resolveReferences } from "./references.js";
 import { randomUUID } from "node:crypto";
@@ -8,8 +11,7 @@ import { join } from "node:path";
 import { openStore, append, snapshot, node, register } from "./store.js";
 import { airportModel, airportResearch, claim } from "./airport.js";
 import { createResearch } from "./research/index.js";
-import { revise, awaitingIntent } from "./tools.js";
-import { runtime } from "./runtime.js";
+import { revise } from "./tools.js";
 
 function thumbnail(events) {
   const cards = mapEvents(events, new Set());
@@ -21,63 +23,7 @@ function thumbnail(events) {
   ]);
 }
 
-async function interpretImages(session, connection) {
-  const { state, research, signal, save } = session;
-  for (const event of state.events) {
-    const doc = state.documents[event.id];
-    if (!doc?.mime?.startsWith("image/") || session.pausing) continue;
-    if (event.status === "pending") {
-      event.status = "interrupted";
-      state.uncertain = true;
-      append(state, {
-        parent: event.id,
-        type: "gap",
-        title: "Image reading interrupted",
-        detail: "Previous charge unknown. Check the original.",
-      });
-      save();
-      continue;
-    }
-    if (event.status !== "unread") continue;
-    if (!session.canSpend(0)) {
-      session.exhausted = true;
-      return;
-    }
-    const { bytes, mime } = await research.original(doc.key);
-    signal.throwIfAborted();
-    event.status = "pending";
-    event.detail = "Checking the image for visible text and context.";
-    save();
-    try {
-      const reading = await connection.interpret(
-        { type: mime, data: bytes.toString("base64") },
-        { signal },
-      );
-      doc.regions = reading.regions;
-      Object.assign(event, {
-        status: "complete",
-        actor: reading.reader || "visual interpreter",
-        detail: [reading.text, ...reading.observations].join("\n"),
-        cost: reading.cost,
-      });
-      if (reading.uncertain) state.uncertain = true;
-      state.tokens += reading.usage?.totalTokens ?? 0;
-    } catch (error) {
-      event.status = "failed";
-      event.detail = "Image unread.";
-      if (error.uncertain) state.uncertain = true;
-      append(state, {
-        parent: event.id,
-        type: "gap",
-        title: "Image unread",
-        detail: error.message + (error.uncertain ? " Charge unconfirmed." : ""),
-        cost: error.cost ?? 0,
-      });
-    }
-    save();
-  }
-}
-export function library({
+export function openCases({
   dir,
   defer = false,
   providers,
@@ -101,6 +47,8 @@ export function library({
   }
   function launch(state, input, connection, ready = false, admitted) {
     hosted?.checkSession();
+    delete state.failure;
+    delete state.error;
     if (input) state.pendingInput = { content: input, requestId: randomUUID() };
     if (defer && !ready) {
       const start = randomUUID();
@@ -111,11 +59,19 @@ export function library({
       store.save(state);
       return { ...snapshot(state), status: "running", start };
     }
-    const { id } = state;
     const account =
       hosted && state.provider !== "airport"
         ? (admitted ?? hosted.begin(state))
         : null;
+    try {
+      return startRun(state, connection, account);
+    } catch (error) {
+      if (!admitted) account?.release({ cancelIntake: true });
+      throw error;
+    }
+  }
+  function startRun(state, connection, account) {
+    const { id } = state;
     const controller = new AbortController();
     const session = {
       watchers: new Set(),
@@ -131,7 +87,7 @@ export function library({
       async copy(caseId, sourceId) {
         const prior = current(caseId);
         const doc = prior.documents[sourceId];
-        if (!doc?.key) throw Error("Select an archived source.");
+        if (!doc?.key) throw new PublicError("Select an archived source.");
         const { bytes, mime } = await sources(prior.id).original(doc.key);
         const saved = await session.research.upload(
           {
@@ -161,7 +117,7 @@ export function library({
           );
         if (caseId) {
           if (!prior.some((c) => c.id === caseId))
-            throw Error("Previous case not found");
+            throw new PublicError("Previous case not found");
           const { title, events } = current(caseId);
           return [
             {
@@ -193,7 +149,17 @@ export function library({
           state.events.reduce((sum, e) => sum + (e.cost ?? 0), 0);
         state.updatedAt = new Date().toISOString();
         store.save(state);
-        for (const send of session.watchers) send(snapshot(state));
+        if (session.watchers.size) session.notify(snapshot(state));
+      },
+      notify(data) {
+        for (const send of session.watchers) {
+          try {
+            send(data);
+          } catch (error) {
+            session.watchers.delete(send);
+            incident("notify", error);
+          }
+        }
       },
       canSpend(amount) {
         return (
@@ -203,71 +169,33 @@ export function library({
       },
     };
     state.status = "running";
-    delete state.error;
+
     session.save();
     sessions.set(id, session);
-    session.task = (async () => {
-      try {
-        connection ??=
-          state.provider === "airport"
-            ? airportModel()
-            : account
-              ? await account.connect()
-              : await providers.connect(state.provider, state.modelId);
-        if (state.intake) {
-          await interpretImages(session, connection);
-          if (session.pausing || session.exhausted)
-            throw Error("Intake paused");
-          state.pendingInput.content = JSON.stringify({
-            submission: state.events,
-          });
-          delete state.intake;
-          session.save();
-        }
-        session.pi = await runtime(session, connection, path(id));
-        if (!session.pausing) await session.pi.run(state.pendingInput);
-        if (awaitingIntent(state)) {
-          state.status = "failed";
-          state.error =
-            "The investigator did not classify your message. Resume to try again.";
-        } else state.status = completion(state.events);
-      } catch {
-        state.status = "failed";
-        state.error =
-          "Investigation interrupted. Check access to the selected provider and resume.";
-      } finally {
-        await session.pi?.close();
-        if (state.modelPending) {
-          state.uncertain = true;
-          delete state.modelPending;
-        }
-        if (session.pausing) {
-          state.status = "paused";
-          delete state.error;
-        }
-        if (session.exhausted) {
-          state.status = "paused";
-          state.error = "Budget reached. Review spending before resuming.";
-          state.budgetStop = true;
-        }
-        if (account?.blocked()) {
-          state.status = "paused";
-          state.error = "Guest limit reached.";
-        }
+    session.task = run(session, {
+      connection,
+      account,
+      providers,
+      dir: path(id),
+      reload: () => store.load(id),
+    })
+      .finally(() => {
         sessions.delete(id);
-        session.save();
-      }
-      return snapshot(state);
-    })().finally(() => {
-      account?.release();
-      hosted?.onIdle();
-    });
+        account?.release();
+        hosted?.onIdle();
+      })
+      .catch((error) => {
+        const failure = incident("cleanup", error, "internal", "reload");
+        const failed = { ...snapshot(state), status: "failed", failure };
+        session.notify(failed);
+        return failed;
+      });
     return snapshot(state);
   }
   async function pause(session) {
     session.pausing = true;
     session.controller.abort();
-    await session.pi?.close();
+    session.stop()?.catch(() => {});
     return session.task;
   }
   return {
@@ -398,21 +326,21 @@ export function library({
     async original(id, eventId) {
       const state = current(id);
       const doc = state.documents[eventId];
-      if (!doc?.key) throw Error("No saved original");
+      if (!doc?.key) throw new PublicError("No saved original");
       return sources(state.id).original(doc.key);
     },
     async act(id, { action, target = "claim", text, budget }) {
       const state = current(id),
         session = sessions.get(id);
       if (state.provider === "chatgpt")
-        throw Error("This investigation is read-only.");
+        throw new PublicError("This investigation is read-only.");
       const item = node(state, target);
       if (action === "pause") {
         tickets.delete(id);
         return session ? pause(session) : snapshot(state);
       }
       if (action === "resume" && (session || state.status === "done"))
-        throw Error("This case is not paused.");
+        throw new PublicError("This case is not paused.");
       if (action === "resume" && !session) {
         if (budget !== undefined) state.budget = budget;
         const again =
@@ -432,16 +360,16 @@ export function library({
         state.status === "paused" ||
         (session && (session.pausing || !session.pi))
       )
-        throw Error("Resume the investigation first.");
+        throw new PublicError("Resume the investigation first.");
       if (action === "pursue") {
         if (item.type !== "lead" || item.status !== "open")
-          throw Error("Choose an open lead.");
+          throw new PublicError("Choose an open lead.");
         item.status = "pursued";
         text = "Pursue " + item.title;
       }
       if (action === "stop") revise(state, target, "stopped");
       if (!["message", "stop", "pursue"].includes(action))
-        throw Error("Unknown action");
+        throw new PublicError("Unknown action");
       const references =
         action === "message" ? resolveReferences(state.events, text) : [];
       const lastUser = state.events.findLast((e) => e.actor === "user");

@@ -1,3 +1,4 @@
+import { PublicError } from "../../failure.js";
 import { z } from "zod";
 
 const reading = z.strictObject({
@@ -56,7 +57,7 @@ export function imageReader(models, model) {
       const { usage } = reply;
       const cost = usage.cost.total;
       if (usage.cost.totalFromProvider) receipt = cost;
-      if (reply.stopReason !== "stop") throw Error();
+      if (reply.stopReason !== "stop") throw new PublicError();
       const raw = reply.content
         .filter((c) => c.type === "text")
         .map((c) => c.text)
@@ -90,7 +91,7 @@ export function imageReader(models, model) {
       };
     } catch {
       throw Object.assign(
-        Error(failure(status)),
+        new PublicError(failure(status)),
         receipt === undefined ? { uncertain: true } : { cost: receipt },
       );
     }

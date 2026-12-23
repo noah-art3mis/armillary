@@ -1,3 +1,4 @@
+import { readJson, requestFailed } from "../local/http-errors.js";
 import { networkId } from "./network.js";
 import { existsSync, statfsSync } from "node:fs";
 import { exportLibrary } from "./export.js";
@@ -10,12 +11,12 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import { library } from "../local/library.js";
+import { openCases } from "../local/cases.js";
 import { routerModel, routerModels } from "../local/catalog.js";
 import { caseRequest, pages } from "../local/routes.js";
 import { access } from "./access.js";
 import { allowance } from "./allowance.js";
-import { Notice, notice } from "./notice.js";
+import { notice } from "./notice.js";
 import { fundingPolicy } from "./providers.js";
 
 function settings(env) {
@@ -94,7 +95,7 @@ export async function start({
       entry = {
         pending: 0,
         idle,
-        app: library({
+        app: openCases({
           dir: join(dir, "libraries", owner),
           hosted: fundingPolicy(
             owner,
@@ -193,7 +194,7 @@ export async function start({
         res.setHeader("X-Armillary-Session", session.id);
       let body;
       if (method === "POST") {
-        body = await read(req);
+        body = await readJson(() => read(req));
         if (!auth.active(session)) return deny();
         if (!config.accounts && ["/api/email", "/api/sign-in"].includes(path))
           return reply(404, { error: "Page unavailable." });
@@ -303,15 +304,7 @@ export async function start({
         lease?.release();
       }
     } catch (error) {
-      if (res.headersSent || res.destroyed) return res.destroy();
-      if (error.message === "Unknown investigation")
-        return reply(404, { error: "Investigation not found." });
-      reply(400, {
-        error:
-          error instanceof Notice
-            ? error.message
-            : "Could not complete this request.",
-      });
+      requestFailed(error, res, reply);
     }
   });
   server.listen(Number(env.PORT), preview ? "127.0.0.1" : "0.0.0.0");

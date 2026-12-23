@@ -1,3 +1,4 @@
+import { PublicError } from "../failure.js";
 import { execFile } from "node:child_process";
 import { get } from "node:https";
 import { lookup } from "node:dns";
@@ -14,7 +15,7 @@ export const digest = (value) =>
 export function publicAddress(address) {
   return ip.process(address).range() === "unicast";
 }
-export class BlockedDocument extends Error {}
+export class BlockedDocument extends PublicError {}
 export function address(value) {
   const target = new URL(value);
   const host = target.hostname.replace(/^\[|\]$/g, "");
@@ -255,7 +256,7 @@ export async function retrieve(value, download = fetchPage, cancel) {
     response;
   for (;;) {
     signal.throwIfAborted();
-    if (seen.has(finalUrl)) throw Error("Redirect loop");
+    if (seen.has(finalUrl)) throw new PublicError("Redirect loop");
     seen.add(finalUrl);
     response = await download(finalUrl, signal);
     signal.throwIfAborted();
@@ -263,7 +264,7 @@ export async function retrieve(value, download = fetchPage, cancel) {
     finalUrl = address(new URL(response.redirect, finalUrl));
   }
   const { mime, body } = response;
-  if (body.length > limit) throw Error("Document exceeds 20 MiB");
+  if (body.length > limit) throw new PublicError("Document exceeds 20 MiB");
 
   return { mime, body, finalUrl };
 }
@@ -302,7 +303,7 @@ export function documents(dir, download = fetchPage) {
       const parent = address(from),
         url = address(to);
       if (!saved(parent)?.links.some((l) => l.url === url))
-        throw Error("Select a link from the saved parent document");
+        throw new PublicError("Select a link from the saved parent document");
       return { ...(await read(url)), parent };
     },
     match(value, quote) {

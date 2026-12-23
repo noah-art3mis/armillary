@@ -1,3 +1,4 @@
+import { transport, failureText, caseUrl } from "./transport.js";
 import { partition } from "../history.js";
 import { hostedControls, appendReference } from "./hosted.js";
 import { bindLabels, english, languageFor, translate } from "./language.js";
@@ -94,10 +95,9 @@ const money = (n) =>
     maximumFractionDigits: 6,
   });
 const costs = costPopover($("spent"), $("cost-details"));
-const caseUrl = (id) => "/api/cases/" + encodeURIComponent(id);
+const { api, watch, disconnect } = transport((key) => t(key));
 const caseHash = (id) => "#case=" + encodeURIComponent(id);
 let current,
-  connection,
   canvas,
   selected,
   target,
@@ -117,31 +117,6 @@ const camera = {
 function error(message) {
   $("error").textContent = message;
   $("error").hidden = !message;
-}
-let sessionMarker;
-async function api(url, body, method = body ? "POST" : "GET") {
-  const response = await fetch(url, {
-    method,
-    headers: {
-      "Content-Type": "application/json",
-      ...(sessionMarker ? { "X-Armillary-Session": sessionMarker } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  if (response.status === 403 && sessionMarker) {
-    location.replace("/");
-    throw Error("Access denied.");
-  }
-  if (url === "/api/config")
-    sessionMarker = response.headers.get("X-Armillary-Session");
-  if (response.ok && url === "/api/cases/export") return response.blob();
-  const data = response.status === 204 ? null : await response.json();
-  if (!response.ok)
-    throw Object.assign(Error(t(data?.error ?? response.statusText)), {
-      reason: data?.error,
-      status: response.status,
-    });
-  return data;
 }
 async function operation(control, task) {
   if (control.disabled) return;
@@ -463,7 +438,7 @@ async function create() {
     if (
       n === revision &&
       account.enabled &&
-      (e.reason === "Guest limit reached." || e.status === 507)
+      (e.code === "guest_limit" || e.status === 507)
     )
       await home().catch(() => {});
     if (n === revision) error(e.message);
@@ -924,10 +899,6 @@ $("settings-toggle").onclick = async () => {
 $("open-privacy").onclick = () => $("privacy").showModal();
 $("close-privacy").onclick = () => $("privacy").close();
 $("close-settings").onclick = () => $("settings").close();
-function disconnect() {
-  connection?.close();
-  connection = null;
-}
 async function navigate(data) {
   const n = ++revision;
   referenceDialog.close();
@@ -1038,7 +1009,9 @@ function render(data) {
   const state = replaying
     ? t("Replay") + " " + (step + 1) + " / " + stops.length
     : outcome(data);
-  const interruption = data.status === "failed" && data.error;
+  const interruption =
+    data.status === "failed" &&
+    (data.failure ? failureText(data.failure, t) : data.error);
   $("status").replaceChildren(
     node(data.status === "done" ? "strong" : "span", t(interruption || state)),
     ...(data.readOnly && !replaying
@@ -1079,24 +1052,18 @@ function render(data) {
   notes();
   detail();
   if (!running) disconnect();
-  else if (!connection) {
-    const ticket = data.start ? "?start=" + encodeURIComponent(data.start) : "";
-    const stream = (connection = new EventSource(
-      caseUrl(data.id) + "/events" + ticket,
-    ));
-    stream.onmessage = (e) => {
-      if (stream !== connection) return;
-      const state = JSON.parse(e.data);
-      if (state.revision >= current.revision) render(state);
-    };
-    stream.onerror = () => {
-      if (stream !== connection) return;
-      disconnect();
-      $("status").removeAttribute("data-running");
-      $("node-claim")?.setAttribute("aria-busy", "false");
-      error(t("Connection lost. Reload to check the saved investigation."));
-    };
-  }
+  else
+    watch(
+      data,
+      (state) => {
+        if (state.revision >= current.revision) render(state);
+      },
+      () => {
+        $("status").removeAttribute("data-running");
+        $("node-claim")?.setAttribute("aria-busy", "false");
+        error(t("Connection lost. Reload to check the saved investigation."));
+      },
+    );
 }
 function draw() {
   if (canvas?.captured) {

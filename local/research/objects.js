@@ -1,3 +1,4 @@
+import { PublicError } from "../../failure.js";
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -35,7 +36,7 @@ export function originals(objects) {
   return {
     async save(bytes, mime) {
       const ext = [...types].find(([, value]) => value === mime)?.[0];
-      if (!ext) throw Error("Unsupported media type");
+      if (!ext) throw new PublicError("Unsupported media type");
       const sha256 = digest(bytes);
       const key = sha256 + "." + ext;
       await objects.put(key, bytes);

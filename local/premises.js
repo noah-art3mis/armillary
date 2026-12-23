@@ -1,3 +1,4 @@
+import { PublicError } from "../failure.js";
 // Tool feedback is data, not an evidence node. Only send the IDs, kinds
 // and corrective actions needed to retry, never a dump of the case.
 export function validateReferences(state, args, inactive, operation) {
@@ -72,7 +73,7 @@ export function validateReferences(state, args, inactive, operation) {
       "Specify relation: supports, contradicts, context, or insufficient.",
     );
   if (invalid.length || missing.length) {
-    const error = new Error(
+    const error = new PublicError(
       [
         ...invalid.map((r) => r.id + " (" + r.type + "): " + r.action),
         ...missing,

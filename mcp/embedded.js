@@ -1,3 +1,5 @@
+import { protect } from "./tool.js";
+import { PublicError } from "../failure.js";
 import {
   getUiCapability,
   registerAppResource,
@@ -65,9 +67,9 @@ export function embed(server, { dir, remote, load }) {
       _meta: { ui: { visibility: ["app"] } },
       inputSchema: { session: z.uuidv4(), after: z.int().nonnegative() },
     },
-    async ({ session, after }, { signal }) => {
+    protect(async ({ session, after }, { signal }) => {
       let events = graphEvents(load(session));
-      if (after > events.length) throw Error("Invalid graph cursor");
+      if (after > events.length) throw new PublicError("Invalid graph cursor");
       if (after === events.length && !events.at(-1).archive) {
         await waitForWrite(key(session), signal);
         signal.throwIfAborted();
@@ -80,20 +82,20 @@ export function embed(server, { dir, remote, load }) {
           events: events.slice(after),
         },
       };
-    },
+    }),
   );
   function tool(name, description, inputSchema, handle) {
     registerAppTool(
       server,
       name,
       { description, inputSchema, _meta: { ui: { resourceUri } } },
-      async (args) => {
+      protect(async (args) => {
         const result = await handle(args);
         return {
           content: [{ type: "text", text: JSON.stringify(result) }],
           structuredContent: result,
         };
-      },
+      }),
     );
   }
   return {

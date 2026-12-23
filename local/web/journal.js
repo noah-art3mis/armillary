@@ -1,3 +1,5 @@
+import { displayTime } from "./time.js";
+import { failureText } from "./transport.js";
 import { english } from "./language.js";
 import { partition } from "../history.js";
 import { classifications } from "../../classifications.js";
@@ -333,6 +335,18 @@ export function renderLog(
     }
     return row;
   });
+  if (activity) {
+    for (const failure of state.failures ?? []) {
+      const row = el("article");
+      row.className = "journal-item entry";
+      row.append(
+        el("small", displayTime(failure.at)),
+        el("p", failureText(failure, t)),
+        el("code", failure.incidentId),
+      );
+      rows.push(row);
+    }
+  }
   container.dataset.case = state.id;
   container.replaceChildren(...rows);
 }

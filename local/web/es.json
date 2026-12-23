@@ -221,7 +221,6 @@
   "· Max reasoning · Higher is better": "· Razonamiento máximo · Cuanto más alto, mejor",
   "OpenRouter · USD per million tokens · 22 Dec 2026": "OpenRouter · USD por millón de tokens · 22 dic 2026",
   "★ Recommended. The example uses 100,000 uncached input and 10,000 output tokens. Rates can vary by time and context length. Search costs extra.": "★ Recomendado. El ejemplo usa 100 mil tokens de entrada sin caché y 10 mil de salida. Los precios varían según la hora y la longitud del contexto. La búsqueda se cobra aparte.",
-  "Investigation interrupted. Check access to the selected provider and resume.": "Investigación interrumpida. Comprueba el acceso al proveedor seleccionado y reanuda la investigación.",
   "Charge unconfirmed": "Cargo sin confirmar",
   "Fictional airport": "Aeropuerto ficticio",
   "Connection lost. Reload to check the saved investigation.": "Se perdió la conexión. Vuelve a cargar la investigación guardada.",
@@ -347,5 +346,16 @@
   "Model ID": "ID del modelo",
   "Cached input": "Entrada en caché",
   "Model cost": "Costo del modelo",
-  "Reference rates per million tokens": "Tarifas de referencia por millón de tokens"
+  "Reference rates per million tokens": "Tarifas de referencia por millón de tokens",
+  "Investigation interrupted. Resume to try again.": "Investigación interrumpida. Reanúdala para volver a intentarlo.",
+  "Couldn't save the last update. Reload to see what was saved.": "No se pudo guardar la última actualización. Recarga la página para ver qué se guardó.",
+  "Reconnect OpenRouter, then resume.": "Vuelve a conectar OpenRouter y reanuda la investigación.",
+  "Check your OpenRouter credits, then resume.": "Comprueba tus créditos de OpenRouter y reanuda la investigación.",
+  "Check your OpenRouter model access, then resume.": "Comprueba tu acceso al modelo en OpenRouter y reanuda la investigación.",
+  "The provider is busy. Wait a moment, then resume.": "El proveedor está ocupado. Espera un momento y reanuda la investigación.",
+  "The provider is unavailable. Try resuming later.": "El proveedor no está disponible. Intenta reanudar la investigación más tarde.",
+  "The server couldn't complete the request. Try again.": "El servidor no pudo completar la solicitud. Inténtalo de nuevo.",
+  "Check what you entered and try again.": "Revisa los datos e inténtalo de nuevo.",
+  "Couldn't read the server's response. Try again.": "No se pudo leer la respuesta del servidor. Inténtalo de nuevo.",
+  "Check your connection and try again.": "Comprueba tu conexión e inténtalo de nuevo."
 }

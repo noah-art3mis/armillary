@@ -194,7 +194,6 @@
   "· Max reasoning · Higher is better": "· Raciocínio máximo · Quanto maior, melhor",
   "OpenRouter · USD per million tokens · 22 Dec 2026": "OpenRouter · USD por milhão de tokens · 22 dez. 2026",
   "★ Recommended. The example uses 100,000 uncached input and 10,000 output tokens. Rates can vary by time and context length. Search costs extra.": "★ Recomendado. O exemplo usa 100 mil tokens de entrada sem cache e 10 mil de saída. Os preços variam conforme o horário e o tamanho do contexto. A busca é cobrada à parte.",
-  "Investigation interrupted. Check access to the selected provider and resume.": "Investigação interrompida. Verifique o acesso ao provedor selecionado e retome a investigação.",
   "Charge unconfirmed": "Cobrança não confirmada",
   "Fictional airport": "Aeroporto fictício",
   "Connection lost. Reload to check the saved investigation.": "Conexão perdida. Recarregue para consultar a investigação salva.",
@@ -322,5 +321,16 @@
   "Model ID": "ID do modelo",
   "Cached input": "Entrada em cache",
   "Model cost": "Custo do modelo",
-  "Reference rates per million tokens": "Preços de referência por milhão de tokens"
+  "Reference rates per million tokens": "Preços de referência por milhão de tokens",
+  "Investigation interrupted. Resume to try again.": "Investigação interrompida. Retome para tentar novamente.",
+  "Couldn't save the last update. Reload to see what was saved.": "Não foi possível salvar a última atualização. Recarregue para conferir o que foi salvo.",
+  "Reconnect OpenRouter, then resume.": "Reconecte o OpenRouter e retome a investigação.",
+  "Check your OpenRouter credits, then resume.": "Confira seus créditos no OpenRouter e retome a investigação.",
+  "Check your OpenRouter model access, then resume.": "Confira seu acesso ao modelo no OpenRouter e retome a investigação.",
+  "The provider is busy. Wait a moment, then resume.": "O provedor está ocupado. Aguarde um pouco e retome a investigação.",
+  "The provider is unavailable. Try resuming later.": "O provedor está indisponível. Tente retomar a investigação mais tarde.",
+  "The server couldn't complete the request. Try again.": "O servidor não conseguiu concluir o pedido. Tente novamente.",
+  "Check what you entered and try again.": "Confira os dados e tente novamente.",
+  "Couldn't read the server's response. Try again.": "Não foi possível ler a resposta do servidor. Tente novamente.",
+  "Check your connection and try again.": "Confira sua conexão e tente novamente."
 }

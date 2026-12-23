@@ -26,12 +26,20 @@ function guarded(models, session) {
         session.state.modelPending = true;
         session.save();
       }
+      delete session.providerStatus;
+      const request = {
+        ...options,
+        onResponse(response, providerModel) {
+          session.providerStatus = response.status;
+          return options?.onResponse?.(response, providerModel);
+        },
+      };
       return models.streamSimple(
         model,
         context,
         followUp(session.state.events)
-          ? { ...options, toolChoice: "none" }
-          : options,
+          ? { ...request, toolChoice: "none" }
+          : request,
       );
     }
     if (!session.pausing) session.exhausted = true;
@@ -149,10 +157,7 @@ export async function runtime(session, connection, dir) {
       harness.resume();
       await root.waitForIdle(ctx);
       const live = await harness.snapshot(LiveDoc, root.id, ctx);
-      if (live.runFailure)
-        throw Error(
-          "The investigator could not finish this turn. Check provider access and resume.",
-        );
+      if (live.runFailure) throw Error("Investigation turn failed");
     },
   };
 }

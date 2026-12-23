@@ -17,3 +17,5 @@
 !checks/fixtures/airport.json
 !bench/submission.js
 !mcp/guidance.js
+!failure.js
+!diagnostics.js

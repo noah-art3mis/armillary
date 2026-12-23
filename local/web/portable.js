@@ -86,7 +86,16 @@ const event = z.object({
     .optional(),
 });
 const format = "armillary/local-investigation";
+const failure = z.object({
+  incidentId: z.uuid(),
+  code: z.string(),
+  stage: z.string(),
+  recovery: z.string(),
+  at: z.iso.datetime(),
+});
 const file = z.object({
+  failure: failure.optional(),
+  failures: z.array(failure).optional(),
   format: z.literal(format),
   title: z.string(),
   provider: z.enum(["airport", "openrouter", "chatgpt"]),

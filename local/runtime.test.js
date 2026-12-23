@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { library } from "./library.js";
+import { openCases } from "./cases.js";
 
 async function setup(t, options = {}) {
   const dir = await mkdtemp(join(tmpdir(), "local-airport-"));
-  const app = library({ dir, ...options });
+  const app = openCases({ dir, ...options });
   t.after(async () => {
     await app.close();
     await rm(dir, { recursive: true, force: true });
@@ -40,7 +40,7 @@ test("airport connects an actual quoted passage to the report and reopens offlin
   );
   assert.equal(result.cost, 0);
   await app.close();
-  const viewer = library({ dir });
+  const viewer = openCases({ dir });
   assert.deepEqual(await viewer.get(initial.id), result);
   const [saved] = viewer.list();
   const { mapEvents } = await import("./web/events.js");
@@ -344,7 +344,7 @@ test("a paused case reopens without work, then continues only on explicit resume
   await started.promise;
   assert.equal((await app.act(id, { action: "pause" })).status, "paused");
   await app.close();
-  const viewer = library({ dir, ...options });
+  const viewer = openCases({ dir, ...options });
   t.after(() => viewer.close());
   assert.equal(viewer.get(id).status, "paused");
   await assert.rejects(viewer.act(id, { action: "message", text: "Find it" }));
@@ -735,7 +735,7 @@ test("pausing an active model request preserves the unknown charge on reopen", a
   await started.promise;
   await app.act(id, { action: "pause" });
   await app.close();
-  const viewer = library({ dir });
+  const viewer = openCases({ dir });
   t.after(() => viewer.close());
   assert.equal(viewer.get(id).uncertain, true);
 });
@@ -1096,4 +1096,133 @@ test("publication cutoff is enforced before direct reads enter the saved evidenc
   );
   assert.doesNotMatch(JSON.stringify(state.events), /Future news/);
   assert.match(state.events[1].detail, /cutoff/);
+});
+
+test("a failed terminal save ends the stream without claiming durable completion", async (t) => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const { app, dir } = await setup(t);
+  const db = new DatabaseSync(join(dir, "investigations.sqlite"));
+  db.exec(
+    "CREATE TRIGGER fail BEFORE INSERT ON investigations WHEN json_extract(new.data,'$.status')!='running' BEGIN SELECT RAISE(FAIL,'PRIVATE_MARKER'); END",
+  );
+  db.close();
+  const log = t.mock.method(console, "error", () => {});
+  const { id } = await app.create({ provider: "airport" });
+  const states = [];
+  app.watch(id, (s) => states.push(s));
+  const result = await app.idle(id);
+  assert.equal(result.status, "failed");
+  assert.equal(states.at(-1).failure.code, "save_failed");
+  assert.deepEqual(states.at(-1).failures.at(-1), result.failure);
+  assert.equal(app.busy(), false);
+  assert.equal(app.get(id).status, "paused");
+  assert.equal(log.mock.calls.length, 1);
+  assert.match(
+    log.mock.calls[0].arguments[0],
+    new RegExp(result.failure.incidentId),
+  );
+  assert.doesNotMatch(
+    JSON.stringify([states, log.mock.calls[0].arguments]),
+    /PRIVATE_MARKER/,
+  );
+});
+
+test("failed attempts survive resume without stale warnings or provider guesses", async (t) => {
+  let n = 0;
+  const { app } = await setup(t, {
+    defer: true,
+    providers: {
+      async connect() {
+        if (++n === 2) throw Error("PRIVATE_MARKER");
+        return {
+          get models() {
+            throw Error("setup");
+          },
+        };
+      },
+    },
+  });
+  const { id, start } = await app.create(input);
+  app.watch(id, () => {}, start);
+  const failed = await app.idle(id);
+  assert.equal(failed.failure.stage, "connect");
+  const retry = await app.act(id, { action: "resume" });
+  assert.equal(retry.failure, undefined);
+  assert.equal(retry.error, undefined);
+  app.watch(id, () => {}, retry.start);
+  await app.idle(id);
+  const saved = app.get(id);
+  assert.deepEqual(
+    saved.failures.map((f) => f.stage),
+    ["connect", "runtime"],
+  );
+  assert.doesNotMatch(JSON.stringify(saved), /PRIVATE_MARKER|Check access/);
+});
+
+test("malformed Exa responses stay out of the model, log and portable archive", async (t) => {
+  const { archive } = await import("./web/portable.js");
+  const log = t.mock.method(console, "error", () => {});
+  let reply;
+  const { app } = await setup(t, {
+    ...fake((messages) => {
+      if (messages.at(-1).role === "toolResult") {
+        reply = messages.at(-1);
+        return ["Done."];
+      }
+      return [
+        ["search", { query: "flight", purpose: "lookup", parent: "claim" }],
+      ];
+    }),
+    research: (o) =>
+      createResearch({
+        ...o,
+        apiKey: "fictional",
+        fetch: async () => new Response("PRIVATE_MARKER"),
+      }),
+  });
+  const result = await app.idle((await app.create(input)).id);
+  assert.equal(reply.isError, true);
+  assert.doesNotMatch(
+    JSON.stringify([
+      reply,
+      archive(result),
+      log.mock.calls.map((c) => c.arguments),
+    ]),
+    /PRIVATE_MARKER/,
+  );
+  assert.equal(log.mock.calls.length, 1);
+});
+
+test("failed resume setup releases the guest admission", async (t) => {
+  const { DatabaseSync } = await import("node:sqlite");
+  let active = false;
+  const hosted = {
+    checkSession() {},
+    onIdle() {},
+    begin() {
+      if (active) throw Error("Already active");
+      active = true;
+      return {
+        release() {
+          active = false;
+        },
+        research: (dir) => createResearch({ dir }),
+        blocked: () => false,
+        connect: async () => recorded(() => ["Done."]),
+      };
+    },
+  };
+  const { app, dir } = await setup(t, { hosted });
+  const { id } = await app.create(input);
+  await app.idle(id);
+  const db = new DatabaseSync(join(dir, "investigations.sqlite"));
+  db.exec(
+    "CREATE TRIGGER fail BEFORE INSERT ON investigations BEGIN SELECT RAISE(FAIL,'simulation'); END",
+  );
+  await assert.rejects(app.act(id, { action: "resume" }), /simulation/);
+  db.exec("DROP TRIGGER fail");
+  db.close();
+  await app.act(id, { action: "resume" });
+  await app.idle(id);
+  assert.equal(active, false);
 });

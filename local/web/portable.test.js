@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { library } from "../library.js";
+import { openCases } from "../cases.js";
 import { archive, openArchive, graphJSON } from "./portable.js";
 
 async function airport(t) {
   const dir = await mkdtemp(join(tmpdir(), "portable-"));
-  const app = library({ dir });
+  const app = openCases({ dir });
   t.after(async () => {
     await app.close();
     await rm(dir, { recursive: true, force: true });
@@ -207,4 +207,19 @@ test("an archive preserves reused document counts without exposing case IDs", as
   const copy = reportText(openArchive(file));
   assert.match(copy, /Earlier cases consulted 1/);
   assert.doesNotMatch(copy, /Uploads/);
+});
+test("an exported case keeps safe dated failure history separate from its evidence", async (t) => {
+  const state = await airport(t);
+  const failure = {
+    incidentId: crypto.randomUUID(),
+    code: "internal",
+    stage: "runtime",
+    recovery: "retry",
+    at: state.updatedAt,
+  };
+  const copy = openArchive(
+    archive({ ...state, failures: [{ ...failure, cause: "PRIVATE_MARKER" }] }),
+  );
+  assert.deepEqual(copy.failures, [failure]);
+  assert.deepEqual(copy.events, openArchive(archive(state)).events);
 });

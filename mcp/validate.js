@@ -1,3 +1,4 @@
+import { PublicError } from "../failure.js";
 import {
   requireScope,
   initial,
@@ -18,10 +19,12 @@ export function validate({ events, paused, source }, event) {
   const previous = byId.get(event.id);
   if (previous) {
     const { at, ...saved } = previous;
-    if (!isDeepStrictEqual(saved, event)) throw Error("Event id already used");
+    if (!isDeepStrictEqual(saved, event))
+      throw new PublicError("Event id already used");
     return null;
   }
-  if (paused && event.action !== "resume") throw Error("Investigation paused");
+  if (paused && event.action !== "resume")
+    throw new PublicError("Investigation paused");
   const inactive = inactiveFindings(events);
   const state = initial();
   const closed = new Set();
@@ -45,21 +48,25 @@ export function validate({ events, paused, source }, event) {
     }
   }
   if (state.finished && revisesFindings(event.action))
-    throw Error("Already finished");
+    throw new PublicError("Already finished");
   if (review === "auditing" && event.action === "write_report")
-    throw Error("Complete the audit with draft and ready before reporting");
+    throw new PublicError(
+      "Complete the audit with draft and ready before reporting",
+    );
   if (
     review === "stale" &&
     (event.action === "write_report" ||
       (event.action === "advance" &&
         ["draft", "ready", "finish"].includes(event.event)))
   )
-    throw Error("Challenge the revised findings with alternative before audit");
+    throw new PublicError(
+      "Challenge the revised findings with alternative before audit",
+    );
   function requireNode(id, ...types) {
     const node = byId.get(id);
-    if (inactive.has(id)) throw Error("Inactive finding: " + id);
+    if (inactive.has(id)) throw new PublicError("Inactive finding: " + id);
     if (!node || !types.includes(node.action))
-      throw Error("Expected " + types.join(" or "));
+      throw new PublicError("Expected " + types.join(" or "));
     return node;
   }
   if (event.parent) {
@@ -73,8 +80,9 @@ export function validate({ events, paused, source }, event) {
       }[event.action],
     );
     while (node) {
-      if (inactive.has(node.id)) throw Error("Inactive finding: " + node.id);
-      if (closed.has(node.id)) throw Error("Thread closed");
+      if (inactive.has(node.id))
+        throw new PublicError("Inactive finding: " + node.id);
+      if (closed.has(node.id)) throw new PublicError("Thread closed");
       node = byId.get(node.parent);
     }
   }
@@ -84,12 +92,13 @@ export function validate({ events, paused, source }, event) {
 
       let node = requireNode(event.thread, "open_thread");
       while (node) {
-        if (inactive.has(node.id)) throw Error("Inactive finding: " + node.id);
+        if (inactive.has(node.id))
+          throw new PublicError("Inactive finding: " + node.id);
         if (
           closed.has(node.id) &&
           !(event.decision === "reopen" && node.id === event.thread)
         )
-          throw Error("Thread closed");
+          throw new PublicError("Thread closed");
         node = byId.get(node.parent);
       }
       transition(state, event);
@@ -100,16 +109,18 @@ export function validate({ events, paused, source }, event) {
       break;
     case "record_claim":
       if (!source.includes(event.quote))
-        throw Error("Quote must occur in Source");
+        throw new PublicError("Quote must occur in Source");
       break;
     case "set_finding": {
       const target = byId.get(event.target);
       if (!target || !["refine_claim", "assess"].includes(target.action))
-        throw Error("Expected refinement or assessment");
+        throw new PublicError("Expected refinement or assessment");
       if (inactive.has(target.parent ?? target.claim))
-        throw Error("Restore the parent first");
+        throw new PublicError("Restore the parent first");
       if ((event.state === "superseded") !== Boolean(event.replacement))
-        throw Error("Supply a replacement only when superseding a finding");
+        throw new PublicError(
+          "Supply a replacement only when superseding a finding",
+        );
       if (event.replacement) {
         const other = requireNode(event.replacement, target.action);
         if (
@@ -117,7 +128,7 @@ export function validate({ events, paused, source }, event) {
           target.parent !== other.parent ||
           target.claim !== other.claim
         )
-          throw Error("Replacement must be a different sibling");
+          throw new PublicError("Replacement must be a different sibling");
       }
       break;
     }
@@ -127,7 +138,7 @@ export function validate({ events, paused, source }, event) {
     case "link_citation":
       requireNode(event.from, "record_passage");
       requireNode(event.to, "record_passage");
-      if (event.from === event.to) throw Error("Self citation");
+      if (event.from === event.to) throw new PublicError("Self citation");
       break;
     case "assess":
       requireNode(event.claim, ...claimTypes);
@@ -154,7 +165,9 @@ export function validate({ events, paused, source }, event) {
         event.assessments.map((id) => {
           const assessment = requireNode(id, "assess");
           if (!leaves.has(assessment.claim))
-            throw Error("Expected assessment of a current proposition");
+            throw new PublicError(
+              "Expected assessment of a current proposition",
+            );
           if (
             event.outcome !== "supported" ||
             assessment.relation === "supports"
@@ -164,7 +177,7 @@ export function validate({ events, paused, source }, event) {
         }),
       );
       if (subtree.size > 1 && pending.size)
-        throw Error(
+        throw new PublicError(
           (event.outcome === "supported"
             ? "Missing support for: "
             : "Assess remaining propositions: ") + [...pending].join(", "),
@@ -176,7 +189,7 @@ export function validate({ events, paused, source }, event) {
         unresolved: [],
       }[event.outcome])
         if (!relations.has(relation))
-          throw Error("Missing assessment: " + relation);
+          throw new PublicError("Missing assessment: " + relation);
       break;
     }
   }

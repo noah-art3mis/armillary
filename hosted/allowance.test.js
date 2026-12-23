@@ -1,3 +1,4 @@
+import { tmpdir } from "node:os";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
@@ -175,4 +176,78 @@ test("midnight changes the admission day but keeps in-flight network locks", asy
       .get(earlier).n,
     0,
   );
+});
+test("search charges distinguish denial, receipt and replay without another request", async (t) => {
+  const { fundingPolicy } = await import("./providers.js");
+  const { tools } = await import("../local/tools.js");
+  const { policy } = setup(t, { caseUsd: 0.008 });
+  const state = {
+    ...guest,
+    id: "fixture",
+    provider: "openrouter",
+    operations: {},
+    events: [{ id: "claim", type: "claim" }],
+  };
+  let calls = 0;
+  const account = fundingPolicy(
+    "fixture",
+    { exa: "fake", openrouter: "fake" },
+    { requireSession() {} },
+    policy(),
+    async () => {
+      calls++;
+      const res = Response.json({ results: [], costDollars: { total: 0.005 } });
+      res.clone = () => {
+        throw Error("duplicate parsing");
+      };
+      return res;
+    },
+    () => {},
+    { getStore: () => ({}) },
+  ).begin(state);
+  const session = {
+    state,
+    research: account.research(tmpdir()),
+    save() {},
+    canSpend: () => true,
+  };
+  let fail = true;
+  session.save = () => {
+    if (fail && state.events.at(-1).status === "complete") {
+      fail = false;
+      throw Error("PRIVATE_MARKER");
+    }
+  };
+  const tool = tools(session).find((t) => t.name === "search");
+  const search = (taskId) =>
+    tool.execute(
+      { query: "flight", parent: "claim", purpose: "lookup" },
+      { taskId },
+    );
+  const log = t.mock.method(console, "error", () => {});
+  const first = await search(1);
+  const replay = await search(1);
+  assert.equal(state.events[1].cost, 0.005);
+  assert.deepEqual(replay, first);
+  assert.equal(log.mock.calls.length, 1);
+  assert.doesNotMatch(
+    JSON.stringify([log.mock.calls[0].arguments, replay]),
+    /PRIVATE_MARKER/,
+  );
+  await search(2);
+  assert.equal(calls, 1);
+  assert.equal(state.events[2].cost, 0);
+  assert.ok(!state.uncertain);
+  assert.equal(state.events[1].cost, 0.005);
+  state.operations[3] = { id: "e3" };
+  state.events.push({
+    id: "e3",
+    type: "search",
+    status: "pending",
+    cost: 0.007,
+  });
+  await search(3);
+  assert.equal(state.uncertain, true);
+  assert.equal(calls, 1);
+  account.release();
 });

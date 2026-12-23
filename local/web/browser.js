@@ -1002,8 +1002,14 @@ async (page) => {
   Object.assign(data, {
     provider: "openrouter",
     status: "failed",
-    error:
-      "Investigation interrupted. Check access to the selected provider and resume.",
+    failure: { code: "internal" },
+    failures: [
+      {
+        code: "internal",
+        incidentId: "fictional-incident",
+        at: "2026-05-12T12:00:00Z",
+      },
+    ],
     budget: 0.5,
     uncertain: true,
   });
@@ -1034,6 +1040,25 @@ async (page) => {
       !(await page.isVisible("#error")),
     "Interruption should use the status row",
   );
+  if (!(await page.isVisible("#activity"))) await page.click("#notes-toggle");
+  await page.locator("#activity").click();
+  check(
+    (await page.innerText("#conversation")).includes("fictional-incident"),
+    "Missing failure history",
+  );
+  const incident = page
+    .locator("#conversation article")
+    .filter({ hasText: "fictional-incident" });
+  check(
+    await incident.evaluate((row) => {
+      const parts = Array.from(row.children, (el) =>
+        el.getBoundingClientRect(),
+      );
+      return parts.every((r, i) => !i || r.top >= parts[i - 1].bottom);
+    }),
+    "Incident details overlap",
+  );
+  await page.locator("#activity").click();
   if (
     requests[3].endPublishedDate !==
       (await page.evaluate(() => new Date("2025-05-12T22:15").toISOString())) ||
@@ -1044,6 +1069,7 @@ async (page) => {
     requests[3].files[0].data !== "YWJj"
   )
     problems.push("Submission lost file or budget");
+  await page.locator("#notes-close").click();
   await page.locator("#zoom-in").click();
   if (await page.evaluate(() => "held" in window))
     throw Error("Zoom wrote camera state to window");
