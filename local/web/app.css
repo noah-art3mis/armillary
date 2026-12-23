@@ -165,9 +165,6 @@ input[type="number"] {
   display: none;
 }
 @media (min-width: 720px) {
-  #allowance::after {
-    content: " ·";
-  }
   #home-footer nav {
     width: auto;
   }
@@ -176,9 +173,6 @@ input[type="number"] {
   }
 }
 @media (max-width: 719px) {
-  #usage-line span {
-    display: block;
-  }
   #beta[hidden] ~ #home-footer nav {
     justify-content: center;
   }
