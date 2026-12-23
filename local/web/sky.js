@@ -111,20 +111,28 @@ export function perspective(inverseDepth, travel) {
   return 1 / (1 - inverseDepth * travel);
 }
 
-function project(field, width, height, time, travel, targets) {
+export function project(field, width, height, time, progress, targets) {
   const cx = width / 2,
     cy = height / 2;
   for (const star of field) {
     if (star.button && targets?.paused()) continue;
+    // Reversing progress also reverses the order in which the layers move.
+    const u = Math.min(1, Math.max(0, (progress - 0.24 * star.stagger) / 0.76));
+    const travel = u * u * (3 - 2 * u);
     const scale = perspective(star.inverseDepth, travel);
-    star.x =
+    const phase = time * (0.8 + 0.4 * star.stagger) + star.phase;
+    const angle =
+      0.012 * Math.sin(phase) + travel * (0.045 + star.inverseDepth * 0.22);
+    const cos = Math.cos(angle),
+      sin = Math.sin(angle);
+    const dx =
+      star.left -
       cx +
-      (star.left +
-        Math.sin(time + star.phase) * 14 -
-        cx +
-        travel * star.inverseDepth * width * 0.14) *
-        scale;
-    star.y = cy + (star.top + Math.cos(time + star.phase) * 9 - cy) * scale;
+      Math.sin(phase) * 14 +
+      travel * star.inverseDepth * width * 0.14;
+    const dy = star.top - cy + Math.cos(phase) * 9;
+    star.x = cx + (dx * cos - dy * sin) * scale;
+    star.y = cy + (dx * sin + dy * cos) * scale;
     star.size = star.radius * scale;
     if (star.button && targets)
       star.button.style.transform =
@@ -155,7 +163,7 @@ export function homeSky(canvas, motion) {
     const elapsed = time - returnStart;
     const travel =
       returnStart !== undefined && motion.matches && elapsed < travelTime
-        ? (1 - Math.max(0, elapsed) / travelTime) ** 2
+        ? 1 - Math.max(0, elapsed) / travelTime
         : 0;
     project(stars, width, height, t, travel, targets);
     paint(ctx, stars, lines, t);
@@ -247,6 +255,7 @@ export function homeSky(canvas, motion) {
           left: cx * width + point.x * size,
           top: cy * height + point.y * size,
           inverseDepth: [0.09, 0.16, 0.13, 0.07][i],
+          stagger: [0, 0.65, 1, 0.3][i],
           phase: cx * 7 + cy * 4,
           radius: (compact ? 1.3 : 1.8) + (3.5 - point.mag) * 0.32,
         }));
@@ -257,6 +266,7 @@ export function homeSky(canvas, motion) {
       for (let i = 0; i < (width * height) / 4200; i++) {
         const depth = Math.random();
         stars.push({
+          stagger: Math.random(),
           inverseDepth: 0.025 + 0.32 * depth ** 3,
           left: Math.random() * width,
           top: Math.random() * height,
@@ -313,7 +323,7 @@ export function homeSky(canvas, motion) {
       layer.style.opacity = 1 - t * (1 + t - t * t);
       pen.clearRect(0, 0, w, h);
       const time = now * 0.000045;
-      project(field, w, h, time, t * (2 - t));
+      project(field, w, h, time, t);
       paint(pen, field, paths, time);
       requestAnimationFrame(fly);
     }
