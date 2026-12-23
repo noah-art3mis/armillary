@@ -104,6 +104,34 @@ function starButtons() {
   return { stars, hide, paused: () => !!active };
 }
 
+const travelTime = 650;
+
+// A figure shares one depth so the projected stars keep their relative spacing.
+export function perspective(inverseDepth, travel) {
+  return 1 / (1 - inverseDepth * travel);
+}
+
+function project(field, width, height, time, travel, targets) {
+  const cx = width / 2,
+    cy = height / 2;
+  for (const star of field) {
+    if (star.button && targets?.paused()) continue;
+    const scale = perspective(star.inverseDepth, travel);
+    star.x =
+      cx +
+      (star.left +
+        Math.sin(time + star.phase) * 14 -
+        cx +
+        travel * star.inverseDepth * width * 0.14) *
+        scale;
+    star.y = cy + (star.top + Math.cos(time + star.phase) * 9 - cy) * scale;
+    star.size = star.radius * scale;
+    if (star.button && targets)
+      star.button.style.transform =
+        "translate(" + star.x + "px," + star.y + "px)";
+  }
+}
+
 export function homeSky(canvas, motion) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -120,17 +148,16 @@ export function homeSky(canvas, motion) {
   }
 
   const targets = starButtons();
+  let returnStart;
   function draw(time) {
     ctx.clearRect(0, 0, width, height);
     const t = time * 0.000045;
-    for (const star of stars) {
-      if (star.button && targets.paused()) continue;
-      star.x = star.left + Math.sin(t + star.phase) * 14;
-      star.y = star.top + Math.cos(t + star.phase) * 9;
-      if (star.button)
-        star.button.style.transform =
-          "translate(" + star.x + "px," + star.y + "px)";
-    }
+    const elapsed = time - returnStart;
+    const travel =
+      returnStart !== undefined && motion.matches && elapsed < travelTime
+        ? (1 - Math.max(0, elapsed) / travelTime) ** 2
+        : 0;
+    project(stars, width, height, t, travel, targets);
     paint(ctx, stars, lines, t);
     if (motion.matches) frame = requestAnimationFrame(draw);
   }
@@ -144,7 +171,7 @@ export function homeSky(canvas, motion) {
       for (const { x, y } of line) pen.lineTo(x, y);
       pen.stroke();
     }
-    for (const { x, y, radius, gold, phase, button } of field) {
+    for (const { x, y, size, gold, phase, button } of field) {
       const light = pointer
         ? Math.max(0, 1 - Math.hypot(pointer.x - x, pointer.y - y) / 150)
         : 0;
@@ -152,7 +179,7 @@ export function homeSky(canvas, motion) {
         ? 1
         : 0.65 + 0.14 * Math.sin(t * 9 + phase) + light * 0.2;
       pen.fillStyle = gold ? "#ffda91" : button ? accent : "#f4f6ff";
-      const r = radius * (1 + light * 0.45);
+      const r = size * (1 + light * 0.45);
       pen.beginPath();
       if (gold) {
         pen.moveTo(x, y - r * 4);
@@ -172,10 +199,24 @@ export function homeSky(canvas, motion) {
   }
   new ResizeObserver(([{ contentRect }]) => {
     targets.hide();
+    if (!width && contentRect.width)
+      returnStart =
+        canvas.closest(".returning") && motion.matches
+          ? performance.now()
+          : undefined;
     width = contentRect.width;
     height = contentRect.height;
     if (width && height) {
       const scale = devicePixelRatio;
+      if (
+        stars &&
+        canvas.width === Math.floor(width * scale) &&
+        canvas.height === Math.floor(height * scale)
+      ) {
+        theme();
+        refresh();
+        return;
+      }
       canvas.width = width * scale;
       canvas.height = height * scale;
       ctx.scale(scale, scale);
@@ -205,6 +246,7 @@ export function homeSky(canvas, motion) {
           ...point,
           left: cx * width + point.x * size,
           top: cy * height + point.y * size,
+          inverseDepth: [0.09, 0.16, 0.13, 0.07][i],
           phase: cx * 7 + cy * 4,
           radius: (compact ? 1.3 : 1.8) + (3.5 - point.mag) * 0.32,
         }));
@@ -213,11 +255,13 @@ export function homeSky(canvas, motion) {
           lines.push(path.map((index) => projected[index]));
       });
       for (let i = 0; i < (width * height) / 4200; i++) {
+        const depth = Math.random();
         stars.push({
+          inverseDepth: 0.025 + 0.32 * depth ** 3,
           left: Math.random() * width,
           top: Math.random() * height,
           phase: Math.random() * 2 * Math.PI,
-          radius: 0.35 + Math.random() * 0.65,
+          radius: 0.35 + depth * 0.65,
         });
       }
       theme();
@@ -260,35 +304,17 @@ export function homeSky(canvas, motion) {
     const w = width,
       h = height;
     pen.scale(devicePixelRatio, devicePixelRatio);
-    pen.translate(w / 2, h / 2);
-    pen.lineCap = "round";
     function fly(now) {
-      const t = (now - start) / 570;
+      const t = Math.max(0, (now - start) / travelTime);
       if (!layer.isConnected || t >= 1 || !motion.matches) {
         layer.remove();
         return;
       }
       layer.style.opacity = 1 - t * (1 + t - t * t);
-      pen.clearRect(-w / 2, -h / 2, w, h);
-      const zoom = 1 + 0.12 * t;
-      pen.save();
-      pen.scale(zoom, zoom);
-      pen.translate(-w / 2, -h / 2);
-      paint(pen, field, paths, now * 0.000045);
-      pen.restore();
-      pen.globalAlpha = 0.25 * t;
-      for (const star of field) {
-        if (star.button) continue;
-        const dx = star.x - w / 2,
-          dy = star.y - h / 2;
-        const front = zoom + 0.08 * star.phase * t ** 3;
-        pen.strokeStyle = "#d8eaff";
-        pen.lineWidth = star.radius * (1 + t);
-        pen.beginPath();
-        pen.moveTo(dx * zoom, dy * zoom);
-        pen.lineTo(dx * front, dy * front);
-        pen.stroke();
-      }
+      pen.clearRect(0, 0, w, h);
+      const time = now * 0.000045;
+      project(field, w, h, time, t * (2 - t));
+      paint(pen, field, paths, time);
       requestAnimationFrame(fly);
     }
     requestAnimationFrame(fly);

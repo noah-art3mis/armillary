@@ -306,7 +306,7 @@ async (page) => {
   await page.evaluate(() => {
     window.returns = 0;
     document
-      .querySelector("canvas.sky")
+      .querySelector("#home")
       .addEventListener("animationstart", () => window.returns++);
   });
   await page.click("#new-case");
