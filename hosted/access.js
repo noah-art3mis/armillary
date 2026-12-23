@@ -19,6 +19,7 @@ export function access(
   db.exec(`
  CREATE TABLE IF NOT EXISTS accounts(email TEXT PRIMARY KEY, owner TEXT UNIQUE);
  CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,owner TEXT,guest TEXT,expires INTEGER);
+ CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);
  CREATE TABLE IF NOT EXISTS links(id TEXT PRIMARY KEY, browser TEXT,session TEXT,email TEXT,created INTEGER);
  CREATE TABLE IF NOT EXISTS connections(owner TEXT,provider TEXT,secret BLOB,PRIMARY KEY(owner,provider));
  `);
@@ -104,15 +105,57 @@ export function access(
   function requireSession(session) {
     if (!active(session)) throw notice("Access denied.");
   }
+  const streams = new Map();
+  function onRevoke({ id }, close) {
+    if (!streams.has(id)) streams.set(id, new Set());
+    const listeners = streams.get(id);
+    listeners.add(close);
+    return () => {
+      listeners.delete(close);
+      if (!listeners.size) streams.delete(id);
+    };
+  }
+  function revoke(id) {
+    q("DELETE FROM sessions WHERE id=?").run(id);
+    for (const close of streams.get(id) ?? []) close();
+    streams.delete(id);
+  }
   function signOut(session) {
     requireSession(session);
-    q("DELETE FROM sessions WHERE id=?").run(session.id);
+    revoke(session.id);
     return cookie(open(session.guest));
   }
   return {
+    // TODO: Offer verified, opt-in email reminders before guest deletion.
+    // A guest does not have an email address. Never infer one from account use.
+    async expire(removeGuest) {
+      const now = clock();
+      const expired = q("SELECT id, guest FROM sessions WHERE expires<=?").all(
+        now,
+      );
+      if (!expired.length) return;
+      for (const { id } of expired)
+        for (const close of streams.get(id) ?? []) close();
+      const activeGuests = new Set(
+        q(
+          "SELECT guest FROM sessions WHERE expires>? UNION SELECT owner AS guest FROM accounts",
+        )
+          .all(now)
+          .map((r) => r.guest),
+      );
+      for (const guest of new Set(expired.map((row) => row.guest))) {
+        if (!activeGuests.has(guest)) {
+          if (!(await removeGuest(guest))) continue;
+          q("DELETE FROM connections WHERE owner=?").run(guest);
+        }
+        q("DELETE FROM sessions WHERE guest=? AND expires<=?").run(guest, now);
+      }
+      q("DELETE FROM links WHERE created<=?").run(now - hour);
+    },
     visit,
     active,
     requireSession,
+    onRevoke,
     key,
     setKey,
     signOut,
@@ -171,7 +214,7 @@ export function access(
         link.email,
       );
       q("UPDATE links SET id=? WHERE id=?").run(token(), hash(code));
-      q("DELETE FROM sessions WHERE id=?").run(session.id);
+      revoke(session.id);
       return cookie(open(owner, session.guest));
     },
   };

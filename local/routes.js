@@ -1,3 +1,6 @@
+import { encode } from "./stream.js";
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { z } from "zod";
 const nonempty = z.string().trim().min(1);
 const budget = z.number().nonnegative().nullable().optional();
@@ -85,6 +88,7 @@ export async function caseRequest({
   read,
   reply,
   hosted = false,
+  streamAccess,
 }) {
   const { method } = req,
     path = url.pathname;
@@ -108,15 +112,35 @@ export async function caseRequest({
     if (method === "GET" && resource === "events") {
       app.get(id);
       res.writeHead(200, { "content-type": "text/event-stream" });
-      const unsubscribe = app.watch(
-        id,
-        (state) => {
-          res.write("data: " + JSON.stringify(state) + "\n\n");
-          if (state.status !== "running") res.end();
-        },
-        url.searchParams.get("start"),
-      );
-      res.once("close", unsubscribe);
+      const frame = encode();
+      let blocked = false,
+        pending;
+      function close() {
+        res.end();
+      }
+      function send(state) {
+        if (res.writableEnded || res.destroyed) return;
+        if (streamAccess && !streamAccess.active()) return close();
+        if (blocked) {
+          pending = state;
+          return;
+        }
+        blocked = !res.write("data: " + frame(state) + "\n\n");
+        if (state.status !== "running") close();
+        else if (blocked)
+          res.once("drain", () => {
+            blocked = false;
+            const next = pending;
+            pending = undefined;
+            if (next) send(next);
+          });
+      }
+      const unsubscribe = app.watch(id, send, url.searchParams.get("start"));
+      const off = streamAccess?.onRevoke(close);
+      res.once("close", () => {
+        off?.();
+        unsubscribe();
+      });
       return;
     }
     if (method === "GET" && event) {

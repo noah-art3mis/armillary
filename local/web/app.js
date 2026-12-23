@@ -1,3 +1,4 @@
+import { decode } from "../stream.js";
 import { partition } from "../history.js";
 import { hostedControls, appendReference } from "./hosted.js";
 import { bindLabels, english, languageFor, translate } from "./language.js";
@@ -1084,9 +1085,10 @@ function render(data) {
     const stream = (connection = new EventSource(
       caseUrl(data.id) + "/events" + ticket,
     ));
+    const readFrame = decode();
     stream.onmessage = (e) => {
       if (stream !== connection) return;
-      const state = JSON.parse(e.data);
+      const state = readFrame(e.data);
       if (state.revision >= current.revision) render(state);
     };
     stream.onerror = () => {

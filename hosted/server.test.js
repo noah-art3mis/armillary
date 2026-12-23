@@ -443,3 +443,38 @@ test("low space prevents new libraries and credentials but still permits disconn
   );
   assert.equal((await a("keys", { provider: "exa", key: null })).status, 204);
 });
+
+test("expiry removes guest cases and saved keys but preserves refreshed guests", async (t) => {
+  let now = Date.now();
+  const { browser, dir, origin } = await site(
+    t,
+    undefined,
+    false,
+    {},
+    { clock: () => now },
+  );
+  const gone = await browser(),
+    active = await browser();
+  for (const client of [gone, active]) {
+    await client("keys", { provider: "exa", key: "fixture" });
+    await client("cases", { provider: "airport" });
+  }
+  now += 86400000;
+  await active("config");
+  now += 29 * 86400000;
+  await fetch(origin + "/healthz");
+  const { readdir } = await import("node:fs/promises");
+  assert.equal((await readdir(join(dir, "libraries"))).length, 1);
+  assert.equal((await gone("config")).status, 403);
+  assert.equal(
+    (await (await active("config")).json()).hosted.connected.exa,
+    true,
+  );
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(join(dir, "hosted.sqlite"));
+  try {
+    assert.equal(db.prepare("SELECT count(*) n FROM connections").get().n, 1);
+  } finally {
+    db.close();
+  }
+});

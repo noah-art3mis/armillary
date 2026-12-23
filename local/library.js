@@ -193,7 +193,10 @@ export function library({
           state.events.reduce((sum, e) => sum + (e.cost ?? 0), 0);
         state.updatedAt = new Date().toISOString();
         store.save(state);
-        for (const send of session.watchers) send(snapshot(state));
+        if (session.watchers.size) {
+          const update = snapshot(state);
+          for (const send of session.watchers) send(update);
+        }
       },
       canSpend(amount) {
         return (
