@@ -254,10 +254,10 @@ test("API activity refreshes the cookie and delayed writes lose authority at log
   assert.match(config.headers.get("set-cookie") ?? "", /Max-Age=2592000/);
 });
 test("an exhausted guest cannot start upload processing", async (t) => {
-  const { library } = await import("../local/library.js");
+  const { openCases } = await import("../local/cases.js");
   const dir = await mkdtemp(join(tmpdir(), "quota-intake-"));
   let uploads = 0;
-  const app = library({
+  const app = openCases({
     dir,
     hosted: {
       begin() {
@@ -442,4 +442,27 @@ test("low space prevents new libraries and credentials but still permits disconn
     507,
   );
   assert.equal((await a("keys", { provider: "exa", key: null })).status, 204);
+});
+test("model authentication failure reaches the saved case without raw OpenRouter content", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
+  const { browser } = await site(t, async () =>
+    Response.json({ error: { message: "PRIVATE_MARKER" } }, { status: 401 }),
+  );
+  const a = await browser();
+  const { id } = await (
+    await a("cases", {
+      provider: "openrouter",
+      text: "Airport",
+      funding: { openrouter: "guest", exa: "guest" },
+    })
+  ).json();
+  const stream = await (await a("cases/" + id + "/events")).text();
+  const state = await (await a("cases/" + id)).json();
+  assert.equal(state.failure?.code, "provider_auth");
+  assert.equal(state.failure.stage, "model");
+  assert.equal(state.failure.recovery, "wait");
+  assert.doesNotMatch(
+    JSON.stringify([stream, state, log.mock.calls.map((c) => c.arguments)]),
+    /PRIVATE_MARKER/,
+  );
 });

@@ -5,7 +5,7 @@ import { notice } from "./notice.js";
 // One Render process owns the disk. No awaits between checking and reserving.
 const units = 1e9;
 const debit = (value) => Math.ceil(value * units);
-const denied = () => notice("Guest limit reached.");
+const denied = () => notice("Guest limit reached.", "guest_limit");
 export function allowance(db, settings, now = () => new Date()) {
   const active = new Set();
   const day = () => now().toISOString().split("T")[0];

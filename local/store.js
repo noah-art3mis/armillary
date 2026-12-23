@@ -1,3 +1,4 @@
+import { PublicError } from "../failure.js";
 import { annualReportTitle } from "../live/documents.js";
 import { restoreHistory } from "./history.js";
 import { DatabaseSync } from "node:sqlite";
@@ -29,7 +30,8 @@ export function openStore(dir) {
         .map((row) => row.id),
     load(id) {
       const row = select.get(id);
-      if (!row) throw Error("Unknown investigation");
+      if (!row)
+        throw new PublicError("Investigation not found.", "case_missing", 404);
       return restoreHistory(JSON.parse(row.data));
     },
     list: (project) =>
@@ -98,7 +100,7 @@ export function append(state, event) {
 }
 export function node(state, id) {
   const found = state.events.find((e) => e.id === id);
-  if (!found) throw Error("Unknown item " + id);
+  if (!found) throw new PublicError("Unknown item " + id);
   return found;
 }
 export function register(state, parent, doc, id) {

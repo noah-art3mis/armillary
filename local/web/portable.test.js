@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { library } from "../library.js";
+import { openCases } from "../cases.js";
 import { archive, openArchive, graphJSON } from "./portable.js";
 
 async function airport(t) {
   const dir = await mkdtemp(join(tmpdir(), "portable-"));
-  const app = library({ dir });
+  const app = openCases({ dir });
   t.after(async () => {
     await app.close();
     await rm(dir, { recursive: true, force: true });

@@ -1,3 +1,4 @@
+import { PublicError } from "../../failure.js";
 import { routerModel } from "../catalog.js";
 import { imageReader } from "./image.js";
 import { createModels } from "@earendil-works/pi-ai";
@@ -58,16 +59,17 @@ export async function createProviders({ env = process.env, hostedStream }) {
   }
   async function connect(id, selection) {
     const choice = choices.find((c) => c.id === id);
-    if (!choice) throw Error("Unknown provider");
+    if (!choice) throw new PublicError("Unknown provider");
     const { provider, reason } = choice;
     if (
       selection !== undefined &&
       (id !== "openrouter" || !routerModel(selection))
     )
-      throw Error("Unknown model");
+      throw new PublicError("Unknown model");
     // Earlier investigations only saved the provider. Resume with their original model.
     const modelId = selection ?? choice.modelId;
-    if (!(await models.checkAuth(provider))) throw Error(reason);
+    if (!(await models.checkAuth(provider)))
+      throw new PublicError(reason, "provider_auth");
     return {
       models,
       model: { provider, modelId },
