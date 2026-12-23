@@ -262,5 +262,16 @@
   "Loading…": "Cargando…",
   "Reference unavailable. Save the full development set as ~/.armillary/averitec-reference.json.": "Referencia no disponible. Guarda el conjunto de desarrollo completo en ~/.armillary/averitec-reference.json.",
   "Discard your unsent message and open this AVeriTeC claim?": "¿Descartar el mensaje y abrir esta afirmación de AVeriTeC?",
-  "Replace this draft, including files, time and place, with this AVeriTeC claim?": "¿Reemplazar este borrador, incluidos los archivos, la fecha y el lugar, por esta afirmación de AVeriTeC?"
+  "Replace this draft, including files, time and place, with this AVeriTeC claim?": "¿Reemplazar este borrador, incluidos los archivos, la fecha y el lugar, por esta afirmación de AVeriTeC?",
+  "Speaker": "Declarante",
+  "Reporting source": "Fuente de difusión",
+  "Location": "Lugar",
+  "Claim type": "Tipo de afirmación",
+  "Checking strategy": "Método de verificación",
+  "Answer types": "Tipos de respuesta",
+  "Source formats": "Formatos de las fuentes",
+  "Required reannotation": "Requirió nueva anotación",
+  "Show benchmark details": "Mostrar detalles del conjunto",
+  "Yes": "Sí",
+  "No": "No"
 }

@@ -29,21 +29,62 @@ function blindItem(row, index) {
   return item;
 }
 
+function references(dir) {
+  let supplemental;
+  return (row, index) => {
+    if (row.label) return row;
+    if (!supplemental) {
+      try {
+        supplemental = collection(dir, "averitec-reference.json");
+      } catch {
+        supplemental = [];
+      }
+    }
+    const ref = supplemental[index];
+    return ref?.label &&
+      ref.claim === row.claim &&
+      ref.claim_date === row.claim_date
+      ? ref
+      : null;
+  };
+}
+
+function comparison(row) {
+  const answers = (row.questions ?? []).flatMap((q) => q.answers ?? []);
+  const distinct = (key) => [
+    ...new Set(answers.map((a) => a[key]).filter(Boolean)),
+  ];
+  const metadata = {
+    speaker: row.speaker,
+    reportingSource: row.reporting_source,
+    location: row.location_ISO_code,
+    types: row.claim_types,
+    strategies: row.fact_checking_strategies,
+    answerTypes: distinct("answer_type"),
+    formats: distinct("source_medium"),
+    reannotation: row.required_reannotation,
+  };
+  return Object.values(metadata).some((value) =>
+    Array.isArray(value) ? value.length : value != null,
+  )
+    ? metadata
+    : undefined;
+}
+
 export function averitecCases(dir) {
-  return collection(dir).map(blindItem);
+  const rows = collection(dir),
+    lookup = references(dir);
+  return rows.map((row, index) => {
+    const item = blindItem(row, index);
+    const ref = lookup(row, index);
+    if (ref) item.metadata = comparison(ref);
+    return item;
+  });
 }
 
 export function averitecReference(dir, index) {
   const row = collection(dir)[index];
-  if (!row) return null;
-  const reference = row.label
-    ? row
-    : collection(dir, "averitec-reference.json")[index];
-  return reference?.label &&
-    reference.claim === row.claim &&
-    reference.claim_date === row.claim_date
-    ? reference
-    : null;
+  return row ? references(dir)(row, index) : null;
 }
 
 export function randomAVeriTeCItem(dir) {

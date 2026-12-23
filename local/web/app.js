@@ -461,6 +461,16 @@ $("submit-case").onsubmit = (e) => {
 };
 $("claim").oninput = () => ($("sample-id").hidden = true);
 
+const columns = [
+  ["speaker", "Speaker"],
+  ["reportingSource", "Reporting source"],
+  ["location", "Location"],
+  ["types", "Claim type"],
+  ["strategies", "Checking strategy"],
+  ["answerTypes", "Answer types"],
+  ["formats", "Source formats"],
+  ["reannotation", "Required reannotation"],
+];
 const benchmark = $("benchmark");
 $("close-benchmark").onclick = () => benchmark.close();
 $("browse-averitec").onclick = async () => {
@@ -470,7 +480,16 @@ $("browse-averitec").onclick = async () => {
     search = $("benchmark-search"),
     random = $("random-averitec"),
     count = $("benchmark-count");
-  list.replaceChildren();
+  const table = node("table"),
+    header = table.createTHead(),
+    titles = header.insertRow();
+  table.setAttribute("aria-labelledby", "benchmark-title");
+  for (const title of ["Claim", ...columns.map(([, label]) => label)]) {
+    const th = node("th", t(title));
+    th.scope = "col";
+    titles.append(th);
+  }
+  list.replaceChildren(table);
   search.value = "";
   search.oninput = random.onclick = null;
   random.disabled = true;
@@ -490,8 +509,9 @@ $("browse-averitec").onclick = async () => {
     random.disabled = !matches.length;
     random.onclick = () =>
       openSample(matches[Math.floor(Math.random() * matches.length)]);
-    list.replaceChildren(...matches.map((item) => rows.get(item)));
+    table.replaceChildren(header, ...matches.map((item) => rows.get(item)));
     list.scrollTop = 0;
+    table.hidden = !matches.length;
   }
   search.oninput = filter;
   search.disabled = true;
@@ -509,34 +529,61 @@ $("browse-averitec").onclick = async () => {
 };
 
 function caseRow(item) {
-  const row = node("article"),
-    details = node("details"),
+  const group = node("tbody"),
+    row = group.insertRow(),
+    claim = row.insertCell();
+  const panel = group.insertRow(),
+    cell = panel.insertCell(),
     reference = node("div");
-  details.append(node("summary", t("Reference")), reference);
-  let pending = false;
-  details.ontoggle = async () => {
-    if (!details.open || pending) return;
-    pending = true;
+  panel.hidden = true;
+  cell.colSpan = columns.length + 1;
+  cell.append(reference);
+  let loaded = false;
+  const toggle = button(t("Reference"), async () => {
+    panel.hidden = !panel.hidden;
+    toggle.setAttribute("aria-expanded", String(!panel.hidden));
+    if (panel.hidden || loaded) return;
+    loaded = true;
     reference.textContent = t("Loading…");
     try {
       const data = await api("/api/averitec/" + item.id.split("-")[1]);
       if (data.claim !== item.claim) throw Error();
       renderReference(reference, data);
-      details.ontoggle = null;
     } catch {
-      pending = false;
       reference.textContent = t(
         "Reference unavailable. Save the full development set as ~/.armillary/averitec-reference.json.",
       );
+      loaded = false;
     }
-  };
-  row.append(
+  });
+  toggle.setAttribute("aria-expanded", "false");
+  reference.id = "reference-" + item.id;
+  toggle.setAttribute("aria-controls", reference.id);
+  const actions = node("div");
+  actions.append(
+    button(t("Open as draft"), () => openSample(item)),
+    toggle,
+  );
+  claim.append(
     node("small", [item.id, item.date].filter(Boolean).join(" · ")),
     node("p", item.claim),
-    button(t("Open as draft"), () => openSample(item)),
-    details,
+    actions,
   );
-  return row;
+  for (const [key, label] of columns) {
+    const td = row.insertCell(),
+      value = item.metadata?.[key];
+    td.dataset.label = t(label);
+    if (Array.isArray(value) && value.length) {
+      for (const text of value) td.append(node("div", text));
+    } else
+      td.textContent =
+        typeof value === "boolean"
+          ? t(value ? "Yes" : "No")
+          : value?.length
+            ? value
+            : "–";
+  }
+  return group;
 }
 
 function renderReference(root, data) {
@@ -563,6 +610,10 @@ function renderReference(root, data) {
           [answer.answer, answer.boolean_explanation].filter(Boolean).join(" "),
         ),
       );
+      const metadata = [answer.answer_type, answer.source_medium].filter(
+        Boolean,
+      );
+      if (metadata.length) root.append(node("small", metadata.join(" · ")));
       link("Source", answer.source_url);
       link("Archive", answer.cached_source_url);
     }

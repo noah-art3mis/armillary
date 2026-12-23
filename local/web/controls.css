@@ -536,9 +536,9 @@ button.text-action {
 }
 
 #benchmark {
-  width: min(740px, 94vw);
+  width: min(1640px, 96vw);
   max-width: none;
-  height: min(800px, 92dvh);
+  height: 94dvh;
   max-height: none;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -583,8 +583,7 @@ button.text-action {
   flex: 1;
   text-align: left;
 }
-#benchmark a,
-#benchmark summary {
+#benchmark a {
   color: var(--a);
   cursor: pointer;
 }
@@ -596,62 +595,172 @@ button.text-action {
   overflow: auto;
   overscroll-behavior: contain;
 }
-#benchmark-list article {
-  display: grid;
-  grid-template-columns: 1fr auto;
+
+.benchmark-meta label {
+  display: flex;
   align-items: center;
-  gap: var(--space-2) var(--space-4);
-  border-top: 1px solid var(--line);
-  padding: var(--space-4) var(--space-2);
+  gap: var(--space-2);
+  cursor: pointer;
+  color: var(--ink);
 }
-#benchmark-list button {
-  grid-area: 1/2/3/3;
+#benchmark-details {
+  accent-color: var(--a);
 }
-#benchmark details {
-  grid-column: 1/-1;
-}
-#benchmark summary {
+#benchmark-list table {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+  text-align: left;
   font-size: 14px;
-  width: fit-content;
 }
-#benchmark summary:hover {
+#benchmark-list :is(th, td) {
+  padding: var(--space-3) var(--space-2);
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+#benchmark-list th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--paper);
+  font-size: 13px;
+  font-weight: 600;
+  vertical-align: bottom;
+}
+#benchmark-list th:first-child {
+  width: 28%;
+}
+#benchmark-list th:nth-child(4) {
+  width: 7%;
+}
+#benchmark-list th:last-child {
+  width: 10%;
+}
+#benchmark-list tbody:hover {
+  background: var(--hover);
+}
+#benchmark-list td div + div {
+  margin-top: var(--space-2);
+}
+#benchmark-list td p {
+  font-size: 15px;
+  margin-block: var(--space-1) var(--space-2);
+}
+#benchmark-list [aria-expanded].control {
+  color: var(--a);
+  border-color: transparent;
+  background: transparent;
+}
+#benchmark-list [aria-expanded]:hover {
   text-decoration: underline;
 }
-#benchmark details div {
-  margin-top: var(--space-3);
-  padding: var(--space-4);
-  background: var(--paper);
-  border-radius: var(--radius-control);
+#benchmark-list [aria-expanded]::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg);
 }
-#benchmark details p {
-  margin-block: var(--space-2);
+#benchmark-list [aria-expanded="true"]::after {
+  transform: rotate(225deg);
+}
+#benchmark-list td[colspan] {
+  background: var(--paper);
+  padding: var(--space-4);
+}
+#benchmark-list td[colspan] > div {
+  max-width: 80ch;
+}
+#benchmark-list td[colspan] small {
+  margin-right: var(--space-3);
 }
 #benchmark h4 {
   font-weight: 600;
   margin: var(--space-4) 0 0;
 }
+#benchmark:not(:has(#benchmark-details:checked)) {
+  width: min(800px, 96vw);
+}
+#benchmark:not(:has(#benchmark-details:checked))
+  :is(th:not(:first-child), td[data-label]) {
+  display: none;
+}
+#benchmark:not(:has(#benchmark-details:checked)) th:first-child {
+  width: 100%;
+}
+@media (min-width: 1151px) and (max-width: 1350px) {
+  #benchmark-list :is(th, td) {
+    padding-inline: var(--space-1);
+  }
+  #benchmark-list td[data-label] {
+    font-size: 13px;
+  }
+  #benchmark-list th:first-child {
+    width: 26%;
+  }
+}
+@media (max-width: 1150px) {
+  #benchmark-list thead {
+    display: none;
+  }
+  #benchmark-list table,
+  #benchmark-list tbody {
+    display: block;
+  }
+  #benchmark-list tr:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding-block: var(--space-2);
+    border-top: 1px solid var(--line);
+  }
+  #benchmark-list td {
+    border: 0;
+    padding: var(--space-2);
+  }
+  #benchmark-list td:first-child {
+    grid-column: 1/-1;
+  }
+  #benchmark-list tr:first-child td:first-child {
+    display: contents;
+  }
+  #benchmark-list td:first-child > :is(small, p, div) {
+    grid-column: 1/-1;
+    padding-inline: var(--space-2);
+  }
+  #benchmark-list tr:first-child td:first-child > div {
+    order: 1;
+    margin-top: var(--space-2);
+  }
+  #benchmark-list td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-size: 13px;
+  }
+}
 @media (max-width: 600px) {
   #benchmark {
     padding: var(--space-4);
   }
-  .benchmark-tools {
+  .benchmark-tools,
+  .benchmark-meta {
     flex-wrap: wrap;
   }
   #benchmark-search {
     flex: auto;
     width: 100%;
   }
-  #benchmark-list article {
-    grid-template-columns: 1fr;
-    padding-inline: 0;
+  .benchmark-meta label {
+    order: 1;
+    width: 100%;
   }
-  #benchmark-list button {
-    grid-area: auto;
-    justify-self: start;
+  #benchmark-list tr:not([hidden]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (pointer: coarse) {
-  #benchmark-list :is(summary, button, a) {
+  #benchmark-list :is(button, a) {
     min-height: var(--control-height);
     display: inline-flex;
     align-items: center;

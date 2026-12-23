@@ -80,6 +80,62 @@ test("AVeriTeC lists blind claims and reveals only a matching reference on reque
     [],
   );
 });
+test("case comparison joins matching metadata without exposing answers or verdicts", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "comparison-"));
+  const { origin, close } = await serve({
+    dir: join(dir, "local"),
+    collectionDir: dir,
+    env: {},
+  });
+  t.after(async () => {
+    await close();
+    await rm(dir, { recursive: true });
+  });
+  const claim = "North Bay reopened.";
+  const row = {
+    claim,
+    label: "Supported",
+    speaker: "Pat",
+    location_ISO_code: "CA",
+    reporting_source: "Bay News",
+    claim_types: ["Numerical Claim"],
+    fact_checking_strategies: ["Consultation"],
+    required_reannotation: false,
+    questions: [
+      {
+        answers: [
+          { answer: "Hidden", answer_type: "Boolean", source_medium: "PDF" },
+          { answer_type: "Boolean", source_medium: "Video" },
+        ],
+      },
+      { answers: [{ answer_type: "Extractive", source_medium: "PDF" }] },
+    ],
+  };
+  await writeFile(
+    join(dir, "averitec-dev.json"),
+    JSON.stringify([{ claim }, { claim: "Different" }, row]),
+  );
+  await writeFile(
+    join(dir, "averitec-reference.json"),
+    JSON.stringify([row, row]),
+  );
+  const list = await (await fetch(origin + "/api/averitec")).json();
+  const metadata = {
+    speaker: "Pat",
+    location: "CA",
+    reportingSource: "Bay News",
+    types: ["Numerical Claim"],
+    strategies: ["Consultation"],
+    reannotation: false,
+    answerTypes: ["Boolean", "Extractive"],
+    formats: ["PDF", "Video"],
+  };
+  assert.deepEqual(list, [
+    { claim, id: "averitec-0", metadata },
+    { claim: "Different", id: "averitec-1" },
+    { claim, id: "averitec-2", metadata },
+  ]);
+});
 test("loopback browser can investigate, stream, download and delete, cross-site callers cannot", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "browser-"));
   const { origin, close } = await serve({

@@ -131,10 +131,24 @@ async (page) => {
     if (req.url().endsWith("/averitec"))
       return route.fulfill({
         json: [
-          { claim: "Other fictional case", id: "averitec-3" },
+          {
+            claim: "Other fictional case",
+            id: "averitec-3",
+            metadata: { formats: [] },
+          },
           {
             claim,
             id: "averitec-17",
+            metadata: {
+              speaker: "Pat",
+              location: "CA",
+              reportingSource: "Bay News",
+              types: ["Numerical Claim"],
+              strategies: ["Consultation"],
+              reannotation: false,
+              answerTypes: ["Boolean", "Extractive"],
+              formats: ["Video", "PDF"],
+            },
             endPublishedDate: "2025-05-13T00:00:00.000Z",
           },
         ],
@@ -182,18 +196,62 @@ async (page) => {
   if (!(await page.isVisible("#advanced #browse-averitec")))
     throw Error("Missing AVeriTeC menu item");
   await page.click("#browse-averitec");
-  await page.locator("#benchmark-list article").nth(1).waitFor();
+  if (!(await page.locator("#benchmark-list table").count()))
+    throw Error("Missing comparison table");
+  await page.locator("#benchmark-list tbody").nth(1).waitFor();
+  if (
+    (await page
+      .locator("#benchmark-list tbody")
+      .first()
+      .locator("td")
+      .nth(7)
+      .innerText()) !== "–"
+  )
+    throw Error("Missing empty format placeholder");
+  const cells = page
+    .locator("#benchmark-list tbody")
+    .nth(1)
+    .locator("tr:first-child td");
+  for (const value of [
+    "Pat",
+    "CA",
+    "Bay News",
+    "Numerical Claim",
+    "Consultation",
+    "No",
+    "Boolean",
+    "Extractive",
+    "Video",
+    "PDF",
+  ])
+    check(
+      (await cells.allInnerTexts()).some((text) => text.includes(value)),
+      "Missing metadata " + value,
+    );
+  await page.uncheck("#benchmark-details");
+  check(!(await cells.last().isVisible()), "Details still visible");
+  await page.check("#benchmark-details");
   check(
     !(await page.getByText("Cargo flights continued.").count()),
     "Reference visible before reveal",
   );
   await page.fill("#benchmark-search", "averitec-17");
   check(
-    (await page.locator("#benchmark-list article").count()) === 1,
+    (await page.locator("#benchmark-list tbody").count()) === 1,
     "Search failed",
   );
-  await page.click("#benchmark-list summary");
+  await page.click("#benchmark-list [aria-expanded]");
   await page.getByText("Cargo flights continued.").waitFor();
+  await page.uncheck("#benchmark-details");
+  if (
+    !(await page
+      .locator("#benchmark-list table")
+      .evaluate(
+        (table) => table.querySelector("td").offsetWidth === table.offsetWidth,
+      ))
+  )
+    throw Error("Compact claim does not fill table with reference open");
+  await page.check("#benchmark-details");
   await page.fill("#benchmark-search", "North Bay");
   if (!(await page.getByText("Cargo flights continued.").isVisible()))
     throw Error("Search collapsed the matching reference");
@@ -208,15 +266,15 @@ async (page) => {
     (route) => route.fulfill({ status: 404, json: {} }),
     { times: 1 },
   );
-  await page.click("#benchmark-list summary");
+  await page.click("#benchmark-list [aria-expanded]");
   await page.getByText(/Reference unavailable/).waitFor();
-  await page.click("#benchmark-list summary");
+  await page.click("#benchmark-list [aria-expanded]");
   await page.route("**/api/averitec/3", (route) =>
     route.fulfill({
       json: { claim: "Other fictional case", label: "Supported" },
     }),
   );
-  await page.click("#benchmark-list summary");
+  await page.click("#benchmark-list [aria-expanded]");
   await page.waitForSelector("#benchmark-list strong");
   await page.fill("#benchmark-search", "averitec-17");
   check(
