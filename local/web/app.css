@@ -84,9 +84,10 @@ input[type="number"] {
   gap: var(--space-3);
   font: 13px/1.45 var(--font-body);
   color: var(--muted);
-  position: relative;
 }
 #home-footer nav {
+  font-size: 15px;
+  flex-wrap: wrap;
   display: flex;
   width: 100%;
   justify-content: space-between;
@@ -108,15 +109,9 @@ input[type="number"] {
   display: none;
 }
 #home-footer #open-privacy {
-  font: inherit;
-  color: var(--a);
-  background: none;
-  border: 0;
-  padding: 0;
-  height: auto;
-  cursor: pointer;
+  text-decoration: none;
 }
-#open-privacy:hover {
+#home-footer #open-privacy:hover {
   text-decoration: underline;
 }
 @media (min-width: 720px) {

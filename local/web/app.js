@@ -225,7 +225,7 @@ let submitting = false;
 let caseTitles = new Map(),
   numbers = new Map();
 for (const field of document.querySelectorAll(
-  "#home button,#home input:not([type=file]),#home select,#budget-sheet input,#budget-sheet button,#report .report-actions button",
+  "#home button:not(.text-action),#home input:not([type=file]),#home select,#budget-sheet input,#budget-sheet button,#report .report-actions button",
 ))
   field.classList.add("control");
 for (const control of document.querySelectorAll(
