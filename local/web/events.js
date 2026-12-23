@@ -152,6 +152,7 @@ export function mapEvents(events, expanded, selected, t = (s) => s) {
       group,
       kindName: t(label(e)),
       groupName: t(group),
+      indexStatus: group === "Leads" && !openLead(e) ? t(e.status) : undefined,
       label: t(label(e)),
       assessment: t(
         e.type === "report"

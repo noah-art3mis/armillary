@@ -137,7 +137,12 @@ export function installDrawers(
         const button = chip(id);
         const code = document.createElement("code");
         code.textContent = records[id].code;
-        button.replaceChildren(code, records[id].summary ?? records[id].detail);
+        const { summary, detail, indexStatus } = records[id];
+        const title = summary ?? detail;
+        button.replaceChildren(
+          code,
+          indexStatus ? title + " · " + indexStatus : title,
+        );
         button.setAttribute("aria-pressed", id === active);
         list.append(button);
       }
