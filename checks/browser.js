@@ -81,12 +81,12 @@ async (page) => {
       ))
   )
     throw Error("Recenter must sit above minimap");
-  if (!(await page.isVisible("#nodes-toggle"))) throw Error("No grouped index");
   test(
     !(await page.isVisible("#node-main .pairs")),
     "hide connections on cards",
   );
-  await page.click("#nodes-toggle");
+  await page.click("#notes-toggle");
+  await page.click("#nodes-tab");
   const nodeIndex = page.locator("#node-index");
   test(
     (await nodeIndex.locator("h4").count()) ===
@@ -115,7 +115,8 @@ async (page) => {
     "follow predicate to its object",
   );
   await page.click("#dismiss");
-  if (await page.isVisible("#nodes-close")) await page.click("#nodes-close");
+  if (await page.isVisible("#notes-close")) await page.click("#notes-close");
+  await page.locator("#notes").waitFor({ state: "hidden" });
   const toggle = page.locator("#notes-toggle"),
     notes = page.locator("#notes");
   const compact = await page.evaluate(

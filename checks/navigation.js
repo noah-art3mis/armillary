@@ -117,7 +117,8 @@ async (page) => {
     "card grows to fit connections",
   );
   await page.locator("#dismiss").click();
-  await page.click("#nodes-toggle");
+  if (!(await page.isVisible("#notes"))) await page.click("#notes-toggle");
+  await page.click("#nodes-tab");
   const heading = page
     .locator("#node-index h4")
     .filter({ hasText: /Search|Busca/ })
@@ -133,37 +134,20 @@ async (page) => {
     !(await page.locator(".point.preview").count()),
     "clear type highlight",
   );
-  await page.click("#order-path");
-  const sequence = await page.locator("#node-index code").allTextContents();
+  await page.focus("#nodes-tab");
+  await page.keyboard.press("ArrowLeft");
   check(
-    sequence.every((code, i) => Number(code) === i + 1) &&
-      sequence.length === (await page.locator(".point").count()),
-    "chronological index",
+    (await page.isVisible("#conversation")) &&
+      !(await page.isVisible("#node-index")),
+    "Return to log",
   );
+  await page.keyboard.press("ArrowRight");
   check(
-    await page.evaluate(
-      () =>
-        !document
-          .querySelector("#node-index")
-          .getAnimations({ subtree: true })
-          .some((a) => a.id === "reorder"),
-    ),
-    "reduced motion",
+    (await page.isVisible("#node-index")) &&
+      !(await page.isVisible("#conversation")),
+    "Return to nodes",
   );
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  check(
-    await page.evaluate(() => {
-      document.querySelector("#order-type").click();
-      return document
-        .querySelector("#node-index")
-        .getAnimations({ subtree: true })
-        .some((a) => a.id === "reorder");
-    }),
-    "node order animation",
-  );
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.click("#order-type");
-  await page.click("#nodes-close");
+  await page.click("#notes-close");
   check(
     (await page.locator(".point").count()) ===
       (await page.locator("#node-index .chip").count()),

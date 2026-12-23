@@ -30,7 +30,9 @@ export const emptyTurn = (e) =>
   !e.detail?.trim();
 export const visible = (e) =>
   e.type !== "execution" &&
-  (!secondary.has(e.type) || ["interrupted", "failed"].includes(e.status));
+  (!secondary.has(e.type) ||
+    (e.type === "lead" && !extractedLink(e)) ||
+    ["interrupted", "failed"].includes(e.status));
 
 function branches(events) {
   const result = new Map();
@@ -137,6 +139,7 @@ export function mapEvents(events, expanded, selected, t = (s) => s) {
       continue;
     }
     nearest.set(e.id, e.id);
+    const group = e.type === "lead" && !extractedLink(e) ? "Leads" : label(e);
     records[e.id] = {
       parent:
         e.type === "report"
@@ -146,8 +149,9 @@ export function mapEvents(events, expanded, selected, t = (s) => s) {
       verdict: e.type === "report" ? e.classification : undefined,
       stance: e.relation === "context" ? "contextualizes" : e.relation,
       kind: kinds[e.type] ?? "Action",
-      group: label(e),
+      group,
       kindName: t(label(e)),
+      groupName: t(group),
       label: t(label(e)),
       assessment: t(
         e.type === "report"
@@ -194,23 +198,8 @@ export function sourceLink(value, local = false) {
     return null;
   }
 }
-const inactive = (e) => ["stopped", "outdated"].includes(e.status);
 export const openLead = (e) =>
   e.type === "lead" && e.status === "open" && !extractedLink(e);
-export function frontier(events) {
-  return [
-    ["In progress", (e) => e.status === "pending"],
-    ["Open leads", openLead],
-    ["Unresolved", (e) => e.type === "gap" && !inactive(e)],
-    [
-      "Needs reassessment",
-      (e) => e.type === "finding" && e.status === "outdated",
-    ],
-    ["Set aside", (e) => e.type === "question" && e.status === "stopped"],
-  ]
-    .map(([title, match]) => ({ title, items: events.filter(match) }))
-    .filter((g) => g.items.length);
-}
 export function impact(events, id) {
   const change = events.find((e) => e.id === id);
   if (change?.type !== "correction") return [];

@@ -20,8 +20,6 @@ import {
   sourceLink,
   thread,
   connections,
-  frontier,
-  openLead,
   impact,
 } from "./events.js";
 import { report } from "../../prototype/workbench.js";
@@ -54,6 +52,7 @@ const drawers = installDrawers(
     "Open question",
     "Source",
     "Passage",
+    "Leads",
   ],
 );
 new ResizeObserver(([entry]) => {
@@ -64,7 +63,6 @@ new ResizeObserver(([entry]) => {
 }).observe($("case-title"));
 
 let cards = {},
-  showLeads = false,
   imported,
   replaying,
   stops = [],
@@ -970,7 +968,6 @@ function draw() {
   for (const id of Object.keys(cards)) bindPreview($("node-" + id), id);
   canvas.select(selected);
   if (focus) $(focus)?.focus({ preventScroll: true });
-  updateFrontier();
 }
 function refreshAfterDrag(event) {
   // Let the browser dispatch the click before replacing its target.
@@ -1128,9 +1125,6 @@ function bindPreview(b, id, result) {
   b.addEventListener("pointerdown", hidePreview);
   b.addEventListener("click", hidePreview);
 }
-function jump(event) {
-  return chip(event.id);
-}
 function description(e, code) {
   return [
     "#" + code,
@@ -1178,6 +1172,7 @@ function prepareCorrection(id, text) {
   if (compact.matches) select(null);
   if ($("notes").hidden) $("notes-toggle").click();
   syncTarget();
+  $("log-tab").click();
   $("message").focus();
 }
 function syncTarget() {
@@ -1196,29 +1191,6 @@ function syncTarget() {
       : "#" + numbers.get(pinned.id) + " · " + eventTitle(pinned, t)
     : "";
 }
-function updateFrontier() {
-  const groups = frontier(current.events);
-  const count = current.events.filter(openLead).length;
-  $("open-leads").textContent = t("Leads") + " (" + count + ")";
-  $("open-leads").setAttribute("aria-pressed", showLeads);
-  $("node-index").hidden = showLeads;
-  for (const id of ["order-path", "order-type"])
-    $(id).classList.toggle("alternate", showLeads);
-  $("frontier").hidden = !showLeads;
-  $("frontier").replaceChildren(
-    ...groups.flatMap((g) => [node("h4", t(g.title)), ...g.items.map(jump)]),
-  );
-  if (!groups.length) $("frontier").textContent = t("No outstanding leads.");
-}
-$("open-leads").onclick = () => {
-  showLeads = !showLeads;
-  updateFrontier();
-};
-for (const id of ["order-type", "order-path"])
-  $(id).addEventListener("click", () => {
-    showLeads = false;
-    updateFrontier();
-  });
 function externalLink(title, url) {
   const link = node("a", title);
   link.href = url;

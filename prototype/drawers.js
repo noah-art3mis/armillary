@@ -9,12 +9,35 @@ export function installDrawers(
   const $ = (id) => document.getElementById(id);
   const lifecycle = new AbortController();
   const { signal } = lifecycle;
-  const panels = [$("notes"), $("nodes")];
+  const panel = $("notes"),
+    toggle = $("notes-toggle"),
+    close = $("notes-close");
   const compact = matchMedia("(max-width: 959px)");
-  const single = matchMedia("(max-width: 1279px)");
-  const toggle = (panel) => $(panel.id + "-toggle");
-  const close = (panel) => $(panel.id + "-close");
-  const current = () => panels.find((panel) => !panel.hidden);
+  const tabs = [$("log-tab"), $("nodes-tab")];
+  function activate(tab) {
+    preview();
+    for (const item of tabs) {
+      const selected = item === tab;
+      item.setAttribute("aria-selected", selected);
+      item.tabIndex = selected ? 0 : -1;
+      $(item.getAttribute("aria-controls")).hidden = !selected;
+    }
+  }
+  for (const tab of tabs) {
+    tab.onclick = () => activate(tab);
+    tab.onkeydown = (event) => {
+      const next = {
+        Home: tabs[0],
+        End: tabs[1],
+        ArrowLeft: tabs[1 - tabs.indexOf(tab)],
+        ArrowRight: tabs[1 - tabs.indexOf(tab)],
+      }[event.key];
+      if (!next) return;
+      event.preventDefault();
+      activate(next);
+      next.focus();
+    };
+  }
   const members = new WeakMap();
   let highlighted;
   function preview(target) {
@@ -29,62 +52,45 @@ export function installDrawers(
       $("node-" + target.dataset.node)?.classList.add("preview");
   }
   function sync() {
-    const open = current();
-    const covered = compact.matches && !!open;
+    const covered = compact.matches && !panel.hidden;
     document.querySelector(".left").inert = covered;
-    if (covered) close(open).focus({ preventScroll: true });
+    if (covered) close.focus({ preventScroll: true });
   }
-  function show(panel, open) {
+  function show(open) {
     panel.hidden = panel.inert = !open;
-    toggle(panel).setAttribute("aria-expanded", open);
-    if (!open) preview();
-  }
-  function dismiss(panel) {
-    show(panel, false);
+    toggle.setAttribute("aria-expanded", open);
+    if (!open) activate(tabs[0]);
     sync();
-    toggle(panel).focus();
+  }
+  function dismiss() {
+    show(false);
+    toggle.focus();
   }
   function hideAll() {
-    for (const panel of panels) show(panel, false);
-    sync();
+    show(false);
   }
-  for (const panel of panels) {
-    toggle(panel).onclick = () => {
-      const open = panel.hidden;
-      if (single.matches) hideAll();
-      show(panel, open);
-      sync();
-    };
-    close(panel).onclick = () => dismiss(panel);
-    panel.onpointermove = panel.onpointerover = ({ target }) =>
-      preview(
-        target.closest(".chip,[data-kind]") ||
-          target.closest(".entry")?.querySelector(".chip"),
-      );
-    panel.onpointerleave = () =>
-      preview(panel.querySelector(".chip:focus-visible,h4:focus-visible"));
-    panel.addEventListener(
-      "focusin",
-      ({ target }) => preview(target.closest(".chip,[data-kind]")),
-      { signal },
+  toggle.onclick = () => show(panel.hidden);
+  close.onclick = dismiss;
+  panel.onpointermove = panel.onpointerover = ({ target }) =>
+    preview(
+      target.closest(".chip,[data-kind]") ||
+        target.closest(".entry")?.querySelector(".chip"),
     );
-    panel.addEventListener("focusout", () => preview(), { signal });
-  }
-  single.onchange = () => {
-    if (single.matches && panels.every((p) => !p.hidden))
-      show(
-        panels.find((p) => !p.contains(document.activeElement)),
-        false,
-      );
-    sync();
-  };
+  panel.onpointerleave = () =>
+    preview(panel.querySelector(".chip:focus-visible,h4:focus-visible"));
+  panel.addEventListener(
+    "focusin",
+    ({ target }) => preview(target.closest(".chip,[data-kind]")),
+    { signal },
+  );
+  panel.addEventListener("focusout", () => preview(), { signal });
   compact.onchange = sync;
   document.addEventListener(
     "pointerdown",
     ({ target }) => {
       if (
         compact.matches &&
-        current() &&
+        !panel.hidden &&
         !target.closest(".notes-slot,button.quiet")
       )
         hideAll();
@@ -102,121 +108,68 @@ export function installDrawers(
     line.append(text, links);
     $("conversation").append(line);
   }
-  let ordered = false,
-    active;
-  const order = [...new Set(history.flatMap((step) => step.refs))];
+  let active;
   function index(records) {
-    source = records;
     const list = $("node-index");
     const ids = Object.keys(records);
-    const label = (id) => records[id].kindName ?? records[id].kind;
+    const label = (id) =>
+      records[id].groupName ?? records[id].kindName ?? records[id].kind;
     const rank = (id) => {
       const pos = groupOrder.indexOf(records[id].group ?? label(id));
       return pos < 0 ? groupOrder.length : pos;
     };
-    const groups = ordered
-      ? new Map([[null, order.length ? order : ids]])
-      : Map.groupBy(
-          groupOrder.length ? ids.toSorted((a, b) => rank(a) - rank(b)) : ids,
-          label,
-        );
+    const groups = Map.groupBy(
+      groupOrder.length ? ids.toSorted((a, b) => rank(a) - rank(b)) : ids,
+      label,
+    );
     list.replaceChildren();
     for (const [kind, items] of groups) {
-      if (kind) {
-        const heading = document.createElement("h4");
-        heading.dataset.kind = records[items[0]].kind;
-        members.set(heading, items);
-        heading.textContent = kind;
-        heading.tabIndex = 0;
-        list.append(heading);
-      }
-      for (const [i, id] of items.entries()) {
+      const heading = document.createElement("h4");
+      heading.dataset.kind = records[items[0]].kind;
+      members.set(heading, items);
+      heading.textContent =
+        records[items[0]].group === "Leads"
+          ? kind + " (" + items.length + ")"
+          : kind;
+      heading.tabIndex = 0;
+      list.append(heading);
+      for (const id of items) {
         const button = chip(id);
         const code = document.createElement("code");
-        code.textContent =
-          ordered && order.length
-            ? String(i + 1).padStart(2, "0")
-            : records[id].code;
+        code.textContent = records[id].code;
         button.replaceChildren(code, records[id].summary ?? records[id].detail);
         button.setAttribute("aria-pressed", id === active);
         list.append(button);
       }
     }
   }
-  for (const key of ["type", "path"]) {
-    $("order-" + key).onclick = () => {
-      if (ordered === (key === "path")) return;
-      const list = $("node-index");
-      const measure = () =>
-        Array.from(list.querySelectorAll(".chip"), (button) => [
-          button,
-          button.getBoundingClientRect().top,
-        ]);
-      const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const before = motion
-        ? new Map(measure().map(([button, y]) => [button.dataset.node, y]))
-        : null;
-      ordered = key === "path";
-      $("order-type").setAttribute("aria-pressed", !ordered);
-      $("order-path").setAttribute("aria-pressed", ordered);
-      preview();
-      index(source);
-      const selected = list.querySelector('[aria-pressed="true"]');
-      if (selected) selected.scrollIntoView({ block: "nearest" });
-      else list.scrollTop = 0;
-      if (motion)
-        for (const [button, y] of measure()) {
-          const dy = before.get(button.dataset.node) - y;
-          if (dy)
-            button.animate(
-              [
-                { transform: "translateY(" + dy + "px)" },
-                { transform: "translateY(0)" },
-              ],
-              {
-                id: "reorder",
-                duration: 360,
-                easing: "cubic-bezier(.22,1,.36,1)",
-              },
-            );
-        }
-    };
-  }
   index(source);
   return {
     destroy() {
       hideAll();
       lifecycle.abort();
-      single.onchange = compact.onchange = null;
+      compact.onchange = null;
     },
     index,
     hideAll,
     reveal(id) {
-      if (compact.matches && current()) {
+      if (compact.matches && !panel.hidden) {
         hideAll();
         $("node-" + id)?.focus({ preventScroll: true });
       }
     },
     select(id) {
       active = id;
-      for (const panel of panels)
-        for (const button of panel.querySelectorAll(".chip"))
-          button.setAttribute("aria-pressed", button.dataset.node === id);
+      for (const button of panel.querySelectorAll(".chip"))
+        button.setAttribute("aria-pressed", button.dataset.node === id);
     },
     escape(detailHidden) {
-      const focused = panels.find(
-        (p) =>
-          p.contains(document.activeElement) ||
-          toggle(p) === document.activeElement,
-      );
-      const panel = focused ?? current();
-      if (
-        !panel ||
-        panel.hidden ||
-        (!focused && !compact.matches && !detailHidden)
-      )
+      const focused =
+        panel.contains(document.activeElement) ||
+        toggle === document.activeElement;
+      if (panel.hidden || (!focused && !compact.matches && !detailHidden))
         return false;
-      dismiss(panel);
+      dismiss();
       return true;
     },
   };
