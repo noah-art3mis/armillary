@@ -436,7 +436,7 @@ async (page) => {
           ? {
               ...e,
               detail:
-                "The airport counted flights [source-e3, source-e7]. Annual reports give 1,123 cargo flights at 30 June 2008, 1,250 at 30 June 2009, 1,289/1,290 at 30 June 2010 and 1,325 at 30 June 2011 [source-e3, e7], and the airport revised its counting method. Total flights rose from 2,002 (2008) to 2,341 (2011) [source-e7, e99]. Unverified [source-e7, source-e4].",
+                "The airport counted flights [source-e3, source-e7]. Annual reports give 1,123 cargo flights at 30 June 2008, 1,250 at 30 June 2009, 1,289/1,290 at 30 June 2010 and 1,325 at 30 June 2011 [source-e3, e7], and the airport revised its counting method. Total flights rose from 2,002 (2008) to 2,341 (2011) [source-e7, e99]. Unverified [source-e7, source-e4].\n\nThe records do not show 10 flights on 1 May 2024 and 20 on 2 May 2024 [source-e3].",
             }
           : e,
       ),
@@ -444,6 +444,10 @@ async (page) => {
   );
   await page.click("#open-report");
   const answer = page.locator("#report .report-entry .report-body").first();
+  check(
+    (await answer.innerText()).includes("The records do not show 10 flights"),
+    "Negated figures presented as observations",
+  );
   check(
     (await answer.locator("table tbody tr").count()) === 4 &&
       (await answer.innerText()).includes("1,289/1,290"),

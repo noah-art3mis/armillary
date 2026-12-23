@@ -120,7 +120,17 @@ function datedSeries(paragraph) {
     /(?:^|(?<=[.!?] ))([^.!?[\]"\n]+?) (?:give|show|list|report|record) (?=[\d])/iu.exec(
       text,
     );
-  if (!start) return;
+  // Leave qualified, negated and unattributed comparisons in their original prose.
+  if (
+    !start ||
+    !/\b(?:reports|records|figures|statistics|accounts|logs|data)$/iu.test(
+      start[1],
+    ) ||
+    /\b(?:no|not|never|neither|nor|without|if|unless|disputed|unverified)\b/iu.test(
+      start[1],
+    )
+  )
+    return;
   const row =
     /([\d,]+(?:\.\d+)?(?:\/[\d,]+(?:\.\d+)?)?)(?: ([\p{L} ]+?))? (?:at|on|as of) (\d\d? [A-Za-z]+ \d{4})/uy;
   const separator = /(?:, (?:and )?| and )/y;
