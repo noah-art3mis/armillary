@@ -502,22 +502,30 @@ async (page) => {
   for (const layout of ["Constellation", "Pyramid"]) {
     await method.getByRole("button", { name: layout }).click();
     await method.locator(".map[data-view=" + layout + "]").waitFor();
-    await method.locator(".point").filter({ hasText: "DnDScore" }).click();
+    const paper = method.locator(".point").filter({ hasText: "DnDScore" });
+    await paper.hover();
+    test(await page.isVisible("#citation-preview h3"), "method paper preview");
+    await paper.click();
     test(
       await method
-        .locator('a[href="https://aclanthology.org/2025.emnlp-main.1205/"]')
+        .locator(
+          '#inspector a[href="https://aclanthology.org/2025.emnlp-main.1205/"]',
+        )
         .isVisible(),
       "paper reference",
     );
-    await method
-      .locator("#method-reader button")
+    await method.locator("#connections").click();
+    await page
+      .locator("#relationships .chip")
       .filter({ hasText: "Keeping facts in context" })
       .click();
     test(
-      (await method.locator("#method-reader h2").innerText()) ===
+      (await method.locator("#detail-title").innerText()) ===
         "Keeping facts in context",
       "paper to idea",
     );
+    await page.keyboard.press("Escape");
+    test(!(await method.locator("#detail").isVisible()), "unpin method node");
   }
   await page.getByRole("link", { name: "Back to investigation" }).click();
   await detail.waitFor();

@@ -16,6 +16,24 @@ async (page) => {
     (await page.innerText("#funding-button")).trim() === "Provider settings",
     "Provider settings must have a stable name",
   );
+  await page.click("#more");
+  await page.click(".method-link");
+  await page.selectOption("#method-topic", { label: "What needs checking?" });
+  const paper = page
+    .locator("#methodology .point")
+    .filter({ hasText: "DnDScore" });
+  await paper.hover();
+  check(
+    await page.isVisible("#citation-preview h3"),
+    "Missing method paper hover",
+  );
+  await paper.click();
+  await page.click("#enlarge");
+  await page.waitForSelector("#reading[open] #detail");
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("#methodology #detail");
+  await page.click("#dismiss");
+  await page.click("#methodology > a");
   await page.click("#home-library");
   await page.waitForSelector("#saved[open]");
   await page.keyboard.press("Escape");

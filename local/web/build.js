@@ -53,6 +53,7 @@ insert(lookup(page, "#logo").parentNode, "motion-option", true);
 insert("#notes-toggle", "branch-toggle", true);
 insert("#more", "history-toggle");
 insert("#methodology", "token-page");
+insert("#relations", "reader-dialog");
 insert("#example", "landing");
 insert("nav", "status-bar");
 insert(lookup(page, "#open-report").parentNode, "case-title-slot");

@@ -1,3 +1,4 @@
+import { showMethodology } from "./methodology.js";
 import { nodePreview } from "./preview.js";
 import { installDrawers } from "./drawers.js";
 import { installConnections } from "./connections.js";
@@ -125,6 +126,8 @@ function read() {
     history.replaceState(null, "", "#start");
   $("menu").hidePopover();
   $("source-dialog").close();
+  clearHover();
+  showMethodology(methodology);
   if (!methodology) {
     $("example").hidden = !example;
     $("custom-source").hidden = !custom;
@@ -145,7 +148,7 @@ function read() {
     $("relations").close();
     $("appearance").open = false;
   }
-  $("methodology").hidden = !methodology;
+
   $("workbench").hidden = methodology;
   document.title = methodology ? "Methodology · Armillary" : "Armillary";
   window.scrollTo(0, 0);

@@ -1,4 +1,3 @@
-import "./methodology.js";
 import original from "./assets/original.svg";
 import horizon from "./assets/horizon.svg";
 const $ = (id) => document.getElementById(id);
