@@ -54,14 +54,21 @@ const history = [
 ];
 test("collapse keeps sources and unresolved questions visible and expands only the selected branch", () => {
   const cards = mapEvents(history, new Set());
-  assert.deepEqual(Object.keys(cards), ["claim", "cargo", "log", "passenger"]);
+  assert.deepEqual(Object.keys(cards), [
+    "claim",
+    "cargo",
+    "log",
+    "more",
+    "passenger",
+    "extra",
+  ]);
   assert.equal(cards.log.parent, "cargo");
   assert.equal(cards.cargo.summary, "Did cargo flights depart?");
   assert.equal(thread(history, "more"), "cargo");
   const expanded = mapEvents(history, new Set(["cargo"]));
   assert.equal(expanded.log.parent, "lookup");
   assert.equal(expanded.more.summary, "Check the archives");
-  assert.equal(expanded.extra, undefined);
+  assert.equal(expanded.extra.parent, "passenger");
 });
 test("expanding a source keeps extracted links off the map until selected or followed", () => {
   const links = ["a", "b", "c"].map((id) => ({
@@ -95,7 +102,7 @@ test("only web addresses and local saved originals can be opened", () => {
   assert.equal(sourceLink("//evil.org/", true), null);
   assert.equal(sourceLink("/\\evil.org/", true), null);
 });
-import { frontier, impact, connections } from "./events.js";
+import { impact, connections } from "./events.js";
 const investigation = [
   ...history,
   { id: "check", type: "passage", parent: "log", title: "The flight left" },
@@ -123,22 +130,26 @@ const investigation = [
     title: "Later reading",
   },
 ];
-test("open leads separate new paths from ongoing and blocked work", () => {
-  const work = frontier([
-    ...history.map((e) =>
-      e.id === "lookup"
-        ? { ...e, status: "pending" }
-        : e.id === "more"
-          ? { ...e, status: "pursued" }
-          : { ...e, status: "open" },
-    ),
-    { type: "lead", actor: "reader", id: "menu", status: "open" },
-    { type: "gap", id: "gap", parent: "passenger" },
-  ]);
-  assert.deepEqual(
-    work.map((group) => group.items.map((e) => e.id)),
-    [["lookup"], ["extra"], ["gap"]],
+test("simplified nodes group investigator leads and omit extracted links", () => {
+  const cards = mapEvents(
+    [
+      ...history,
+      {
+        type: "lead",
+        actor: "reader",
+        id: "menu",
+        parent: "log",
+        status: "open",
+      },
+    ],
+    new Set(),
   );
+  assert.deepEqual(
+    Object.keys(cards).filter((id) => cards[id].group === "Leads"),
+    ["more", "extra"],
+  );
+  assert.equal(cards.menu, undefined);
+  assert.equal(cards.more.parent, "log");
 });
 test("correction impact follows premises into earlier conclusions only", () => {
   assert.deepEqual(impact(investigation, "revise"), ["proof", "final"]);

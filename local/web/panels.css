@@ -143,6 +143,15 @@
   background: var(--a);
   color: var(--paper);
 }
+.node-order {
+  display: flex;
+  gap: 6px;
+  padding: 0 14px 12px;
+}
+.node-order [aria-pressed="true"] {
+  color: var(--a);
+  border-color: var(--a);
+}
 #notes .node-order button {
   flex: 1;
   font: 13px/1.3 var(--font-body);
@@ -172,6 +181,6 @@
   .point:not(.preview) {
   opacity: 0.25;
 }
-#notes:has(.node-order) #activity {
+#notes:has(.node-order) :is(#activity, #compose) {
   display: none;
 }

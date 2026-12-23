@@ -271,12 +271,10 @@ function render() {
     "open-report": "Open report",
     "copy-report": "Copy report",
     "dismiss-report": "Dismiss",
-    "order-type": "By type",
-    "order-path": "In order",
+    "log-tab": ["en", "pt"].includes(locale.code) ? "Log" : "Investigation log",
     connections: "Connections",
-    "nodes-title": "Nodes",
+    "nodes-tab": "Nodes",
     "notes-title": "Investigation log",
-    "nodes-toggle": "Nodes",
     "notes-toggle": "Investigation log",
   })) {
     const control = $("#" + id);

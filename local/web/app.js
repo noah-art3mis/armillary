@@ -1222,6 +1222,7 @@ function prepareCorrection(id, text) {
   if (compact.matches) select(null);
   if ($("notes").hidden) $("notes-toggle").click();
   syncTarget();
+  sheet.showLog();
   sizeMessage();
   message.focus();
 }

@@ -58,11 +58,13 @@ insert("nav", "status-bar");
 insert(lookup(page, "#open-report").parentNode, "case-title-slot");
 remove("#download");
 insert("#new-case", "files-menu", true);
-remove("#nodes-toggle");
-const nodesSlot = lookup(page, "#nodes").parentNode;
-nodesSlot.parentNode.childNodes = nodesSlot.parentNode.childNodes.filter(
-  (n) => n !== nodesSlot,
-);
+remove("#journal-tabs");
+remove("#node-index");
+const logPanel = lookup(page, "#log-panel");
+const log = lookup(page, "#conversation");
+log.parentNode = logPanel.parentNode;
+const siblings = log.parentNode.childNodes;
+siblings[siblings.indexOf(logPanel)] = log;
 insert("#notes-title", "log-options", true);
 insert("#conversation", "composer", true);
 insert("#connections", "inspect", true);

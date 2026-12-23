@@ -1,5 +1,7 @@
 {
   "Log": "Registro",
+  "By type": "Por tipo",
+  "In order": "Em ordem",
   "Search this case": "Buscar neste caso",
   "No matches": "Nenhum resultado",
   "Animate connections": "Animar conexões",
@@ -204,7 +206,6 @@
   "Copy failed. Select the report text to copy it manually.": "Não foi possível copiar. Selecione o texto do relatório e copie manualmente.",
   "Copy this local address from your browser.": "Copie o endereço local do navegador.",
   "Previous verdict": "Veredito anterior",
-  "Close nodes": "Fechar nós",
   "Open": "Abrir",
   "complete": "concluído",
   "open": "em aberto",

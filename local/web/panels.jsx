@@ -11,7 +11,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "./ui.jsx";
-import { eventTitle, label, number, frontier } from "./events.js";
+import { eventTitle, label, number } from "./events.js";
 import { icon } from "./icons.js";
 const $ = (id) => document.getElementById(id);
 const fold = (value) =>
@@ -54,6 +54,7 @@ function Investigation({
   open,
   conversation,
   reportAction,
+  logControl,
   cards,
   selected,
 }) {
@@ -62,30 +63,32 @@ function Investigation({
     [order, setOrder] = useState("type"),
     [collapsed, setCollapsed] = useState(new Set());
   const cursor = useRef(-1);
+  React.useImperativeHandle(
+    logControl,
+    () => () => {
+      setTab("log");
+      setQuery("");
+      cursor.current = -1;
+    },
+    [],
+  );
   const term = fold(query);
   const nodes = tab === "nodes";
   const transcript = !nodes && !term;
-  const work = new Map(
-    nodes && open
-      ? frontier(state.events).flatMap(({ title, items }) =>
-          items.map((e) => [e.id, title]),
-        )
-      : [],
-  );
   let total = 0;
   const results =
     transcript || !open
       ? []
       : state.events.flatMap((event, i) => {
-          if (nodes && !cards[event.id] && !work.has(event.id)) return [];
+          if (nodes && !cards[event.id]) return [];
           total++;
           const title = eventTitle(event, t),
-            kind = t(nodes && event.type === "lead" ? "Leads" : label(event)),
+            kind = nodes ? cards[event.id].groupName : t(label(event)),
             code = "#" + number(i + 1);
           const fields = [
             title,
             kind,
-            work.has(event.id) ? t(work.get(event.id)) : "",
+            cards[event.id]?.indexStatus,
             event.id,
             code,
             event.detail,
@@ -112,7 +115,7 @@ function Investigation({
   }
   function card(item) {
     const { event, title, kind, code } = item;
-    const status = work.get(event.id);
+    const status = nodes && cards[event.id].indexStatus;
     const detail = event.quote || event.detail || event.url;
     return (
       <button
@@ -125,7 +128,7 @@ function Investigation({
       >
         <small>
           {code} · {kind}
-          {status && event.type !== "lead" && " · " + t(status)}
+          {status && " · " + status}
         </small>
         <strong>{title}</strong>
         {detail && detail !== title && <span>{detail}</span>}
@@ -261,6 +264,7 @@ export function investigationSheet(inspect) {
   log.before(host);
   let conversation = slot(log, true);
   const root = createRoot(host);
+  const logControl = React.createRef();
   let state, t, cards, selected;
   const reportAction = slot($("open-report"), false, false);
   function draw() {
@@ -273,6 +277,7 @@ export function investigationSheet(inspect) {
           cards={cards}
           selected={selected}
           reportAction={reportAction}
+          logControl={logControl}
           t={t}
           conversation={conversation}
           open={!$("notes").hidden}
@@ -283,6 +288,9 @@ export function investigationSheet(inspect) {
   }
   return {
     draw,
+    showLog() {
+      flushSync(() => logControl.current());
+    },
     update(data, translate, index, selection) {
       cards = index;
       selected = selection;

@@ -346,10 +346,21 @@ async (page) => {
     "Node groups missing",
   );
   check(
+    await page
+      .locator(".point")
+      .filter({ hasText: "Check the passenger schedule" })
+      .isVisible(),
+    "Lead missing on simple map",
+  );
+  check(
+    (await page.isHidden("#compose")) && (await page.isHidden("#activity")),
+    "Log actions visible on Nodes",
+  );
+  check(
     (await page.locator("#notes summary strong").allTextContents())
       .join("|")
-      .startsWith("Verdict|Claim|Question|Finding|Source|Passage"),
-    "Node types need a stable reading order",
+      .startsWith("Verdict|Claim|Question|Finding|Source|Passage|Leads"),
+    "Node groups and lead count",
   );
   await page.click("#order-path");
   check(
@@ -360,6 +371,10 @@ async (page) => {
   );
   await page.click("#order-type");
   const leads = sheet.locator('details:has(> summary[data-kind="Leads"])');
+  check(
+    (await leads.locator("summary span").innerText()) === "1",
+    "Lead count",
+  );
   const lead = leads.getByRole("button", {
     name: /Check the passenger schedule/,
   });
@@ -385,6 +400,7 @@ async (page) => {
   await page.keyboard.press("Escape");
   await page.click("#dismiss");
   await sheet.getByRole("tab", { name: "Log" }).click();
+  check(await page.isVisible("#activity"), "Log actions missing");
   await page.click("#open-report");
   const billing = page.locator("#report .report-costs");
   await billing.locator("summary").click();
