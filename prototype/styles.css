@@ -349,6 +349,7 @@ dialog::backdrop {
 }
 
 #source-dialog,
+#benchmark-reference,
 #report,
 #menu {
   background: var(--panel);
@@ -1253,6 +1254,7 @@ header {
 #import-error:empty {
   display: none;
 }
+#benchmark-reference,
 #report {
   padding: 0;
   overflow: hidden;

@@ -709,6 +709,7 @@ mark {
   cursor: help;
 }
 #delete-case,
+#benchmark-tip,
 #cost-details {
   position: fixed;
   inset: auto;
