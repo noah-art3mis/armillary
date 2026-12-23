@@ -16,6 +16,16 @@ async (page) => {
     (await page.innerText("#status")).includes("Refuted"),
     "Completed case must show its verdict",
   );
+  check(
+    await page.evaluate(() => {
+      const map = document.querySelector(".map");
+      return (
+        document.elementFromPoint(20, map.getBoundingClientRect().top - 15) ===
+        map
+      );
+    }),
+    "Graph should be interactive beside the toolbar",
+  );
   for (const [width, height] of [
     [390, 844],
     [1024, 768],
@@ -418,10 +428,15 @@ async (page) => {
       .evaluate((el) =>
         [el.ariaBusy, getComputedStyle(el, "::after").animationName].join("/"),
       );
+  const spinner = () =>
+    page
+      .locator("#status")
+      .evaluate((el) => getComputedStyle(el, "::before").animationName);
+  check((await spinner()) === "investigating", "Running indicator missing");
   check((await busy()) === "true/source-sweep", "Loading gradient missing");
   await page.emulateMedia({ reducedMotion: "reduce" });
   check(
-    (await busy()) === "true/none",
+    (await spinner()) === "none" && (await busy()) === "true/none",
     "Loading gradient ignores motion preference",
   );
   await page.evaluate(
@@ -460,7 +475,62 @@ async (page) => {
     "Source and passage citations or total lost",
   );
   await page.click("#dismiss-report");
-  check((await busy()) === "false/none", "Loading gradient stuck");
+  check(
+    !(await page.locator("#status[data-running]").count()) &&
+      (await busy()) === "false/none",
+    "Loading gradient stuck",
+  );
+  await page.unrouteAll();
+
+  await page.route("**" + api, async (route) => {
+    const response = await route.fetch(),
+      data = await response.json();
+    data.title = data.events[0].title =
+      "O aeroporto fechou para todos os voos em maio?";
+    const original = data.events.find((e) => e.type === "report");
+    data.events.push({
+      ...original,
+      id: "e90",
+      title: "Um voo de carga decolou em maio",
+      detail: "O aeroporto não fechou para todos os voos.",
+    });
+    await route.fulfill({ response, json: data });
+  });
+  await page.reload();
+  await page.waitForSelector("#node-claim");
+  check(
+    (await page.innerText("#open-report")) === "Abrir relatório",
+    "Portuguese case language",
+  );
+  check(
+    (await page.locator(".point[data-kind=Verdict]").count()) === 1 &&
+      (await page.isVisible("#node-e90")),
+    "Only the latest verdict should appear",
+  );
+  await page.click("#open-report");
+  check(
+    (await page.locator("#report summary").allTextContents()).includes(
+      "Avaliações anteriores",
+    ),
+    "Missing assessment history",
+  );
+  await page.click("#dismiss-report");
+  await page.click("#more");
+  await page.selectOption("#language", "es");
+  check(
+    (await page.innerText("#open-report")) === "Abrir informe",
+    "Spanish controls",
+  );
+  await page.reload();
+  await page.waitForSelector("#node-claim");
+  check(
+    (await page.innerText("#open-report")) === "Abrir informe" &&
+      (await page.innerText("#report-title")) ===
+        "Um voo de carga decolou em maio",
+    "Language persisted without translating the source",
+  );
+  await page.click("#more");
+  await page.selectOption("#language", "auto");
   await page.unrouteAll();
   return "Workbench passed";
 };

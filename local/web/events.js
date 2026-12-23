@@ -74,7 +74,15 @@ export function replayStops(events) {
   }
   return stops;
 }
-export function eventTitle(event) {
+export function eventTitle(event, t = (s) => s) {
+  if (
+    event.type === "execution" ||
+    (event.type === "note" &&
+      ["Investigator", "Answer", "Earlier investigations"].includes(
+        event.title,
+      ))
+  )
+    return t(event.title);
   if (event.type === "source") {
     const url = sourceLink(event.title);
     if (!url) return event.title;
@@ -102,8 +110,8 @@ export function eventTitle(event) {
   return match[2].replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
 }
 
-export function mapEvents(events, expanded, selected) {
-  const { conversation } = partition(events);
+export function mapEvents(events, expanded, selected, t = (s) => s) {
+  const { conversation, verdict } = partition(events);
   const followed = new Set(events.map((e) => e.parent));
   const branch = branches(events),
     nearest = new Map();
@@ -116,6 +124,7 @@ export function mapEvents(events, expanded, selected) {
     if (
       parent &&
       (conversation.has(e.id) ||
+        (e.type === "report" && e !== verdict) ||
         e.type === "execution" ||
         (extractedLink(e) &&
           e.id !== selected &&
@@ -137,11 +146,19 @@ export function mapEvents(events, expanded, selected) {
       verdict: e.type === "report" ? e.classification : undefined,
       stance: e.relation === "context" ? "contextualizes" : e.relation,
       kind: kinds[e.type] ?? "Action",
-      kindName: label(e),
-      label: label(e),
+      group: label(e),
+      kindName: t(label(e)),
+      label: t(label(e)),
+      assessment: t(
+        e.type === "report"
+          ? e.classification
+          : e.relation === "context"
+            ? "contextualizes"
+            : e.relation,
+      ),
       code: number(ordinal),
       icon: () => icon(e.type, e.relation),
-      summary: eventTitle(e),
+      summary: eventTitle(e, t),
       place: e.place ?? "",
       date: e.status ?? displayTime(e.time) ?? "",
       inactive: ["outdated", "stopped"].includes(e.status)

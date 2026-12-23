@@ -111,7 +111,7 @@ export function installDrawers(
     const ids = Object.keys(records);
     const label = (id) => records[id].kindName ?? records[id].kind;
     const rank = (id) => {
-      const pos = groupOrder.indexOf(label(id));
+      const pos = groupOrder.indexOf(records[id].group ?? label(id));
       return pos < 0 ? groupOrder.length : pos;
     };
     const groups = ordered

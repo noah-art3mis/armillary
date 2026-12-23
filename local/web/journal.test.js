@@ -543,3 +543,38 @@ test("currency headlines and inline verdicts avoid boilerplate and title matches
   assert.match(text, /The schedule has no fee/);
   assert.match(text, /Fact-checks \(title match\) 1/);
 });
+
+test("a revised verdict replaces the previous card and log entry but replay retains both versions", () => {
+  const claim = { id: "claim", type: "claim", title: "Closed" };
+  const original = {
+    id: "e1",
+    type: "report",
+    title: "Closed",
+    parent: "claim",
+    classification: "Supported",
+  };
+  const revised = {
+    ...original,
+    id: "e2",
+    title: "Open",
+    classification: "Refuted",
+  };
+  const events = [claim, original, revised];
+  assert.deepEqual(Object.keys(mapEvents(events, new Set(["claim"]))), [
+    "claim",
+    "e2",
+  ]);
+  assert.deepEqual(
+    journal(events).map((r) => r.event.id),
+    ["claim", "e2"],
+  );
+  assert.deepEqual(
+    journal(events, true).map((r) => r.event.id),
+    ["claim", "e1", "e2"],
+  );
+  assert.deepEqual(assessment(events).previous, [original]);
+  assert.deepEqual(Object.keys(mapEvents(events.slice(0, -1), new Set())), [
+    "claim",
+    "e1",
+  ]);
+});

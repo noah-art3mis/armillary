@@ -29,7 +29,10 @@ export function partition(events) {
     if (e.type === "report" && !["stopped", "outdated"].includes(e.status))
       reported = true;
   }
-  return { conversation, investigation };
+  const verdict = investigation.findLast(
+    (e) => e.type === "report" && !["stopped", "outdated"].includes(e.status),
+  );
+  return { conversation, investigation, verdict };
 }
 
 export function followUp(events) {

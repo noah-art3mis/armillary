@@ -33,7 +33,7 @@ export function modelRows(providers) {
   );
 }
 
-export function installChoices(providers, searchProviders) {
+export function installChoices(providers, searchProviders, t = (key) => key) {
   const button = document.getElementById("provider");
   const search = document.getElementById("search-provider");
   const dialog = document.getElementById("models");
@@ -44,7 +44,7 @@ export function installChoices(providers, searchProviders) {
     if (row.modelId) button.dataset.modelId = row.modelId;
     else delete button.dataset.modelId;
     button.querySelector("span").textContent = row.label;
-    button.title = "Choose model · " + row.label;
+    button.title = t("Choose model") + " · " + row.label;
   }
   select(
     rows.find(
@@ -60,8 +60,8 @@ export function installChoices(providers, searchProviders) {
     ),
   );
   search.title = searchProviders.find((p) => p.id === search.value)?.available
-    ? "Search provider"
-    : "Set EXA_API_KEY on the local server to enable web search.";
+    ? t("Search provider")
+    : t("Set EXA_API_KEY on the local server to enable web search.");
   button.onclick = () => {
     body.replaceChildren();
     for (const row of rows) {
@@ -92,15 +92,18 @@ export function installChoices(providers, searchProviders) {
           "example",
         ]) {
           const cell = tr.insertCell();
-          cell.dataset.label = key === "intelligence" ? "AA Index" : key;
+          cell.dataset.label =
+            key === "intelligence"
+              ? t("AA Index")
+              : t(key[0].toUpperCase() + key.slice(1));
           cell.textContent = row[key];
         }
       } else {
         const cell = tr.insertCell();
         cell.colSpan = 5;
         cell.textContent = row.provider.available
-          ? "Connected plan"
-          : "Sign in";
+          ? t("Connected plan")
+          : t("Sign in");
       }
     }
     dialog.showModal();
