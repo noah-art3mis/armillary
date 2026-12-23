@@ -9,7 +9,20 @@ async (page) => {
     await page.isVisible("#funding-button"),
     "Missing guest credit information",
   );
-  check(await page.isVisible("#account-action"), "Missing sign in button");
+  check(
+    !(await page.isVisible("#account-action")),
+    "Unexpected sign in button",
+  );
+  check(
+    (await page.innerText("#allowance")).includes("3"),
+    "Missing remaining credits",
+  );
+  await page.click("#privacy summary");
+  check(
+    (await page.innerText("#privacy")).includes("IP address"),
+    "Missing data disclosure",
+  );
+  await page.click("#privacy summary");
   await page.click("#provider");
   check(
     (await page.locator("#models tbody tr").count()) === 1,
@@ -65,9 +78,43 @@ async (page) => {
     (await page.innerText("#copy-link")).includes("private case link"),
     "Wrong hosted case link label",
   );
+  check(
+    (await page.innerText("#feedback")).includes("GitHub") &&
+      (await page.getAttribute("#feedback", "href")) ===
+        "https://github.com/noah-art3mis/armillary/issues/new",
+    "Feedback must open a blank public issue",
+  );
   await page.click("#settings-toggle");
   await page.waitForSelector("#settings[open]");
-  check(await page.isVisible("#account-email"), "Missing optional sign-in");
+  check(!(await page.isVisible("#account-email")), "Unexpected email input");
   await page.keyboard.press("Escape");
+  await page.click("#library");
+  await page.waitForSelector("#guest-history");
+  const download = page.waitForEvent("download");
+  await page.click("#export-all");
+  const result = await download;
+  check(
+    result.suggestedFilename() === "armillary.zip" && !(await result.failure()),
+    "Download failed",
+  );
+  await page.route("**/api/config", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.hosted.usage.remaining = 0;
+    json.hosted.usage.sponsored = false;
+    await route.fulfill({ response, json });
+  });
+  await page.goto(new URL("/", page.url()).href);
+  await page.waitForSelector("#guest-options");
+  check(
+    (await page.innerText("#use-keys")).includes("Use my keys"),
+    "Missing personal credits option",
+  );
+  await page.click("#use-keys");
+  await page.waitForSelector("#settings[open]");
+  await page.keyboard.press("Escape");
+  await page.click("#try-airport");
+  await page.waitForSelector("#status strong");
+  await page.unroute("**/api/config");
   return "Hosted passed";
 };

@@ -7,7 +7,7 @@ export function exa(apiKey, fetch) {
   async function request(path, body, signal, estimate, consume) {
     if (!apiKey?.trim()) {
       const error = Error(
-        "Exa search is unavailable. Set EXA_API_KEY on the local server.",
+        "Exa search is unavailable. Set ARMILLARY_EXA_API_KEY on the local server.",
       );
       error.code = "EXA_UNCONFIGURED";
       throw error;

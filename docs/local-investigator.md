@@ -4,12 +4,12 @@ Use Node.js 24. Run `npm ci` and `npm start`, then open the printed address. Cho
 
 ## Check a real claim
 
-Set the following variables in your shell or in a private `.env` in this checkout, then restart the server.
+Use dedicated keys in your shell or a private `.env` file in this checkout. Restart the server after changing credentials. Armillary ignores the generic `OPENROUTER_API_KEY` and `EXA_API_KEY` variables. If either `~/.config/armillary/openrouter-key` or `~/.config/armillary/exa-key` exists, the local server uses only those files for provider credentials. Keep each file private and put one key in each.
 
-| Setting               | Purpose                                                                 |
-| --------------------- | ----------------------------------------------------------------------- |
-| `OPENROUTER_API_KEY`  | Choose a model through OpenRouter.                                      |
-| `EXA_API_KEY`         | Search the web and request fallback copies when direct retrieval fails. |
+| Setting                        | Purpose                                                                 |
+| ------------------------------ | ----------------------------------------------------------------------- |
+| `ARMILLARY_OPENROUTER_API_KEY` | Choose a model through OpenRouter.                                      |
+| `ARMILLARY_EXA_API_KEY`        | Search the web and request fallback copies when direct retrieval fails. |
 
 Open the model picker to compare input, output and cached input prices. The star marks the default for new investigations, DeepSeek V4.1 Flash 1214. The example estimates model costs for 100,000 uncached input tokens and 10,000 output tokens. Provider rates can change. Exa charges separately for search and fallback retrieval. Reopening an investigation keeps its original model.
 

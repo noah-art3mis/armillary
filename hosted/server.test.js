@@ -11,8 +11,8 @@ const env = {
   GUEST_CASE_BUDGET_USD: "0.2",
   GUEST_DAILY_CASES: "3",
   GLOBAL_DAILY_BUDGET_USD: "10",
-  EXA_API_KEY: "test-search",
-  OPENROUTER_API_KEY: "test-model",
+  ARMILLARY_EXA_API_KEY: "test-search",
+  ARMILLARY_OPENROUTER_API_KEY: "test-model",
   RESEND_API_KEY: "test-email",
   RESEND_FROM: "armillary@example.test",
   PORT: "0",
@@ -23,6 +23,8 @@ async function site(
     throw Error("unexpected outbound request");
   },
   benchmark = false,
+  overrides = {},
+  options = {},
 ) {
   const dir = await mkdtemp(join(tmpdir(), "arm-host-"));
   if (benchmark)
@@ -34,9 +36,10 @@ async function site(
     );
   const server = await start({
     dir,
-    env: { ...env, AVERITEC_DIR: benchmark ? dir : undefined },
+    env: { ...env, ...overrides, AVERITEC_DIR: benchmark ? dir : undefined },
     request,
     preview: true,
+    ...options,
   });
   t.after(async () => {
     await server.close();
@@ -295,4 +298,121 @@ test("a failed upload releases its unused admission", async (t) => {
     assert.equal(response.status, 400);
     assert.doesNotMatch((await response.json()).error, /limit|running/i);
   }
+});
+test("guest-only installations have no sign-in endpoints and support the airport without spending credits", async (t) => {
+  const { browser } = await site(t, undefined, false, {
+    RESEND_API_KEY: undefined,
+    RESEND_FROM: undefined,
+  });
+  const a = await browser();
+  assert.equal((await a("email", { email: "guest@example.test" })).status, 404);
+  assert.equal((await a("sign-in", { token: "invalid" })).status, 404);
+  const { id } = await (await a("cases", { provider: "airport" })).json();
+  await (await a("cases/" + id + "/events")).text();
+  const { hosted } = await (await a("config")).json();
+  assert.equal(hosted.accounts, false);
+  assert.equal(hosted.usage.remaining, 3);
+  assert.ok(Date.parse(hosted.usage.resetAt) > Date.now());
+  assert.equal(hosted.usage.sponsored, true);
+});
+test("bulk export keeps original files and importable JSON within the current library", async (t) => {
+  const { browser } = await site(t);
+  const a = await browser(),
+    b = await browser();
+  const ids = [];
+  for (let i = 0; i < 2; i++) {
+    const { id } = await (await a("cases", { provider: "airport" })).json();
+    ids.push(id);
+    await (await a("cases/" + id + "/events")).text();
+  }
+  const zip = await a("cases/export");
+  assert.equal(zip.headers.get("content-type"), "application/zip");
+  const data = Buffer.from(await zip.arrayBuffer());
+  assert.equal(data.readUInt32LE(), 0x04034b50);
+  for (const id of ids) {
+    assert.ok(data.includes(id + "/case.json"));
+    assert.ok(data.includes(id + "/originals/"));
+  }
+  assert.ok(!data.includes("sqlite"));
+  const other = Buffer.from(await (await b("cases/export")).arrayBuffer());
+  assert.ok(!other.includes(ids[0]));
+});
+test("the disk reserve blocks new runs while keeping downloads, deletion and health available", async (t) => {
+  let freeBytes = 100 * 1024 * 1024;
+  const { browser, origin } = await site(
+    t,
+    undefined,
+    false,
+    {},
+    { space: () => freeBytes },
+  );
+  const a = await browser();
+  const { id } = await (await a("cases", { provider: "airport" })).json();
+  await (await a("cases/" + id + "/events")).text();
+  freeBytes--;
+  const usage = (await (await a("config")).json()).hosted;
+  assert.equal(usage.storageLow, true);
+  assert.equal((await a("cases", { provider: "airport" })).status, 507);
+  assert.equal(
+    (await a("cases/" + id, { action: "message", text: "Why?" })).status,
+    507,
+  );
+  assert.equal((await a("cases/export")).status, 200);
+  assert.equal(
+    (await (await fetch(origin + "/healthz")).json()).storageLow,
+    true,
+  );
+  const cookie = (await a("config")).headers.get("set-cookie").split(";")[0];
+  assert.equal(
+    (
+      await fetch(origin + "/api/cases/" + id, {
+        method: "DELETE",
+        headers: { cookie, origin },
+      })
+    ).status,
+    204,
+  );
+});
+test("new guest cookies on one address cannot reset sponsorship using forged forwarding headers", async (t) => {
+  const { browser } = await site(
+    t,
+    async () => new Response(null, { status: 403 }),
+  );
+  const a = await browser(),
+    b = await browser();
+  const result = await a(
+    "cases",
+    {
+      provider: "openrouter",
+      text: "Airport",
+      funding: { openrouter: "guest", exa: "guest" },
+    },
+    { "x-forwarded-for": "192.0.2.1" },
+  );
+  const { id } = await result.json();
+  await (await a("cases/" + id + "/events")).text();
+  const config = await (
+    await b("config", undefined, { "x-forwarded-for": "192.0.2.2" })
+  ).json();
+  assert.equal(config.hosted.usage.remaining, 2);
+  assert.equal(config.cases.length, 0);
+});
+test("hosted startup never borrows unscoped provider credentials", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "no-shared-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const tryStart = async () => {
+    const app = await start({
+      dir,
+      preview: true,
+      env: {
+        ...env,
+        ARMILLARY_OPENROUTER_API_KEY: undefined,
+        ARMILLARY_EXA_API_KEY: undefined,
+        OPENROUTER_API_KEY: "another-project",
+        EXA_API_KEY: "another-project",
+      },
+    });
+    await app.close();
+  };
+  await assert.rejects(tryStart);
 });

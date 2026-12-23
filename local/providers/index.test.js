@@ -18,10 +18,10 @@ test("only OpenRouter is offered and an unconfigured router stays offline", asyn
     [["openrouter", false]],
   );
   await assert.rejects(p.connect("chatgpt"), /Unknown provider/);
-  await assert.rejects(p.connect("openrouter"), /OPENROUTER_API_KEY/);
+  await assert.rejects(p.connect("openrouter"), /ARMILLARY_OPENROUTER_API_KEY/);
   const connected = await createProviders({
     ...config,
-    env: { OPENROUTER_API_KEY: "private" },
+    env: { ARMILLARY_OPENROUTER_API_KEY: "private" },
   });
   const { models, model } = await connected.connect("openrouter");
   assert.deepEqual(model, {
@@ -35,7 +35,7 @@ test("only OpenRouter is offered and an unconfigured router stays offline", asyn
 });
 
 test("separate intake reads an image once and reports attributed observations and actual router spend", async (t) => {
-  const config = await scratch(t, { OPENROUTER_API_KEY: "fixture" });
+  const config = await scratch(t, { ARMILLARY_OPENROUTER_API_KEY: "fixture" });
   const service = await createProviders(config);
   const session = await service.connect("openrouter");
   const requests = [];
@@ -116,7 +116,9 @@ test("separate intake reads an image once and reports attributed observations an
 
 test("missing image receipts flag uncertain spend and hide upstream errors", async (t) => {
   const session = await (
-    await createProviders(await scratch(t, { OPENROUTER_API_KEY: "fixture" }))
+    await createProviders(
+      await scratch(t, { ARMILLARY_OPENROUTER_API_KEY: "fixture" }),
+    )
   ).connect("openrouter");
   let status;
   t.mock.method(globalThis, "fetch", async () => {
@@ -145,7 +147,7 @@ test("missing image receipts flag uncertain spend and hide upstream errors", asy
 });
 test("approved router models resolve exact image-capable IDs and rate estimates", async (t) => {
   const p = await createProviders(
-    await scratch(t, { OPENROUTER_API_KEY: "fictional" }),
+    await scratch(t, { ARMILLARY_OPENROUTER_API_KEY: "fictional" }),
   );
   for (const [id, example] of [
     ["deepseek/deepseek-v4.1-flash-1214", 0.021],

@@ -370,6 +370,22 @@ export function library({
           void pause(session);
       };
     },
+    ids: store.ids,
+    exportCase(id) {
+      const state = store.load(id);
+      const files = [];
+      for (const [event, doc] of Object.entries(state.documents)) {
+        for (const [key, name] of [
+          [doc.key, event],
+          [doc.direct?.key, event + "-direct"],
+        ]) {
+          if (key)
+            files.push({ name: name + "." + key.split(".").at(-1), key });
+        }
+      }
+      return { state: snapshot(state), files };
+    },
+    originalByKey: (id, key) => sources(id).original(key),
     get: (id) => snapshot(current(id)),
     busy: () => sessions.size > 0,
     idle: (id) => sessions.get(id)?.task ?? snapshot(current(id)),

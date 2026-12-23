@@ -90,3 +90,56 @@ test("signing in or switching accounts does not reset browser allowance", (t) =>
   p.start("account", { ...guest, id: "d" }, "other")();
   assert.throws(() => p.start("account", { ...guest, id: "e" }, "another"));
 });
+test("usage counts distinct guest cases, reflects shared reservations and resets at midnight UTC", (t) => {
+  const { policy, advance } = setup(t, { dailyUsd: 0.2 });
+  const p = policy();
+  const state = { ...guest, id: "first" };
+  p.start("a", state, "b")();
+  p.start("a", state, "b")();
+  assert.equal(p.usage("a", "b").remaining, 2);
+  assert.equal(p.usage("other", "b").remaining, 2);
+  assert.equal(p.usage("other").remaining, 3);
+  assert.match(p.usage("a").resetAt, /T00:00:00.000Z$/);
+  const hold = p.reserve("first", 0.2);
+  assert.equal(p.usage("other").sponsored, false);
+  hold.settle(0.01);
+  assert.equal(p.usage("other").sponsored, true);
+  advance();
+  assert.equal(p.usage("a").remaining, 3);
+});
+test("a shared address limits concurrent and daily work independently of browser identity", (t) => {
+  const { policy, advance } = setup(t);
+  const p = policy();
+  const release = p.start("a", { ...guest, id: "1" }, "a", "network");
+  assert.throws(() => p.start("b", { ...guest, id: "2" }, "b", "network"));
+  release();
+  for (const id of ["2", "3"]) p.start(id, { ...guest, id }, id, "network")();
+  assert.equal(p.usage("other", "other", "network").remaining, 0);
+  assert.throws(() =>
+    p.start("last", { ...guest, id: "4" }, "last", "network"),
+  );
+  p.start("new", { ...guest, id: "4" }, "new", "different")();
+  advance();
+  p.start("last", { ...guest, id: "4" }, "last", "network")();
+});
+test("only Render requests use forwarded client addresses, with normalized rotating identifiers", async (t) => {
+  const { networkId } = await import("./network.js");
+  const request = {
+    socket: { remoteAddress: "127.0.0.1" },
+    headers: {
+      "x-forwarded-for": "192.0.2.4, 198.51.100.12, 203.0.113.1",
+      "cf-connecting-ip": "198.51.100.12",
+    },
+  };
+  const key = (render, date = "2026-12-01") =>
+    networkId(request, render, "fixture", date);
+  const first = key(true);
+  assert.notEqual(first, key(false));
+  assert.notEqual(first, key(true, "2026-12-02"));
+  assert.ok(!first.includes("198.51.100.12"));
+  request.headers["x-forwarded-for"] = "198.51.100.12, 203.0.113.1";
+  assert.equal(first, key(true));
+  request.headers["cf-connecting-ip"] = "198.51.100.13";
+  request.headers["x-forwarded-for"] = "198.51.100.13, 203.0.113.1";
+  assert.notEqual(first, key(true));
+});

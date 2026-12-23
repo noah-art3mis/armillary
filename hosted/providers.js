@@ -36,7 +36,12 @@ export function fundingPolicy(
   }
   function begin(state) {
     validate(state);
-    const release = billing.start(owner, state, browser.getStore().guest);
+    const release = billing.start(
+      owner,
+      state,
+      browser.getStore().guest,
+      browser.getStore().network,
+    );
     let blocked = false;
     function reserve(fn) {
       try {
@@ -78,7 +83,7 @@ export function fundingPolicy(
     async function connect() {
       const key = resolve(state, "openrouter");
       const providers = await createProviders({
-        env: { OPENROUTER_API_KEY: key },
+        env: { ARMILLARY_OPENROUTER_API_KEY: key },
         hostedStream(router, model, context, options) {
           let hold;
           const stream = router.streamSimple(model, context, {

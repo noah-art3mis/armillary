@@ -12,13 +12,9 @@ services:
     envVars:
       - key: ARMILLARY_SECRET
         generateValue: true
-      - key: OPENROUTER_API_KEY
+      - key: ARMILLARY_OPENROUTER_API_KEY
         sync: false
-      - key: EXA_API_KEY
-        sync: false
-      - key: RESEND_API_KEY
-        sync: false
-      - key: RESEND_FROM
+      - key: ARMILLARY_EXA_API_KEY
         sync: false
       - key: GUEST_ALLOWED_MODELS
         value: deepseek/deepseek-v4.1-flash-1214

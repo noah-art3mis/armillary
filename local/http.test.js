@@ -63,7 +63,7 @@ test("loopback browser can investigate, stream, download and delete, cross-site 
   const dir = await mkdtemp(join(tmpdir(), "browser-"));
   const { origin, close } = await serve({
     dir,
-    env: { OPENROUTER_API_KEY: "fictional" },
+    env: { ARMILLARY_OPENROUTER_API_KEY: "fictional" },
   });
   t.after(async () => {
     await close();
@@ -152,7 +152,10 @@ test("case intake saves the chosen model and exposes only Exa availability", asy
   const dir = await mkdtemp(join(tmpdir(), "choice-"));
   const { origin, close } = await serve({
     dir,
-    env: { OPENROUTER_API_KEY: "sample", EXA_API_KEY: "private" },
+    env: {
+      ARMILLARY_OPENROUTER_API_KEY: "sample",
+      ARMILLARY_EXA_API_KEY: "private",
+    },
   });
   t.after(async () => {
     await close();
@@ -203,4 +206,20 @@ test("saved plan investigations are read-only after removing the provider", asyn
   });
   assert.equal(app.get("abc").readOnly, true);
   await assert.rejects(app.act("abc", { action: "resume" }), /read-only/);
+});
+test("the local server ignores keys from other projects", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "private-keys-"));
+  const { origin, close } = await serve({
+    dir,
+    env: { OPENROUTER_API_KEY: "foreign", EXA_API_KEY: "foreign" },
+  });
+  t.after(async () => {
+    await close();
+    await rm(dir, { recursive: true, force: true });
+  });
+  const { providers, searchProviders } = await (
+    await fetch(origin + "/api/config")
+  ).json();
+  assert.equal(providers.find((p) => p.id === "openrouter").available, false);
+  assert.equal(searchProviders.find((p) => p.id === "exa").available, false);
 });

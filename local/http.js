@@ -21,7 +21,7 @@ export async function serve({ dir, collectionDir = dir, env = process.env }) {
       dir: join(dir, "cases"),
       defer: true,
       providers,
-      apiKey: env.EXA_API_KEY,
+      apiKey: env.ARMILLARY_EXA_API_KEY,
     });
   } catch (error) {
     server.close();
@@ -85,7 +85,7 @@ export async function serve({ dir, collectionDir = dir, env = process.env }) {
             {
               id: "exa",
               label: "Exa",
-              available: Boolean(env.EXA_API_KEY?.trim()),
+              available: Boolean(env.ARMILLARY_EXA_API_KEY?.trim()),
             },
           ],
           providers: [

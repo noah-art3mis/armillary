@@ -75,20 +75,56 @@
         <button class="primary" id="begin" type="submit">Submit</button>
       </div>
     </form>
-    <div id="hosted-actions" hidden>
-      <button
-        id="funding-button"
-        type="button"
-        class="compact"
-        aria-haspopup="dialog"
-      ></button
-      ><button
-        id="account-action"
-        type="button"
-        class="compact"
-        aria-haspopup="dialog"
-      ></button>
-    </div>
+    <section id="beta" hidden>
+      <div id="hosted-actions" hidden>
+        <button
+          id="funding-button"
+          type="button"
+          class="compact"
+          aria-haspopup="dialog"
+        ></button
+        ><button
+          id="account-action"
+          type="button"
+          class="compact"
+          aria-haspopup="dialog"
+        ></button>
+      </div>
+      <p id="usage-line">
+        <span class="beta-label">Beta</span> · <span id="allowance"></span> ·
+        <span>Resets at 00:00 UTC</span>
+      </p>
+      <section id="guest-options" hidden>
+        <p>
+          Guest credits are unavailable. Use your own keys or try the free
+          example.
+        </p>
+        <button class="compact" id="use-keys">Use my keys</button>
+        <button class="compact" id="try-airport">
+          Try the airport example
+        </button>
+      </section>
+      <p id="low-storage" role="status" hidden>
+        Storage is nearly full. New work is paused. You can still export or
+        delete cases.
+      </p>
+      <details id="privacy">
+        <summary>Privacy</summary>
+        <p>
+          We use a cookie for access and a daily hash of your IP address to
+          limit guest use. Saved provider keys are encrypted on the server.
+        </p>
+        <p>
+          The server stores your cases, uploads and captured pages. Service
+          operators can access them. Losing browser access does not delete them.
+        </p>
+        <p>
+          Live checks can send your text, files and evidence to OpenRouter and
+          its model providers, and searches and URLs to Exa. Avoid sensitive
+          material.
+        </p>
+      </details>
+    </section>
   </section>
   <dialog id="models" aria-labelledby="models-title">
     <h3 id="models-title">Choose a model</h3>
@@ -193,6 +229,7 @@
       <section>
         <strong>Guest credits</strong>
         <p id="guest-limits"></p>
+        <p>People on the same network share the daily limit.</p>
         <p>
           Credit choices apply to new investigations. Saved cases keep their
           original choice.
@@ -214,6 +251,19 @@
         class="close"
       ></button>
     </div>
+    <section id="backup" hidden>
+      <p id="guest-history">
+        <strong>Keep a copy</strong><br />Guest access is tied to this browser.
+        Clearing cookies or 30 days of inactivity ends access. Export cases you
+        want to keep.
+      </p>
+      <button id="export-all" class="control compact">Export all</button>
+      <p id="zip-help">
+        Unzip the download and import a case.json file to reopen a case.
+        Original files are stored separately in the ZIP.
+      </p>
+      <p role="alert" id="export-error"></p>
+    </section>
     <div id="cases"></div>
     <p id="empty">No saved investigations</p>
     <div
@@ -338,6 +388,14 @@
   <a id="show-tokens" href="#tokens">Design tokens</a
   ><button id="settings-toggle">Provider settings</button
   ><button id="airport">Try the airport example</button>
+  <a
+    id="feedback"
+    href="https://github.com/noah-art3mis/armillary/issues/new"
+    rel="noopener noreferrer"
+    target="_blank"
+    hidden
+    >Public feedback on GitHub ↗</a
+  >
   <details id="advanced">
     <summary id="advanced-label">Advanced</summary>
     <button id="random-averitec">Random AVeriTeC item</button>

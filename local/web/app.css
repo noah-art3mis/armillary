@@ -820,3 +820,50 @@ input[type="checkbox"] {
   font-size: 13px;
   text-align: left;
 }
+
+#beta,
+#backup {
+  font: 14px/1.45 var(--font-body);
+  color: var(--muted);
+}
+#beta {
+  text-align: center;
+}
+#usage-line,
+#privacy,
+#guest-options p,
+#low-storage {
+  margin-top: var(--space-2);
+}
+.beta-label,
+#backup strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+#privacy summary {
+  cursor: pointer;
+  width: fit-content;
+  margin: auto;
+  color: var(--a);
+}
+#privacy p {
+  max-width: 65ch;
+  text-align: left;
+  margin: var(--space-2) auto;
+}
+#guest-options button {
+  margin-top: var(--space-2);
+}
+#backup {
+  margin-bottom: var(--space-4);
+}
+#export-all {
+  margin-block: var(--space-2);
+}
+#zip-help {
+  font-size: 13px;
+}
+#export-error,
+#low-storage {
+  color: var(--a);
+}

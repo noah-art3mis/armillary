@@ -16,10 +16,19 @@ export function hostedControls(api, t, refresh) {
     if (!details) return;
     const changed = config?.email !== details.email;
     $("hosted-settings").hidden = $("hosted-actions").hidden = false;
+    $("beta").hidden = $("feedback").hidden = false;
+    $("account-action").hidden = !details.accounts && !details.email;
+    $("allowance").textContent =
+      t("Guest checks left") +
+      " " +
+      details.usage.remaining +
+      " / " +
+      details.dailyCases;
+    $("low-storage").hidden = !details.storageLow;
     $("account-action").textContent = t(details.email ? "Account" : "Sign in");
     $("show-tokens").hidden = true;
     $("random-averitec").hidden = !details.benchmark;
-    $("email-form").hidden = !!details.email;
+    $("email-form").hidden = !details.accounts || !!details.email;
     $("signed-in").hidden = !details.email;
     $("account-name").textContent = details.email ?? "";
     for (const id of payers) {
@@ -31,6 +40,10 @@ export function hostedControls(api, t, refresh) {
     }
     config = details;
     const funding = selected();
+    $("guest-options").hidden =
+      details.storageLow ||
+      details.usage.sponsored ||
+      !Object.values(funding).includes("guest");
     $("funding-button").textContent = [
       "OpenRouter · " +
         t(funding.openrouter === "personal" ? "My credits" : "Guest"),
@@ -66,7 +79,9 @@ export function hostedControls(api, t, refresh) {
       button.disabled = false;
     }
   }
-  $("funding-button").onclick = () => $("settings-toggle").click();
+  $("try-airport").onclick = () => $("airport").click();
+  $("use-keys").onclick = $("funding-button").onclick = () =>
+    $("settings-toggle").click();
   $("account-action").onclick = () => {
     $("funding-button").click();
     if (!config.email) $("account-email").focus();

@@ -22,6 +22,11 @@ export function openStore(dir) {
         FROM investigations ORDER BY updatedAt DESC`,
   );
   return {
+    ids: () =>
+      db
+        .prepare("SELECT id FROM investigations ORDER BY id")
+        .all()
+        .map((row) => row.id),
     load(id) {
       const row = select.get(id);
       if (!row) throw Error("Unknown investigation");

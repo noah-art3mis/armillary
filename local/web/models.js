@@ -61,7 +61,7 @@ export function installChoices(providers, searchProviders, t = (key) => key) {
   );
   search.title = searchProviders.find((p) => p.id === search.value)?.available
     ? t("Search provider")
-    : t("Set EXA_API_KEY on the local server to enable web search.");
+    : t("Set ARMILLARY_EXA_API_KEY on the local server to enable web search.");
   button.onclick = () => {
     body.replaceChildren();
     for (const row of rows) {

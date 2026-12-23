@@ -44,20 +44,35 @@ export function allowance(db, settings, now = () => new Date()) {
     if (funding.openrouter === "guest" && !settings.models.includes(modelId))
       throw notice("Choose a guest model or connect OpenRouter.");
   }
-  function start(owner, state, browser = owner) {
+  const admissions = db.prepare(
+    "SELECT count(*) AS n,count(*) FILTER(WHERE investigation=?) AS existing FROM admissions WHERE owner=? AND day=?",
+  );
+  function usage(owner, browser = owner, network = owner) {
+    const date = day(),
+      reset = new Date(date);
+    reset.setUTCDate(reset.getUTCDate() + 1);
+    const counts = [...new Set([owner, browser, network])].map(
+      (id) => admissions.get(null, id, date).n,
+    );
+    const remaining = Math.max(0, settings.dailyCases - Math.max(...counts));
+    return {
+      remaining,
+      resetAt: reset.toISOString(),
+      sponsored:
+        remaining > 0 &&
+        daily.get(date).total < Math.floor(settings.dailyUsd * units),
+    };
+  }
+  function start(owner, state, browser = owner, network = owner) {
     validate(state);
     if (!Object.values(state.funding).includes("guest")) return () => {};
-    const identities = [...new Set([owner, browser])];
+    const identities = [...new Set([owner, browser, network])];
     if (identities.some((id) => active.has(id)))
       throw notice("Another guest investigation is running.");
     if (remaining(state.id) <= 0) throw denied();
     const date = day();
     const pending = identities.filter((identity) => {
-      const row = db
-        .prepare(
-          "SELECT count(*) AS n,count(*) FILTER(WHERE investigation=?) AS existing FROM admissions WHERE owner=? AND day=?",
-        )
-        .get(state.id, identity, date);
+      const row = admissions.get(state.id, identity, date);
       if (!row.existing) {
         if (row.n >= settings.dailyCases) throw denied();
         return true;
@@ -103,5 +118,11 @@ export function allowance(db, settings, now = () => new Date()) {
     payload[field] = Math.min(payload[field] ?? tokens, tokens);
     return hold(id, amount);
   }
-  return { validate, start, model, reserve: (id, usd) => hold(id, debit(usd)) };
+  return {
+    usage,
+    validate,
+    start,
+    model,
+    reserve: (id, usd) => hold(id, debit(usd)),
+  };
 }

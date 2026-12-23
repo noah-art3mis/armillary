@@ -16,7 +16,7 @@ const choices = [
     label: "OpenRouter",
     provider: "openrouter",
     modelId: "deepseek/deepseek-v4.1-flash",
-    reason: "Set OPENROUTER_API_KEY on the local server.",
+    reason: "Set ARMILLARY_OPENROUTER_API_KEY on the local server.",
   },
 ];
 
@@ -25,7 +25,9 @@ export async function createProviders({ env = process.env, hostedStream }) {
     identity,
     authContext: {
       env: async (name) =>
-        name === "OPENROUTER_API_KEY" ? env[name]?.trim() : undefined,
+        name === "OPENROUTER_API_KEY"
+          ? env.ARMILLARY_OPENROUTER_API_KEY?.trim()
+          : undefined,
       fileExists: async () => false,
     },
   });

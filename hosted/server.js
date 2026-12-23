@@ -1,3 +1,6 @@
+import { networkId } from "./network.js";
+import { statfsSync } from "node:fs";
+import { exportLibrary } from "./export.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { reference } from "./reference.js";
 import { blindItem } from "../bench/averitec.js";
@@ -25,15 +28,16 @@ function settings(env) {
   if (!models.every(routerModel)) throw Error("Unknown guest model");
   return {
     secret: required.parse(env.ARMILLARY_SECRET),
-    from: required.parse(env.RESEND_FROM),
-    resend: required.parse(env.RESEND_API_KEY),
+    accounts: !!(env.RESEND_API_KEY?.trim() && env.RESEND_FROM?.trim()),
+    from: env.RESEND_FROM?.trim(),
+    resend: env.RESEND_API_KEY?.trim(),
     sessionDays: 30,
     models,
     caseUsd: dollars.parse(env.GUEST_CASE_BUDGET_USD),
     dailyUsd: dollars.parse(env.GLOBAL_DAILY_BUDGET_USD),
     dailyCases: z.coerce.number().int().positive().parse(env.GUEST_DAILY_CASES),
-    openrouter: required.parse(env.OPENROUTER_API_KEY),
-    exa: required.parse(env.EXA_API_KEY),
+    openrouter: required.parse(env.ARMILLARY_OPENROUTER_API_KEY),
+    exa: required.parse(env.ARMILLARY_EXA_API_KEY),
   };
 }
 async function read(req) {
@@ -52,8 +56,13 @@ export async function start({
   env = process.env,
   request = fetch,
   preview = false,
+  space = () => {
+    const { bavail, bsize } = statfsSync(dir);
+    return bavail * bsize;
+  },
 }) {
   const config = settings(env);
+  const storageLow = () => space() < 100 * 1024 * 1024;
   const rows = env.AVERITEC_DIR
     ? JSON.parse(
         await readFile(join(env.AVERITEC_DIR, "averitec-dev.json"), "utf8"),
@@ -123,7 +132,7 @@ export async function start({
     try {
       const { method } = req;
       if (method === "GET" && req.url === "/healthz")
-        return reply(200, { ok: true });
+        return reply(200, { ok: true, storageLow: storageLow() });
       const url = new URL(req.url, config.origin),
         path = url.pathname;
       if (req.headers.host !== url.host || url.origin !== config.origin)
@@ -170,6 +179,11 @@ export async function start({
       res.once("close", () => {
         if (!res.writableFinished) cancellation.abort();
       });
+      session.network = networkId(
+        req,
+        !preview && env.RENDER === "true",
+        config.secret,
+      );
       const { owner } = session;
       const marker = req.headers["x-armillary-session"];
       if (marker !== undefined && marker !== session.id) return deny();
@@ -194,6 +208,8 @@ export async function start({
       if (method === "POST") {
         body = await read(req);
         if (!auth.active(session)) return deny();
+        if (!config.accounts && ["/api/email", "/api/sign-in"].includes(path))
+          return reply(404, { error: "Page unavailable." });
         if (path === "/api/email") {
           await auth.send(session, body.email, cancellation.signal);
           return reply(204);
@@ -221,10 +237,26 @@ export async function start({
       }
       if (method === "GET" && path === "/api/averitec" && rows)
         return reply(200, blindItem(rows));
+      if (
+        method === "POST" &&
+        (path === "/api/cases" ||
+          (path.startsWith("/api/cases/") && body?.action !== "pause")) &&
+        storageLow()
+      )
+        return reply(507, {
+          error:
+            "Storage is nearly full. New work is paused. You can still export or delete cases.",
+        });
       if (path !== "/api/config" && !path.startsWith("/api/cases"))
         return reply(404, { error: "Page unavailable." });
       const lease = acquire(owner);
       try {
+        if (method === "GET" && path === "/api/cases/export") {
+          renew();
+          return await exportLibrary(lease.app, res, () =>
+            auth.requireSession(session),
+          );
+        }
         const benchmark = /^\/api\/cases\/([a-f0-9-]+)\/reference$/.exec(path);
         if (rows && method === "GET" && benchmark) {
           const answer = reference(rows, lease.app.get(benchmark[1]));
@@ -240,6 +272,9 @@ export async function start({
           return reply(200, {
             cases: lease.app.list(),
             hosted: {
+              accounts: config.accounts,
+              storageLow: storageLow(),
+              usage: billing.usage(owner, session.guest, session.network),
               benchmark: !!rows,
               email: session.email,
               connected,

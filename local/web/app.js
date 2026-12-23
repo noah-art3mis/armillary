@@ -130,8 +130,13 @@ async function api(url, body, method = body ? "POST" : "GET") {
   }
   if (url === "/api/config")
     sessionMarker = response.headers.get("X-Armillary-Session");
+  if (response.ok && url === "/api/cases/export") return response.blob();
   const data = response.status === 204 ? null : await response.json();
-  if (!response.ok) throw Error(t(data?.error ?? response.statusText));
+  if (!response.ok)
+    throw Object.assign(Error(t(data?.error ?? response.statusText)), {
+      reason: data?.error,
+      status: response.status,
+    });
   return data;
 }
 async function operation(control, task) {
@@ -208,6 +213,10 @@ for (const [id, type] of [
   ["settings-toggle", "settings"],
   ["airport", "plane"],
   ["save", "save"],
+  ["feedback", "message"],
+  ["export-all", "download"],
+  ["use-keys", "settings"],
+  ["try-airport", "plane"],
   ["advanced-label", "advanced"],
   ["download", "download"],
   ["open-json", "open"],
@@ -252,7 +261,7 @@ const newInvestigation = $("new-case").cloneNode(true);
 newInvestigation.id = "menu-new-case";
 newInvestigation.onclick = () => $("menu").hidePopover();
 $("new-case").before(newInvestigation);
-$("cases").before($("new-case"));
+$("backup").before($("new-case"));
 $("new-case").classList.add("control", "primary");
 $("open-report").classList.add("control", "compact", "primary", "report-link");
 $("new-case").onclick = $("close-saved").onclick = () => $("saved").close();
@@ -379,6 +388,9 @@ async function home() {
     }),
   );
   $("empty").hidden = cases.length > 0;
+  $("backup").hidden = !hosted || !cases.length;
+  $("guest-history").hidden = !!hosted?.email;
+  $("export-error").textContent = "";
   $("home").hidden = !!current;
   $("airport").hidden = !!current;
 }
@@ -443,6 +455,12 @@ async function create(sample) {
     history.pushState(null, "", caseHash(data.id));
     navigate(data);
   } catch (e) {
+    if (
+      n === revision &&
+      account.enabled &&
+      (e.reason === "Guest limit reached." || e.status === 507)
+    )
+      await home().catch(() => {});
     if (n === revision) error(e.message);
   } finally {
     submitting = false;
@@ -1352,6 +1370,22 @@ function download(contents, name, type) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href));
 }
+$("export-all").onclick = async () => {
+  const button = $("export-all");
+  button.disabled = true;
+  $("export-error").textContent = "";
+  try {
+    download(
+      await api("/api/cases/export"),
+      "armillary.zip",
+      "application/zip",
+    );
+  } catch {
+    $("export-error").textContent = t("Export failed. Try again.");
+  } finally {
+    button.disabled = false;
+  }
+};
 $("save").onclick = () => {
   $("menu").hidePopover();
   download(archive(current), "case.json", "application/json");
