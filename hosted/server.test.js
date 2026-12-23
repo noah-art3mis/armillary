@@ -453,6 +453,7 @@ test("low space prevents new libraries and credentials but still permits disconn
   bytes = 0;
   const b = await browser();
   assert.deepEqual((await (await b("config")).json()).cases, []);
+  assert.deepEqual(await (await b("cases")).json(), []);
   assert.equal((await readdir(dir)).includes("libraries"), false);
   assert.equal(
     (await b("keys", { provider: "exa", key: "fictional" })).status,
@@ -464,6 +465,90 @@ test("low space prevents new libraries and credentials but still permits disconn
   );
   assert.equal((await a("keys", { provider: "exa", key: null })).status, 204);
 });
+
+test("share images use the hosted origin and are public, with no library cookie", async (t) => {
+  const { origin } = await site(t);
+  const html = await (await fetch(origin)).text();
+  assert.ok(
+    html.includes('property="og:image" content="' + origin + '/share.png"'),
+  );
+  for (const path of ["/touch.png", "/share.png"]) {
+    const response = await fetch(origin + path);
+    assert.equal(response.headers.get("content-type"), "image/png");
+    assert.equal(response.headers.get("set-cookie"), null);
+  }
+});
+test("public assets revalidate without caching the session or the API", async (t) => {
+  const { origin, browser } = await site(t);
+  const page = await fetch(origin);
+  assert.equal(page.headers.get("cache-control"), "no-store");
+  const asset = await fetch(origin + "/app.js");
+  assert.equal(asset.headers.get("cache-control"), "public, no-cache");
+  assert.ok(asset.headers.get("etag"));
+  assert.equal(
+    (
+      await fetch(origin + "/app.js", {
+        headers: { "If-None-Match": asset.headers.get("etag") },
+      })
+    ).status,
+    304,
+  );
+  assert.equal(
+    (await (await browser())("config")).headers.get("cache-control"),
+    "no-store",
+  );
+});
+test("expiry removes guest cases and saved keys but preserves refreshed guests", async (t) => {
+  let now = Date.now();
+  const { browser, dir, origin } = await site(
+    t,
+    undefined,
+    false,
+    {},
+    { clock: () => now },
+  );
+  const gone = await browser(),
+    active = await browser();
+  for (const client of [gone, active]) {
+    await client("keys", { provider: "exa", key: "fixture" });
+    const { id } = await (
+      await client("cases", { provider: "airport" })
+    ).json();
+    // Busy libraries are deliberately deferred. Advance time only after the
+    // fictional investigation has finished and the stream has closed.
+    await (await client("cases/" + id + "/events")).text();
+  }
+  now += 86400000;
+  await active("config");
+  now += 29 * 86400000;
+  await fetch(origin + "/healthz");
+  const { readdir } = await import("node:fs/promises");
+  assert.equal((await readdir(join(dir, "libraries"))).length, 1);
+  assert.equal((await gone("config")).status, 403);
+  assert.equal(
+    (await (await active("config")).json()).hosted.connected.exa,
+    true,
+  );
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(join(dir, "hosted.sqlite"));
+  try {
+    assert.equal(db.prepare("SELECT count(*) n FROM connections").get().n, 1);
+  } finally {
+    db.close();
+  }
+});
+test("configuration lists titles without loading graphs, the library includes graphs", async (t) => {
+  const { browser } = await site(t);
+  const client = await browser();
+  const { id } = await (await client("cases", { provider: "airport" })).json();
+  await (await client("cases/" + id + "/events")).text();
+  const config = await (await client("config")).json();
+  assert.equal(config.cases[0].id, id);
+  assert.ok(!("graph" in config.cases[0]));
+  const rows = await (await client("cases")).json();
+  assert.ok(rows[0].graph.length);
+});
+
 test("model authentication failure reaches the saved case without raw OpenRouter content", async (t) => {
   const log = t.mock.method(console, "error", () => {});
   const { browser } = await site(t, async () =>

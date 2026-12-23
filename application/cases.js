@@ -1,6 +1,5 @@
 import { PublicError } from "../domain/rejection.js";
 import { run } from "./run.js";
-import { thumbnail } from "../projections/graph.js";
 import { resolveReferences } from "../domain/references.js";
 import { append, node, revise } from "../domain/investigation.js";
 import { registerSource } from "./sources.js";
@@ -285,6 +284,7 @@ export function createCases({
       };
     },
     ids: store.ids,
+    titles: store.titles,
     exportCase(id) {
       const state = store.load(id);
       const files = [];
@@ -304,8 +304,7 @@ export function createCases({
     busy: () => sessions.size > 0,
     idle: (id) => sessions.get(id)?.task ?? snapshot(current(id)),
     list: () =>
-      store.list({ includeEvents: true }).map(({ events, ...c }) => ({
-        graph: thumbnail(events),
+      store.list({ includeGraphs: true }).map((c) => ({
         ...c,
         status:
           c.status === "running" && !sessions.has(c.id) ? "paused" : c.status,

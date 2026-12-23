@@ -1,3 +1,4 @@
+import { decode } from "../projections/stream.js";
 const messages = {
   internal: "Investigation interrupted. Resume to try again.",
   save_failed: "Couldn't save the last update. Reload to see what was saved.",
@@ -74,11 +75,12 @@ export function transport(t, request = globalThis.fetch) {
     const stream = (connection = new EventSource(
       caseUrl(data.id) + "/events" + ticket,
     ));
+    const readFrame = decode();
     stream.onmessage = (e) => {
       if (stream !== connection) return;
       let state;
       try {
-        state = JSON.parse(e.data);
+        state = readFrame(e.data);
       } catch {
         return stream.onerror();
       }

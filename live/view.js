@@ -5,6 +5,7 @@ import { installShare } from "./share-view.js";
 import { readLink } from "./share.js";
 import { investigationLog } from "./log.js";
 import { reader } from "./reader.js";
+import { showMethodology } from "../prototype/methodology.js";
 import { nodePreview } from "../prototype/preview.js";
 import { installImport } from "./import.js";
 import { loadArchive, timeline, graphData } from "./archive.js";
@@ -32,11 +33,13 @@ $("#download").remove();
 function readRoute() {
   const method = location.hash === "#methodology";
   $("#menu").hidePopover();
-  $("#methodology").hidden = !method;
+  const returning = !$("#methodology").hidden && !method;
+  previewCard.clear();
+  showMethodology(method);
   $("#workbench").hidden = method;
+  if (returning) render();
 }
-window.addEventListener("hashchange", readRoute);
-readRoute();
+$("#close-relations").onclick = () => $("#relations").close();
 $("#trace").remove();
 $("#skip").remove();
 $("#open-report").hidden = true;
@@ -251,6 +254,8 @@ const status = {
   failed: "Investigation failed",
 };
 function render() {
+  // Keep collecting events while the methodology owns the inspector.
+  if (!$("#methodology").hidden) return;
   const focus = document.activeElement;
   const region = focus.closest(".map, #conversation");
   const focusId = focus.dataset.node;
@@ -492,15 +497,19 @@ play.hidden = true;
 follow.hidden = true;
 $("#menu").prepend(play, follow, download, reset);
 installImport(showArchive);
+window.addEventListener("hashchange", readRoute);
+readRoute();
 export function receive(event) {
   const reading =
+    !$("#methodology").hidden ||
     selected ||
     document.activeElement.closest("#conversation,#node-index") ||
     document.querySelector(":modal");
   if (event.archive) {
     const previous = selected;
     showArchive(loadArchive(event.archive));
-    if (previous && records[previous]) inspect(previous);
+    if (!$("#methodology").hidden) selected = previous;
+    else if (previous && records[previous]) inspect(previous);
   } else {
     events.push(event);
     if (following) render();

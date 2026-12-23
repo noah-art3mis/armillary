@@ -49,10 +49,16 @@ trace.parentNode.childNodes = trace.parentNode.childNodes.filter(
   (n) => n !== trace,
 );
 remove("layout:Radial");
+for (const layout of ["Pyramid", "Constellation"])
+  lookup(page, "layout:" + layout).attrs.push({
+    name: "class",
+    value: "quiet",
+  });
 insert(lookup(page, "#logo").parentNode, "motion-option", true);
 insert("#notes-toggle", "branch-toggle", true);
 insert("#more", "history-toggle");
 insert("#methodology", "token-page");
+insert("#relations", "reader-dialog");
 insert("#example", "landing");
 insert("nav", "status-bar");
 insert(lookup(page, "#open-report").parentNode, "case-title-slot");
@@ -81,12 +87,17 @@ sheet.childNodes.splice(
 );
 lookup(page, "head").childNodes.push(
   ...parseFragment(
-    '<link rel="icon" href="data:,"><link rel="stylesheet" href="./app.css"><script defer src="./app.js"></script>',
+    '<link rel="apple-touch-icon" href="/touch.png"><meta property="og:image" content="/share.png"><meta name="twitter:card" content="summary_large_image"><link rel="stylesheet" href="./app.css"><script defer src="./app.js"></script>',
   ).childNodes,
 );
 const out = "dist/local";
 mkdirSync(out, { recursive: true });
-writeFileSync(out + "/index.html", serialize(page));
+for (const file of ["share.png", "touch.png"])
+  writeFileSync(out + "/" + file, readFileSync("prototype/assets/" + file));
+writeFileSync(
+  out + "/index.html",
+  serialize(page) + "\n<!--\n" + read("licenses/shadcn.txt") + "\n-->",
+);
 writeFileSync(
   out + "/app.css",
   [

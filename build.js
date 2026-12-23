@@ -87,6 +87,15 @@ const licenses =
     .join("\n");
 const page = (name, style = "") =>
   read("prototype/index.html")
+    .replace(
+      "ICON_DATA",
+      Buffer.from(
+        read("prototype/assets/horizon.svg").replace(
+          "<path",
+          '<rect width="96" height="96" rx="16" fill="#080a0f"/><path',
+        ),
+      ).toString("base64"),
+    )
     .replace("<!-- Methodology -->", () =>
       marked.parse(read("docs/methodology.md"), { async: false }),
     )

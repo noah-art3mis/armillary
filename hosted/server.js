@@ -8,12 +8,12 @@ import { blindItem } from "../bench/averitec.js";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { DatabaseSync } from "node:sqlite";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { openCases } from "../adapters/workspace.js";
 import { routerModel, routerModels } from "../adapters/openrouter/catalog.js";
-import { caseRequest, pages } from "../adapters/http/routes.js";
+import { caseRequest, pages, servePage } from "../adapters/http/routes.js";
 import { access } from "./access.js";
 import { allowance } from "./allowance.js";
 import { notice } from "./notice.js";
@@ -57,6 +57,7 @@ export async function start({
   env = process.env,
   request = fetch,
   preview = false,
+  clock = Date.now,
   space = () => {
     const { bavail, bsize } = statfsSync(dir);
     return bavail * bsize;
@@ -79,12 +80,30 @@ export async function start({
   const db = new DatabaseSync(join(dir, "hosted.sqlite"));
   const storageMessage =
     "Storage is nearly full. New work is paused. You can still export or delete cases.";
-  const auth = access(db, config, request, Date.now, () => {
+  const auth = access(db, config, request, clock, () => {
       if (storageLow()) throw notice(storageMessage);
     }),
     billing = allowance(db, config);
   const browser = new AsyncLocalStorage();
   const libraries = new Map();
+  let cleanup;
+  function expire() {
+    return (cleanup ??= auth
+      .expire(async (guest) => {
+        if (libraries.has(guest)) return false;
+        if (!/^[a-zA-Z0-9_-]+$/.test(guest))
+          throw Error("Invalid guest identifier");
+        await rm(join(dir, "libraries", guest), {
+          recursive: true,
+          force: true,
+        });
+        return true;
+      })
+      .finally(() => {
+        cleanup = undefined;
+      }));
+  }
+  await expire();
   function acquire(owner) {
     let entry = libraries.get(owner);
     if (!entry) {
@@ -136,8 +155,10 @@ export async function start({
     );
     try {
       const { method } = req;
-      if (method === "GET" && req.url === "/healthz")
+      if (method === "GET" && req.url === "/healthz") {
+        await expire();
         return reply(200, { ok: true, storageLow: storageLow() });
+      }
       const url = new URL(req.url, config.origin),
         path = url.pathname;
       if (req.headers.host !== url.host || url.origin !== config.origin)
@@ -145,13 +166,7 @@ export async function start({
       if (method === "GET" && pages.has(path)) {
         if (path === "/")
           auth.visit(req.headers.cookie, (v) => res.setHeader("Set-Cookie", v));
-        const [name, mime] = pages.get(path);
-        const bytes = await readFile(
-          new URL("../dist/local/" + name, import.meta.url),
-        );
-        res.writeHead(200, { "Content-Type": mime + "; charset=utf-8" });
-        res.end(bytes);
-        return;
+        return await servePage(req, res, path, config.origin);
       }
       if (
         (req.headers.origin && req.headers.origin !== config.origin) ||
@@ -241,6 +256,8 @@ export async function start({
         low && !existsSync(join(dir, "libraries", owner))
           ? null
           : acquire(owner);
+      if (!lease && method === "GET" && path === "/api/cases")
+        return reply(200, []);
       if (!lease && !(method === "GET" && path === "/api/config"))
         return reply(404, { error: "Investigation not found." });
       try {
@@ -263,7 +280,7 @@ export async function start({
             exa: !!auth.key(session, "exa"),
           };
           return reply(200, {
-            cases: lease?.app.list() ?? [],
+            cases: lease?.app.titles() ?? [],
             hosted: {
               accounts: config.accounts,
               storageLow: low,
@@ -296,6 +313,10 @@ export async function start({
             res,
             url,
             hosted: true,
+            streamAccess: {
+              active: () => auth.active(session),
+              onRevoke: (close) => auth.onRevoke(session, close),
+            },
             reply,
             read: () => body,
           }),
@@ -318,6 +339,7 @@ export async function start({
       await Promise.all(
         [...libraries.values()].map((entry) => entry.app.close()),
       );
+      await cleanup;
       db.close();
     },
   };

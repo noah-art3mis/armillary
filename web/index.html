@@ -151,7 +151,7 @@
     </p>
     <p>
       The server stores your cases, uploads and captured pages. Service
-      operators can access them. Losing browser access does not delete them.
+      operators can access them. After 30 days of inactivity, Armillary deletes your guest investigations, uploads and saved keys. Data saved to an account is unaffected.
     </p>
     <p>
       Live checks can send your text, files and evidence to OpenRouter and its
@@ -402,8 +402,6 @@
       </div>
     </div>
   </dialog>
-  <dialog id="reading" aria-labelledby="detail-title"></dialog>
-  <div id="citation-preview" popover="manual" role="tooltip"></div>
   <dialog id="budget-sheet" aria-labelledby="budget-title">
     <form method="dialog">
       <h3 id="budget-title">Spending budget</h3>
@@ -509,6 +507,7 @@
 <template id="log-options"
   ><button id="activity" aria-pressed="false">All activity</button></template
 >
+<template id="reader-dialog"><dialog id="reading" aria-labelledby="detail-title"></dialog></template>
 <template id="inspect"
   ><button id="enlarge" class="text-action">Expand</button
   ><button id="expand">Expand branch</button></template

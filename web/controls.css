@@ -382,25 +382,6 @@ body button.citation,
   border-color: var(--a);
   text-decoration: none;
 }
-#citation-preview {
-  position: fixed;
-  margin: 0;
-  inset: auto;
-  width: min(460px, 94vw);
-  max-height: min(53dvh, 480px);
-  overflow: auto;
-  padding: var(--space-3);
-  color: var(--ink);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  font: 14px/1.5 var(--font-body);
-  overflow-wrap: anywhere;
-  overscroll-behavior: contain;
-  translate: none;
-  transition: none;
-  box-shadow: 0 10px 30px #0007;
-}
 :is(#inspector, .token-inspector) .chip svg {
   flex: none;
 }

@@ -1,3 +1,8 @@
+import { bindPopover, hidePreview } from "../prototype/preview.js";
+import {
+  showMethodology,
+  useMethodInspector,
+} from "../prototype/methodology.js";
 import { transport, failureText, caseUrl } from "./transport.js";
 import { partition } from "../domain/history.js";
 import { hostedControls, appendReference } from "./hosted.js";
@@ -255,7 +260,7 @@ $("saved").onclick = (e) => {
 $("home-library").prepend($("library").querySelector("svg").cloneNode(true));
 $("library").onclick = $("home-library").onclick = async () => {
   try {
-    await home();
+    if (!(await showCases())) return;
   } catch (e) {
     error(e.message);
     return;
@@ -291,7 +296,7 @@ function confirmDeletion(trigger, id) {
       deletion.hidePopover();
       await api(caseUrl(id), undefined, "DELETE");
       if (current?.id === id) location.hash = "";
-      else await home();
+      else await showCases();
     });
   deletion.onbeforetoggle = (event) =>
     trigger.setAttribute("aria-expanded", event.newState === "open");
@@ -334,12 +339,36 @@ async function home() {
     if (provider && !provider.available) $("settings").showModal();
   };
   update();
+  $("home").hidden = !!current;
+}
+const previews = new WeakMap();
+const visible = new IntersectionObserver((entries) => {
+  for (const { target, isIntersecting } of entries)
+    if (isIntersecting && target.isConnected && previews.has(target)) {
+      visible.unobserve(target);
+      target.replaceWith(thumbnail(previews.get(target)));
+    }
+});
+$("saved").addEventListener("close", () => visible.disconnect());
+async function showCases() {
+  const n = revision;
+  const cases = await api("/api/cases");
+  if (n !== revision) return;
+  visible.disconnect();
+  caseTitles = new Map(cases.map((c) => [c.id, c.title]));
   $("cases").replaceChildren(
     ...cases.map((c) => {
       const row = node("div", "");
       const link = node("a");
       const title = node("span", c.title);
-      link.append(thumbnail(c.graph), title);
+      const slot = document.createElementNS(
+        "http://www.w3.org/2000/svg",
+        "svg",
+      );
+      slot.setAttribute("aria-hidden", "true");
+      previews.set(slot, c.graph);
+      visible.observe(slot);
+      link.append(slot, title);
       link.href = caseHash(c.id);
       link.onclick = () => $("saved").close();
       const timestamp = node(
@@ -368,10 +397,10 @@ async function home() {
     }),
   );
   $("empty").hidden = cases.length > 0;
-  $("backup").hidden = !hosted || !cases.length;
-  $("guest-history").hidden = !!hosted?.email;
+  $("backup").hidden = !account.enabled || !cases.length;
+  $("guest-history").hidden = account.signedIn;
   $("export-error").textContent = "";
-  $("home").hidden = !!current;
+  return true;
 }
 async function create() {
   if (submitting || $("begin").disabled) return;
@@ -897,7 +926,13 @@ $("settings-toggle").onclick = async () => {
 $("open-privacy").onclick = () => $("privacy").showModal();
 $("close-privacy").onclick = () => $("privacy").close();
 $("close-settings").onclick = () => $("settings").close();
+let methodPin;
 async function navigate(data) {
+  const returning = methodPin;
+  methodPin =
+    location.hash === "#methodology" && selected
+      ? { hash: document.querySelector("#methodology > a").hash, id: selected }
+      : undefined;
   const n = ++revision;
   referenceDialog.close();
   $("benchmark").close();
@@ -915,7 +950,7 @@ async function navigate(data) {
     pauseReplay();
     $("menu").hidePopover();
     $("workbench").hidden = false;
-    $("methodology").hidden = true;
+    showMethodology(false);
     tokens();
     $("workbench").inert = true;
     window.scrollTo(0, 0);
@@ -937,7 +972,7 @@ async function navigate(data) {
   for (const id of ["save", "download", "copy-link", "case-status"])
     $(id).hidden = true;
   $("workbench").hidden = location.hash === "#methodology";
-  $("methodology").hidden = !$("workbench").hidden;
+  showMethodology($("workbench").hidden);
   canvas?.destroy();
   canvas = null;
   camera.held = false;
@@ -970,6 +1005,8 @@ async function navigate(data) {
     if (n === revision) {
       render(snapshot);
       if (!compact.matches) $("notes-toggle").click();
+      if (returning?.hash === location.hash && byId(returning.id))
+        select(returning.id);
     }
   } catch (e) {
     if (n === revision) error(e.message);
@@ -1165,9 +1202,6 @@ function eventButton(id, text) {
     b.insertAdjacentHTML("afterbegin", icon(event.type, event.relation));
   return b;
 }
-function hidePreview() {
-  $("citation-preview").hidePopover();
-}
 function citation(id, result) {
   const b = chip(id),
     item = byId(id);
@@ -1191,88 +1225,17 @@ function citation(id, result) {
   return b;
 }
 function bindPreview(b, id, result) {
-  const card = b.classList.contains("point");
-  const show = () => {
-    if (
-      card &&
-      (!panel.hidden ||
-        document.querySelector(":modal") ||
-        canvas.captured ||
-        timer)
-    )
-      return;
-    const item = byId(id);
-    if (!item) return;
-    const pop = $("citation-preview");
-    if ($("reading").open || report.contains($("detail"))) return;
-    const host = report.open ? report : $("workbench");
-    if (pop.parentNode !== host) host.append(pop);
-    const body = node("div");
-    body.className = "token-inspector";
-    renderInspector(body, item, numbers.get(id), byId(item.parent));
-    pop.replaceChildren(body);
-    const r = b.getBoundingClientRect();
-    const topEdge = card
-      ? Math.max(
-          header.getBoundingClientRect().bottom,
-          b
-            .closest(".canvas")
-            .querySelector(".graph-controls")
-            .getBoundingClientRect().bottom,
-        )
-      : 0;
-    const bottomEdge = card
-      ? Math.min(
-          innerHeight,
-          b
-            .closest(".canvas")
-            .querySelector(".minimap-slot")
-            .getBoundingClientRect().top,
-        )
-      : innerHeight;
-    const above = r.top - topEdge > bottomEdge - r.bottom;
-    pop.style.maxHeight =
-      "min(480px,53dvh," +
-      Math.max(0, (above ? r.top - topEdge : bottomEdge - r.bottom) - 16) +
-      "px)";
-    pop.showPopover();
-    pop.scrollTop = 0;
-    if (result)
-      Array.from(body.querySelectorAll(":scope > a"))
-        .find((a) => a.href === result.url)
-        ?.scrollIntoView({ block: "nearest" });
-    pop.style.left =
-      Math.max(
-        8,
-        Math.min(
-          r.left + r.width / 2 - pop.offsetWidth / 2,
-          innerWidth - pop.offsetWidth - 8,
-        ),
-      ) + "px";
-    pop.style.top =
-      Math.max(
-        8,
-        above ? Math.ceil(r.top) - pop.offsetHeight : Math.floor(r.bottom),
-      ) + "px";
-    pop.onpointerleave = (e) => {
-      if (!b.contains(e.relatedTarget)) hidePreview();
-    };
-  };
-  // Closing an inspector can uncover a card beneath a stationary pointer.
-  b.addEventListener(card ? "pointermove" : "pointerenter", (e) => {
-    if (
-      !e.buttons &&
-      e.pointerType !== "touch" &&
-      !(card && $("citation-preview").matches(":popover-open"))
-    )
-      show();
-  });
-  if (!card) b.onfocus = show;
-  b.onblur = b.onpointerleave = (e) => {
-    if (!$("citation-preview").contains(e.relatedTarget)) hidePreview();
-  };
-  b.addEventListener("pointerdown", hidePreview);
-  b.addEventListener("click", hidePreview);
+  bindPopover(
+    b,
+    (body) => {
+      if (b.classList.contains("point") && (canvas.captured || timer)) return;
+      const item = byId(id);
+      if (!item || reading.open || report.contains(panel)) return;
+      renderInspector(body, item, numbers.get(id), byId(item.parent));
+      return report.open ? report : $("workbench");
+    },
+    result,
+  );
 }
 function description(e, code) {
   return [
@@ -1553,7 +1516,9 @@ reading.onclose = () => {
     panel.popover = "manual";
     report.append(panel);
     panel.showPopover();
-  } else panelHome.append(panel);
+  } else if (!$("methodology").hidden)
+    $("methodology").querySelector(".left > .relative").append(panel);
+  else panelHome.append(panel);
   panel.scrollTop = scroll;
   enlarge.focus({ preventScroll: true });
 };
@@ -1812,8 +1777,6 @@ $("end").onclick = () => {
   pauseReplay();
   render(original);
 };
-for (const button of document.querySelectorAll("#example [data-layout]"))
-  button.classList.add("quiet");
 const language = $("language"),
   applyLabels = bindLabels(document.body);
 const preferenceKey = "armillary.language";
@@ -1841,6 +1804,18 @@ language.onchange = () => {
     home().catch((e) => error(e.message));
   }
 };
+useMethodInspector((body, item) =>
+  renderInspector(
+    body,
+    {
+      type: item.kind.toLowerCase(),
+      title: item.label,
+      detail: item.detail,
+      url: item.href,
+    },
+    item.code,
+  ),
+);
 const account = hostedControls(api, (key) => t(key), home);
 setLanguage(null);
 async function boot() {

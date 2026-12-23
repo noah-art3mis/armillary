@@ -497,11 +497,19 @@ async (page) => {
     !(await page.locator(".map [data-agent]").count()),
     "Agent still present after replay",
   );
+  await page.click("#node-claim");
   await page.click("#more");
   await page.click(".method-link");
   await page.locator("#methodology").waitFor();
+  await page.click("#methodology .point[data-kind=Paper]");
   await page.click("#methodology > a");
   await page.locator("#node-claim").waitFor();
+  check(
+    (await page.isVisible("#detail")) &&
+      (await page.isVisible("#node-claim[aria-pressed=true]")),
+    "Lost investigation pin",
+  );
+  await page.click("#dismiss");
   if (!(await page.isVisible("#activity"))) await page.click("#notes-toggle");
   const rows = page.locator("#conversation .journal-item");
   const details = page.locator("#conversation details[open]");

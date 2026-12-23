@@ -65,7 +65,7 @@
   color: var(--a);
 }
 
-#example
+:is(#example,#methodology)
   :is(
     .map .point.preview,
     .map:not(:has(.point.preview)) .point:hover,

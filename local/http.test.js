@@ -325,6 +325,39 @@ test("the local server ignores keys from other projects", async (t) => {
   assert.equal(providers.find((p) => p.id === "openrouter").available, false);
   assert.equal(searchProviders.find((p) => p.id === "exa").available, false);
 });
+
+test("an existing investigation can be indexed and reopened without changing the case record format", async (t) => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const { openStore } = await import("../adapters/sqlite/investigations.js");
+  const dir = await mkdtemp(join(tmpdir(), "old-library-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, "investigations.sqlite");
+  function write(title) {
+    const db = new DatabaseSync(path);
+    try {
+      db.exec(
+        "CREATE TABLE IF NOT EXISTS investigations(id TEXT PRIMARY KEY,data TEXT NOT NULL)",
+      );
+      db.prepare("INSERT OR REPLACE INTO investigations VALUES(?,?)").run(
+        "abc",
+        JSON.stringify({ id: "abc", title, status: "paused", events: [] }),
+      );
+    } finally {
+      db.close();
+    }
+  }
+  for (const title of ["First", "Revised"]) {
+    write(title);
+    const store = openStore(dir);
+    try {
+      assert.equal(store.titles()[0].title, title);
+      assert.equal(store.list({ includeGraphs: true })[0].title, title);
+      assert.equal(store.load("abc").title, title);
+    } finally {
+      store.close();
+    }
+  }
+});
 test("HTTP distinguishes bad input, missing cases and internal storage failures without private details", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "fault-"));
   const { origin, close } = await serve({ dir, env: {} });

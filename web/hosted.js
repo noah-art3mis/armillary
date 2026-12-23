@@ -148,6 +148,9 @@ export function hostedControls(api, t, refresh) {
     funding,
     models,
     update,
+    get signedIn() {
+      return !!config?.email;
+    },
     get enabled() {
       return !!config;
     },
