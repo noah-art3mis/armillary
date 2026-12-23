@@ -79,7 +79,7 @@ async (page) => {
         {
           classification: "Refuted",
           detail:
-            "## Answer\nNorth Bay stayed open [passage, second]. Check: (1) **cargo** flights; (2) passenger records.\n\n<img src=x onerror=alert(1)>",
+            "## Answer\nNorth Bay stayed open [passage, finding fact]. See [second][source] and [e999]. Check: (1) **cargo** flights; (2) passenger records.\n\n<img src=x onerror=alert(1)>",
           links: ["source", "fact"],
         },
       ),
@@ -113,6 +113,7 @@ async (page) => {
         json: {
           claim,
           id: "averitec-17",
+          time: "2025-05-12",
           endPublishedDate: "2025-05-13T00:00:00.000Z",
         },
       });
@@ -167,6 +168,10 @@ async (page) => {
   check(
     !requests.length && (await page.inputValue("#claim")) === claim,
     "Random case did not stay a draft",
+  );
+  check(
+    (await page.innerText("#sample-id")).includes("12/05/2025"),
+    "Missing original date",
   );
   await page.fill("#claim", "My draft");
   await page.click("#context-toggle");
@@ -340,6 +345,12 @@ async (page) => {
   );
   await page.mouse.move(0, 0);
   await page.click('[data-event="report"] .report-link');
+  const grouped = page.locator("#report .report-body").first();
+  check(
+    (await grouped.locator("button[data-node]").count()) === 4 &&
+      (await grouped.innerText()).includes("[e999]"),
+    "Missing grouped citations",
+  );
   check(
     (await page.innerText("#report-title")) === "Cargo flights continued" &&
       (await page.innerText("#report .report-summary q")) === claim &&
@@ -397,7 +408,7 @@ async (page) => {
   await page.keyboard.press("Escape");
   await page.locator("#node-report").press("Enter");
   check(
-    (await page.locator("#inspector .report-body .citation").count()) === 2,
+    (await page.locator("#inspector .report-body .citation").count()) === 4,
     "Missing grouped citations in verdict card",
   );
   check(
@@ -760,6 +771,10 @@ async (page) => {
           ...data.events.map((e) =>
             e.type === "report" ? { ...e, status: "outdated" } : e,
           ),
+          item("audit", "note", "Report reviewed", "main", {
+            actor: "reviewer",
+            detail: "[fact] accurately reflects [passage, second].",
+          }),
           item("asked", "message", "Why?", "main", {
             actor: "user",
             intent: "question",
@@ -794,6 +809,10 @@ async (page) => {
   await page.reload();
   await page.waitForSelector("#node-main");
   if (!(await page.isVisible("#activity"))) await page.click("#notes-toggle");
+  check(
+    (await page.locator('[data-event="audit"] button.citation').count()) === 3,
+    "Review citations missing",
+  );
   check(
     await page.isVisible(
       '[data-event="explanation"] .citation[data-node="passage"]',

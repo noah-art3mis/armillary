@@ -48,12 +48,27 @@ export function followUp(events) {
 }
 
 export function completion(events) {
-  return partition(events).investigation.some(
+  const latest = partition(events).investigation.findLast(
     (e) =>
-      e.type === "report" && e.status !== "stopped" && e.status !== "outdated",
-  )
-    ? "done"
-    : "incomplete";
+      e.review?.blocked ||
+      e.failure === "review" ||
+      (e.type === "report" && !["stopped", "outdated"].includes(e.status)),
+  );
+  return latest?.type === "report" ? "done" : "incomplete";
+}
+
+export function incompleteReason(events) {
+  const failure = events.findLast(
+    (e) =>
+      e.type === "execution" ||
+      e.failure ||
+      e.review?.blocked ||
+      ["failed", "interrupted"].includes(e.status),
+  );
+  if (failure?.review?.blocked || failure?.failure === "review")
+    return "review";
+  if (failure?.type === "execution") return "tool";
+  return failure ? "access" : "missing-report";
 }
 
 // Project pre-existing rejected calls without changing saved IDs or original files.
@@ -91,5 +106,7 @@ export function restoreHistory(state) {
     }
   }
   if (state.status === "done") state.status = completion(state.events);
+  if (state.status === "incomplete")
+    state.incompleteReason ??= incompleteReason(state.events);
   return state;
 }

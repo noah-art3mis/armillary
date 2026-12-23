@@ -37,6 +37,13 @@ const event = z.object({
   links: z.array(id).optional(),
   references: z.array(z.object({ label: z.string(), id })).optional(),
   actor: text,
+  failure: z.literal("review").optional(),
+  review: z
+    .object({
+      blocked: z.boolean(),
+      draft: z.object({ classification: z.enum(classifications) }),
+    })
+    .optional(),
   duringRun: z.boolean().optional(),
   intent: z.enum(["question", "instruction", "correction"]).optional(),
   at: z.iso.datetime(),
@@ -99,6 +106,24 @@ const file = z.object({
   updatedAt: z.iso.datetime(),
   cost: z.number().nonnegative(),
   modelCost: z.number().nonnegative().optional(),
+  incompleteReason: z
+    .enum(["access", "tool", "review", "missing-report"])
+    .optional(),
+  usage: z
+    .array(
+      z.object({
+        stage: z.enum(["investigate", "verify", "challenge", "fidelity"]),
+        input: z.number().optional(),
+        output: z.number().optional(),
+        cacheRead: z.number().optional(),
+        cacheWrite: z.number().optional(),
+        tokens: z.number(),
+        cost: z.number(),
+        toolBytes: z.number().optional(),
+        repeatedToolBytes: z.number().optional(),
+      }),
+    )
+    .optional(),
   tokens: z.number().int().nonnegative().optional(),
   budget: z.number().nonnegative().nullish(),
   uncertain: z.boolean().optional(),

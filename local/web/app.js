@@ -412,7 +412,11 @@ async function create(sample) {
       text,
       files: encoded,
       endPublishedDate,
-      time: sample ? undefined : time || undefined,
+      time: sample
+        ? undefined
+        : time ||
+          (!$("sample-id").hidden && $("sample-id").dataset.time) ||
+          undefined,
       place: sample ? undefined : place || undefined,
       budget: sample ? undefined : amount,
     });
@@ -490,11 +494,14 @@ $("random-averitec").onclick = () => {
       return;
     files = [];
     attachments();
-    time.value = place.value = "";
+    time.value = "";
+    $("sample-id").dataset.time = item.time ?? "";
+    place.value = "";
     claim.value = item.claim;
     $("sample-id").dataset.cutoff = item.endPublishedDate ?? "";
     $("sample-id").textContent =
       item.id +
+      (item.time ? " · " + displayTime(item.time) : "") +
       (item.endPublishedDate
         ? " · Exa · " +
           t("Published before") +
@@ -1084,17 +1091,22 @@ function renderInspector(body, e, code, parent, onCorrect) {
   }
   if (e.locator && !media) body.append(node("small", e.locator));
   const detail = result ? reportDetail(e) : e.detail;
-  if (!media && detail && detail !== e.title && !e.results?.length)
-    body.append(
+  if (!media && detail && detail !== e.title && !e.results?.length) {
+    const content =
       e.type === "report"
         ? reportBody(detail)
         : e.type === "source" || e.actor === "investigator"
           ? markdownBody(detail)
-          : node("p", detail),
-    );
-  if (e.type === "report" && current && byId(e.id) === e) {
-    const prose = body.querySelector(".report-body");
-    if (prose) annotateAnswer(prose, current.events, citation);
+          : node("p", detail);
+    if (
+      current &&
+      byId(e.id) === e &&
+      (e.type === "report" ||
+        e.type === "finding" ||
+        (e.type === "note" && ["investigator", "reviewer"].includes(e.actor)))
+    )
+      annotateAnswer(content, current.events, citation);
+    body.append(content);
   }
   return title;
 }

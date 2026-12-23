@@ -208,3 +208,14 @@ test("an archive preserves reused document counts without exposing case IDs", as
   assert.match(copy, /Earlier cases consulted 1/);
   assert.doesNotMatch(copy, /Uploads/);
 });
+
+test("export preserves usage and the reason an independent review failed", async (t) => {
+  const state = await airport(t);
+  state.events.pop();
+  state.status = "incomplete";
+  state.incompleteReason = "review";
+  state.usage = [{ stage: "challenge", tokens: 5, cost: 0 }];
+  const copy = openArchive(archive(state));
+  assert.equal(copy.incompleteReason, "review");
+  assert.deepEqual(copy.usage, state.usage);
+});

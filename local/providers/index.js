@@ -79,6 +79,22 @@ export async function createProviders({ env = process.env, ...settings }) {
     return {
       models,
       model: { provider, modelId },
+      decide(stage, data, systemPrompt, signal) {
+        return models.completeSimple(
+          models.getModel(provider, modelId),
+          {
+            systemPrompt,
+            messages: [
+              {
+                role: "user",
+                timestamp: Date.now(),
+                content: JSON.stringify(data),
+              },
+            ],
+          },
+          { signal },
+        );
+      },
       interpret: imageReader(models, models.getModel(provider, modelId)),
     };
   }

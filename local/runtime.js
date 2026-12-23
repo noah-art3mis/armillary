@@ -26,6 +26,17 @@ function guarded(models, session) {
         session.state.modelPending = true;
         session.save();
       }
+      const seen = (session.seenTools ??= new Set());
+      let toolBytes = 0,
+        repeatedToolBytes = 0;
+      for (const message of context.messages) {
+        if (message.role !== "toolResult") continue;
+        const bytes = Buffer.byteLength(JSON.stringify(message.content));
+        toolBytes += bytes;
+        if (seen.has(message.toolCallId)) repeatedToolBytes += bytes;
+        seen.add(message.toolCallId);
+      }
+      session.contextUsage = { toolBytes, repeatedToolBytes };
       return models.streamSimple(
         model,
         context,
@@ -64,6 +75,33 @@ function guarded(models, session) {
 
 export async function runtime(session, connection, dir) {
   const { state, save } = session;
+  session.decide = connection.decide;
+  session.account = (message, stage) => {
+    if (session.state?.modelPending && message.stopReason === "aborted")
+      state.uncertain = true;
+    delete state.modelPending;
+    const cost = state.provider === "chatgpt" ? 0 : message.usage.cost.total;
+    if (
+      state.provider === "openrouter" &&
+      !message.usage.cost.totalFromProvider &&
+      !cost &&
+      message.stopReason !== "aborted"
+    )
+      state.uncertain = true;
+    state.modelCost += cost;
+    state.tokens += message.usage.totalTokens;
+
+    (state.usage ??= []).push({
+      stage,
+      ...(stage === "investigate" && session.contextUsage),
+      input: message.usage.input,
+      output: message.usage.output,
+      cacheRead: message.usage.cacheRead,
+      cacheWrite: message.usage.cacheWrite,
+      tokens: message.usage.totalTokens,
+      cost,
+    });
+  };
   const registry = createRegistry();
   registry.install(
     defineExtension({
@@ -72,20 +110,7 @@ export async function runtime(session, connection, dir) {
       hooks: [
         hook(GenerationTask, {
           afterResponse(message) {
-            if (session.state?.modelPending && message.stopReason === "aborted")
-              state.uncertain = true;
-            delete state.modelPending;
-            const cost =
-              state.provider === "chatgpt" ? 0 : message.usage.cost.total;
-            if (
-              state.provider === "openrouter" &&
-              !message.usage.cost.totalFromProvider &&
-              !cost &&
-              message.stopReason !== "aborted"
-            )
-              state.uncertain = true;
-            state.modelCost += cost;
-            state.tokens += message.usage.totalTokens;
+            session.account(message, "investigate");
             const text = message.content
               .filter((p) => p.type === "text")
               .map((p) => p.text)

@@ -22,7 +22,8 @@ export function randomAVeriTeCItem(dir) {
     if (typeof claim !== "string" || !claim.trim()) throw Error();
     const item = { id: "averitec-" + index, claim };
     if (rows[index].claim_date) {
-      const end = new Date(claimDate(rows[index].claim_date));
+      item.time = claimDate(rows[index].claim_date);
+      const end = new Date(item.time);
       end.setUTCDate(end.getUTCDate() + 1);
       item.endPublishedDate = end.toISOString();
     }

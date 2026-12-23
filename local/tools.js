@@ -1,3 +1,4 @@
+import { review } from "./review.js";
 import { followUp } from "./history.js";
 import { classifications } from "../classifications.js";
 import { validateReferences } from "./premises.js";
@@ -77,9 +78,15 @@ const operations = {
     "Find documents for a question. Hits are leads.",
     { parent: text, purpose: text, query: text },
   ],
+  inspect: [
+    "Retrieve saved source text and outgoing links or full search highlights using a source or search ID. Optional focus returns lines containing the literal phrase.",
+    { parent: text },
+    { focus: text },
+  ],
   read: [
     "Read a public HTTPS source. Use the citing source as parent when following a reference.",
     { parent: text, purpose: text, url: text },
+    { focus: text },
   ],
   quote: [
     "Locate a verbatim passage in the saved source identified by parent.",
@@ -126,6 +133,17 @@ function record(state, args) {
 function toolReply(value, isError = false) {
   return { isError, output: [{ type: "text", text: JSON.stringify(value) }] };
 }
+function reading(source, focus) {
+  if (!focus) return source;
+  const { detail, ...metadata } = source;
+  return {
+    ...metadata,
+    focus,
+    matches: (detail ?? "")
+      .split(/\r?\n/)
+      .filter((line) => line.toLowerCase().includes(focus.toLowerCase())),
+  };
+}
 export function tools(session) {
   const { state, research, save } = session;
   let unavailable;
@@ -148,6 +166,19 @@ export function tools(session) {
           // process exited between response receipt and Durable's transcript commit.
           if (old) {
             if (old.reply) return old.reply;
+            if (old.review) {
+              const detail =
+                "A previous review was interrupted. Its outcome is unknown. Submit a new draft to review again.";
+              append(state, {
+                type: "execution",
+                failure: "review",
+                parent: "claim",
+                actor: "reviewer",
+                title: "Review interrupted",
+                detail,
+              });
+              return finish(detail, true);
+            }
             const action = node(state, old.id);
             action.status = "interrupted";
             action.detail =
@@ -184,7 +215,43 @@ export function tools(session) {
                 true,
               );
             const parent = validateReferences(state, args, inactive, name);
-            if (name === "record") return finish(record(state, args));
+            if (name === "inspect") {
+              if (parent.type === "search" && parent.status === "complete")
+                return finish({ id: parent.id, results: parent.results });
+              if (parent.type !== "source")
+                throw Error("Inspect a saved source or completed search.");
+              return finish({
+                ...reading(parent, args.focus),
+                outgoing: state.events
+                  .filter(
+                    (e) =>
+                      e.parent === parent.id &&
+                      e.type === "lead" &&
+                      !inactive(state, e),
+                  )
+                  .map(({ id, url, title }) => ({ id, url, title })),
+              });
+            }
+            if (name === "record") {
+              if (args.type === "report" && session.decide) {
+                if (!args.classification)
+                  throw Error("Classify the whole claim.");
+                state.operations[key] = { review: true };
+                save();
+                const entry = await review(session, args);
+                if (entry.review.blocked)
+                  return finish(
+                    {
+                      error: entry.detail,
+                      action:
+                        "Repair confirmed objections and resubmit the report.",
+                    },
+                    true,
+                  );
+                validateReferences(state, args, inactive, name);
+              }
+              return finish(record(state, args));
+            }
             if (name === "quote") {
               const doc = state.documents[parent.id];
               const exact = doc && research.verify(doc, args.quote);
@@ -286,7 +353,11 @@ export function tools(session) {
               if (pending.status === "stopped")
                 return finish("This thread is stopped.", true);
               pending.status = "complete";
-              return finish(pending);
+              return finish({
+                id: pending.id,
+                excludedByDate,
+                results: results.map(({ text, ...result }) => result),
+              });
             }
             const doc = await research.read(args.url, {
               signal,
@@ -329,7 +400,10 @@ export function tools(session) {
                   detail: "Linked from " + source.title,
                 }),
               );
-            return finish({ ...source, outgoing: leads });
+            return finish({
+              ...reading(source, args.focus),
+              outgoingCount: leads.length,
+            });
           } catch (error) {
             const reason = error.message;
             if (pending) {
@@ -347,11 +421,19 @@ export function tools(session) {
                 type: "execution",
                 actor: "reader",
                 title: "Rejected " + name,
+                ...(args.type === "report" &&
+                  session.decide &&
+                  !error.invalid &&
+                  args.classification && { failure: "review" }),
                 detail: reason,
                 parent: parent?.id ?? "claim",
               });
               return finish(
-                { error: reason, invalid: error.invalid, retryable: true },
+                {
+                  error: reason,
+                  invalid: error.invalid,
+                  retryable: !session.reviewUnavailable,
+                },
                 true,
               );
             }

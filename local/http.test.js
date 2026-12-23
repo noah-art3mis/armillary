@@ -52,6 +52,7 @@ test("random AVeriTeC returns only a blind claim and never starts a case", async
   assert.deepEqual(await (await pick()).json(), {
     claim,
     id: "averitec-0",
+    time: "2024-12-31",
     endPublishedDate: "2025-01-01T00:00:00.000Z",
   });
   assert.deepEqual(

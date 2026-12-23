@@ -15,7 +15,9 @@ test("the chat agent opens a private graph before searching, then leaves a porta
   const source = "Airport closed.";
   writeFileSync(
     dir + "/averitec-dev.json",
-    JSON.stringify([{ claim: source, label: "SECRET" }]),
+    JSON.stringify([
+      { claim: source, claim_date: "4-5-2020", label: "SECRET" },
+    ]),
   );
   writeFileSync(
     home + "/browser",
@@ -48,6 +50,7 @@ test("the chat agent opens a private graph before searching, then leaves a porta
   const first = await call("start_investigation", { randomAVeriTeC: true });
   assert.equal(first.source, source);
   assert.equal(first.caseId, "averitec-0");
+  assert.equal(first.time, "2020-05-04");
   assert.doesNotMatch(JSON.stringify(first), /SECRET/);
   assert.equal(
     (await call("start_investigation", { randomAVeriTeC: true })).url,
