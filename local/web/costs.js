@@ -31,25 +31,27 @@ export function costRows({ events, cost, modelCost }, t = (key) => key) {
   ];
 }
 
+export function showTooltip(trigger, panel) {
+  if (trigger.hidden || !trigger.getClientRects().length) return;
+  panel.showPopover();
+  const box = trigger.getBoundingClientRect();
+  const gap = parseFloat(getComputedStyle(panel).getPropertyValue("--space-2"));
+  panel.style.left =
+    Math.max(gap, Math.min(box.left, innerWidth - panel.offsetWidth - gap)) +
+    "px";
+  const below = box.bottom + gap,
+    above = box.top - panel.offsetHeight - gap;
+  const limit = innerHeight - panel.offsetHeight - gap;
+  panel.style.top =
+    Math.max(gap, below <= limit ? below : above >= gap ? above : limit) + "px";
+}
+
 export function costPopover(trigger, panel, money) {
   function hide() {
     panel.hidePopover();
   }
   function show() {
-    if (trigger.hidden || !trigger.getClientRects().length) return;
-    panel.showPopover();
-    const box = trigger.getBoundingClientRect();
-    const gap = parseFloat(
-      getComputedStyle(panel).getPropertyValue("--space-2"),
-    );
-    panel.style.left =
-      Math.max(gap, Math.min(box.left, innerWidth - panel.offsetWidth - gap)) +
-      "px";
-    panel.style.top =
-      Math.max(
-        gap,
-        Math.min(box.bottom + gap, innerHeight - panel.offsetHeight - gap),
-      ) + "px";
+    showTooltip(trigger, panel);
   }
   trigger.addEventListener("pointerenter", (event) => {
     if (event.pointerType !== "touch") show();

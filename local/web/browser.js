@@ -110,7 +110,13 @@ async (page) => {
     }
     if (req.url().endsWith("/multifc-dev"))
       return route.fulfill({
-        json: [{ id: "multifc-dev-bay", claim: "Bay development" }],
+        json: [
+          {
+            id: "multifc-dev-bay",
+            claim: "Bay development",
+            metadata: { checker: "Lee", categories: "['travel', 'flights']" },
+          },
+        ],
       });
     if (req.url().endsWith("/multifc-dev/bay"))
       return route.fulfill({
@@ -118,7 +124,13 @@ async (page) => {
       });
     if (req.url().endsWith("/druid"))
       return route.fulfill({
-        json: [{ id: "druid-bay_1", claim: "Airport open" }],
+        json: [
+          {
+            id: "druid-bay_1",
+            claim: "Airport open",
+            metadata: { passages: 3 },
+          },
+        ],
       });
     if (req.url().endsWith("/druid/bay_1"))
       return route.fulfill({
@@ -254,8 +266,54 @@ async (page) => {
       (await cells.allInnerTexts()).some((text) => text.includes(value)),
       "Missing metadata " + value,
     );
+  const example = page.getByRole("button", {
+    name: "Use as example",
+    exact: true,
+  });
+  const full = page.getByRole("button", {
+    name: "Full reference",
+    exact: true,
+  });
+  if (!(await page.getByRole("columnheader", { name: "Options" }).count()))
+    throw Error("Missing Options column");
+  check(
+    await example
+      .first()
+      .locator("svg")
+      .evaluate(
+        (svg) => svg.getBoundingClientRect().width === svg.width.baseVal.value,
+      ),
+    "Action icon squeezed by button padding",
+  );
+  await page.setViewportSize({ width: 1440, height: 480 });
+  await example.nth(1).evaluate((el) => el.scrollIntoView({ block: "end" }));
+  await example.nth(1).hover();
+  const tipBox = await page.locator("#benchmark-tip").boundingBox(),
+    iconBox = await example.nth(1).boundingBox();
+  check(
+    tipBox.y + tipBox.height <= iconBox.y ||
+      tipBox.y >= iconBox.y + iconBox.height,
+    "Tooltip covers action",
+  );
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await example.first().hover();
+  await page
+    .getByRole("tooltip")
+    .filter({ hasText: "Use as example" })
+    .waitFor();
+  await full.first().focus();
+  await page
+    .getByRole("tooltip")
+    .filter({ hasText: "Full reference" })
+    .waitFor();
+  await page.keyboard.press("Escape");
+  check(
+    (await page.isVisible("#benchmark")) &&
+      !(await page.isVisible("#benchmark-tip")),
+    "Escape closed browser with tip open",
+  );
   await page.uncheck("#benchmark-details");
-  check(!(await cells.last().isVisible()), "Details still visible");
+  check(!(await cells.nth(1).isVisible()), "Details still visible");
   await page.check("#benchmark-details");
   check(
     !(await page.getByText("Cargo flights continued.").count()),
@@ -291,12 +349,25 @@ async (page) => {
     !(await page.getByText("Cargo only").count()),
     "DRUID reference leaked",
   );
-  await page.click("#benchmark-list [aria-expanded]");
+  check(
+    (await page.getByRole("columnheader", { name: "Passages" }).isVisible()) &&
+      (await page.getByRole("cell", { name: "3", exact: true }).isVisible()),
+    "DRUID comparison missing",
+  );
+  await full.click();
   await page.getByText("Cargo only", { exact: true }).waitFor();
   check(
-    (await page.innerText("#benchmark-list")).includes("insufficient-supports"),
+    (await page.innerText("#benchmark-reference")).includes(
+      "insufficient-supports",
+    ),
     "Missing stance",
   );
+  await page.keyboard.press("Escape");
+  check(
+    await full.evaluate((b) => document.activeElement === b),
+    "Lost row focus",
+  );
+  await page.locator("#benchmark-tip").waitFor({ state: "hidden" });
   await page.getByRole("tab", { name: "MultiFC" }).click();
   await selected(
     "MultiFC",
@@ -308,8 +379,17 @@ async (page) => {
     (await page.innerText("#benchmark-count")) === "1 / 1",
     "Expected only MultiFC development cases",
   );
-  await page.click("#benchmark-list [aria-expanded]");
+  await full.click();
   await page.getByText("Mostly true", { exact: true }).waitFor();
+  await page.click("#close-reference");
+  check(
+    await page.getByRole("cell", { name: "travel, flights" }).isVisible(),
+    "Category list shown as raw data",
+  );
+  check(
+    await page.getByRole("cell", { name: "Lee" }).isVisible(),
+    "MultiFC metadata missing",
+  );
   await tabs.last().press("Home");
   await selected(
     "AVeriTeC",
@@ -322,21 +402,26 @@ async (page) => {
     (await page.locator("#benchmark-list tbody").count()) === 1,
     "Search failed",
   );
-  await page.click("#benchmark-list [aria-expanded]");
+  await full.click();
   await page.getByText("Cargo flights continued.").waitFor();
-  await page.uncheck("#benchmark-details");
-  if (
-    !(await page
-      .locator("#benchmark-list table")
-      .evaluate(
-        (table) => table.querySelector("td").offsetWidth === table.offsetWidth,
-      ))
-  )
-    throw Error("Compact claim does not fill table with reference open");
-  await page.check("#benchmark-details");
-  await page.fill("#benchmark-search", "North Bay");
-  if (!(await page.getByText("Cargo flights continued.").isVisible()))
-    throw Error("Search collapsed the matching reference");
+  check(
+    await page.locator("#benchmark-reference:modal").isVisible(),
+    "Reference isn't modal",
+  );
+  check(
+    (await page
+      .locator('#benchmark-reference a[href="https://example.org/log"]')
+      .count()) === 1 &&
+      !(await page
+        .locator('#benchmark-reference a[href^="javascript:"]')
+        .count()),
+    "Unsafe or missing source",
+  );
+  await page.click("#dismiss-reference");
+  check(
+    (await page.inputValue("#benchmark-search")) === "averitec-17",
+    "Search lost on return",
+  );
   await page.fill("#benchmark-search", "No such case");
   check(
     await page.isDisabled("#random-averitec"),
@@ -348,25 +433,19 @@ async (page) => {
     (route) => route.fulfill({ status: 404, json: {} }),
     { times: 1 },
   );
-  await page.click("#benchmark-list [aria-expanded]");
+  await full.click();
   await page.getByText(/Reference unavailable/).waitFor();
-  await page.click("#benchmark-list [aria-expanded]");
+  await page.keyboard.press("Escape");
   await page.route("**/api/averitec/3", (route) =>
     route.fulfill({
       json: { claim: "Other fictional case", label: "Supported" },
     }),
   );
-  await page.click("#benchmark-list [aria-expanded]");
-  await page.waitForSelector("#benchmark-list strong");
+  await full.click();
+  await page.waitForSelector("#benchmark-reference strong");
+  await page.keyboard.press("Escape");
   await page.fill("#benchmark-search", "averitec-17");
-  check(
-    (await page
-      .locator('#benchmark-list a[href="https://example.org/log"]')
-      .count()) === 1 &&
-      !(await page.locator('#benchmark-list a[href^="javascript:"]').count()),
-    "Unsafe or missing source",
-  );
-  await page.click("#benchmark-list button");
+  await example.click();
   await page.waitForSelector("#sample-id");
   check(
     (await page.innerText("#sample-id")).includes("13/05/2025 00:00 UTC"),

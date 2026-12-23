@@ -127,6 +127,7 @@
   <dialog id="benchmark" aria-labelledby="benchmark-title">
     <button id="close-benchmark" class="close" aria-label="Close"></button>
     <h3 id="benchmark-title">Benchmark cases</h3>
+    <div id="benchmark-tip" role="tooltip" popover="manual"></div>
     <div id="benchmark-tabs" role="tablist" aria-label="Dataset"></div>
     <div id="benchmark-panel" role="tabpanel">
       <p id="benchmark-description">
@@ -150,6 +151,26 @@
         >
       </div>
       <div id="benchmark-list"></div>
+    </div>
+  </dialog>
+  <dialog
+    id="benchmark-reference"
+    aria-labelledby="reference-label reference-claim"
+  >
+    <div class="report-sheet">
+      <button
+        class="close"
+        id="close-reference"
+        aria-label="Close"
+        autofocus
+      ></button>
+      <small id="reference-label">Full reference</small>
+      <h3 id="reference-claim"></h3>
+      <small id="reference-id"></small>
+      <div id="reference-body" aria-live="polite"></div>
+      <div class="report-actions">
+        <button class="control compact" id="dismiss-reference">Dismiss</button>
+      </div>
     </div>
   </dialog>
   <dialog id="saved" aria-labelledby="saved-title">

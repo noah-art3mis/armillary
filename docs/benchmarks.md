@@ -98,11 +98,13 @@ Inspect `trace.jsonl` for searches, failed calls, repeated reads and the paths t
 
 ## Browse benchmark cases
 
-Open Advanced → Benchmark cases to search by claim or ID, pick a random result or open one as a draft. The AVeriTeC and MultiFC tabs use only the development sets. DRUID has a single split. Only Reference reveals the publisher’s answer and evidence. Submitting a dated case passes its date to the investigator and includes Exa results only through that day in UTC. Undated cases have no automatic cutoff, and editing the claim removes the benchmark date.
+Open Advanced → Benchmark cases to search by claim or ID, pick a random result or choose **Use as example** to load a claim without submitting it. The AVeriTeC and MultiFC tabs use only the development sets. DRUID has a single split. Only **Full reference** reveals the publisher’s answer and evidence. Submitting a dated case passes its date to the investigator and includes Exa results only through that day in UTC. Undated cases have no automatic cutoff, and editing the claim removes the benchmark date.
 
 ## Install DRUID and MultiFC
 
 Download [DRUID](https://huggingface.co/datasets/copenlu/druid) as `druid.tsv` and [MultiFC](https://huggingface.co/datasets/pszemraj/multi_fc) as `dev.csv`, `train.csv` and `test.csv` into the same directory outside the checkout, then run `node bench/collections.js DIRECTORY` to index them in `~/.armillary/benchmarks.sqlite`.
+
+If you indexed these datasets before the comparison tables were added, rerun the same command to populate the new columns.
 
 DRUID groups passages by claim. Relevance marks whether a passage bears on the claim and stance marks how, unlike the investigator’s split between context and central evidence. BorderLines puts reference answers in the verdict field, while other claims use True, False or Half True. DRUID dates may be fact-check publication dates.
 

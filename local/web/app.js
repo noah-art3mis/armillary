@@ -4,7 +4,7 @@ import { annotateAnswer } from "./answer-links.js";
 import { displayTime, parseTime } from "./time.js";
 import { thumbnail } from "./thumbnail.js";
 import { highlightedPassage } from "./excerpt.js";
-import { costPopover } from "./costs.js";
+import { costPopover, showTooltip } from "./costs.js";
 import { markdownBody, reportBody } from "./report-markdown.js";
 import { installChoices } from "./models.js";
 import { routerModel } from "../catalog.js";
@@ -480,6 +480,7 @@ const datasets = [
   {
     id: "averitec",
     name: "AVeriTeC",
+    columns: comparisonColumns,
     url: "https://fever.ai/dataset/averitec.html",
     description:
       "Claims with questions, answers and web sources explaining each verdict (dev set only).",
@@ -487,6 +488,13 @@ const datasets = [
   {
     id: "druid",
     name: "DRUID",
+    columns: [
+      ["claimant", "Claimant or subject"],
+      ["passages", "Passages"],
+      ["sources", "Sources"],
+      ["earliest", "Earliest evidence"],
+      ["latest", "Latest evidence"],
+    ],
     url: "https://huggingface.co/datasets/copenlu/druid",
     description:
       "Evidence passages annotated for relevance and whether they support or contradict a claim (single split).",
@@ -494,6 +502,13 @@ const datasets = [
   {
     id: "multifc-dev",
     name: "MultiFC",
+    columns: [
+      ["publisher", "Publisher"],
+      ["speaker", "Speaker"],
+      ["checker", "Fact-checker"],
+      ["categories", "Categories"],
+      ["published", "Fact-check date"],
+    ],
     url: "https://huggingface.co/datasets/pszemraj/multi_fc",
     description:
       "Claims from multiple fact-checking publishers, each with its own rating system (dev set only).",
@@ -538,7 +553,7 @@ $("browse-averitec").onclick = async () => {
   loadCases();
 };
 async function loadCases() {
-  const { id: dataset, description, url } = selectedDataset;
+  const { id: dataset, description, url, columns } = selectedDataset;
   datasetTabs.forEach((tab, index) => {
     const selected = datasets[index] === selectedDataset;
     tab.tabIndex = selected ? 0 : -1;
@@ -547,9 +562,7 @@ async function loadCases() {
   });
   $("benchmark-description").querySelector("span").textContent = t(description);
   $("benchmark-description").querySelector("a").href = url;
-  const columns = dataset === "averitec" ? comparisonColumns : [];
-  $("benchmark-details").parentElement.hidden = !columns.length;
-  benchmark.classList.toggle("claims-only", !columns.length);
+
   const list = $("benchmark-list"),
     search = $("benchmark-search"),
     random = $("random-averitec"),
@@ -557,8 +570,13 @@ async function loadCases() {
   const table = node("table"),
     header = table.createTHead(),
     titles = header.insertRow();
-  table.setAttribute("aria-labelledby", "benchmark-title");
-  for (const title of ["Claim", ...columns.map(([, label]) => label)]) {
+  table.dataset.benchmark = dataset;
+  table.setAttribute("aria-labelledby", "tab-" + dataset);
+  for (const title of [
+    "Claim",
+    ...columns.map(([, label]) => label),
+    "Options",
+  ]) {
     const th = node("th", t(title));
     th.scope = "col";
     titles.append(th);
@@ -574,6 +592,7 @@ async function loadCases() {
   let cases;
   const rows = new Map();
   function filter() {
+    hideTip();
     const query = search.value.trim().toLowerCase();
     const matches = cases.filter((item) =>
       (item.id + " " + item.claim).toLowerCase().includes(query),
@@ -618,71 +637,116 @@ async function loadCases() {
   }
 }
 
+const referenceDialog = $("benchmark-reference");
+$("dismiss-reference").onclick = $("close-reference").onclick = () =>
+  referenceDialog.close();
+async function openReference(item, dataset) {
+  const content = node("div");
+  $("reference-body").replaceChildren(content);
+  $("reference-claim").textContent = item.claim;
+  $("reference-id").textContent = [item.id, item.date]
+    .filter(Boolean)
+    .join(" · ");
+  content.textContent = t("Loading…");
+  referenceDialog.showModal();
+  referenceDialog.querySelector(".report-sheet").scrollTop = 0;
+  try {
+    const id = encodeURIComponent(item.id.slice(dataset.length + 1));
+    const data = await api("/api/" + dataset + "/" + id);
+    if (data.claim !== item.claim) throw Error();
+    renderReference(content, data);
+  } catch {
+    content.textContent = t(
+      dataset === "averitec"
+        ? "Reference unavailable. Save the full development set as ~/.armillary/averitec-reference.json."
+        : "Dataset unavailable",
+    );
+  }
+}
+
+const tip = $("benchmark-tip");
+function hideTip() {
+  tip.hidePopover();
+}
+$("benchmark-list").addEventListener("scroll", hideTip);
+window.addEventListener("resize", hideTip);
+benchmark.addEventListener("close", hideTip);
+referenceDialog.addEventListener("close", hideTip);
+benchmark.addEventListener("cancel", (event) => {
+  if (tip.matches(":popover-open")) {
+    event.preventDefault();
+    hideTip();
+  }
+});
+function option(label, description, glyph, action) {
+  const title = t(label);
+  const control = button("", () => {
+    hideTip();
+    action();
+  });
+  control.setAttribute("aria-label", title);
+  control.innerHTML = icon(glyph);
+  control.append(node("span", title));
+  function show() {
+    tip.replaceChildren(node("strong", title), node("div", t(description)));
+    showTooltip(control, tip);
+  }
+  control.onpointerenter = (e) => {
+    if (e.pointerType !== "touch") show();
+  };
+  control.onpointerleave = control.onblur = hideTip;
+  control.onfocus = show;
+  control.setAttribute("aria-description", t(description));
+  return control;
+}
+
 function caseRow(item, dataset, columns) {
   const group = node("tbody"),
     row = group.insertRow(),
     claim = row.insertCell();
-  const panel = group.insertRow(),
-    cell = panel.insertCell(),
-    reference = node("div");
-  panel.hidden = true;
-  cell.colSpan = columns.length + 1;
-  cell.append(reference);
-  let loaded = false;
-  const toggle = button(t("Reference"), async () => {
-    panel.hidden = !panel.hidden;
-    toggle.setAttribute("aria-expanded", String(!panel.hidden));
-    if (panel.hidden || loaded) return;
-    loaded = true;
-    reference.textContent = t("Loading…");
-    try {
-      const data = await api(
-        "/api/" +
-          dataset +
-          "/" +
-          encodeURIComponent(item.id.slice(dataset.length + 1)),
-      );
-      if (data.claim !== item.claim) throw Error();
-      renderReference(reference, data);
-    } catch {
-      reference.textContent = t(
-        dataset !== "averitec"
-          ? "Dataset unavailable"
-          : "Reference unavailable. Save the full development set as ~/.armillary/averitec-reference.json.",
-      );
-      loaded = false;
-    }
-  });
-  toggle.setAttribute("aria-expanded", "false");
-  reference.id = "reference-" + item.id;
-  toggle.setAttribute("aria-controls", reference.id);
-  const actions = node("div");
-  actions.append(
-    button(t("Open as draft"), () => openSample(item)),
-    toggle,
-  );
   claim.append(
     node(
       "small",
       [item.id, item.date || t("No date cutoff")].filter(Boolean).join(" · "),
     ),
     node("p", item.claim),
-    actions,
   );
   for (const [key, label] of columns) {
     const td = row.insertCell(),
       value = item.metadata?.[key];
     td.dataset.label = t(label);
-    if (Array.isArray(value) && value.length) {
+    if (
+      key === "categories" &&
+      value?.startsWith("['") &&
+      value.endsWith("']")
+    ) {
+      td.textContent = value.slice(2, -2).split("', '").join(", ");
+    } else if (Array.isArray(value) && value.length) {
       for (const text of value) td.append(node("div", text));
     } else
       td.textContent =
         typeof value === "boolean"
           ? t(value ? "Yes" : "No")
-          : value?.length
-            ? value
-            : "–";
+          : value === "" || value == null || Array.isArray(value)
+            ? "–"
+            : value;
   }
+  const options = row.insertCell();
+  options.className = "case-options";
+  const use = option(
+    "Use as example",
+    "Load this example without starting an investigation.",
+    "correction",
+    () => openSample(item),
+  );
+  const full = option(
+    "Full reference",
+    "View the original verdict and supporting material.",
+    "report",
+    () => openReference(item, dataset),
+  );
+  full.setAttribute("aria-haspopup", "dialog");
+  options.append(use, full);
   return group;
 }
 
@@ -690,11 +754,7 @@ function renderReference(root, data) {
   function link(label, value) {
     const href = sourceLink(value);
     if (!href) return;
-    const anchor = node("a", t(label));
-    anchor.href = href;
-    anchor.target = "_blank";
-    anchor.rel = "noreferrer";
-    root.append(anchor);
+    root.append(externalLink(t(label), href));
   }
   root.replaceChildren(node("strong", data.label ?? t("No reference verdict")));
   for (const e of data.evidence ?? []) {
@@ -754,9 +814,7 @@ async function openSample(item) {
       time.value ||
       place.value) &&
     !confirm(
-      t(
-        "Replace this draft, including files, time and place, with this claim?",
-      ),
+      t("Replace the current claim, files, time and place with this example?"),
     )
   )
     return;
@@ -811,6 +869,7 @@ function disconnect() {
 }
 async function navigate(data) {
   const n = ++revision;
+  referenceDialog.close();
   $("benchmark").close();
   $("saved").close();
   $("settings").close();
