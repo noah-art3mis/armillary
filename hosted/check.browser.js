@@ -37,9 +37,10 @@ async (page) => {
     "Missing method paper hover",
   );
   await paper.click();
-  await page.click("#enlarge");
-  await page.waitForSelector("#reading[open] #detail");
-  await page.keyboard.press("Escape");
+  check(
+    !(await page.locator("#enlarge, #reading").count()),
+    "Unexpected expand action",
+  );
   await page.waitForSelector("#methodology #detail");
   await page.click("#dismiss");
   const desktop = page.viewportSize();
@@ -322,6 +323,10 @@ async (page) => {
     );
     await page.goto(origin + "/#case=" + id);
     await page.waitForSelector("#status strong");
+    await page.locator("#node-claim").hover();
+    await page.click("#citation-preview [data-pin]");
+    await page.waitForSelector(".pinned-card");
+    await page.click(".pinned-card .close");
   }
   check(
     (await page.innerText("#status")) === "Refuted",
