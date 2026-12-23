@@ -126,7 +126,10 @@ async (page) => {
     check(
       rect &&
         rect.x >= box.x + box.width &&
-        Math.abs(rect.y + rect.height / 2 - box.y - box.height / 2) < 2 &&
+        rect.y === box.y &&
+        rect.height === box.height &&
+        Math.abs(rect.width - box.width) < 1 &&
+        (await sheet.locator(".case-search svg").isVisible()) &&
         rect.x + rect.width <= width,
       "Report should sit beside search at " + width,
     );
@@ -350,11 +353,19 @@ async (page) => {
     "Chronological index lost the claim",
   );
   await page.click("#order-type");
-  await page.click("#open-leads");
-  await page
-    .getByRole("button", { name: /Check the passenger schedule/ })
-    .first()
-    .click();
+  const leads = sheet.locator('details:has(> summary[data-kind="Leads"])');
+  const lead = leads.getByRole("button", {
+    name: /Check the passenger schedule/,
+  });
+  check(
+    (await sheet.locator(".node-order button").allTextContents()).join("|") ===
+      "By type|In order" && (await lead.isVisible()),
+    "Leads should be a group under By type",
+  );
+  await leads.locator("summary").click();
+  check(await lead.isHidden(), "Lead group should collapse");
+  await leads.locator("summary").click();
+  await lead.click();
   await page.locator("#detail-title").waitFor();
   check(
     (await page

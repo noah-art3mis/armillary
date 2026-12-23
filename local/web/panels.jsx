@@ -11,7 +11,8 @@ import {
   TabsList,
   TabsTrigger,
 } from "./ui.jsx";
-import { eventTitle, label, number, frontier, openLead } from "./events.js";
+import { eventTitle, label, number, frontier } from "./events.js";
+import { icon } from "./icons.js";
 const $ = (id) => document.getElementById(id);
 const fold = (value) =>
   value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
@@ -44,6 +45,7 @@ const typeOrder = [
   "Open question",
   "Source",
   "Passage",
+  "Leads",
 ];
 function Investigation({
   state,
@@ -63,25 +65,27 @@ function Investigation({
   const term = fold(query);
   const nodes = tab === "nodes";
   const transcript = !nodes && !term;
-  const leads = nodes && order === "leads";
-  const groups = leads ? frontier(state.events) : [];
-  const leadIds = new Set(
-    groups.flatMap((group) => group.items.map((e) => e.id)),
+  const work = new Map(
+    nodes && open
+      ? frontier(state.events).flatMap(({ title, items }) =>
+          items.map((e) => [e.id, title]),
+        )
+      : [],
   );
   let total = 0;
   const results =
     transcript || !open
       ? []
       : state.events.flatMap((event, i) => {
-          if (nodes && !(leads ? leadIds.has(event.id) : cards[event.id]))
-            return [];
+          if (nodes && !cards[event.id] && !work.has(event.id)) return [];
           total++;
           const title = eventTitle(event, t),
-            kind = t(label(event)),
+            kind = t(nodes && event.type === "lead" ? "Leads" : label(event)),
             code = "#" + number(i + 1);
           const fields = [
             title,
             kind,
+            work.has(event.id) ? t(work.get(event.id)) : "",
             event.id,
             code,
             event.detail,
@@ -94,19 +98,11 @@ function Investigation({
             ? [{ event, title, kind, code }]
             : [];
         });
-  const grouped = nodes && order !== "path";
-  const matches = new Map(results.map((item) => [item.event.id, item]));
-  const byType = Map.groupBy(results, (item) => label(item.event));
-  const sections = leads
-    ? groups.map(({ title, items }) => [
-        title,
-        items.map((e) => matches.get(e.id)).filter(Boolean),
-      ])
-    : [...new Set([...typeOrder, ...byType.keys()])].map((type) => [
-        type,
-        byType.get(type) || [],
-      ]);
-  const visibleSections = sections.filter(([, items]) => items.length);
+  const grouped = nodes && order === "type";
+  const byType = Map.groupBy(results, (item) => item.kind);
+  const visibleSections = [...new Set([...typeOrder.map(t), ...byType.keys()])]
+    .filter((type) => byType.has(type))
+    .map((type) => [type, byType.get(type)]);
   const ordered = grouped
     ? visibleSections.flatMap(([, items]) => items)
     : results;
@@ -116,6 +112,7 @@ function Investigation({
   }
   function card(item) {
     const { event, title, kind, code } = item;
+    const status = work.get(event.id);
     const detail = event.quote || event.detail || event.url;
     return (
       <button
@@ -128,6 +125,7 @@ function Investigation({
       >
         <small>
           {code} · {kind}
+          {status && event.type !== "lead" && " · " + t(status)}
         </small>
         <strong>{title}</strong>
         {detail && detail !== title && <span>{detail}</span>}
@@ -167,23 +165,26 @@ function Investigation({
             ))}
           </TabsList>
           <div className="case-search">
-            <input
-              type="search"
-              aria-label={t("Search this case")}
-              placeholder={t("Search this case")}
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                cursor.current = -1;
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && term && results.length) {
-                  e.preventDefault();
-                  choose(ordered[(cursor.current + 1) % ordered.length]);
-                  if (!$("notes").hidden) e.currentTarget.focus();
-                }
-              }}
-            />
+            <label>
+              <span dangerouslySetInnerHTML={{ __html: icon("search") }} />
+              <input
+                type="search"
+                aria-label={t("Search this case")}
+                placeholder={t("Search this case")}
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  cursor.current = -1;
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && term && results.length) {
+                    e.preventDefault();
+                    choose(ordered[(cursor.current + 1) % ordered.length]);
+                    if (!$("notes").hidden) e.currentTarget.focus();
+                  }
+                }}
+              />
+            </label>
             <div ref={reportAction} />
           </div>
           {nodes && (
@@ -191,16 +192,11 @@ function Investigation({
               {Object.entries({
                 type: t("By type"),
                 path: t("In order"),
-                leads:
-                  t("Leads") +
-                  " (" +
-                  state.events.filter(openLead).length +
-                  ")",
               }).map(([key, name]) => (
                 <button
                   type="button"
                   key={key}
-                  id={key === "leads" ? "open-leads" : "order-" + key}
+                  id={"order-" + key}
                   aria-pressed={order === key}
                   onClick={() => {
                     setOrder(key);
@@ -223,9 +219,7 @@ function Investigation({
                 <output>
                   {results.length
                     ? results.length + " / " + total
-                    : t(
-                        leads && !term ? "No outstanding leads." : "No matches",
-                      )}
+                    : t("No matches")}
                 </output>
               )}
               {grouped
@@ -244,7 +238,7 @@ function Investigation({
                             setCollapsed(next);
                           }}
                         >
-                          <strong>{t(name)}</strong>
+                          <strong>{name}</strong>
                           <span>{items.length}</span>
                         </summary>
                         {items.map(card)}
