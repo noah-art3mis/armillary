@@ -6,7 +6,7 @@ Start with README.md for the prototype boundary. Read GLOSSARY.md for domain cha
 
 Fetch origin and create a task worktree on a branch from origin/main. Verify the remote is https://github.com/noah-art3mis/armillary.git before pushing. Use feature branches and pull requests. Do not push directly to main. The owner decides merges involving code. Documentation-only pull requests may be merged by an authorized agent after checks and review. Deployment requires separate authorization.
 
-Use Node.js 24 and npm ci. For behaviour changes, reproduce the failure in a test before fixing it. Run npm test, npm run build and git diff --check. For UI work, compare the populated airport example before and after on desktop and mobile. Use npm run dev and restart the preview after rebuilding. Check motion preferences and the source link after reload.
+Use Node.js 24 and npm ci. For behaviour changes, reproduce the failure in a test before fixing it. Run npm test, npm run build and git diff --check. For UI work, compare the populated airport example before and after on desktop and mobile. Create the airport fixture through the API as in hosted/check.browser.js. The standalone prototype uses Springfield. Use npm run dev and restart the preview after rebuilding. Check motion preferences and the source link after reload.
 
 Keep fixtures fictional. Never commit real investigations, personal notes, provider keys or workstation files. Keep the prototype independent of live services.
 
