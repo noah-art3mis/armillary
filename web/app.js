@@ -1,6 +1,7 @@
 import { pinnedCards } from "./pinned.js";
 import { bindLayout } from "./layout.js";
 import { evidenceCards, knowledgeDialog, qualifiers } from "./projections.js";
+import { homeSky } from "./sky.js";
 import { bindPopover, hidePreview } from "../prototype/preview.js";
 import {
   showMethodology,
@@ -187,7 +188,6 @@ function encode(file) {
     reader.readAsDataURL(file);
   });
 }
-let draftBudget;
 for (const [id, type] of [
   ["begin", "instruction"],
   ["open-investigation", "search"],
@@ -196,7 +196,6 @@ for (const [id, type] of [
   ["context-toggle", "time"],
   ["pick-time", "calendar"],
   ["attach", "attach"],
-  ["budget", "budget"],
   ["provider", "provider"],
   ["search-provider", "search"],
   ["language-field", "language"],
@@ -208,10 +207,10 @@ for (const [id, type] of [
   ["funding-button", "settings"],
   ["save", "save"],
   ["export-all", "download"],
+  ["import-case", "open"],
   ["use-keys", "settings"],
   ["advanced-label", "advanced"],
   ["download", "download"],
-  ["open-json", "open"],
   ["copy-link", "connect"],
   ["copy-report", "copy"],
 ])
@@ -224,7 +223,7 @@ for (const field of document.querySelectorAll(
 ))
   field.classList.add("control");
 for (const control of document.querySelectorAll(
-  ".toolbar button,#compose button,#activity,#connections,#expand",
+  "#method-toggle,.toolbar button,#compose button,#activity,#connections,#expand",
 ))
   control.classList.add("control", "compact");
 const timeInput = $("source-date"),
@@ -256,8 +255,7 @@ const newInvestigation = $("new-case").cloneNode(true);
 newInvestigation.id = "menu-new-case";
 newInvestigation.onclick = () => $("menu").hidePopover();
 $("new-case").before(newInvestigation);
-$("backup").before($("new-case"));
-$("new-case").classList.add("control", "primary");
+$("cases").before($("new-case"));
 $("case-title").before($("open-report"));
 $("open-report").classList.add("control", "compact", "primary", "report-link");
 $("new-case").onclick = $("close-saved").onclick = () => $("saved").close();
@@ -268,16 +266,18 @@ $("saved").onclick = (e) => {
   )
     $("saved").close();
 };
-$("home-library").prepend($("library").querySelector("svg").cloneNode(true));
-$("library").onclick = $("home-library").onclick = async () => {
-  try {
-    if (!(await showCases())) return;
-  } catch (e) {
-    error(e.message);
-    return;
-  }
-  $("saved").showModal();
-};
+for (const id of ["home-library", "menu-library"])
+  $(id).prepend($("library").querySelector("svg").cloneNode(true));
+for (const id of ["menu-library", "library", "home-library"]) {
+  $(id).onclick = () => {
+    $("menu").hidePopover();
+    $("backup-error").textContent = "";
+    $("zip-help").hidden = !account.enabled;
+    $("guest-history").hidden = !account.enabled || account.signedIn;
+    $("saved").showModal();
+    showCases();
+  };
+}
 function tokens() {
   renderTokens($("tokens"), renderInspector);
   const list = node("section", "");
@@ -343,12 +343,8 @@ async function home() {
     providerSettings(p);
     $("begin").disabled = submitting;
     $("begin").dataset.available = String(!!p?.available);
-    return p;
   };
-  select.onchange = () => {
-    const provider = update();
-    if (provider && !provider.available) $("settings").showModal();
-  };
+  select.onchange = update;
   update();
   $("home").hidden = !!current;
 }
@@ -361,11 +357,25 @@ const visible = new IntersectionObserver((entries) => {
     }
 });
 $("saved").addEventListener("close", () => visible.disconnect());
+let listRequest = 0;
 async function showCases() {
-  const n = revision;
-  const cases = await api("/api/cases");
-  if (n !== revision) return;
+  const request = ++listRequest;
+  const active = () => request === listRequest && $("saved").open;
   visible.disconnect();
+  $("cases").replaceChildren();
+  $("empty").hidden = $("export-all").hidden = true;
+  $("list-error").textContent = "";
+  $("list-loading").hidden = false;
+  let cases;
+  try {
+    cases = await api("/api/cases");
+  } catch (e) {
+    if (active()) $("list-error").textContent = e.message;
+    return;
+  } finally {
+    if (active()) $("list-loading").hidden = true;
+  }
+  if (!active()) return;
   caseTitles = new Map(cases.map((c) => [c.id, c.title]));
   $("cases").replaceChildren(
     ...cases.map((c) => {
@@ -408,10 +418,7 @@ async function showCases() {
     }),
   );
   $("empty").hidden = cases.length > 0;
-  $("backup").hidden = !account.enabled || !cases.length;
-  $("guest-history").hidden = account.signedIn;
-  $("export-error").textContent = "";
-  return true;
+  $("export-all").hidden = !account.enabled || !cases.length;
 }
 async function create() {
   if (submitting || $("begin").disabled) return;
@@ -421,7 +428,13 @@ async function create() {
   const provider = $("provider").value;
   const modelId = $("provider").dataset.modelId;
   const searchProvider = $("search-provider").value;
-  const amount = draftBudget;
+  const limit = $("budget");
+  if (!limit.validity.valid) {
+    $("settings").showModal();
+    limit.reportValidity();
+    return;
+  }
+  const amount = limit.value ? limit.valueAsNumber : undefined;
   const draftTime = timeInput.value;
   const time = parseTime(draftTime),
     place = $("source-place").value.trim();
@@ -939,12 +952,32 @@ $("close-privacy").onclick = () => $("privacy").close();
 $("close-settings").onclick = () => $("settings").close();
 let methodPin;
 async function navigate(data) {
+  const fromCase = !!current && !$("example").hidden && !$("workbench").hidden;
   const returning = methodPin;
   methodPin =
     location.hash === "#methodology" && selected
       ? { hash: document.querySelector("#methodology > a").hash, id: selected }
       : undefined;
   const n = ++revision;
+  disconnect();
+  const toTokens = !account.enabled && location.hash === "#tokens";
+  if (!toTokens) replaying = null;
+  pauseReplay();
+  const toCase =
+    location.hash.startsWith("#case=") ||
+    (location.hash === "#archive" && imported);
+  const toHome =
+    !toCase && !["#tokens", "#methodology"].includes(location.hash);
+  const flight = navigateSky?.(
+    toCase && $("home").getClientRects().length > 0,
+    fromCase && toHome,
+  );
+  if (fromCase && toHome && flight) {
+    $("workbench").inert = true;
+    $("menu").hidePopover();
+    await flight;
+    if (n !== revision) return;
+  }
   referenceDialog.close();
   pinned.clear();
   $("knowledge-view").close();
@@ -957,10 +990,8 @@ async function navigate(data) {
   $("budget-sheet").close("cancel");
   hidePreview();
   costs.hide();
-  $("token-page").hidden = account.enabled || location.hash !== "#tokens";
-  if (!$("token-page").hidden) {
-    disconnect();
-    pauseReplay();
+  $("token-page").hidden = !toTokens;
+  if (toTokens) {
     $("menu").hidePopover();
     $("workbench").hidden = false;
     showMethodology(false);
@@ -971,9 +1002,6 @@ async function navigate(data) {
   }
   $("tokens").replaceChildren();
   $("workbench").inert = false;
-  disconnect();
-  replaying = null;
-  pauseReplay();
   hidePreview();
   drawers.hideAll();
   report.close();
@@ -1006,10 +1034,7 @@ async function navigate(data) {
   error("");
   try {
     if ($("workbench").hidden) return;
-    if (
-      !location.hash.startsWith("#case=") &&
-      !(location.hash === "#archive" && imported)
-    ) {
+    if (!toCase) {
       setLanguage(null);
       $("home-brand").prepend(brand);
       await home();
@@ -1595,6 +1620,7 @@ $("clear").onclick = () => {
   select(null);
 };
 const allowMotion = matchMedia("(prefers-reduced-motion: no-preference)");
+const navigateSky = homeSky(document.querySelector("canvas.sky"), allowMotion);
 let messageResize;
 function sizeMessage() {
   const start = message.offsetHeight;
@@ -1663,32 +1689,18 @@ $("run").onclick = () =>
       ? { action: "pause" }
       : { action: "resume", budget: budget ?? null },
   );
-function editBudget(isDraft) {
+$("change-budget").onclick = () => {
   const sheet = $("budget-sheet");
   const owner = revision;
-  $("amount").value = (isDraft ? draftBudget : budget) ?? "";
-  $("resume-hint").hidden = isDraft;
+  $("amount").value = budget ?? "";
   sheet.returnValue = "";
   sheet.onclose = () => {
     if (sheet.returnValue !== "apply" || owner !== revision) return;
-    const value = $("amount").value ? Number($("amount").value) : undefined;
-    if (isDraft) {
-      draftBudget = value;
-      const label = value == null ? t("Budget") : money(value);
-      $("budget").querySelector("span").textContent = label;
-      $("budget").setAttribute(
-        "aria-label",
-        value == null ? label : t("Budget") + " " + label,
-      );
-    } else {
-      budget = value ?? null;
-      render(current);
-    }
+    budget = $("amount").value ? $("amount").valueAsNumber : null;
+    render(current);
   };
   sheet.showModal();
-}
-$("budget").onclick = () => editBudget(true);
-$("change-budget").onclick = () => editBudget(false);
+};
 
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
@@ -1713,8 +1725,8 @@ $("copy-report").onclick = async () => {
     );
   }
 };
-$("open-json").onclick = () => {
-  $("menu").hidePopover();
+$("import-case").onclick = () => {
+  $("backup-error").textContent = "";
   $("archive").click();
 };
 $("archive").onchange = async () => {
@@ -1727,7 +1739,9 @@ $("archive").onchange = async () => {
     history.pushState(null, "", "#archive");
     navigate();
   } catch {
-    error(t("Choose a saved Armillary case data file."));
+    const warning = t("Choose a saved Armillary case data file.");
+    if ($("saved").open) $("backup-error").textContent = warning;
+    else error(warning);
   }
 };
 function download(contents, name, type) {
@@ -1740,7 +1754,7 @@ function download(contents, name, type) {
 $("export-all").onclick = async () => {
   const button = $("export-all");
   button.disabled = true;
-  $("export-error").textContent = "";
+  $("backup-error").textContent = "";
   try {
     download(
       await api("/api/cases/export"),
@@ -1748,7 +1762,7 @@ $("export-all").onclick = async () => {
       "application/zip",
     );
   } catch {
-    $("export-error").textContent = t("Export failed. Try again.");
+    $("backup-error").textContent = t("Export failed. Try again.");
   } finally {
     button.disabled = false;
   }

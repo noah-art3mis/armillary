@@ -1,6 +1,8 @@
 <template id="landing"
   ><p id="error" role="alert" hidden></p>
   <section id="home" hidden>
+    <div id="mesh" aria-hidden="true"></div>
+    <canvas class="sky" aria-hidden="true"></canvas>
     <div id="home-brand">
       <span class="beta-label">Beta</span>
       <p class="tagline">observable fact checking AI harness</p>
@@ -24,15 +26,15 @@
           multiple
           accept="image/*,.pdf,.txt,.md"
         />
+        <button type="button" id="attach"><span>Add files</span></button>
         <button
           type="button"
           id="context-toggle"
           aria-expanded="false"
           aria-controls="context"
         >
-          Time and place
+          <span>Time and place</span>
         </button>
-        <button type="button" id="attach">Add files</button>
         <div id="context" hidden>
           <div class="time-field">
             <label for="source-date">Time</label
@@ -53,28 +55,6 @@
           </div>
           <label>Place <input id="source-place" /></label>
         </div>
-        <button type="button" id="budget" aria-haspopup="dialog">
-          <span>Budget</span>
-        </button>
-        <div id="provider-field">
-          <button
-            type="button"
-            id="provider"
-            aria-haspopup="dialog"
-            aria-controls="models"
-          >
-            <span></span>
-          </button>
-          <button
-            type="button"
-            id="search-provider"
-            class="search-picker"
-            aria-haspopup="dialog"
-            aria-controls="search-providers"
-          >
-            <span></span>
-          </button>
-        </div>
         <button class="primary" id="begin" type="submit">Submit</button>
       </div>
     </form>
@@ -86,7 +66,7 @@
         aria-haspopup="dialog"
         aria-controls="settings"
       >
-        Provider settings</button
+        Settings</button
       ><button
         class="compact"
         id="home-library"
@@ -117,15 +97,14 @@
     </section>
     <footer id="home-footer">
       <p id="usage-line">
-        <span id="allowance"></span> ·
-        <span>Resets at midnight UTC</span>
+        <span id="allowance"></span>
       </p>
       <nav>
         <a
           href="https://github.com/noah-art3mis/armillary"
           target="_blank"
           rel="noreferrer"
-          >GitHub ↗</a
+          >GitHub</a
         >
         <button
           class="text-action"
@@ -137,6 +116,22 @@
         </button>
       </nav>
     </footer>
+    <div id="star-targets"></div>
+    <div
+      id="star-tip"
+      popover="manual"
+      role="dialog"
+      aria-labelledby="star-name"
+    >
+      <div class="star-heading">
+        <strong id="star-name"></strong><small></small>
+        <span class="star-figure"></span><span class="star-bayer"></span>
+      </div>
+      <p class="star-fact"></p>
+      <dl></dl>
+      <div class="spectrum" aria-hidden="true"></div>
+      <nav aria-label="Sources"></nav>
+    </div>
   </section>
   <dialog id="privacy" aria-labelledby="privacy-title">
     <h3 id="privacy-title">Privacy</h3>
@@ -158,6 +153,140 @@
     <p>
       Live checks can send your text, files and evidence to OpenRouter and its
       model providers, and searches and URLs to Exa. Avoid sensitive material.
+    </p>
+  </dialog>
+  <dialog id="settings" aria-labelledby="settings-title">
+    <h3 id="settings-title">Settings</h3>
+    <button
+      id="close-settings"
+      class="close"
+      aria-label="Close settings"
+    ></button>
+    <div id="settings-fields">
+      <p id="guest-start">
+        Start with guest credits. You only need API keys to use your own
+        credits.
+      </p>
+      <section>
+        <strong>Model provider</strong>
+        <p id="model-info">
+          OpenRouter provides the AI model that analyzes the evidence.
+        </p>
+        <button
+          aria-describedby="model-info"
+          type="button"
+          class="control"
+          id="provider"
+          aria-haspopup="dialog"
+          aria-controls="models"
+        >
+          <span></span>
+        </button>
+        <p id="access"></p>
+        <form id="openrouter-connect" hidden>
+          <div>
+            <input
+              id="openrouter-key"
+              type="password"
+              required
+              class="control compact"
+              placeholder="OpenRouter API key"
+              aria-label="OpenRouter API key"
+              autocomplete="off"
+            /><button class="control compact" id="save-openrouter">
+              Save key
+            </button>
+          </div>
+        </form>
+        <div id="openrouter-saved" hidden>
+          <label
+            ><input type="checkbox" id="openrouter-guest" /> Use guest
+            credits</label
+          ><button class="control compact" id="forget-openrouter">
+            Disconnect
+          </button>
+        </div>
+      </section>
+      <section>
+        <strong>Search provider</strong>
+        <p id="search-info">
+          Exa searches the web for sources to check the claim.
+        </p>
+        <button
+          aria-describedby="search-info"
+          type="button"
+          id="search-provider"
+          class="control search-picker"
+          aria-haspopup="dialog"
+          aria-controls="search-providers"
+        >
+          <span></span>
+        </button>
+        <form id="exa-connect" hidden>
+          <div>
+            <input
+              id="exa-key"
+              type="password"
+              required
+              class="control compact"
+              placeholder="Exa API key"
+              aria-label="Exa API key"
+              autocomplete="off"
+            /><button class="control compact" id="save-exa">Save key</button>
+          </div>
+        </form>
+        <div id="exa-saved" hidden>
+          <label
+            ><input type="checkbox" id="exa-guest" /> Use guest credits</label
+          ><button class="control compact" id="forget-exa">Disconnect</button>
+        </div>
+      </section>
+      <section id="budget-field">
+        <label for="budget">Budget per investigation (USD)</label>
+        <input
+          class="control compact"
+          id="budget"
+          type="number"
+          min="0"
+          step="any"
+          placeholder="Optional"
+        />
+      </section>
+      <p id="provider-message" role="status"></p>
+      <section id="hosted-settings" hidden>
+        <strong>Guest credits</strong>
+        <p id="guest-limits"></p>
+        <p>People on the same network share the daily limit.</p>
+        <p>
+          Your credit choice applies to new investigations. Saved cases keep
+          their original setting.
+        </p>
+      </section>
+      <form id="email-form" hidden>
+        <label for="account-email">Sign in by email</label>
+        <p>Guest cases and keys stay separate from your account.</p>
+        <div>
+          <input
+            id="account-email"
+            type="email"
+            required
+            autocomplete="email"
+            placeholder="Email"
+            class="control compact"
+          /><button class="control compact primary" id="send-link">
+            Send link
+          </button>
+        </div>
+      </form>
+      <div id="signed-in" hidden>
+        <span id="account-name"></span
+        ><button class="control compact" id="sign-out">Sign out</button>
+      </div>
+    </div>
+    <p class="hint">
+      Live checks send submitted material to the configured providers. The
+      budget pauses work after costs are reported. A final call can take
+      spending over budget.
     </p>
   </dialog>
   <dialog
@@ -212,99 +341,6 @@
         tokens. Rates can vary by time and context length. Search costs extra.
       </p>
     </footer>
-  </dialog>
-  <dialog id="settings" aria-labelledby="settings-title">
-    <h3 id="settings-title">Provider settings</h3>
-    <button
-      id="close-settings"
-      class="close"
-      aria-label="Close settings"
-    ></button>
-    <p id="access"></p>
-    <section id="hosted-settings" hidden>
-      <form id="email-form">
-        <label for="account-email">Sign in by email</label>
-        <p>Guest cases and keys stay separate from your account.</p>
-        <div>
-          <input
-            id="account-email"
-            type="email"
-            required
-            autocomplete="email"
-            placeholder="Email"
-            class="control compact"
-          /><button class="control compact primary" id="send-link">
-            Send link
-          </button>
-        </div>
-      </form>
-      <div id="signed-in" hidden>
-        <span id="account-name"></span
-        ><button class="control compact" id="sign-out">Sign out</button>
-      </div>
-      <section>
-        <strong>OpenRouter</strong>
-        <form id="openrouter-connect">
-          <div>
-            <input
-              id="openrouter-key"
-              type="password"
-              required
-              class="control compact"
-              placeholder="OpenRouter API key"
-              aria-label="OpenRouter API key"
-              autocomplete="off"
-            /><button class="control compact" id="save-openrouter">
-              Save key
-            </button>
-          </div>
-        </form>
-        <div id="openrouter-saved" hidden>
-          <label
-            ><input type="checkbox" id="openrouter-guest" /> Use guest
-            credits</label
-          ><button class="control compact" id="forget-openrouter">
-            Disconnect
-          </button>
-        </div>
-      </section>
-      <section>
-        <strong>Exa</strong>
-        <form id="exa-connect">
-          <div>
-            <input
-              id="exa-key"
-              type="password"
-              required
-              class="control compact"
-              placeholder="Exa API key"
-              aria-label="Exa API key"
-              autocomplete="off"
-            /><button class="control compact" id="save-exa">Save key</button>
-          </div>
-        </form>
-        <div id="exa-saved" hidden>
-          <label
-            ><input type="checkbox" id="exa-guest" /> Use guest credits</label
-          ><button class="control compact" id="forget-exa">Disconnect</button>
-        </div>
-      </section>
-      <p id="provider-message" role="status"></p>
-      <section>
-        <strong>Guest credits</strong>
-        <p id="guest-limits"></p>
-        <p>People on the same network share the daily limit.</p>
-        <p>
-          Your credit choice applies to new investigations. Saved cases keep
-          their original setting.
-        </p>
-      </section>
-    </section>
-    <p class="hint">
-      Live checks send submitted material to the configured providers. The
-      budget pauses work after costs are reported. A final call can take
-      spending over budget.
-    </p>
   </dialog>
   <dialog id="benchmark" aria-labelledby="benchmark-title">
     <button id="close-benchmark" class="close" aria-label="Close"></button>
@@ -364,19 +400,30 @@
         class="close"
       ></button>
     </div>
-    <section id="backup" hidden>
+    <section id="backup">
       <p id="guest-history">
-        <strong>Keep a copy</strong><br />Guest access is tied to this browser.
+        <strong>Keep a copy</strong>Guest access is tied to this browser.
         Clearing cookies or 30 days of inactivity ends access. Export cases you
         want to keep.
       </p>
-      <button id="export-all" class="control compact">Export all</button>
+      <div class="backup-actions">
+        <button id="export-all" class="control compact">Export all</button>
+        <button
+          id="import-case"
+          class="control compact"
+          aria-describedby="zip-help"
+        >
+          Import data
+        </button>
+      </div>
       <p id="zip-help">
         Unzip the download and import a case.json file to reopen a case.
         Original files are stored separately in the ZIP.
       </p>
-      <p role="alert" id="export-error"></p>
+      <p role="alert" id="backup-error"></p>
     </section>
+    <p id="list-loading" role="status" hidden>Loading…</p>
+    <p role="alert" id="list-error"></p>
     <div id="cases"></div>
     <p id="empty">No saved investigations</p>
     <div
@@ -513,10 +560,12 @@
 </template>
 <template id="files-menu">
   <button id="save">Export data</button>
-  <button id="open-json">Import data</button>
+  <button id="menu-library" aria-haspopup="dialog" aria-controls="saved">
+    Saved investigations
+  </button>
   <button id="copy-link"><span>Copy local case link</span></button>
   <a id="show-tokens" href="#tokens">Design tokens</a
-  ><button id="settings-toggle">Provider settings</button>
+  ><button id="settings-toggle">Settings</button>
   <details id="advanced">
     <summary id="advanced-label">Advanced</summary>
     <button id="hosted-sample" hidden>Random AVeriTeC item</button>

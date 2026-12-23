@@ -375,7 +375,7 @@ async (page) => {
   await page.click("#more");
   await page.click("#appearance summary");
   await page.selectOption("#theme", "Antares");
-  await page.selectOption("#logo", "Original");
+  await page.selectOption("#logo", "Horizon");
   await page.keyboard.press("Escape");
   check(await page.isHidden("#menu"), "Menu covers Nodes after Escape");
   if (await page.isHidden("#notes")) await page.click("#notes-toggle");

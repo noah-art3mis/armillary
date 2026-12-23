@@ -4,7 +4,7 @@
 
 Polaris pairs near-black (#080A0F) with cyan (#3AD6E6). Antares pairs plum (#261C26) with amber (#EED197). Use the accent for selection, links and actions, never to signal a verdict. Fraunces sets the wordmark and main question, IBM Plex Sans the controls and prose, and IBM Plex Mono the times and source details. Use sentence case and let the question stand on its own.
 
-Horizon is the opening mark, its tilted axis and brass stand suggesting a measuring instrument. Original keeps the interlocking rings. Both marks work in either theme, based on the armillary sphere in [Britannica’s first edition](https://commons.wikimedia.org/wiki/File:EB1_Plate_LXXXVII_Fig._1_Armillary_Sphere.png). Keep the silhouette legible at header size.
+Original opens with interlocking rings. Horizon has a tilted axis and brass stand. Both marks work in either theme, based on the armillary sphere in [Britannica’s first edition](https://commons.wikimedia.org/wiki/File:EB1_Plate_LXXXVII_Fig._1_Armillary_Sphere.png). Keep the silhouette legible at header size.
 
 ## Closing sequence and motion
 

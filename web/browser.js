@@ -106,6 +106,8 @@ async (page) => {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/api/**", async (route) => {
     const req = route.request();
+    if (req.method() === "GET" && req.url().endsWith("/api/cases"))
+      return route.fulfill({ json: cases });
     if (req.method() === "DELETE") {
       deletions.push(req.url());
       cases = [];
@@ -537,6 +539,7 @@ async (page) => {
   );
   await page.click("#context-toggle");
   async function chooseModel(provider, index = 0) {
+    await page.click("#funding-button");
     await page.click("#provider");
     check(
       (await page.locator('#models [data-provider="openrouter"]').count()) ===
@@ -547,6 +550,7 @@ async (page) => {
       .locator('#models [data-provider="' + provider + '"]')
       .nth(index)
       .click();
+    if (provider !== "unconfigured") await page.click("#close-settings");
   }
   check(
     (await page.locator("#search-provider").evaluate((el) => el.value)) ===
@@ -581,10 +585,10 @@ async (page) => {
   await page.click("#more");
   await page.click("#settings-toggle");
   if (await page.innerText("#access"))
-    throw Error("Provider settings show stale requirements");
+    throw Error("Settings show stale requirements");
   await page.click("#close-settings");
-  await page.click("#library");
-  await page.waitForSelector("#saved[open]");
+  await page.click("#home-library");
+  await page.locator("#saved[open] #cases svg circle").first().waitFor();
   const thumbnail = page.locator("#cases svg");
   const fills = await thumbnail
     .locator("circle")
@@ -620,7 +624,7 @@ async (page) => {
     throw Error("Cancel must dismiss without deleting");
   await bin.click();
   await Promise.all([
-    page.waitForResponse((r) => r.url().endsWith("/config")),
+    page.waitForResponse((r) => r.url().endsWith("/api/cases")),
     panel.getByRole("button", { name: "Delete" }).click(),
   ]);
   await page.getByText("No saved investigations").waitFor();
@@ -987,13 +991,9 @@ async (page) => {
     buffer: Buffer.from("abc"),
   });
   async function setBudget(value) {
-    await page.click("#budget");
-    await page.fill("#amount", value);
-    await page.click("#budget-sheet [value=apply]");
-    await page
-      .locator("#budget")
-      .filter({ hasText: "$" + Number(value).toFixed(2) })
-      .waitFor();
+    await page.click("#funding-button");
+    await page.fill("#budget", value);
+    await page.click("#close-settings");
   }
   await setBudget("0.5");
 
@@ -1077,7 +1077,7 @@ async (page) => {
     (await page.locator("#claim").inputValue()) === "Next claim",
     "Cleared new draft",
   );
-  await page.click("#library");
+  await page.click("#home-library");
   await page.locator("#cases a").click();
   await page.locator("#node-main").waitFor();
 
@@ -1110,7 +1110,9 @@ async (page) => {
         window.stream = this;
         window.streamUrl = url;
       }
-      close() {}
+      close() {
+        this.closed = true;
+      }
     };
   });
   Object.assign(data, { status: "running", start: "ticket?", revision: 2 });
@@ -1123,6 +1125,30 @@ async (page) => {
       "/api/cases/north/events?start=ticket%3F",
     "Missing start ticket",
   );
+  // A slow return animation must not keep the investigator running.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const hold = await page.addStyleTag({
+    content:
+      ".star-flight.returning { animation-play-state: paused !important; }",
+  });
+  await page.click("#symbol");
+  await page.locator(".star-flight.returning").waitFor({ state: "attached" });
+  if (!(await page.evaluate(() => window.stream.closed)))
+    throw Error("Investigation still connected during return home");
+  const zoom = page.locator("#zoom-in");
+  if (
+    await zoom.evaluate((button) => {
+      button.focus();
+      return document.activeElement === button;
+    })
+  )
+    throw Error("Outgoing case still accepts keyboard focus");
+  await hold.evaluate((el) => el.remove());
+  await page.locator("#home").waitFor();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.fill("#claim", claim);
+  await page.click("#begin");
+  await page.locator("#node-main").waitFor();
   await page.setViewportSize({ width: 1440, height: 900 });
   if (await page.isVisible("#message")) await page.click("#notes-close");
   await page.click("#graph-layout");
