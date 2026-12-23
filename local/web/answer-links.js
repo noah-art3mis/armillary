@@ -89,7 +89,7 @@ export function annotateAnswer(body, events, chip) {
       .map((value) =>
         value.trim().replace(/^(?:finding|source|passage|gap|lead)\s+/i, ""),
       );
-    return ids.every((id) => /^[\w-]+$/.test(id)) ? ids : [];
+    return ids.every((id) => targets.has(id)) ? ids : [];
   }
   const explicit = new Set(
     nodes
@@ -109,10 +109,9 @@ export function annotateAnswer(body, events, chip) {
       let end = match.index + word.length;
       if (group || bare) {
         const ids = references(match);
-        if (!ids.some((id) => targets.has(id))) continue;
+        if (!ids.length || !targets.has(ids[0])) continue;
         parts.push(text.data.slice(start, match.index));
-        for (const id of ids)
-          parts.push(targets.has(id) ? chip(id) : "[" + id + "]");
+        for (const id of ids) parts.push(chip(id));
       } else {
         if (
           explicit.has(text.parentElement.closest("p,li") ?? text.parentElement)

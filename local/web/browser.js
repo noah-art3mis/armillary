@@ -113,7 +113,8 @@ async (page) => {
         json: {
           claim,
           id: "averitec-17",
-          time:"2025-05-12",endPublishedDate: "2025-05-13T00:00:00.000Z",
+          time: "2025-05-12",
+          endPublishedDate: "2025-05-13T00:00:00.000Z",
         },
       });
     if (req.method() === "POST") {
@@ -344,7 +345,12 @@ async (page) => {
   );
   await page.mouse.move(0, 0);
   await page.click('[data-event="report"] .report-link');
-  const grouped = page.locator("#report .report-body").first(); check((await grouped.locator("button[data-node]").count())===4 && (await grouped.innerText()).includes("[e999]"), "Missing grouped citations");
+  const grouped = page.locator("#report .report-body").first();
+  check(
+    (await grouped.locator("button[data-node]").count()) === 4 &&
+      (await grouped.innerText()).includes("[e999]"),
+    "Missing grouped citations",
+  );
   check(
     (await page.innerText("#report-title")) === "Cargo flights continued" &&
       (await page.innerText("#report .report-summary q")) === claim &&
@@ -765,7 +771,10 @@ async (page) => {
           ...data.events.map((e) =>
             e.type === "report" ? { ...e, status: "outdated" } : e,
           ),
-          item("audit", "note", "Report reviewed", "main",{actor:"reviewer", detail:"[fact] accurately reflects [passage, second]."}),
+          item("audit", "note", "Report reviewed", "main", {
+            actor: "reviewer",
+            detail: "[fact] accurately reflects [passage, second].",
+          }),
           item("asked", "message", "Why?", "main", {
             actor: "user",
             intent: "question",
@@ -800,7 +809,10 @@ async (page) => {
   await page.reload();
   await page.waitForSelector("#node-main");
   if (!(await page.isVisible("#activity"))) await page.click("#notes-toggle");
-  check((await page.locator('[data-event="audit"] button.citation').count())===3,"Review citations missing");
+  check(
+    (await page.locator('[data-event="audit"] button.citation').count()) === 3,
+    "Review citations missing",
+  );
   check(
     await page.isVisible(
       '[data-event="explanation"] .citation[data-node="passage"]',
@@ -886,4 +898,4 @@ async (page) => {
   if (problems.length) throw Error(problems.join(", "));
   if (errors.length) throw Error(errors.join("\n"));
   return "passed";
-}
+};
