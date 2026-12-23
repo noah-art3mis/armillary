@@ -427,7 +427,27 @@ function evidenceSections(findings) {
   ];
 }
 
-export function renderReport(container, state, { chip, t = english }) {
+function reportCosts({ config, charges, notes, rates, modelId }, t) {
+  const details = disclosure(t("Model and costs"));
+  details.className = "report-costs";
+  details.querySelector("summary").addEventListener("click", () => {
+    requestAnimationFrame(() => {
+      if (details.open) details.scrollIntoView({ block: "start" });
+    });
+  });
+  const settings = [...config];
+  if (modelId) settings.splice(1, 0, [t("Model ID"), modelId]);
+  details.append(coverageTable([settings, charges]));
+  for (const note of notes) details.append(el("small", note));
+  if (rates.length) {
+    const table = coverageTable([rates]);
+    table.createCaption().textContent = t("Reference rates per million tokens");
+    details.append(table);
+  }
+  return details;
+}
+
+export function renderReport(container, state, { chip, t = english, billing }) {
   const { verdict, findings, unresolved, leads, previous, investigation } =
     assessment(state.events);
   const included = new Set(investigation);
@@ -557,10 +577,17 @@ export function renderReport(container, state, { chip, t = english }) {
   }
   if (previous.length) {
     const history = disclosure(t("Earlier assessments"));
-    history.open = !!container.querySelector("details[open]");
+    history.className = "report-history";
+    history.open = !!container.querySelector(".report-history[open]");
     for (const old of previous) addEvidence(history, old);
     report.append(history);
   }
+  const costs = reportCosts(billing, t);
+  costs.open =
+    container.dataset.case === state.id &&
+    !!container.querySelector(".report-costs[open]");
+  container.dataset.case = state.id;
+  report.append(costs);
   container.replaceChildren(report);
 }
 

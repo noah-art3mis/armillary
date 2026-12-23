@@ -36,7 +36,7 @@ test("cost rows count search and reading charges once and retain other expenses"
   ];
   const data = { cost: 0.049, modelCost: 0.02, events };
   assert.deepEqual(costRows(data), [
-    ["Model", 0.02],
+    ["Model cost", 0.02],
     ["Searches (2)", 0.014],
     ["Source reads", 0.004],
     ["Images", 0.01],

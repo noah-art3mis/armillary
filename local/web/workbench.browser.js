@@ -297,6 +297,25 @@ async (page) => {
   await page.click("#dismiss");
   await page.click("#nodes-close");
   await page.click("#open-report");
+  const billing = page.locator("#report .report-costs");
+  await billing.locator("summary").click();
+  const total = billing.locator("td").last();
+  await total.waitFor();
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(resolve)),
+  );
+  check(
+    await total.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return (
+        document
+          .elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+          ?.closest("td") === el
+      );
+    }),
+    "Expanding costs reveals the total above the report footer",
+  );
+  await billing.locator("summary").click();
   check(
     await page
       .locator(".journal-report section > h4")

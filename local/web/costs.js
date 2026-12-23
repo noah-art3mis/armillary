@@ -1,3 +1,4 @@
+import { routerModel } from "../catalog.js";
 import { displayTime } from "./time.js";
 export function costRows({ events, cost, modelCost }, t = (key) => key) {
   let searches = 0,
@@ -21,7 +22,7 @@ export function costRows({ events, cost, modelCost }, t = (key) => key) {
   }
   return [
     [
-      "Model",
+      "Model cost",
       modelCost ?? Math.max(0, (cost ?? 0) - search - reads - images - other),
     ],
     [t("Searches") + " (" + searches + ")", search],
@@ -31,7 +32,46 @@ export function costRows({ events, cost, modelCost }, t = (key) => key) {
   ];
 }
 
-export function costPopover(trigger, panel, money) {
+export function costSummary(data, budget, money, t, locale) {
+  const model =
+    data.provider === "openrouter" ? routerModel(data.modelId) : undefined;
+  const name =
+    data.provider === "airport"
+      ? t("Fictional airport")
+      : data.provider === "openrouter"
+        ? (model?.label ?? data.modelId ?? "OpenRouter")
+        : "ChatGPT";
+  const config = [[t("Model"), name]];
+  if (data.provider === "openrouter")
+    config.push([t("Provider"), "OpenRouter"]);
+  if (data.searchProvider === "exa") config.push([t("Search"), "Exa"]);
+  if (data.endPublishedDate)
+    config.push([t("Published before"), displayTime(data.endPublishedDate)]);
+  if (data.tokens != null)
+    config.push([t("Tokens"), data.tokens.toLocaleString(locale)]);
+  if (budget != null) config.push([t("Budget"), money(budget)]);
+  const charges = costRows(data, t).map(([key, value]) => [
+    t(key),
+    money(value),
+  ]);
+  charges.push([t("Total"), money(data.cost ?? 0)]);
+  const notes = [
+    data.uncertain && "Charge unconfirmed",
+    data.provider === "chatgpt" && "Excludes ChatGPT plan usage",
+  ]
+    .filter(Boolean)
+    .map(t);
+  const rates = model
+    ? [
+        [t("Input"), money(model.input)],
+        [t("Cached input"), money(model.cacheRead)],
+        [t("Output"), money(model.output)],
+      ]
+    : [];
+  return { config, charges, notes, rates, modelId: model?.id };
+}
+
+export function costPopover(trigger, panel) {
   function hide() {
     panel.hidePopover();
   }
@@ -76,41 +116,23 @@ export function costPopover(trigger, panel, money) {
     if (!trigger.contains(e.target) && !panel.contains(e.target)) hide();
   });
   window.addEventListener("resize", hide);
-  function render(data, provider, budget, t = (key) => key) {
-    const config = document.createElement("dl"),
-      charges = document.createElement("dl");
-    function row(list, label, value) {
-      const dt = document.createElement("dt"),
-        dd = document.createElement("dd");
-      dt.textContent = t(label);
-      dd.textContent = value;
-      list.append(dt, dd);
-    }
-    row(config, "Model", provider);
-    if (data.provider === "openrouter") row(config, "Provider", "OpenRouter");
-    if (data.searchProvider === "exa") row(config, "Search", "Exa");
-    if (data.endPublishedDate)
-      row(config, "Published before", displayTime(data.endPublishedDate));
-    if (data.tokens != null)
-      row(
-        config,
-        "Tokens",
-        data.tokens.toLocaleString(document.documentElement.lang),
-      );
-    if (budget != null) row(config, "Budget", money(budget));
-    for (const [label, value] of costRows(data, t))
-      row(charges, label, money(value));
-    row(charges, "Total", money(data.cost ?? 0));
-    panel.replaceChildren(config, charges);
-    for (const text of [
-      data.uncertain && "Charge unconfirmed",
-      data.provider === "chatgpt" && "Excludes ChatGPT plan usage",
-    ]) {
-      if (text) {
-        const note = document.createElement("small");
-        note.textContent = t(text);
-        panel.append(note);
+  function render({ config, charges, notes }) {
+    function list(rows) {
+      const dl = document.createElement("dl");
+      for (const [label, value] of rows) {
+        const dt = document.createElement("dt"),
+          dd = document.createElement("dd");
+        dt.textContent = label;
+        dd.textContent = value;
+        dl.append(dt, dd);
       }
+      return dl;
+    }
+    panel.replaceChildren(list(config), list(charges));
+    for (const text of notes) {
+      const note = document.createElement("small");
+      note.textContent = text;
+      panel.append(note);
     }
     if (panel.matches(":popover-open")) show();
   }

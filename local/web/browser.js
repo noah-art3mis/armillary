@@ -12,7 +12,9 @@ async (page) => {
   });
   const data = {
     id: "north",
-    provider: "airport",
+    provider: "openrouter",
+    modelId: "openai/gpt-6-luna",
+    budget: 1,
     title: claim,
     status: "done",
     cost: 0.031,
@@ -502,6 +504,33 @@ async (page) => {
   );
   await page.mouse.move(0, 0);
   await page.click('[data-event="report"] .report-link');
+  const reportCosts = page.locator("#report .report-costs");
+  if (
+    !(await reportCosts.isVisible()) ||
+    (await reportCosts.locator("table").first().isVisible())
+  )
+    throw Error("Model and costs should start collapsed");
+  await reportCosts.locator("summary").click();
+  const breakdown = await reportCosts.innerText();
+  for (const text of [
+    "GPT-6 Luna",
+    "openai/gpt-6-luna",
+    "OpenRouter",
+    "Exa",
+    "500",
+    "$1.00",
+    "Model cost",
+    "$0.024",
+    "$0.007",
+    "$0.031",
+    "Reference rates per million tokens",
+    "$0.10",
+    "$0.01",
+    "$0.50",
+  ])
+    if (!breakdown.includes(text))
+      throw Error("Missing model or cost detail " + text);
+  await reportCosts.locator("summary").click();
   check(
     (await page.innerText("#report-title")) === "Cargo flights continued" &&
       (await page.innerText("#report .report-summary q")) === claim &&
@@ -514,7 +543,7 @@ async (page) => {
   );
   check(
     (await page
-      .locator("#report table.coverage tbody:first-child tr")
+      .locator("#report .journal-report > table.coverage tbody:first-child tr")
       .evaluateAll((rows) =>
         rows
           .map((row) =>

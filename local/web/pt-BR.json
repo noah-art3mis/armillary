@@ -250,5 +250,10 @@
   "No reference verdict": "Sem veredito de referência",
   "Dataset unavailable": "Conjunto de dados indisponível",
   "Relevant": "Relevante",
-  "Irrelevant": "Irrelevante"
+  "Irrelevant": "Irrelevante",
+  "Model and costs": "Modelo e custos",
+  "Model ID": "ID do modelo",
+  "Cached input": "Entrada em cache",
+  "Model cost": "Custo do modelo",
+  "Reference rates per million tokens": "Preços de referência por milhão de tokens"
 }
