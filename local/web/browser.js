@@ -435,10 +435,36 @@ async (page) => {
     (await page.inputValue("#benchmark-search")) === "averitec-17",
     "Search lost on return",
   );
+  const shuffle = page.getByRole("button", { name: "Shuffle", exact: true });
+  if (!(await shuffle.count())) throw Error("Missing shuffle control");
+  check(await shuffle.isDisabled(), "Shuffle enabled for one match");
+  await page.fill("#benchmark-search", "averitec-");
+  const claims = page.locator("#benchmark-list tbody p");
+  const before = await claims.allTextContents();
+  await shuffle.click();
+  check(
+    (await claims.allTextContents()).join("|") ===
+      before.toReversed().join("|") &&
+      (await page.inputValue("#benchmark-search")) === "averitec-" &&
+      (await page.isVisible("#benchmark")) &&
+      !(await page.inputValue("#claim")) &&
+      !requests.length,
+    "Shuffle changed the search or claim, lost a case or left the same order",
+  );
+  await page.fill("#benchmark-search", "");
+  check(
+    (await claims.first().innerText()) === before[1],
+    "Clearing search lost shuffled order",
+  );
+  await shuffle.click();
+  check(
+    (await claims.first().innerText()) === before[0],
+    "Repeated shuffle did not reorder cases",
+  );
   await page.fill("#benchmark-search", "No such case");
   check(
-    await page.isDisabled("#random-averitec"),
-    "Random enabled without matches",
+    await page.isDisabled("#benchmark-shuffle"),
+    "Shuffle enabled without matches",
   );
   await page.fill("#benchmark-search", "averitec-3");
   await page.route(
@@ -485,7 +511,7 @@ async (page) => {
   await page.click("#more");
   await page.click("#advanced summary");
   await page.click("#browse-averitec");
-  await page.click("#random-averitec");
+  await example.first().click();
   await page.keyboard.press("Escape");
   check(
     (await page.inputValue("#claim")) === "My draft" &&
@@ -497,7 +523,7 @@ async (page) => {
   await page.click("#advanced summary");
   await page.click("#browse-averitec");
   await page.fill("#benchmark-search", "averitec-17");
-  await page.click("#random-averitec");
+  await example.first().click();
   await page.waitForSelector("#sample-id");
   check(
     (await page.innerText("#sample-id")).startsWith("averitec-17") &&
@@ -505,7 +531,7 @@ async (page) => {
       !(await page.inputValue("#source-place")) &&
       !(await page.locator("#uploads button").count()) &&
       !requests.length,
-    "Random case ignored filter, inherited draft context or submitted",
+    "Example ignored filter, inherited draft context or submitted",
   );
   await page.click("#context-toggle");
   async function chooseModel(provider) {
@@ -625,7 +651,7 @@ async (page) => {
   );
   await page.click("#advanced summary");
   await page.click("#browse-averitec");
-  await page.waitForSelector("#random-averitec:disabled");
+  await page.waitForSelector("#benchmark-shuffle:disabled");
   await page.keyboard.press("Escape");
   await page.click("#more");
   await page.locator("#airport").click();
@@ -728,7 +754,7 @@ async (page) => {
   await page.click("#more");
   await page.click("#advanced summary");
   await page.click("#browse-averitec");
-  await page.click("#random-averitec");
+  await example.first().click();
   await page.keyboard.press("Escape");
   if ((await page.inputValue("#message")) !== "Keep my draft")
     throw Error("Picker lost message");

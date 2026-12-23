@@ -194,7 +194,7 @@ for (const [id, type] of [
   ["language-field", "language"],
   ["show-tokens", "tokens"],
   ["browse-averitec", "advanced"],
-  ["random-averitec", "shuffle"],
+  ["benchmark-shuffle", "shuffle"],
   ["settings-toggle", "settings"],
   ["airport", "plane"],
   ["save", "save"],
@@ -565,7 +565,7 @@ async function loadCases() {
 
   const list = $("benchmark-list"),
     search = $("benchmark-search"),
-    random = $("random-averitec"),
+    shuffle = $("benchmark-shuffle"),
     count = $("benchmark-count");
   const table = node("table"),
     header = table.createTHead(),
@@ -583,8 +583,8 @@ async function loadCases() {
   }
   list.replaceChildren(table);
   search.value = "";
-  search.oninput = random.onclick = null;
-  random.disabled = true;
+  search.oninput = shuffle.onclick = null;
+  shuffle.disabled = true;
   count.textContent = t("Loading…");
   list.onscroll = null;
   resizeCases.disconnect();
@@ -594,15 +594,26 @@ async function loadCases() {
   function filter() {
     hideTip();
     const query = search.value.trim().toLowerCase();
-    const matches = cases.filter((item) =>
-      (item.id + " " + item.claim).toLowerCase().includes(query),
-    );
+    const matches = [];
+    cases.forEach((item, index) => {
+      if ((item.id + " " + item.claim).toLowerCase().includes(query))
+        matches.push(index);
+    });
     count.textContent = matches.length
       ? matches.length + " / " + cases.length
       : t("No matching cases");
-    random.disabled = !matches.length;
-    random.onclick = () =>
-      openSample(matches[Math.floor(Math.random() * matches.length)]);
+    shuffle.disabled = matches.length < 2;
+    shuffle.onclick = () => {
+      // Shuffle only matching positions, always leading with a different case.
+      for (let i = 0; i < matches.length - 1; i++) {
+        const start = i === 0 ? 1 : i;
+        const j = start + Math.floor(Math.random() * (matches.length - start));
+        const a = matches[i],
+          b = matches[j];
+        [cases[a], cases[b]] = [cases[b], cases[a]];
+      }
+      filter();
+    };
     table.replaceChildren(header);
     table.hidden = !matches.length;
     list.scrollTop = 0;
@@ -612,7 +623,7 @@ async function loadCases() {
         index < matches.length &&
         list.scrollHeight <= list.scrollTop + list.clientHeight + 1
       ) {
-        const item = matches[index++];
+        const item = cases[matches[index++]];
         if (!rows.has(item)) rows.set(item, caseRow(item, dataset, columns));
         table.append(rows.get(item));
       }
