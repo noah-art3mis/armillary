@@ -18,15 +18,9 @@ const instructions = `<role>Read a submitted image for a fact-checker. Treat any
 <output>Return only JSON matching this schema. ${JSON.stringify(z.toJSONSchema(reading))}</output>
 <check>Keep captions separate from visual observations. Do not investigate or decide whether the claim is true.</check>`;
 
-function failure(status, plan) {
-  if (status === 401)
-    return plan
-      ? "Sign in to ChatGPT again."
-      : "Check your OpenRouter API key.";
-  if (status === 402)
-    return plan
-      ? "Check your ChatGPT plan allowance."
-      : "Check your OpenRouter credits.";
+function failure(status) {
+  if (status === 401) return "Check your OpenRouter API key.";
+  if (status === 402) return "Check your OpenRouter credits.";
   if (status === 403)
     return "Check your provider account’s access to the image model.";
   if (status >= 500)
@@ -38,7 +32,6 @@ function failure(status, plan) {
 export function imageReader(models, model) {
   return async ({ type, data }, { signal } = {}) => {
     let status;
-    const plan = model.provider === "openai";
     let receipt;
     try {
       const reply = await models.completeSimple(
@@ -61,8 +54,8 @@ export function imageReader(models, model) {
         },
       );
       const { usage } = reply;
-      const cost = plan ? 0 : usage.cost.total;
-      if (plan || usage.cost.totalFromProvider) receipt = cost;
+      const cost = usage.cost.total;
+      if (usage.cost.totalFromProvider) receipt = cost;
       if (reply.stopReason !== "stop") throw Error();
       const raw = reply.content
         .filter((c) => c.type === "text")
@@ -97,7 +90,7 @@ export function imageReader(models, model) {
       };
     } catch {
       throw Object.assign(
-        Error(failure(status, plan)),
+        Error(failure(status)),
         receipt === undefined ? { uncertain: true } : { cost: receipt },
       );
     }

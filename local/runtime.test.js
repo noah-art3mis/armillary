@@ -109,7 +109,7 @@ test("blank tool chatter is skipped and missing Exa configuration is not retried
     const problem = JSON.parse(r.content[0].text);
     assert.equal(r.isError, true);
     assert.equal(problem.retryable, false);
-    assert.match(problem.error, /EXA_API_KEY/);
+    assert.match(problem.error, /ARMILLARY_EXA_API_KEY/);
     assert.match(problem.action, /direct/i);
   }
 });
