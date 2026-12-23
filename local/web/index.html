@@ -65,33 +65,47 @@
           >
             <span></span>
           </button>
-          <label id="search-field" class="select-field"
-            ><select
-              id="search-provider"
-              class="icon-select"
-              aria-label="Search provider"
-            ></select
-          ></label>
+          <button
+            type="button"
+            id="search-provider"
+            class="search-picker"
+            aria-haspopup="dialog"
+            aria-controls="search-providers"
+          >
+            <span></span>
+          </button>
         </div>
         <button class="primary" id="begin" type="submit">Submit</button>
       </div>
     </form>
-    <section id="beta" hidden>
-      <div id="hosted-actions" hidden>
-        <button
-          id="funding-button"
-          type="button"
-          class="compact"
-          aria-haspopup="dialog"
-        ></button
-        ><button
-          id="account-action"
-          type="button"
-          class="compact"
-          aria-haspopup="dialog"
-        ></button>
-      </div>
+    <div id="home-actions">
+      <button
+        id="funding-button"
+        type="button"
+        class="compact"
+        aria-haspopup="dialog"
+        aria-controls="settings"
+      >
+        Provider settings</button
+      ><button
+        class="compact"
+        id="home-library"
+        aria-haspopup="dialog"
+        aria-controls="saved"
+        type="button"
+      >
+        Saved investigations</button
+      ><button
+        hidden
+        id="account-action"
+        type="button"
+        class="compact"
+        aria-haspopup="dialog"
+      ></button>
+    </div>
 
+    <section id="beta" hidden>
+      <p id="funding-summary" hidden></p>
       <section id="guest-options" hidden>
         <p>Guest credits are unavailable.</p>
         <button class="compact" id="use-keys">Use my keys</button>
@@ -144,7 +158,27 @@
       model providers, and searches and URLs to Exa. Avoid sensitive material.
     </p>
   </dialog>
-  <dialog id="models" aria-labelledby="models-title">
+  <dialog
+    id="search-providers"
+    class="provider-picker"
+    aria-labelledby="search-providers-title"
+  >
+    <h3 id="search-providers-title">Choose a search provider</h3>
+    <button type="button" class="close" aria-label="Close"></button>
+    <table>
+      <thead>
+        <tr>
+          <th>Search provider</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <footer hidden>
+      <p>Set ARMILLARY_EXA_API_KEY on the local server to enable web search.</p>
+    </footer>
+  </dialog>
+  <dialog id="models" class="provider-picker" aria-labelledby="models-title">
     <h3 id="models-title">Choose a model</h3>
     <button type="button" class="close" aria-label="Close models"></button>
     <table>

@@ -16,7 +16,7 @@ export function hostedControls(api, t, refresh) {
     $("browse-averitec").hidden = !!details;
     if (!details) return;
     const changed = config?.email !== details.email;
-    $("hosted-settings").hidden = $("hosted-actions").hidden = false;
+    $("hosted-settings").hidden = false;
     $("beta").hidden = false;
     $("account-action").hidden = !details.accounts && !details.email;
     $("allowance").textContent =
@@ -45,11 +45,14 @@ export function hostedControls(api, t, refresh) {
       details.storageLow ||
       details.usage.sponsored ||
       !Object.values(funding).includes("guest");
-    $("funding-button").textContent = [
+    const summary = $("funding-summary");
+    summary.hidden = !Object.values(funding).includes("personal");
+    summary.textContent = [
       "OpenRouter · " +
         t(funding.openrouter === "personal" ? "My credits" : "Guest"),
       "Exa · " + t(funding.exa === "personal" ? "My credits" : "Guest"),
-    ].join("     /     ");
+    ].join(" / ");
+    $("funding-button").title = summary.textContent;
     $("guest-limits").textContent =
       "$" +
       details.caseUsd.toFixed(2) +

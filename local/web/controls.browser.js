@@ -11,6 +11,23 @@ async (page) => {
     throw Error("Main screen needs centered branding");
   if (await page.locator("#saved").isVisible())
     throw Error("Saved cases still inline");
+  await page.click("#search-provider");
+  const exa = page.locator('#search-providers button[data-provider="exa"]');
+  if (
+    !(await exa.isDisabled()) ||
+    (await page.innerText("#search-provider")).trim() !== "Exa" ||
+    !(await page.innerText("#search-providers")).includes(
+      "ARMILLARY_EXA_API_KEY",
+    )
+  )
+    throw Error("Unavailable Exa must explain setup");
+  await page.keyboard.press("Escape");
+  if (
+    !(await page
+      .locator("#search-provider")
+      .evaluate((el) => el === document.activeElement))
+  )
+    throw Error("Lost search provider focus");
   await page.click("#more");
   await page.click("#show-tokens");
   await page.locator(".token-audit").waitFor();
@@ -61,12 +78,11 @@ async (page) => {
           }),
       );
     if (!centered) throw Error("Off-center branding at " + width);
-    const overlap = await page.locator("#search-field").evaluate((field) => {
-      const select = field.querySelector("select");
+    const overlap = await page.locator("#search-provider").evaluate((field) => {
+      const label = field.querySelector("span");
       return (
         field.querySelector("svg").getBoundingClientRect().right >=
-        select.getBoundingClientRect().left +
-          parseFloat(getComputedStyle(select).paddingLeft)
+        label.getBoundingClientRect().left
       );
     });
     if (overlap) throw Error("Search icon overlaps provider name at " + width);
@@ -160,7 +176,7 @@ async (page) => {
     ".control.compact.primary",
     ".control.cost",
     ".control.danger",
-    ".control.icon-select",
+    ".control.search-picker",
     ".text-action",
     ".control.report-link",
     "button.quiet",

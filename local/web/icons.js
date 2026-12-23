@@ -18,6 +18,7 @@ const paths = {
 };
 export const nodeTypes = Object.keys(paths);
 const actions = {
+  warning: "M12 3 22 21H2z M12 9v5m0 3v.1",
   advanced:
     "M3 7h8m5 0h5M3 17h3m5 0h10 M13.5 4.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 1 1 0-5 M8.5 14.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 1 1 0-5",
   download: "M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5",
