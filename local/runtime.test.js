@@ -1582,7 +1582,13 @@ test("verification sees surrounding text even when the source audit found no def
   const state = {
     events: [
       { id: "claim", type: "claim", title: "All flights stopped." },
-      { type: "source", id: "e1", detail: text },
+      {
+        type: "source",
+        id: "e1",
+        detail: text,
+        publishedDate: "2020-05-11",
+        dateWarning: "Uncertain",
+      },
       { type: "passage", id: "e2", parent: "e1", quote: "Cargo continued." },
       { type: "finding", id: "e3", links: ["e2"] },
     ],
@@ -1596,7 +1602,13 @@ test("verification sees surrounding text even when the source audit found no def
       canSpend: () => true,
       signal: new AbortController().signal,
       async decide(stage, data) {
-        if (stage === "verify") original = data.sources?.e1.text;
+        if (stage === "verify")
+          original =
+            data.evidence.find((e) => e.id === "e1").dateWarning ===
+              "Uncertain" &&
+            data.evidence.find((e) => e.id === "e1").publishedDate ===
+              "2020-05-11" &&
+            data.sources?.e1.text;
         const reply = {
           fidelity: { checks: { e3: { faithful: true, reason: "Accurate" } } },
           challenge: { objections: [{ reason: "Missing date" }] },
@@ -1615,4 +1627,43 @@ test("verification sees surrounding text even when the source audit found no def
     { parent: "claim", classification: "Refuted" },
   );
   assert.equal(original, text);
+});
+test("a material revision still needs fresh review after an intervening failed repair", async () => {
+  const { review } = await import("./review.js");
+  const state = { events: [{ id: "claim", type: "claim", actor: "user" }] };
+  let calls = [],
+    round = 0;
+  const session = {
+    state,
+    save() {},
+    account() {},
+    canSpend: () => true,
+    signal: new AbortController().signal,
+    async decide(stage) {
+      calls.push(stage);
+      const result =
+        stage === "challenge"
+          ? { objections: round === 0 ? [{ reason: "Wrong scope" }] : [] }
+          : {
+              ...(round === 2 ? { change: "editorial" } : {}),
+              decisions: [{ confirmed: round < 2, reason: "Check scope" }],
+            };
+      return {
+        stopReason: "stop",
+        content: [{ type: "text", text: JSON.stringify(result) }],
+      };
+    },
+  };
+  for (; round < 3; round++)
+    await review(session, {
+      parent: "claim",
+      classification: round ? "Refuted" : "Supported",
+    });
+  assert.deepEqual(calls, [
+    "challenge",
+    "verify",
+    "verify",
+    "verify",
+    "challenge",
+  ]);
 });

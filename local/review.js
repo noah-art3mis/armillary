@@ -89,8 +89,19 @@ function recordForReview(events) {
         ].includes(e.type),
     )
     .map((e) => {
-      const { id, type, title, parent, url, origin } = e;
-      return type === "source" ? { id, type, title, parent, url, origin } : e;
+      const {
+        id,
+        type,
+        title,
+        parent,
+        url,
+        origin,
+        publishedDate,
+        dateWarning,
+      } = e;
+      return type === "source"
+        ? { id, type, title, parent, url, origin, publishedDate, dateWarning }
+        : e;
     });
 }
 
@@ -151,12 +162,21 @@ async function assessDraft(session, draft, evidence, previous) {
     if (result.decisions.length !== repairs.length)
       throw Error("Incomplete verification");
     change = changedVerdict ? "verdict" : result.change;
-    if (result.decisions.some((d) => d.confirmed) || change === "editorial")
+    const findingIds = evidence
+      .filter((e) => e.type === "finding")
+      .map((e) => e.id);
+    const needsReview =
+      previous.needsReview ||
+      change !== "editorial" ||
+      findingIds.length !== Object.keys(checks).length ||
+      findingIds.some((id) => !Object.hasOwn(checks, id));
+    if (result.decisions.some((d) => d.confirmed) || !needsReview)
       return {
         checks,
         objections: repairs,
         decisions: result.decisions,
         checkingRepairs: true,
+        needsReview,
         change,
       };
   }
