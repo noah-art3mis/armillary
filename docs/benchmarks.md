@@ -95,3 +95,29 @@ Use `bench/schedule/case.json` and `bench/schedule/key.json` as templates, and k
 Each section is identified by track, code and teacher. The grader matches spelling exactly and preserves repeated sections. An exact answer also requires the requested term and status. **Retrieved** counts reference passages in opened pages, while **grounded** counts correct sections with the expected URL, sheet and row plus a matching quotation – so a correct guess can score zero grounded sections.
 
 Inspect `trace.jsonl` for searches, failed calls, repeated reads and the paths to each source. **Recovery** records a grounded section first reached after an unreadable document. **Checkpoints** compare the first tentative schedule with the final answer (without a checkpoint, revision remains unknown). **Link probes** return `null` for any page the investigator never opened.
+
+## Reviewing local reports
+
+Before accepting a report, Armillary asks the selected model to check each finding against the saved text behind its quotations. A fresh reviewer then challenges the draft, a separate call verifies any objections, and confirmed defects go back to the investigator for repairs that the verifier checks. Substantial changes to the verdict, interpretation or decisive evidence trigger another full review. The fictional airport demo uses a recorded script instead.
+
+Open the investigation log to see the reasoning. Check the original source before relying on a finding, because saved extracts can omit context and transcriptions can misread images. The reviewer uses the same model as the investigator and can repeat its mistakes. Review calls also count toward the case budget.
+
+## Comparing saved investigations
+
+Run `node bench/investigation.js case.json dev.json INDEX ratings.json` with a local export and the matching zero-based AVeriTeC index. The scorer compares passages and verdicts before and after follow-ups. Omit `ratings.json` for automatic measurements only – missing judgments stay `null`.
+
+To judge evidence manually, include these fields in `ratings.json`:
+
+- `report`: report ID.
+- `scope`: boolean for whether the interpretation preserves the claim.
+- `questions`: array of cited passage ID arrays, in gold question order.
+- `supported`: booleans keyed by cited finding ID.
+- `ignoredGaps`: IDs of overlooked gaps.
+
+### Conclusions from the December 2026 pilot
+
+On four public AVeriTeC development claims, DeepSeek V4.1 Flash 1214 with Exa matched three labels at baseline and two with dates, compact retrieval and one review pass. The candidate fixed an unsupported refutation but missed two labels that matched at baseline. Recorded usage rose from 4,539,882 to 8,679,187 tokens, including 8,206,255 cached input tokens in the candidate. Because the changes ran together and live search varied, this sample cannot isolate individual effects.
+
+A follow-up source audit covered 18 findings across the four saved drafts. The critic and verifier blocked a draft whose headline treated a partly unsupported claim as supported, and a separate replay of a revised verdict raised another objection. Because these checks exercised saved drafts, they do not establish the final workflow's end-to-end accuracy.
+
+Keep relevance scoring experimental. Of 170 hits, 7 were graded irrelevant, 63 context and 100 central, and three context hits supplied quoted passages. Filtering for central hits alone would have hidden evidence, so compare the next revision on held-out claims before choosing a default filter.
