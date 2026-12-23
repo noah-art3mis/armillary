@@ -15,6 +15,7 @@ async (page) => {
   const exa = page.locator('#search-providers button[data-provider="exa"]');
   if (
     !(await exa.isDisabled()) ||
+    (await page.innerText("#search-provider")).trim() !== "Exa" ||
     !(await page.innerText("#search-providers")).includes(
       "ARMILLARY_EXA_API_KEY",
     )

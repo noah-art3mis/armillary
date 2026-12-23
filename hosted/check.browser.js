@@ -132,9 +132,10 @@ async (page) => {
   await page.reload();
   await page.waitForSelector("#funding-button[title]");
   check(
-    (await page.getAttribute("#funding-button", "title")).includes(
-      "OpenRouter · My credits",
-    ),
+    (await page.isVisible("#funding-summary")) &&
+      (await page.innerText("#funding-summary")).includes(
+        "OpenRouter · My credits",
+      ),
     "Lost OpenRouter key",
   );
   await page.click("#funding-button");
@@ -147,9 +148,8 @@ async (page) => {
   await page.reload();
   await page.waitForSelector("#funding-button[title]");
   check(
-    (await page.getAttribute("#funding-button", "title")).includes(
-      "Exa · My credits",
-    ),
+    (await page.isVisible("#funding-summary")) &&
+      (await page.innerText("#funding-summary")).includes("Exa · My credits"),
     "Lost personal search funding",
   );
   await page.click("#funding-button");
@@ -158,6 +158,17 @@ async (page) => {
     "Credential returned to the browser",
   );
   await page.keyboard.press("Escape");
+  await page.click("#funding-button");
+  await page.check("#exa-guest");
+  await page.waitForSelector("#funding-summary", { state: "hidden" });
+  await page.uncheck("#exa-guest");
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("#funding-summary");
+  check(
+    (await page.innerText("#funding-summary")) ===
+      "OpenRouter · Guest / Exa · My credits",
+    "Stale payment choices",
+  );
   let submitted;
   await page.route(
     "**/api/cases",

@@ -903,6 +903,7 @@ input[type="checkbox"] {
 #beta {
   text-align: center;
 }
+#funding-summary,
 #guest-options p,
 #low-storage {
   margin-top: var(--space-2);

@@ -1,3 +1,4 @@
+import { icon } from "./icons.js";
 import { routerModels, defaultModel } from "../catalog.js";
 
 const usd = new Intl.NumberFormat("en-US", {
@@ -42,12 +43,15 @@ function installPicker(button, rows, title, renderDetails) {
     button.value = row.provider.id;
     if (row.modelId) button.dataset.modelId = row.modelId;
     else delete button.dataset.modelId;
-    button.querySelector("span").textContent =
-      row.label + (row.disabled ? " ⚠" : "");
+    button.querySelector("span").textContent = row.label;
     const name = title + " · " + row.label;
     button.title = row.hint ?? name;
-    if (row.status)
+    if (row.status) {
+      button.querySelector("svg").outerHTML = icon(
+        row.disabled ? "warning" : "search",
+      );
       button.setAttribute("aria-label", name + " · " + row.status);
+    }
   }
   select(
     rows.find(selected) ?? rows.find((r) => r.provider.available) ?? rows[0],

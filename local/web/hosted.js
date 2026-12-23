@@ -45,11 +45,14 @@ export function hostedControls(api, t, refresh) {
       details.storageLow ||
       details.usage.sponsored ||
       !Object.values(funding).includes("guest");
-    $("funding-button").title = [
+    const summary = $("funding-summary");
+    summary.hidden = !Object.values(funding).includes("personal");
+    summary.textContent = [
       "OpenRouter · " +
         t(funding.openrouter === "personal" ? "My credits" : "Guest"),
       "Exa · " + t(funding.exa === "personal" ? "My credits" : "Guest"),
     ].join(" / ");
+    $("funding-button").title = summary.textContent;
     $("guest-limits").textContent =
       "$" +
       details.caseUsd.toFixed(2) +
