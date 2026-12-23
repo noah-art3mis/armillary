@@ -952,7 +952,14 @@ test("fresh challenge and verification prevent an ambiguous verdict and preserve
                       ]
                     : [],
               }
-            : { decisions: [{ confirmed: true, reason: "Period unknown" }] };
+            : {
+                decisions: [
+                  {
+                    confirmed: data.draft.classification === "Refuted",
+                    reason: "Period unknown",
+                  },
+                ],
+              };
         return {
           stopReason: "stop",
           content: [{ type: "text", text: JSON.stringify(result) }],
@@ -969,7 +976,7 @@ test("fresh challenge and verification prevent an ambiguous verdict and preserve
   );
   assert.deepEqual(
     requests.map((r) => r.stage),
-    ["challenge", "verify", "challenge"],
+    ["challenge", "verify", "verify"],
   );
   assert.equal(requests[0].data.evidence[0].time, "2020-05-12");
   assert.deepEqual(
@@ -1140,4 +1147,95 @@ test("a malformed review is not billed repeatedly on a retry and a dismissed obj
   assert.equal(done.status, "done");
   assert.equal(calls, 3);
   assert.equal(done.events.at(-1).type, "report");
+});
+test("missing report links return an actionable field and the available premise IDs", async (t) => {
+  let feedback;
+  const steps = [
+    [
+      [
+        "record",
+        { type: "gap", title: "Missing", detail: "No date", parent: "claim" },
+      ],
+    ],
+    [
+      [
+        "record",
+        {
+          type: "report",
+          title: "No date",
+          detail: "e1",
+          parent: "claim",
+          classification: "Not Enough Evidence",
+        },
+      ],
+    ],
+  ];
+  const { app } = await setup(
+    t,
+    fake((ms) => {
+      if (ms.at(-1).isError) feedback = JSON.parse(ms.at(-1).content[0].text);
+      return steps.shift() ?? ["Stop"];
+    }),
+  );
+  await app.idle((await app.create(input)).id);
+  assert.match(feedback.error, /links.*e1/);
+});
+
+test("a blocked follow-up cannot inherit completion from a previous verdict", async () => {
+  const { completion } = await import("./history.js");
+  assert.equal(
+    completion([
+      { type: "report" },
+      { type: "message", actor: "user" },
+      { type: "note", review: { blocked: true } },
+    ]),
+    "incomplete",
+  );
+  assert.equal(
+    completion([{ type: "report" }, { type: "execution", failure: "review" }]),
+    "incomplete",
+  );
+});
+test("a pending review interrupted before durable replay is never dispatched twice", async () => {
+  const { tools } = await import("./tools.js");
+  const state = {
+    events: [
+      { id: "claim", type: "claim" },
+      { type: "gap", id: "e1", parent: "claim" },
+    ],
+    operations: {},
+  };
+  let checkpoint;
+  const session = {
+    state,
+    signal: new AbortController().signal,
+    save() {},
+    canSpend: () => true,
+    decide() {
+      checkpoint = structuredClone(state);
+      throw Error();
+    },
+  };
+  const record = (session) => tools(session).find((t) => t.name === "record");
+  const args = {
+    type: "report",
+    title: "Unknown",
+    detail: "Missing window",
+    classification: "Not Enough Evidence",
+    parent: "claim",
+    links: ["e1"],
+  };
+  await record(session).execute(args, { taskId: 42 });
+  let retried = false;
+  const result = await record({
+    ...session,
+    state: checkpoint,
+    reviewUnavailable: false,
+    decide() {
+      retried = true;
+      throw Error();
+    },
+  }).execute(args, { taskId: 42 });
+  assert.equal(retried, false);
+  assert.equal(result.isError, true);
 });

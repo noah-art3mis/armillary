@@ -1,10 +1,11 @@
 export function completion(events) {
-  return events.some(
+  const latest = events.findLast(
     (e) =>
-      e.type === "report" && e.status !== "stopped" && e.status !== "outdated",
-  )
-    ? "done"
-    : "incomplete";
+      e.review?.blocked ||
+      e.failure === "review" ||
+      (e.type === "report" && !["stopped", "outdated"].includes(e.status)),
+  );
+  return latest?.type === "report" ? "done" : "incomplete";
 }
 
 export function incompleteReason(events) {

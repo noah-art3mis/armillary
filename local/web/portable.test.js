@@ -185,3 +185,13 @@ test("JSON-LD maps checked quotations, assessments and reports separately from s
   assert.equal(node("search")["@type"], "prov:Activity");
   assert.ok(!JSON.stringify(data).includes("/api/cases/"));
 });
+test("export preserves usage and the reason an independent review failed", async (t) => {
+  const state = await airport(t);
+  state.events.pop();
+  state.status = "incomplete";
+  state.incompleteReason = "review";
+  state.usage = [{ stage: "challenge", tokens: 5, cost: 0 }];
+  const copy = openArchive(archive(state));
+  assert.equal(copy.incompleteReason, "review");
+  assert.deepEqual(copy.usage, state.usage);
+});

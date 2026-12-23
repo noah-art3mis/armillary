@@ -165,6 +165,19 @@ export function tools(session) {
           // process exited between response receipt and Durable's transcript commit.
           if (old) {
             if (old.reply) return old.reply;
+            if (old.review) {
+              const detail =
+                "A previous review was interrupted. Its outcome is unknown. Submit a new draft to review again.";
+              append(state, {
+                type: "execution",
+                failure: "review",
+                parent: "claim",
+                actor: "reviewer",
+                title: "Review interrupted",
+                detail,
+              });
+              return finish(detail, true);
+            }
             const action = node(state, old.id);
             action.status = "interrupted";
             action.detail =
@@ -214,6 +227,8 @@ export function tools(session) {
               if (args.type === "report" && session.decide) {
                 if (!args.classification)
                   throw Error("Classify the whole claim.");
+                state.operations[key] = { review: true };
+                save();
                 const entry = await review(session, args);
                 if (entry.review.blocked)
                   return finish(

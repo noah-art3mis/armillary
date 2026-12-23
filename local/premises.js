@@ -66,7 +66,17 @@ export function validateReferences(state, args, inactive, operation) {
       reject(id, "Use an accepted event instead of an execution error.");
   }
   const missing = [];
-  if ((finding || report) && !args.links?.length) missing.push(guidance);
+  if ((finding || report) && !args.links?.length) {
+    const kinds = report ? ["finding", "gap"] : ["passage", "finding"];
+    const candidates = state.events
+      .filter((e) => kinds.includes(e.type) && !inactive(state, e))
+      .map((e) => e.id);
+    missing.push(
+      "Supply the links array in the tool arguments. Inline citations alone do not populate links. " +
+        guidance +
+        (candidates.length ? " Available IDs: " + candidates.join(", ") : ""),
+    );
+  }
   if (finding && !args.relation)
     missing.push(
       "Specify relation: supports, contradicts, context, or insufficient.",

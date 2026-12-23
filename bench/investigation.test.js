@@ -81,10 +81,10 @@ test("batch screening keeps every result addressable and distinguishes context f
     { query: "receipts", results },
     async (stage, data) => {
       assert.equal(stage, "relevance");
-      assert.deepEqual(data.results, results);
+      assert.deepEqual(Object.values(data.results), results);
       return {
         stopReason: "stop",
-        content: [{ type: "text", text: '{"grades":[0,2,1]}' }],
+        content: [{ type: "text", text: '{"grades":{"1":2,"2":1,"0":0}}' }],
         usage: { totalTokens: 30 },
       };
     },
@@ -101,7 +101,7 @@ test("batch screening keeps every result addressable and distinguishes context f
   await assert.rejects(
     screen(claim, { results }, async () => ({
       stopReason: "stop",
-      content: [{ type: "text", text: '{"grades":[0]}' }],
+      content: [{ type: "text", text: '{"grades":{"0":0}}' }],
     })),
   );
 });
