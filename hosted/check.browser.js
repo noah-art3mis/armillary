@@ -33,23 +33,20 @@ async (page) => {
     !(await page.locator("#airport,#feedback,#try-airport").count()),
     "Obsolete menu actions",
   );
-  await page.click("#privacy summary");
   check(
-    (await page.innerText("#privacy")).includes("IP address"),
+    (await page.isVisible("#open-privacy")) &&
+      (await page.locator("#openrouter-key[type=password]").count()) === 1,
+    "Missing Privacy dialog trigger or OpenRouter key input",
+  );
+  await page.click("#open-privacy");
+  check(
+    (await page.innerText("dialog#privacy[open]")).includes("IP address"),
     "Missing data disclosure",
   );
-  check(
-    await page
-      .locator("#privacy div")
-      .evaluate(
-        (panel) =>
-          panel.offsetWidth === panel.closest("footer").clientWidth &&
-          panel.getBoundingClientRect().bottom <=
-            panel.previousElementSibling.getBoundingClientRect().top,
-      ),
-    "Privacy notice must use the footer width",
-  );
-  await page.click("#privacy summary");
+  await page.click("#close-privacy");
+  check(!(await page.isVisible("#privacy")), "Privacy did not close");
+  await page.click("#open-privacy");
+  await page.keyboard.press("Escape");
   await page.click("#provider");
   check(
     (await page.locator("#models tbody tr").count()) === 1,
@@ -57,6 +54,25 @@ async (page) => {
   );
   await page.keyboard.press("Escape");
   await page.click("#funding-button");
+  await page.fill("#openrouter-key", "discard-me");
+  await page.keyboard.press("Escape");
+  await page.click("#funding-button");
+  check(!(await page.inputValue("#openrouter-key")), "Retained unsaved key");
+  await page.fill("#openrouter-key", "placeholder-router");
+  await page.click("#save-openrouter");
+  await page.waitForSelector("#forget-openrouter");
+  await page.reload();
+  await page.waitForSelector("#funding-button");
+  check(
+    (await page.innerText("#funding-button")).includes(
+      "OpenRouter · My credits",
+    ),
+    "Lost OpenRouter key",
+  );
+  await page.click("#funding-button");
+  check(!(await page.inputValue("#openrouter-key")), "Credential exposed");
+  await page.click("#forget-openrouter");
+  await page.waitForSelector("#save-openrouter");
   await page.fill("#exa-key", "placeholder-exa");
   await page.click("#save-exa");
   await page.waitForSelector("#forget-exa");

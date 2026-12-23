@@ -99,31 +99,16 @@ export function hostedControls(api, t, refresh) {
       await api("/api/sign-out", {});
       location.replace("/");
     });
-  $("connect-router").onclick = () =>
-    perform($("connect-router"), async () => {
-      const tab = window.open("about:blank", "_blank");
-      if (tab) tab.opener = null;
-      try {
-        const { url } = await api("/api/router", {});
-        if (!tab) return location.assign(url);
-        tab.location.replace(url);
-      } catch (error) {
-        tab?.close();
-        throw error;
-      }
-      $("provider-message").textContent = t(
-        "Finish connecting in the new tab, then return here.",
-      );
-    });
-  $("exa-connect").onsubmit = (e) => {
-    e.preventDefault();
-    perform($("save-exa"), async () => {
-      await api("/api/keys", { provider: "exa", key: $("exa-key").value });
-      $("exa-key").value = "";
-      await refresh();
-    });
-  };
   for (const provider of payers) {
+    const input = $(provider + "-key");
+    $(provider + "-connect").onsubmit = (e) => {
+      e.preventDefault();
+      perform($("save-" + provider), async () => {
+        await api("/api/keys", { provider, key: input.value });
+        input.value = "";
+        await refresh();
+      });
+    };
     const button = $("forget-" + provider);
     button.onclick = () =>
       perform(button, async () => {
@@ -134,13 +119,13 @@ export function hostedControls(api, t, refresh) {
       perform($(provider + "-guest"), refresh);
   }
   $("settings").addEventListener("close", () => {
-    $("exa-key").value = "";
+    for (const provider of payers) $(provider + "-key").value = "";
     $("provider-message").textContent = "";
   });
   window.addEventListener("focus", () => {
     if (config)
       perform(
-        $("connect-router"),
+        $("funding-button"),
         $("settings").open
           ? refresh
           : async () => {
@@ -166,10 +151,6 @@ export function hostedControls(api, t, refresh) {
         const token = location.hash.slice("#sign-in=".length);
         history.replaceState(null, "", "/");
         await api("/api/sign-in", { token });
-      }
-      if (location.hash === "#connection-error") {
-        history.replaceState(null, "", "/");
-        throw Error("Connect OpenRouter again.");
       }
     },
   };

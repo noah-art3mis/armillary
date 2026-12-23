@@ -18,7 +18,7 @@ export function access(
 ) {
   db.exec(`
  CREATE TABLE IF NOT EXISTS accounts(email TEXT PRIMARY KEY, owner TEXT UNIQUE);
- CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,owner TEXT,guest TEXT,expires INTEGER,verifier TEXT);
+ CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,owner TEXT,guest TEXT,expires INTEGER);
  CREATE TABLE IF NOT EXISTS links(id TEXT PRIMARY KEY, browser TEXT,session TEXT,email TEXT,created INTEGER);
  CREATE TABLE IF NOT EXISTS connections(owner TEXT,provider TEXT,secret BLOB,PRIMARY KEY(owner,provider));
  `);
@@ -173,44 +173,6 @@ export function access(
       q("UPDATE links SET id=? WHERE id=?").run(token(), hash(code));
       q("DELETE FROM sessions WHERE id=?").run(session.id);
       return cookie(open(owner, session.guest));
-    },
-    begin(session) {
-      const verifier = token();
-      q("UPDATE sessions SET verifier=? WHERE id=?").run(verifier, session.id);
-      return (
-        "https://openrouter.ai/auth?" +
-        new URLSearchParams({
-          callback_url: config.origin + "/auth/router",
-          code_challenge: hash(verifier),
-          code_challenge_method: "S256",
-        })
-      );
-    },
-    async exchange(session, code, signal) {
-      requireSession(session);
-      const verifier = q("SELECT verifier FROM sessions WHERE id=?").get(
-        session.id,
-      )?.verifier;
-      if (!verifier || !code) throw notice("Connect OpenRouter again.");
-      q("UPDATE sessions SET verifier=NULL WHERE id=?").run(session.id);
-      const res = await request("https://openrouter.ai/api/v1/auth/keys", {
-        signal,
-        method: "POST",
-        redirect: "error",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          code,
-          code_verifier: verifier,
-          code_challenge_method: "S256",
-        }),
-      });
-      if (!res.ok) throw notice("Connect OpenRouter again.");
-      const value = z
-        .string()
-        .min(1)
-        .parse((await res.json()).key);
-      requireSession(session);
-      setKey(session, "openrouter", value);
     },
   };
 }

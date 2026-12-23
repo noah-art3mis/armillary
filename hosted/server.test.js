@@ -111,6 +111,7 @@ test("hosted funding is explicit, checked on server and never silently switched"
     (await a("cases", { ...input, provider: "chatgpt" })).status,
     400,
   );
+  assert.equal((await a("router", {})).status, 404);
   funding.openrouter = "personal";
   assert.equal((await a("cases", input)).status, 400);
   assert.ok(
@@ -436,6 +437,9 @@ test("low space prevents new libraries and credentials but still permits disconn
     (await b("keys", { provider: "exa", key: "fictional" })).status,
     507,
   );
-  assert.equal((await b("router", {})).status, 507);
+  assert.equal(
+    (await b("keys", { provider: "openrouter", key: "fictional" })).status,
+    507,
+  );
   assert.equal((await a("keys", { provider: "exa", key: null })).status, 204);
 });

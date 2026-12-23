@@ -551,6 +551,8 @@ $("settings-toggle").onclick = async () => {
   }
   $("settings").showModal();
 };
+$("open-privacy").onclick = () => $("privacy").showModal();
+$("close-privacy").onclick = () => $("privacy").close();
 $("close-settings").onclick = () => $("settings").close();
 function disconnect() {
   connection?.close();
@@ -560,6 +562,7 @@ async function navigate(data) {
   const n = ++revision;
   $("saved").close();
   $("settings").close();
+  $("privacy").close();
   $("models").close();
   $("budget-sheet").close("cancel");
   hidePreview();

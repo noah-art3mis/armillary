@@ -75,7 +75,6 @@ input[type="number"] {
   overflow-wrap: normal;
 }
 #home-footer {
-  container-type: inline-size;
   margin-top: auto;
   padding-block: var(--space-5);
   display: flex;
@@ -105,25 +104,20 @@ input[type="number"] {
   margin: 0;
   text-align: center;
 }
-#beta[hidden] ~ #home-footer :is(#usage-line, #privacy) {
+#beta[hidden] ~ #home-footer :is(#usage-line, #open-privacy) {
   display: none;
 }
-#privacy {
-  position: relative;
+#home-footer #open-privacy {
+  font: inherit;
+  color: var(--a);
+  background: none;
+  border: 0;
+  padding: 0;
+  height: auto;
+  cursor: pointer;
 }
-#privacy div {
-  position: absolute;
-  bottom: calc(100% + var(--space-5) + var(--space-2));
-  width: 100cqi;
-  right: 0;
-  padding: var(--space-3);
-  background: var(--paper);
-  border: 1px solid var(--muted);
-  border-radius: var(--radius-control);
-  max-height: 70dvh;
-  overflow: auto;
-  color: var(--ink);
-  font-size: 14px;
+#open-privacy:hover {
+  text-decoration: underline;
 }
 @media (min-width: 720px) {
   #home-footer nav {
@@ -919,16 +913,9 @@ input[type="checkbox"] {
   color: var(--ink);
   font-weight: 600;
 }
-#privacy summary {
-  cursor: pointer;
-  width: fit-content;
-  margin: auto;
-  color: var(--a);
-}
 #privacy p {
-  max-width: 65ch;
-  text-align: left;
-  margin: var(--space-2) auto;
+  font: 14px/1.45 var(--font-body);
+  margin-top: var(--space-3);
 }
 #guest-options button {
   margin-top: var(--space-2);

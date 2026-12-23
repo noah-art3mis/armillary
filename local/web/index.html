@@ -104,7 +104,7 @@
     <footer id="home-footer">
       <p id="usage-line">
         <span id="allowance"></span> ·
-        <span>Resets at 00:00 UTC</span>
+        <span>Resets at midnight UTC</span>
       </p>
       <nav>
         <a
@@ -113,28 +113,32 @@
           rel="noreferrer"
           >GitHub ↗</a
         >
-        <details id="privacy">
-          <summary>Privacy</summary>
-          <div>
-            <p>
-              We use a cookie for access and a daily hash of your IP address to
-              limit guest use. Saved provider keys are encrypted on the server.
-            </p>
-            <p>
-              The server stores your cases, uploads and captured pages. Service
-              operators can access them. Losing browser access does not delete
-              them.
-            </p>
-            <p>
-              Live checks can send your text, files and evidence to OpenRouter
-              and its model providers, and searches and URLs to Exa. Avoid
-              sensitive material.
-            </p>
-          </div>
-        </details>
+        <button id="open-privacy" type="button" aria-haspopup="dialog">
+          Privacy
+        </button>
       </nav>
     </footer>
   </section>
+  <dialog id="privacy" aria-labelledby="privacy-title">
+    <h3 id="privacy-title">Privacy</h3>
+    <button
+      id="close-privacy"
+      class="close"
+      aria-label="Close privacy notice"
+    ></button>
+    <p>
+      We use a cookie for access and a daily hash of your IP address to limit
+      guest use. Saved provider keys are encrypted on the server.
+    </p>
+    <p>
+      The server stores your cases, uploads and captured pages. Service
+      operators can access them. Losing browser access does not delete them.
+    </p>
+    <p>
+      Live checks can send your text, files and evidence to OpenRouter and its
+      model providers, and searches and URLs to Exa. Avoid sensitive material.
+    </p>
+  </dialog>
   <dialog id="models" aria-labelledby="models-title">
     <h3 id="models-title">Choose a model</h3>
     <button type="button" class="close" aria-label="Close models"></button>
@@ -199,11 +203,21 @@
       </div>
       <section>
         <strong>OpenRouter</strong>
-        <div id="openrouter-connect">
-          <button id="connect-router" class="control compact">
-            Connect OpenRouter ↗
-          </button>
-        </div>
+        <form id="openrouter-connect">
+          <div>
+            <input
+              id="openrouter-key"
+              type="password"
+              required
+              class="control compact"
+              placeholder="OpenRouter API key"
+              aria-label="OpenRouter API key"
+              autocomplete="off"
+            /><button class="control compact" id="save-openrouter">
+              Save key
+            </button>
+          </div>
+        </form>
         <div id="openrouter-saved" hidden>
           <label
             ><input type="checkbox" id="openrouter-guest" /> Use guest
@@ -240,8 +254,8 @@
         <p id="guest-limits"></p>
         <p>People on the same network share the daily limit.</p>
         <p>
-          Credit choices apply to new investigations. Saved cases keep their
-          original choice.
+          Your credit choice applies to new investigations. Saved cases keep
+          their original setting.
         </p>
       </section>
     </section>

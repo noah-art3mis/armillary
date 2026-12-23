@@ -5,7 +5,7 @@ Use the [Blueprint](../render.yaml) to create a single Docker service. The local
 ## Before opening access
 
 1. Create a Blueprint from the reviewed branch in your personal Render workspace, and deploy manually. Set `ARMILLARY_OPENROUTER_API_KEY` and `ARMILLARY_EXA_API_KEY` to dedicated provider keys with billing and spending limits separate from other projects. Keep the generated `ARMILLARY_SECRET` stable and back it up separately – losing it makes saved keys unreadable.
-2. Use the HTTPS origin from `RENDER_EXTERNAL_URL`, or set `ARMILLARY_ORIGIN` to the exact HTTPS origin of a custom domain. Confirm that OpenRouter returns to `/auth/router` on that origin.
+2. Use the HTTPS origin from `RENDER_EXTERNAL_URL`, or set `ARMILLARY_ORIGIN` to the exact HTTPS origin of a custom domain.
 3. Check `/healthz` and create the fictional airport case through the API (see `hosted/check.browser.js`). Verify that a second browser cannot see it. Compare the guest allowance in two browsers on one network and on a different network. Confirm that Render forwards the expected client address before opening public access. Test personal keys separately.
 4. Run one process on the 1 GB disk at `/var/data` and monitor `storageLow` on `/healthz`. Below 100 MiB free, the service rejects new investigations, resumes and messages while still allowing reads, pauses, exports, deletions and writes from runs already in progress. Test database backup and recovery before relying on this disk for permanent storage.
 
@@ -19,7 +19,7 @@ A secure cookie remembers access for 30 days of inactivity. Clearing it loses ac
 
 ## Who pays
 
-OpenRouter and Exa can each use personal or guest credits. New investigations use connected personal keys unless you select guest credits. Saved cases retain their payment choices. If you disconnect a required key, reconnect before continuing. Armillary never silently switches a paid case to guest credits.
+OpenRouter and Exa can each use personal or guest credits. Add your OpenRouter or Exa API key in Provider settings. New investigations use connected personal keys unless you select guest credits. Saved cases retain their payment choices. If you disconnect a required key, reconnect before continuing. Armillary never silently switches a paid case to guest credits.
 
 The Blueprint funds DeepSeek V4.1 Flash 1214 for guests. The defaults allow three distinct investigations per UTC day for each browser, account and network address, one at a time, $0.20 per investigation and $10 per UTC day across the service. These limits apply to guest-funded calls, including when only one provider uses guest credits. People on shared Wi-Fi may share an allowance. Armillary records a keyed hash of the address that changes daily.
 

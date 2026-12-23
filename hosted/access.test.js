@@ -19,9 +19,7 @@ function setup(t) {
     config,
     async (url, { body }) => {
       sent.push(JSON.parse(body));
-      return Response.json(
-        url.includes("openrouter") ? { key: "test-router" } : { id: "fake" },
-      );
+      return Response.json({ id: "fake" });
     },
     () => now,
   );
@@ -78,16 +76,6 @@ test("links expire, sends are throttled across browsers and addresses", async (t
   advance(30 * 86400000);
   assert.notEqual(visit(v.cookie).owner, v.owner);
 });
-test("OAuth verifier is bound to the browser and consumed once", async (t) => {
-  const { a, visit } = setup(t);
-  const user = visit();
-  const url = new URL(a.begin(user));
-  assert.equal(url.searchParams.get("code_challenge_method"), "S256");
-  await assert.rejects(a.exchange(visit(), "code"));
-  await a.exchange(user, "code");
-  assert.equal(a.key(user, "openrouter"), "test-router");
-  await assert.rejects(a.exchange(user, "code"));
-});
 test("inactive sessions cannot call the API or regain guest secrets", (t) => {
   const { a, visit, advance } = setup(t);
   const v = visit();
@@ -108,7 +96,7 @@ test("rotating a session invalidates all other pending links", async (t) => {
   a.signIn(session, first);
   assert.throws(() => a.signIn(session, second));
 });
-test("auth provider calls respect cancellation and flag unknown email delivery", async (t) => {
+test("email requests respect cancellation and flag unknown email delivery", async (t) => {
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
   const signals = [];
@@ -122,7 +110,5 @@ test("auth provider calls respect cancellation and flag unknown email delivery",
     a.send(session, "a@example.test", cancel.signal),
     /confirm/i,
   );
-  a.begin(session);
-  await assert.rejects(a.exchange(session, "code", cancel.signal));
-  assert.deepEqual(signals, [cancel.signal, cancel.signal]);
+  assert.deepEqual(signals, [cancel.signal]);
 });

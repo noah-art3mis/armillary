@@ -168,7 +168,7 @@ body button.control:hover:not(:disabled),
   flex-direction: row-reverse;
 }
 #saved,
-#settings {
+:is(#settings, #privacy) {
   border: 1px solid var(--line);
   color: var(--ink);
   background: var(--panel);
@@ -278,16 +278,16 @@ body button.control:hover:not(:disabled),
 :is(#workbench, #tokens) button.control.danger:hover {
   filter: brightness(1.12);
 }
-#settings {
+:is(#settings, #privacy) {
   width: min(440px, 94vw);
   border-radius: 12px;
   margin: auto;
 }
-#settings h3 {
+:is(#settings, #privacy) h3 {
   padding-right: var(--space-6);
 }
 #saved::backdrop,
-#settings::backdrop {
+:is(#settings, #privacy)::backdrop {
   background: #0007;
 }
 #empty {

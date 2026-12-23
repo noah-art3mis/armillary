@@ -152,13 +152,11 @@ export async function start({
         res.end(bytes);
         return;
       }
-      const callback = method === "GET" && path === "/auth/router";
       if (
-        !callback &&
-        ((req.headers.origin && req.headers.origin !== config.origin) ||
-          !["same-origin", "none", undefined].includes(
-            req.headers["sec-fetch-site"],
-          ))
+        (req.headers.origin && req.headers.origin !== config.origin) ||
+        !["same-origin", "none", undefined].includes(
+          req.headers["sec-fetch-site"],
+        )
       )
         return deny();
       if (method !== "GET" && req.headers.origin !== config.origin)
@@ -193,22 +191,6 @@ export async function start({
       if (marker !== undefined && marker !== session.id) return deny();
       if (path === "/api/config")
         res.setHeader("X-Armillary-Session", session.id);
-      if (callback) {
-        if (storageLow()) return reply(507, { error: storageMessage });
-        let target = "/";
-        try {
-          await auth.exchange(
-            session,
-            url.searchParams.get("code"),
-            cancellation.signal,
-          );
-        } catch {
-          target = "/#connection-error";
-        }
-        res.writeHead(303, { location: target });
-        res.end();
-        return;
-      }
       let body;
       if (method === "POST") {
         body = await read(req);
@@ -227,14 +209,8 @@ export async function start({
           res.setHeader("Set-Cookie", auth.signOut(session));
           return reply(204);
         }
-        if (
-          (path === "/api/router" ||
-            (path === "/api/keys" && body?.key !== null)) &&
-          storageLow()
-        )
+        if (path === "/api/keys" && body?.key !== null && storageLow())
           return reply(507, { error: storageMessage });
-        if (path === "/api/router")
-          return reply(200, { url: auth.begin(session) });
         if (path === "/api/keys") {
           const { provider, key } = z
             .strictObject({
