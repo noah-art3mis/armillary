@@ -246,3 +246,20 @@ test("model presets resolve before launch and preserve explicit research plans",
     model: "fixture-model",
   });
 });
+
+test("malformed input stays off the terminal", () => {
+  const dir = mkdtempSync(tmpdir() + "/live-plan-");
+  writeFileSync(dir + "/bad", "PRIVATE_MARKER");
+  for (const entry of ["live/run.js", "live/watch.js"])
+    assert.throws(
+      () =>
+        execFileSync(process.execPath, [entry, dir + "/bad", dir + "/bad"], {
+          stdio: "pipe",
+        }),
+      (error) => {
+        assert.doesNotMatch(String(error.stderr), /PRIVATE_MARKER/);
+        assert.match(String(error.stderr), /incidentId/);
+        return true;
+      },
+    );
+});
