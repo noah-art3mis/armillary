@@ -748,6 +748,10 @@ mark {
 .map .point:is([data-kind="Main claim"], [data-kind="Verdict"]) .summary {
   font: 600 16px/1.25 var(--font-display);
 }
+/* The case title already reduces the space available in the panel slot. */
+#example .notes-slot :is(#notes, #nodes) {
+  height: 100%;
+}
 #example .canvas .map {
   height: calc(
     100dvh - var(--header-height) - var(--tools-height) -

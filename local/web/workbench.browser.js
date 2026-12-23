@@ -131,6 +131,12 @@ async (page) => {
         );
       });
     check(full, "Log report action should fill its line at " + width);
+    check(
+      await page.evaluate(
+        () => document.scrollingElement.scrollHeight <= innerHeight,
+      ),
+      "Opening the investigation sheet should not scroll the page at " + width,
+    );
     if (width < 960) await page.locator("#notes-close").press("Enter");
     if (width >= 960) {
       if (await page.isHidden("#notes")) await page.click("#notes-toggle");
