@@ -30,7 +30,7 @@ import { installDrawers } from "../../prototype/drawers.js";
 import {
   outcome,
   reportDetail,
-  renderLog,
+  installLog,
   renderReport,
   reportText,
 } from "./journal.js";
@@ -857,10 +857,7 @@ async function navigate(data) {
           (await api(caseUrl(decodeURIComponent(location.hash.slice(6))))));
     if (n === revision) {
       render(snapshot);
-      if (!compact.matches) {
-        $("notes-toggle").click();
-        $("conversation").scrollTop = $("conversation").scrollHeight;
-      }
+      if (!compact.matches) $("notes-toggle").click();
     }
   } catch (e) {
     if (n === revision) error(e.message);
@@ -1175,8 +1172,9 @@ function description(e, code) {
     .filter(Boolean)
     .join(" · ");
 }
+const renderConversation = installLog($("conversation"));
 function notes() {
-  renderLog($("conversation"), current, {
+  renderConversation(current, {
     t,
     chip: eventButton,
     activity,
