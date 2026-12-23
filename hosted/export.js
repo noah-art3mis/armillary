@@ -1,7 +1,7 @@
 import { ZipFile } from "yazl";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { archive } from "../local/web/portable.js";
+import { archive } from "../projections/archive.js";
 
 // Add the next case as its predecessor is consumed. Only object keys from
 // this owner's saved captures can become entries, never a submitted filename.

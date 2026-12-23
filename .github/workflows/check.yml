@@ -14,3 +14,6 @@ jobs:
       - run: npm ci
       - run: npm run build:local
       - run: npm test
+      - run: npm install --global @playwright/cli@0.1.23
+      - run: node checks/hosted-smoke.js
+      - run: bash checks/docker-smoke.sh

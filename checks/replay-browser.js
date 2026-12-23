@@ -56,6 +56,18 @@ async (page) => {
     )
   )
     throw Error("Claim must be distinct from the complete submission");
+  await page.click("#more");
+  await page.click(".method-link");
+  await page.locator("#methodology").waitFor();
+  if (!(await page.isVisible("#node-method-11")))
+    throw Error("Missing replay methodology");
+  await page.click("#node-method-11");
+  await page.click("#connections");
+  await page.click("#close-relations");
+  await page.click("#methodology > a");
+  await page.locator("#node-claim").waitFor();
+  if (!(await page.isVisible("#inspector blockquote")))
+    throw Error("Lost replay pin");
   await page.locator("#dismiss").click();
   if (!(await page.locator("#reset").count())) throw Error("missing reset");
   await page.click("#more");
@@ -63,5 +75,25 @@ async (page) => {
   await page.locator("#start:not([hidden])").waitFor();
   if (await page.locator(".point").count())
     throw Error("reset left graph state");
+
+  await page
+    .locator("#archive-file")
+    .setInputFiles("checks/fixtures/completed-replay.json");
+  await page.click("#open-report");
+  const summary = await page.locator("#report-summary").textContent();
+  if (!summary.includes("Refuted") || !summary.includes("Origin unresolved"))
+    throw Error("Lost verdict or unresolved origin");
+  await page.click('#verification [data-node="fact-0"]');
+  await page.locator("#report[open] #detail:popover-open").waitFor();
+  if (
+    !(await page.locator("#inspector").textContent()).includes(
+      "Flights continued",
+    )
+  )
+    throw Error("Missing finding in the report drawer");
+  await page.click('#inspector [data-node="citation-0-0"]');
+  const href = await page.locator("#inspector a").getAttribute("href");
+  if (href !== "https://example.org/log#page=3:~:text=Airport%20open")
+    throw Error("Lost saved page or quotation anchor");
   return "passed";
 };

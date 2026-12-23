@@ -16,6 +16,47 @@ async (page) => {
     (await page.innerText("#funding-button")).trim() === "Provider settings",
     "Provider settings must have a stable name",
   );
+  await page.click("#more");
+  await page.click(".method-link");
+  const outline = page.locator("#method-outline");
+  await outline.waitFor();
+  await outline.getByText("What needs checking?", { exact: true }).click();
+  const map = await page.locator("#methodology .map").boundingBox();
+  const row = await page.locator("#methodology .control-row").boundingBox();
+  check(
+    (await outline.boundingBox()).x >= map.x + map.width &&
+      Math.abs(row.x + row.width / 2 - map.x - map.width / 2) < 1,
+    "Align layout controls over the graph and outline on right",
+  );
+  const paper = page
+    .locator("#methodology .point")
+    .filter({ hasText: "DnDScore" });
+  await paper.hover();
+  check(
+    await page.isVisible("#citation-preview h3"),
+    "Missing method paper hover",
+  );
+  await paper.click();
+  await page.click("#enlarge");
+  await page.waitForSelector("#reading[open] #detail");
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("#methodology #detail");
+  await page.click("#dismiss");
+  const desktop = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 850 });
+  await page.click("#method-toggle");
+  await outline.getByText("Keeping facts in context", { exact: true }).click();
+  await outline.waitFor({ state: "hidden" });
+  await page.click("#methodology [data-layout=Constellation]");
+  const camera = await page
+    .locator("#methodology .method-camera")
+    .boundingBox();
+  check(
+    (await paper.isVisible()) && camera.y + camera.height <= 850,
+    `Mobile outline should leave graph controls visible at ${camera.y + camera.height}`,
+  );
+  await page.setViewportSize(desktop);
+  await page.click("#methodology > a");
   await page.click("#home-library");
   await page.waitForSelector("#saved[open]");
   await page.keyboard.press("Escape");
@@ -162,8 +203,9 @@ async (page) => {
   await page.check("#exa-guest");
   await page.waitForSelector("#funding-summary", { state: "hidden" });
   await page.uncheck("#exa-guest");
-  await page.keyboard.press("Escape");
   await page.waitForSelector("#funding-summary");
+  await page.click("#close-settings");
+  await page.locator("#settings").waitFor({ state: "hidden" });
   check(
     (await page.innerText("#funding-summary")) ===
       "OpenRouter · Guest / Exa · My credits",

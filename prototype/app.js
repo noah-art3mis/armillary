@@ -1,3 +1,4 @@
+import { showMethodology } from "./methodology.js";
 import { nodePreview } from "./preview.js";
 import { installDrawers } from "./drawers.js";
 import { installConnections } from "./connections.js";
@@ -5,7 +6,7 @@ import { graph } from "./graph.js";
 import { installSources } from "./source.js";
 import { records, returnSteps } from "./session.js";
 import { report } from "./workbench.js";
-import { installImport } from "../live/import.js";
+import { installImport } from "../replay/import.js";
 const $ = (id) => document.getElementById(id);
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
 const canvas = graph(document.querySelector(".map"), inspect, dismiss);
@@ -125,6 +126,8 @@ function read() {
     history.replaceState(null, "", "#start");
   $("menu").hidePopover();
   $("source-dialog").close();
+  clearHover();
+  showMethodology(methodology);
   if (!methodology) {
     $("example").hidden = !example;
     $("custom-source").hidden = !custom;
@@ -145,7 +148,7 @@ function read() {
     $("relations").close();
     $("appearance").open = false;
   }
-  $("methodology").hidden = !methodology;
+
   $("workbench").hidden = methodology;
   document.title = methodology ? "Methodology · Armillary" : "Armillary";
   window.scrollTo(0, 0);
@@ -159,6 +162,6 @@ installImport(async (data) => {
   canvas.destroy();
   drawers.destroy();
   document.body.dataset.offline = "";
-  const { showArchive } = await import("../live/view.js");
+  const { showArchive } = await import("../replay/view.js");
   showArchive(data);
 });

@@ -112,3 +112,63 @@ test("email requests respect cancellation and flag unknown email delivery", asyn
   );
   assert.deepEqual(signals, [cancel.signal]);
 });
+
+test("rotating a browser session closes its live streams only", (t) => {
+  const { a, visit } = setup(t);
+  const guest = visit(),
+    other = visit();
+  let closed = 0;
+  a.onRevoke(other, () => assert.fail("other session revoked"));
+  const off = a.onRevoke(guest, () =>
+    assert.fail("disconnected stream retained"),
+  );
+  off();
+  a.onRevoke(guest, () => closed++);
+  a.signOut(guest);
+  assert.equal(closed, 1);
+});
+test("expiring a signed-in session only retires its guest library", async (t) => {
+  const { a, visit, sent, advance } = setup(t);
+  const guest = visit();
+  a.setKey(guest, "exa", "guest");
+  await a.send(guest, "user@example.test");
+  const signed = visit(a.signIn(guest, sent[0].text.split("#sign-in=")[1]));
+  a.setKey(signed, "exa", "account");
+  advance(30 * 86400000);
+  const removed = [];
+  await a.expire(async (owner) => {
+    removed.push(owner);
+    return true;
+  });
+  assert.deepEqual(removed, [guest.owner]);
+  assert.equal(a.key(signed, "exa"), "account");
+  assert.equal(a.key(guest, "exa"), undefined);
+});
+
+test("cleanup continues after a failed guest deletion and retries it later", async (t) => {
+  const { a, visit, advance } = setup(t);
+  const first = visit(),
+    second = visit();
+  a.setKey(first, "exa", "first");
+  a.setKey(second, "exa", "second");
+  advance(30 * 86400000);
+  const logs = t.mock.method(console, "warn", () => {});
+  await a.expire(async (owner) => {
+    if (owner === first.owner)
+      throw Object.assign(Error("private path"), { code: "EBUSY" });
+    return true;
+  });
+  assert.equal(a.key(second, "exa"), undefined);
+  assert.equal(a.key(first, "exa"), "first");
+  assert.deepEqual(logs.mock.calls[0].arguments, [
+    "Guest cleanup deferred",
+    "EBUSY",
+  ]);
+  const retried = [];
+  await a.expire(async (owner) => {
+    retried.push(owner);
+    return true;
+  });
+  assert.deepEqual(retried, [first.owner]);
+  assert.equal(a.key(first, "exa"), undefined);
+});

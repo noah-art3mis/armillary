@@ -11,7 +11,7 @@ const { css } = await postcss([tailwind({ optimize: true })]).process(
   { from: stylesheet },
 );
 const bundle = await build({
-  entryPoints: ["prototype/app.js", "live/view.js", "live/embedded.js"],
+  entryPoints: ["prototype/app.js", "replay/view.js"],
   outdir: "dist",
   bundle: true,
   write: false,
@@ -87,6 +87,15 @@ const licenses =
     .join("\n");
 const page = (name, style = "") =>
   read("prototype/index.html")
+    .replace(
+      "ICON_DATA",
+      Buffer.from(
+        read("prototype/assets/horizon.svg").replace(
+          "<path",
+          '<rect width="96" height="96" rx="16" fill="#080a0f"/><path',
+        ),
+      ).toString("base64"),
+    )
     .replace("<!-- Methodology -->", () =>
       marked.parse(read("docs/methodology.md"), { async: false }),
     )
@@ -101,22 +110,12 @@ const page = (name, style = "") =>
   licenses +
   "\n-->";
 mkdirSync("dist", { recursive: true });
-const html = page("app", read("live/view.css"));
+const html = page("app", read("replay/view.css"));
 writeFileSync("dist/index.html", html);
-const live = page("view", read("live/view.css"));
-writeFileSync("dist/live.html", live);
-writeFileSync(
-  "dist/embedded.html",
-  page("embedded", read("live/view.css"))
-    .replace("<body>", "<body data-embedded>")
-    .replace(/\sautofocus\b/, "") +
-    "\n<!--\n" +
-    read("node_modules/@modelcontextprotocol/ext-apps/LICENSE") +
-    "\n-->",
-);
+const replay = page("view", read("replay/view.css"));
 writeFileSync(
   "dist/replay.html",
-  live
+  replay
     .replace("<body>", "<body data-offline>")
     .replace(
       /<script>([\s\S]*?)<\/script>/,
