@@ -296,13 +296,13 @@ function searchCoverage(events) {
   const searches = events.filter((e) => e.type === "search");
   if (!searches.length) return "";
   const results = searches.flatMap((e) => e.results ?? []);
-  const urls = new Set(
-    results.map((item) => sourceLink(item.url)).filter(Boolean),
-  );
+  // The reader saves a document once, independent of page fragments.
+  const documentUrl = (item) => sourceLink(item.url)?.split("#", 1)[0];
+  const urls = new Set(results.map(documentUrl).filter(Boolean));
   const opened = new Set(
     events
       .filter((e) => e.type === "source")
-      .map((e) => sourceLink(e.url))
+      .map(documentUrl)
       .filter((url) => urls.has(url)),
   );
   return [

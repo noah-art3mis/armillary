@@ -193,6 +193,22 @@ test("report coverage counts repeated hits but only distinct result URLs opened"
   );
   assert.doesNotMatch(reportText({ ...state, events: [] }), /Searches/);
 });
+test("coverage matches saved documents across page fragments and keeps queries distinct", () => {
+  const text = reportText({
+    title: "Airport",
+    status: "done",
+    events: [
+      {
+        type: "search",
+        results: ["?day=1#page=4", "?day=1#page=5", "?day=2"].map((suffix) => ({
+          url: "https://example.org/log.pdf" + suffix,
+        })),
+      },
+      { type: "source", url: "https://example.org/log.pdf?day=1" },
+    ],
+  });
+  assert.match(text, /Results 3 · Unique URLs 2 · Opened 1 of 2/);
+});
 test("the report starts with its recorded classification and never guesses from a finding or free text", () => {
   const verdict = {
     id: "v",
