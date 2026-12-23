@@ -138,12 +138,15 @@ input[type="number"] {
   align-items: center;
   gap: var(--space-4);
 }
-#home-footer a {
-  text-decoration: none;
-}
-#home-footer a:hover {
+#home-footer nav > :is(a, button) {
+  font: inherit;
   color: var(--a);
+  text-decoration: none;
+  background: transparent;
+}
+#home-footer nav > :is(a, button):is(:hover, :focus-visible) {
   text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 #usage-line {
   margin: 0;
@@ -151,12 +154,6 @@ input[type="number"] {
 }
 #beta[hidden] ~ #home-footer :is(#usage-line, #open-privacy) {
   display: none;
-}
-#home-footer #open-privacy {
-  text-decoration: none;
-}
-#home-footer #open-privacy:hover {
-  text-decoration: underline;
 }
 @media (min-width: 720px) {
   #home-footer nav {
