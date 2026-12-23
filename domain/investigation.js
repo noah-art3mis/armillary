@@ -77,13 +77,15 @@ export function classify(state, args) {
   }
   return event;
 }
+export function checksOrResolves(event, has) {
+  return event.checks?.some((c) => has(c.target)) || event.resolves?.some(has);
+}
 export function affected(state, id) {
   const ids = new Set([id]);
   for (const event of state.events) {
     if (
       ids.has(event.parent) ||
-      event.checks?.some((c) => ids.has(c.target)) ||
-      event.resolves?.some((id) => ids.has(id)) ||
+      checksOrResolves(event, (id) => ids.has(id)) ||
       event.links?.some((ref) => ids.has(ref))
     )
       ids.add(event.id);

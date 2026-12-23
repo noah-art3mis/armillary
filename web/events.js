@@ -1,3 +1,4 @@
+import { affected, checksOrResolves } from "../domain/investigation.js";
 import {
   projectGraph,
   kinds,
@@ -136,16 +137,11 @@ export const openLead = (e) =>
 export function impact(events, id) {
   const change = events.find((e) => e.id === id);
   if (change?.type !== "correction") return [];
-  const affected = new Set([change.parent]),
-    out = [];
-  for (const e of events) {
-    if (e === change) break;
-    if (affected.has(e.parent) || e.links?.some((link) => affected.has(link)))
-      affected.add(e.id);
-    if (affected.has(e.id) && ["finding", "report"].includes(e.type))
-      out.push(e.id);
-  }
-  return out;
+  const before = events.slice(0, events.indexOf(change));
+  const ids = affected({ events: before }, change.parent);
+  return before
+    .filter((e) => ids.has(e.id) && ["finding", "report"].includes(e.type))
+    .map((e) => e.id);
 }
 export function connections(events, id) {
   const event = events.find((e) => e.id === id);
@@ -180,7 +176,10 @@ export function connections(events, id) {
       related.push({ id: e.id, label: "Evidence" });
     else if (e.links?.includes(id))
       related.push({ id: e.id, label: "Used in" });
-    else if (e.id === event.parent)
+    else if (
+      e.id === event.parent ||
+      checksOrResolves(event, (ref) => ref === e.id)
+    )
       related.push({
         id: e.id,
         label:
@@ -190,7 +189,7 @@ export function connections(events, id) {
               ? "Found via"
               : "From",
       });
-    else if (e.parent === id)
+    else if (e.parent === id || checksOrResolves(e, (ref) => ref === id))
       related.push({
         id: e.id,
         label: e.type === "correction" ? "Corrected by" : "Led to",
