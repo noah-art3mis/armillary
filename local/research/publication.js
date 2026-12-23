@@ -1,3 +1,4 @@
+import { PublicError } from "../../failure.js";
 import { z } from "zod";
 const iso = z.union([z.iso.date(), z.iso.datetime({ offset: true })]);
 
@@ -18,7 +19,7 @@ export function tooLate({ publishedDate }, cutoff) {
 
 export function verifyPublication(info, cutoff) {
   if (tooLate(info, cutoff))
-    throw Error("This source was published at or after the cutoff.");
+    throw new PublicError("This source was published at or after the cutoff.");
   return info;
 }
 

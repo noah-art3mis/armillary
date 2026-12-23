@@ -1,3 +1,4 @@
+import { PublicError } from "../../failure.js";
 import { localObjects, originals } from "./objects.js";
 import { publicationMetadata } from "./publication.js";
 import { exa } from "./exa.js";
@@ -29,11 +30,11 @@ const images = new Map([
 async function describe(bytes, mime, signal, url, inspectElement) {
   if (images.has(mime)) {
     if (!images.get(mime)(bytes))
-      throw Error("File does not match its image type");
+      throw new PublicError("File does not match its image type");
     return { text: "", links: [] };
   }
   if (mime === "application/pdf" && bytes.toString("latin1", 0, 5) !== "%PDF-")
-    throw Error("File does not match PDF format");
+    throw new PublicError("File does not match PDF format");
   const details = await extract(
     bytes,
     mime === "text/markdown" ? "text/plain" : mime,
@@ -64,10 +65,11 @@ export function createResearch({
   apiKey,
   fetch = globalThis.fetch,
   download,
+  authorizeSearch,
 }) {
   const { save, original } = originals(objects);
 
-  const { search, contents } = exa(apiKey, fetch);
+  const { search, contents } = exa(apiKey, fetch, authorizeSearch);
   async function read(
     value,
     { signal, allowFallback = false, beforeFallback, endPublishedDate } = {},
@@ -136,10 +138,11 @@ export function createResearch({
     search,
     async upload({ name, type, data }, signal) {
       signal?.throwIfAborted();
-      if (typeof data !== "string" || !data.length) throw Error("Empty upload");
+      if (typeof data !== "string" || !data.length)
+        throw new PublicError("Empty upload");
       const bytes = Buffer.from(data, "base64");
       if (bytes.toString("base64") !== data)
-        throw Error("Invalid base64 upload");
+        throw new PublicError("Invalid base64 upload");
       const details = await describe(bytes, type, signal);
       signal?.throwIfAborted();
       return {

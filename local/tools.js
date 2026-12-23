@@ -1,3 +1,5 @@
+import { safeMessage } from "../diagnostics.js";
+import { PublicError } from "../failure.js";
 import { followUp } from "./history.js";
 import { classifications } from "../classifications.js";
 import { validateReferences } from "./premises.js";
@@ -18,7 +20,7 @@ function classify(state, args) {
   if (!event || event.id !== args.message) {
     const kind =
       state.events.find((e) => e.id === args.message)?.type ?? "unknown";
-    throw Error(
+    throw new PublicError(
       args.message +
         " (" +
         kind +
@@ -150,6 +152,7 @@ export function tools(session) {
             if (old.reply) return old.reply;
             const action = node(state, old.id);
             action.status = "interrupted";
+            if (action.cost) state.uncertain = true;
             action.detail =
               "The previous attempt was interrupted. Its outcome is unknown.";
             old.reply = toolReply(action.detail, true);
@@ -164,7 +167,7 @@ export function tools(session) {
             return reply;
           }
           try {
-            if (session.pausing) throw Error("Investigation paused.");
+            if (session.pausing) throw new PublicError("Investigation paused.");
             if (name === "classify") return finish(classify(state, args));
             const pendingMessage = awaitingIntent(state);
             if (pendingMessage)
@@ -189,7 +192,7 @@ export function tools(session) {
               const doc = state.documents[parent.id];
               const exact = doc && research.verify(doc, args.quote);
               if (!exact)
-                throw Error(
+                throw new PublicError(
                   parent.id +
                     " (" +
                     parent.type +
@@ -249,7 +252,7 @@ export function tools(session) {
                   : 0;
             if (!session.canSpend(estimate)) {
               session.exhausted = true;
-              throw Error(
+              throw new PublicError(
                 "Budget reached. Ask to resume with a revised budget.",
               );
             }
@@ -295,10 +298,12 @@ export function tools(session) {
               beforeFallback() {
                 signal.throwIfAborted();
                 if (awaitingIntent(state) || inactive(state, pending))
-                  throw Error("The question changed before fallback.");
+                  throw new PublicError(
+                    "The question changed before fallback.",
+                  );
                 if (session.exhausted || !session.canSpend(readCost)) {
                   session.exhausted = true;
-                  throw Error("No budget for a fallback copy.");
+                  throw new PublicError("No budget for a fallback copy.");
                 }
                 pending.cost = readCost;
                 save();
@@ -331,7 +336,9 @@ export function tools(session) {
               );
             return finish({ ...source, outgoing: leads });
           } catch (error) {
-            const reason = error.message;
+            const reason = session.pausing
+              ? "Investigation paused."
+              : safeMessage(name, error);
             if (pending) {
               pending.status = inactive(state, pending) ?? "failed";
               if (error.uncertain) state.uncertain = true;
@@ -351,7 +358,12 @@ export function tools(session) {
                 parent: parent?.id ?? "claim",
               });
               return finish(
-                { error: reason, invalid: error.invalid, retryable: true },
+                {
+                  error: reason,
+                  invalid:
+                    error instanceof PublicError ? error.invalid : undefined,
+                  retryable: true,
+                },
                 true,
               );
             }

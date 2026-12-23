@@ -1,9 +1,5 @@
 import { createProviders } from "../local/providers/index.js";
-import {
-  createResearch,
-  searchCost,
-  readCost,
-} from "../local/research/index.js";
+import { createResearch } from "../local/research/index.js";
 import { routerModel } from "../local/catalog.js";
 import { notice, Notice } from "./notice.js";
 
@@ -60,23 +56,11 @@ export function fundingPolicy(
       return createResearch({
         dir,
         apiKey,
-        fetch: async (url, options) => {
+        fetch: request,
+        authorizeSearch(amount) {
           check("exa", apiKey);
-          const hold =
-            state.funding.exa === "guest"
-              ? reserve(() =>
-                  billing.reserve(
-                    state.id,
-                    url.endsWith("/search") ? searchCost : readCost,
-                  ),
-                )
-              : null;
-          const response = await request(url, options);
-          if (hold && response.ok) {
-            const receipt = await response.clone().json();
-            hold.settle(receipt.costDollars?.total);
-          }
-          return response;
+          if (state.funding.exa === "guest")
+            return reserve(() => billing.reserve(state.id, amount));
         },
       });
     }
