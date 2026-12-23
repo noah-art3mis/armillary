@@ -268,5 +268,21 @@ async (page) => {
     (await page.innerText("#inspector")).includes("Airport closure"),
     "Missing claim scope",
   );
+  Object.assign(
+    events.find((e) => e.id === "s"),
+    {
+      mime: "image/png",
+      pages: undefined,
+      regions: [{ location: "Departure board", text: "NB24" }],
+    },
+  );
+  await page.reload();
+  await trigger.click();
+  await page.locator("#node-s").hover();
+  await page.click("#citation-preview [data-pin]");
+  check(
+    await pinned.locator("details[open]").isVisible(),
+    "Pinned image region collapsed on first pin",
+  );
   return "Evidence and knowledge passed";
 };

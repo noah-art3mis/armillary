@@ -49,7 +49,7 @@ export function pinnedCards({ button, t, byId, render }) {
       );
       render(body, item);
       pages().forEach((page, i) => {
-        page.open = previous[i]?.open ?? false;
+        if (previous[i]) page.open = previous[i].open;
         if (i === focused)
           page.querySelector("summary").focus({ preventScroll: true });
       });
