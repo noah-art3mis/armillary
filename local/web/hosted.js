@@ -20,7 +20,7 @@ export function hostedControls(api, t, refresh) {
     $("beta").hidden = false;
     $("account-action").hidden = !details.accounts && !details.email;
     $("allowance").textContent =
-      t("Guest checks left") +
+      t("Free checks left today") +
       " " +
       details.usage.remaining +
       " / " +

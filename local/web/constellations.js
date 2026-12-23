@@ -3,19 +3,19 @@
 export const figures = [
   {
     name: "Cassiopeia",
-    gold: 4427,
+    highlight: 4427,
     paths: [[0, 1, 2, 3, 4]],
     stars: [
       [8886, "Segin", 28.5989, 63.6701, 3.35],
       [6686, "Ruchbah", 21.454, 60.2353, 2.66],
       [4427, "Navi", 14.1772, 60.7167, 2.15],
-      [3179, "Shedar", 10.1268, 56.5373, 2.24],
+      [3179, "Schedar", 10.1268, 56.5373, 2.24],
       [746, "Caph", 2.2945, 59.1498, 2.28],
     ],
   },
   {
     name: "Ursa Major",
-    gold: 62956,
+    highlight: 62956,
     paths: [[0, 1, 2, 3, 4, 5, 6, 3]],
     stars: [
       [67301, "Alkaid", -153.1148, 49.3133, 1.85],
@@ -29,7 +29,7 @@ export const figures = [
   },
   {
     name: "Crux",
-    gold: 60718,
+    highlight: 60718,
     paths: [
       [0, 1],
       [2, 3],
@@ -43,7 +43,7 @@ export const figures = [
   },
   {
     name: "Orion",
-    gold: 27989,
+    highlight: 27989,
     paths: [
       [0, 2, 3, 4, 1],
       [5, 2],

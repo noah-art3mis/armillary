@@ -13,6 +13,13 @@ async (page) => {
     throw Error("Expected the original armillary logo by default");
   if (await page.locator("#saved").isVisible())
     throw Error("Saved cases still inline");
+  if (
+    (await page.isVisible("#library")) ||
+    !(await page.isVisible("#home-library"))
+  )
+    throw Error(
+      "Home should have only the composer shortcut to saved investigations",
+    );
   const sky = page.locator("canvas.sky");
   if (!(await sky.isVisible())) throw Error("Missing home constellation");
   const frames = () =>
@@ -32,15 +39,70 @@ async (page) => {
   if (await rigel.evaluate((el) => getComputedStyle(el).cursor !== "pointer"))
     throw Error("Stars need the standard pointer");
   const info = page.locator("#star-tip");
-  for (const text of ["Rigel", "Orion", "HIP 24436", "0.18"])
+  for (const text of [
+    "Rigel",
+    "Orion",
+    "HIP 24436",
+    "0.18",
+    "β Ori",
+    "860",
+    "B8",
+    "Blue supergiant",
+    "Witch Head",
+  ])
     if (!(await info.innerText()).includes(text))
       throw Error("Incorrect star data: " + text);
+  const aligned = await info.evaluate((tip) => {
+    const title = tip.querySelector("strong").getBoundingClientRect();
+    const hip = tip.querySelector("small").getBoundingClientRect();
+    return (
+      Math.abs(title.y + title.height / 2 - hip.y - hip.height / 2) < 1 &&
+      [...tip.querySelectorAll("dd sup")].every((ref) => {
+        const row = ref.parentElement.getBoundingClientRect();
+        const marker = ref.getBoundingClientRect();
+        return marker.top >= row.top - 1 && marker.bottom <= row.bottom;
+      })
+    );
+  });
+  if (!aligned) throw Error("Misaligned star heading or citations");
+  const nasa = info.getByRole("link", { name: /NASA/ });
+  await nasa.hover();
+  if (!new URL(await nasa.getAttribute("href")).pathname.includes("witch-head"))
+    throw Error("Wrong observation source");
   await page.mouse.move(0, 0);
   await info.waitFor({ state: "hidden" });
   await rigel.focus();
   await info.waitFor({ state: "visible" });
+  await page.keyboard.press("Tab");
+  if (!(await info.locator("a:focus").count()))
+    throw Error("Cannot reach sources by keyboard");
   await page.keyboard.press("Escape");
   await info.waitFor({ state: "hidden" });
+  for (const [width, height] of [
+    [320, 640],
+    [768, 850],
+    [1024, 768],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await frames();
+    const blocked = await page
+      .locator("#star-targets button")
+      .evaluateAll((stars) =>
+        stars
+          .filter((star) => {
+            const rect = star.getBoundingClientRect();
+            return !document
+              .elementFromPoint(
+                rect.x + rect.width / 2,
+                rect.y + rect.height / 2,
+              )
+              ?.closest("#star-targets");
+          })
+          .map((star) => star.ariaLabel),
+      );
+    if (blocked.length)
+      throw Error("Hidden stars at " + width + ": " + blocked);
+  }
   await page.setViewportSize({ width: 320, height: 850 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await frames();
@@ -49,15 +111,23 @@ async (page) => {
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   if (!(await info.innerText()).includes("Alnitak"))
     throw Error("Orion belt targets overlap");
-  if ((await info.boundingBox()).height > 120)
-    throw Error("Star tooltip collapsed on mobile");
+  const card = await info.boundingBox();
+  if (
+    card.width < 240 ||
+    card.x < 0 ||
+    card.x + card.width > 320 ||
+    card.y < 0 ||
+    card.y + card.height > 850
+  )
+    throw Error("Star card does not fit the phone");
   await page.mouse.move(0, 0);
   await page.setViewportSize({ width: 1280, height: 850 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.waitForFunction(
     () => matchMedia("(prefers-reduced-motion: no-preference)").matches,
   );
-  if (!(await frames())) throw Error("Constellation did not resume");
+  await frames();
+  if (await frames()) throw Error("Stars moved while idle");
   await page.click("#funding-button");
   await page.click("#search-provider");
   const exa = page.locator('#search-providers button[data-provider="exa"]');
@@ -83,14 +153,17 @@ async (page) => {
   if (await page.locator(".token-audit li,.token-audit details").count())
     throw Error(await page.innerText(".token-audit"));
   await page.click("#tokens-back");
-  await page.click("#library");
+  await page.click("#home-library");
   await page.locator("#saved[open] #cases a").first().waitFor();
   if (!(await page.locator("#new-case + #cases").count()))
     throw Error("New investigation should lead the list");
   const drawer = await page.locator("#saved").boundingBox();
-  const trigger = await page.locator("#library").boundingBox();
+  const trigger = await page.locator("#home-library").boundingBox();
+  const composer = await page.locator("#submit-case").boundingBox();
+  if (trigger.y < composer.y + composer.height)
+    throw Error("Saved investigations must follow the composer");
   const width = await page.evaluate(() => innerWidth);
-  if (Math.abs(drawer.x + drawer.width - width) > 1 || trigger.x < width / 2)
+  if (Math.abs(drawer.x + drawer.width - width) > 1)
     throw Error("Saved investigations must be on the right");
   await page.mouse.click(drawer.x / 2, drawer.y + drawer.height / 2);
   await page.waitForSelector("#saved", { state: "hidden" });
@@ -178,7 +251,7 @@ async (page) => {
     )
       throw Error("Horizontal overflow");
   }
-  await page.click("#library");
+  await page.click("#home-library");
   await page.waitForSelector("#saved[open]");
   if (!(await page.locator("#cases a svg circle").first().isVisible()))
     throw Error("Missing saved graph");
@@ -189,7 +262,14 @@ async (page) => {
         for (const node of addedNodes)
           if (node.matches?.(".star-flight")) {
             window.flights++;
-            window.outbound = node.getAnimations()[0]?.animationName;
+            const animation = node.getAnimations()[0];
+            if (window.flights === 1)
+              window.outbound = animation?.animationName;
+            else
+              window.reversed =
+                animation?.animationName === window.outbound &&
+                animation?.effect.getTiming().direction === "reverse" &&
+                !document.querySelector("#example").hidden;
           }
     }).observe(document.body, { childList: true });
   });
@@ -310,15 +390,9 @@ async (page) => {
   await page.waitForSelector("#saved[open]");
   if (!(await page.isVisible("#saved #new-case")))
     throw Error("New investigation missing from drawer");
-  await page.evaluate(() => {
-    window.returns = 0;
-    document
-      .querySelector("#home")
-      .addEventListener("animationstart", () => window.returns++);
-  });
   await page.click("#new-case");
   await page.waitForSelector("#home");
-  await page.click("#library");
+  await page.click("#home-library");
   await page.locator("#cases a").first().click();
   await page.waitForSelector("#node-claim");
   await page.click("#more");
@@ -328,27 +402,17 @@ async (page) => {
   await fresh.click();
   await page.waitForSelector("#home");
   await page.locator("#menu").waitFor({ state: "hidden" });
-  await page.click("#library");
+  await page.click("#home-library");
   await page.locator("#cases a").first().click();
   await page.waitForSelector("#node-claim");
-  if (await page.evaluate(() => window.returns))
-    throw Error("Return ignores reduced motion");
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.click("#symbol");
-  await page.waitForSelector("#home");
   if ((await page.evaluate(() => window.flights)) !== 1)
     throw Error("Flight ignores reduced motion");
+  await page.click("#symbol");
+  await page.waitForSelector("#home");
+  if (!(await page.evaluate(() => window.reversed && window.flights === 2)))
+    throw Error("Home must reverse the same flight over the case");
   await frames();
-  if ((await page.evaluate(() => window.returns)) !== 1)
-    throw Error("Missing return to home animation");
-  const reversed = await page.evaluate(() => {
-    const back = document.getElementById("home").getAnimations()[0];
-    return (
-      window.outbound &&
-      back?.animationName === window.outbound &&
-      back.effect.getTiming().direction === "reverse"
-    );
-  });
-  if (!reversed) throw Error("Home must reverse the same flight");
+  if (await frames()) throw Error("Stars moved after return");
   return "Controls passed";
 };

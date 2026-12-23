@@ -585,7 +585,7 @@ async (page) => {
   if (await page.innerText("#access"))
     throw Error("Settings show stale requirements");
   await page.click("#close-settings");
-  await page.click("#library");
+  await page.click("#home-library");
   await page.waitForSelector("#saved[open]");
   const thumbnail = page.locator("#cases svg");
   const fills = await thumbnail
@@ -1051,7 +1051,7 @@ async (page) => {
     (await page.locator("#claim").inputValue()) === "Next claim",
     "Cleared new draft",
   );
-  await page.click("#library");
+  await page.click("#home-library");
   await page.locator("#cases a").click();
   await page.locator("#node-main").waitFor();
 

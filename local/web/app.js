@@ -932,12 +932,21 @@ function disconnect() {
 }
 async function navigate(data) {
   const fromCase = !!current && !$("example").hidden && !$("workbench").hidden;
-  navigateSky?.(
-    $("home").getClientRects().length > 0 &&
-      (location.hash.startsWith("#case=") ||
-        (location.hash === "#archive" && imported)),
-  );
   const n = ++revision;
+  const toCase =
+    location.hash.startsWith("#case=") ||
+    (location.hash === "#archive" && imported);
+  const toHome =
+    !toCase && !["#tokens", "#methodology"].includes(location.hash);
+  const flight = navigateSky?.(
+    toCase && $("home").getClientRects().length > 0,
+    fromCase && toHome,
+  );
+  if (fromCase && toHome && flight) {
+    $("menu").hidePopover();
+    await flight;
+    if (n !== revision) return;
+  }
   referenceDialog.close();
   $("benchmark").close();
   $("saved").close();
@@ -991,13 +1000,9 @@ async function navigate(data) {
   error("");
   try {
     if ($("workbench").hidden) return;
-    if (
-      !location.hash.startsWith("#case=") &&
-      !(location.hash === "#archive" && imported)
-    ) {
+    if (!toCase) {
       setLanguage(null);
       $("home-brand").prepend(brand);
-      $("home").classList.toggle("returning", fromCase && allowMotion.matches);
       await home();
       return;
     }

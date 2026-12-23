@@ -113,6 +113,7 @@ await build({
         .join("\n") +
       "\n" +
       read("licenses/d3-celestial.txt") +
+      read("licenses/hyg-stars.txt") +
       "*/",
   },
   outdir: out,

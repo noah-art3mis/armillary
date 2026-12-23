@@ -700,15 +700,11 @@ button.text-action {
 .case-options span {
   display: none;
 }
-#star-tip,
 #benchmark-tip {
   pointer-events: none;
   width: fit-content;
   max-width: min(32ch, 90vw);
   padding: var(--space-3);
-}
-#star-tip {
-  width: max-content;
 }
 @media (max-width: 380px) {
   #settings {

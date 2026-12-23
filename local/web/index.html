@@ -97,7 +97,7 @@
     </section>
     <footer id="home-footer">
       <p id="usage-line">
-        <span id="allowance"></span> ·
+        <span id="allowance"></span>
         <span>Resets at midnight UTC</span>
       </p>
       <nav>
@@ -118,11 +118,20 @@
       </nav>
     </footer>
     <div id="star-targets"></div>
-    <div id="star-tip" popover="manual" role="tooltip">
-      <strong></strong>
-      <small></small>
-      <span></span>
-      <div>Apparent magnitude <output></output></div>
+    <div
+      id="star-tip"
+      popover="manual"
+      role="dialog"
+      aria-labelledby="star-name"
+    >
+      <div class="star-heading">
+        <strong id="star-name"></strong><small></small>
+        <span class="star-figure"></span><span class="star-bayer"></span>
+      </div>
+      <p class="star-fact"></p>
+      <dl></dl>
+      <div class="spectrum" aria-hidden="true"></div>
+      <nav aria-label="Sources"></nav>
     </div>
   </section>
   <dialog id="privacy" aria-labelledby="privacy-title">
