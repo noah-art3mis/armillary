@@ -36,9 +36,7 @@
 }
 :is(#conversation, .token-log) .journal-item > small,
 .journal-report small {
-  font:
-    13px/1.45 Mono,
-    monospace;
+  font: 13px/1.45 var(--font-mono);
   color: var(--muted);
 }
 :is(#conversation, .token-log) .journal-item.entry > .chip {
@@ -57,6 +55,12 @@
   > .chip:is(:hover, :focus-visible, [aria-pressed="true"]) {
   color: var(--a);
   background: none;
+}
+:is(#conversation, .token-log)
+  .journal-item.entry.progress-note
+  > .chip:not(:hover, :focus-visible, [aria-pressed="true"]) {
+  color: var(--muted);
+  font-size: 14px;
 }
 .journal-item :is(p, blockquote, code) {
   white-space: pre-wrap;

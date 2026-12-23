@@ -329,6 +329,12 @@ async (page) => {
     "Show the claim and a linked explanation without repeated verdict labels",
   );
   check(
+    (await page.innerText("#report")).includes(
+      "Searches 1 · Results 1 · Unique URLs 1 · Opened 0 of 1",
+    ),
+    "Missing search coverage",
+  );
+  check(
     (await page.locator(".evidence-source").count()) === 1 &&
       (await page.locator(".evidence-source li").count()) === 2 &&
       (await page.locator(".evidence-source a").count()) === 1,
@@ -646,6 +652,10 @@ async (page) => {
           ...data.events.map((e) =>
             e.type === "report" ? { ...e, status: "outdated" } : e,
           ),
+          item("progress", "note", "Investigator", "main", {
+            actor: "investigator",
+            detail: "Checking the date of the departure.",
+          }),
           ...["r1", "r2"].map((id) =>
             item(id, "execution", "Rejected record", "main", {
               actor: "reader",
@@ -664,6 +674,13 @@ async (page) => {
   await page.reload();
   await page.waitForSelector("#node-main");
   if (!(await page.isVisible("#activity"))) await page.click("#notes-toggle");
+  const progress = page.locator('[data-event="progress"]');
+  check(
+    (await progress.locator("button").first().innerText()) ===
+      "Checking the date of the departure." &&
+      !(await progress.innerText()).includes("Investigator"),
+    "Show the update once without the generic actor title",
+  );
   check(
     (await page.isVisible("#run")) &&
       (await page.innerText("#status")).includes("Incomplete"),

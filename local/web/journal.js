@@ -121,7 +121,13 @@ function logEntry(
   article.dataset.event = e.id;
   if (e === verdict) article.dataset.verdict = classification(verdict);
   const { role, text } = logText(e);
-  const title = chip(e.id, text);
+  const update =
+    e.type === "note" &&
+    e.actor === "investigator" &&
+    text === "Investigator" &&
+    e.detail;
+  const title = chip(e.id, update || text);
+  if (update) article.classList.add("progress-note");
   const status =
     e.status === "complete"
       ? null
@@ -179,6 +185,7 @@ function logEntry(
   } else if (e.type === "passage") {
     article.append(el("blockquote", e.quote));
   } else if (
+    !update &&
     e.type !== "source" &&
     e.detail !== e.title &&
     e.detail !== e.url
@@ -285,6 +292,27 @@ function reportHeading(state, verdict) {
     : "Provisional assessment";
 }
 
+function searchCoverage(events) {
+  const searches = events.filter((e) => e.type === "search");
+  if (!searches.length) return "";
+  const results = searches.flatMap((e) => e.results ?? []);
+  const urls = new Set(
+    results.map((item) => sourceLink(item.url)).filter(Boolean),
+  );
+  const opened = new Set(
+    events
+      .filter((e) => e.type === "source")
+      .map((e) => sourceLink(e.url))
+      .filter((url) => urls.has(url)),
+  );
+  return [
+    "Searches " + searches.length,
+    "Results " + results.length,
+    "Unique URLs " + urls.size,
+    "Opened " + (urls.size ? opened.size + " of " + urls.size : "0"),
+  ].join(" · ");
+}
+
 export function renderReport(container, state, { chip }) {
   const { verdict, findings, unresolved, leads, previous } = assessment(
     state.events,
@@ -372,6 +400,8 @@ export function renderReport(container, state, { chip }) {
       report.append(summary);
     } else headline.append(" ", jump(verdict.id));
   }
+  const coverage = searchCoverage(state.events);
+  if (coverage) report.append(el("small", coverage));
   if (!verdict || state.status !== "done")
     report.append(el("small", reportHeading(state, verdict)));
   if (verdict) addEvidence(report, verdict);
@@ -422,6 +452,8 @@ export function reportText(state) {
     state.title,
     reportHeading(state, verdict),
   ];
+  const coverage = searchCoverage(state.events);
+  if (coverage) sections.push(coverage);
   function line(event) {
     const body =
       event === verdict

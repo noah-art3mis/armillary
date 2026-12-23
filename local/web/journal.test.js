@@ -173,6 +173,26 @@ test("report and timeline keep the explanation while removing only matching verd
   );
 });
 
+test("report coverage counts repeated hits but only distinct result URLs opened", () => {
+  const a = { url: "https://example.org/a" },
+    b = { url: "https://example.org/b" };
+  const state = {
+    status: "done",
+    title: "Airport",
+    events: [
+      { type: "search", results: [a, b] },
+      { type: "search", results: [a] },
+      { type: "source", ...a },
+      { type: "source", ...a },
+      { type: "source", url: "https://example.org/other" },
+    ],
+  };
+  assert.match(
+    reportText(state),
+    /Searches 2 · Results 3 · Unique URLs 2 · Opened 1 of 2/,
+  );
+  assert.doesNotMatch(reportText({ ...state, events: [] }), /Searches/);
+});
 test("the report starts with its recorded classification and never guesses from a finding or free text", () => {
   const verdict = {
     id: "v",
