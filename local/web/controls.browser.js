@@ -148,6 +148,22 @@ async (page) => {
     throw Error("Lost search provider focus");
   await page.click("#close-settings");
   await page.click("#more");
+  if (!(await page.locator("#menu-library").count()))
+    throw Error("Missing saved investigations menu action");
+  if (await page.isVisible("#menu-new-case"))
+    throw Error("Redundant new investigation in home menu");
+  await page
+    .getByRole("button", { name: "Saved investigations", exact: true })
+    .and(page.locator("#menu button"))
+    .click();
+  await page.waitForSelector("#saved[open] #import-case");
+  if (
+    (await page.isVisible("#guest-history")) ||
+    (await page.isVisible("#export-all"))
+  )
+    throw Error("Guest backup controls shown locally");
+  await page.click("#close-saved");
+  await page.click("#more");
   await page.click("#show-tokens");
   await page.locator(".token-audit").waitFor();
   if (await page.locator(".token-audit li,.token-audit details").count())
@@ -155,8 +171,8 @@ async (page) => {
   await page.click("#tokens-back");
   await page.click("#home-library");
   await page.locator("#saved[open] #cases a").first().waitFor();
-  if (!(await page.locator("#new-case + #cases").count()))
-    throw Error("New investigation should lead the list");
+  if (await page.isVisible("#new-case"))
+    throw Error("Redundant new investigation in home drawer");
   const drawer = await page.locator("#saved").boundingBox();
   const trigger = await page.locator("#home-library").boundingBox();
   const composer = await page.locator("#submit-case").boundingBox();

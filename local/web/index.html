@@ -398,7 +398,7 @@
         class="close"
       ></button>
     </div>
-    <section id="backup" hidden>
+    <section id="backup">
       <p id="guest-history">
         <strong>Keep a copy</strong>Guest access is tied to this browser.
         Clearing cookies or 30 days of inactivity ends access. Export cases you
@@ -538,7 +538,9 @@
     ></label
   >
   <button id="save">Export data</button>
-  <button id="open-json">Import data</button>
+  <button id="menu-library" aria-haspopup="dialog" aria-controls="saved">
+    Saved investigations
+  </button>
   <button id="copy-link"><span>Copy local case link</span></button>
   <a id="show-tokens" href="#tokens">Design tokens</a
   ><button id="settings-toggle">Settings</button>

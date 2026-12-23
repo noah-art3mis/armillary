@@ -223,7 +223,6 @@ for (const [id, type] of [
   ["use-keys", "settings"],
   ["advanced-label", "advanced"],
   ["download", "download"],
-  ["open-json", "open"],
   ["copy-link", "connect"],
   ["copy-report", "copy"],
 ])
@@ -278,16 +277,21 @@ $("saved").onclick = (e) => {
   )
     $("saved").close();
 };
-$("home-library").prepend($("library").querySelector("svg").cloneNode(true));
-$("library").onclick = $("home-library").onclick = async () => {
-  try {
-    await home();
-  } catch (e) {
-    error(e.message);
-    return;
-  }
-  $("saved").showModal();
-};
+for (const id of ["home-library", "menu-library"])
+  $(id).prepend($("library").querySelector("svg").cloneNode(true));
+$("menu-library").onclick =
+  $("library").onclick =
+  $("home-library").onclick =
+    async () => {
+      $("menu").hidePopover();
+      try {
+        await home();
+      } catch (e) {
+        error(e.message);
+        return;
+      }
+      $("saved").showModal();
+    };
 function tokens() {
   renderTokens($("tokens"), renderInspector);
   const list = node("section", "");
@@ -390,9 +394,9 @@ async function home() {
     }),
   );
   $("empty").hidden = cases.length > 0;
-  $("backup").hidden = !hosted;
-  $("export-all").hidden = !cases.length;
-  $("guest-history").hidden = !!hosted?.email;
+  $("zip-help").hidden = !hosted;
+  $("export-all").hidden = !hosted || !cases.length;
+  $("guest-history").hidden = !hosted || !!hosted.email;
   $("backup-error").textContent = "";
   $("home").hidden = !!current;
 }
@@ -1723,9 +1727,8 @@ $("copy-report").onclick = async () => {
     );
   }
 };
-$("open-json").onclick = $("import-case").onclick = () => {
+$("import-case").onclick = () => {
   $("backup-error").textContent = "";
-  $("menu").hidePopover();
   $("archive").click();
 };
 $("archive").onchange = async () => {

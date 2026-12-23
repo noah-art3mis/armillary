@@ -33,7 +33,7 @@ input[type="number"] {
   --sky-cool: #0c343f;
   --sky-warm: #30251d;
 }
-#workbench:has(> #home:not([hidden])) #library {
+body:has(#home:not([hidden])) :is(#library, #menu-new-case, #new-case) {
   display: none;
 }
 .antares #home {
