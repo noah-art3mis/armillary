@@ -255,6 +255,8 @@ export async function start({
         low && !existsSync(join(dir, "libraries", owner))
           ? null
           : acquire(owner);
+      if (!lease && method === "GET" && path === "/api/cases")
+        return reply(200, []);
       if (!lease && !(method === "GET" && path === "/api/config"))
         return reply(404, { error: "Investigation not found." });
       try {

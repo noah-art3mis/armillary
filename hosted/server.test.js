@@ -432,6 +432,7 @@ test("low space prevents new libraries and credentials but still permits disconn
   bytes = 0;
   const b = await browser();
   assert.deepEqual((await (await b("config")).json()).cases, []);
+  assert.deepEqual(await (await b("cases")).json(), []);
   assert.equal((await readdir(dir)).includes("libraries"), false);
   assert.equal(
     (await b("keys", { provider: "exa", key: "fictional" })).status,
