@@ -374,9 +374,25 @@ async (page) => {
     (await page.locator('#conversation [aria-current="step"]').count()) === 1,
     "Missing replay highlight",
   );
+  check(
+    !(await page.locator(".map [data-agent]").count()),
+    "The user claim is not agent activity",
+  );
+  await page.locator("#position").press("ArrowRight");
+  await page.click("#node-claim");
+  check(
+    (await page.isVisible("#node-e1[data-agent]")) &&
+      !(await page.locator("#node-claim[data-agent]").count()),
+    "Selecting a card moved the agent away from its question",
+  );
+  await page.click("#dismiss");
   check(await page.isHidden("#compose"), "Replay must be read-only");
   await page.click("#end");
   check(await page.isVisible("#compose"), "End replay");
+  check(
+    !(await page.locator(".map [data-agent]").count()),
+    "Agent still present after replay",
+  );
   await page.click("#more");
   await page.click(".method-link");
   await page.locator("#methodology").waitFor();

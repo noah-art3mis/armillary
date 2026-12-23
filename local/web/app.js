@@ -1021,6 +1021,12 @@ function draw() {
     String(current.status === "running" && !current.readOnly),
   );
   for (const id of Object.keys(cards)) bindPreview($("node-" + id), id);
+  const latest = current.events.at(-1);
+  if (
+    (current.status === "running" || replaying) &&
+    ["investigator", "reader", "reviewer"].includes(latest?.actor)
+  )
+    $("node-" + latest.id)?.setAttribute("data-agent", "");
   canvas.select(selected);
   if (focus) $(focus)?.focus({ preventScroll: true });
   updateFrontier();

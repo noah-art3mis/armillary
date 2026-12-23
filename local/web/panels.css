@@ -83,18 +83,11 @@
   z-index: 5;
   overflow: visible;
 }
-#example
-  :is(
-    .map .point.preview,
-    .map:not(:has(.point.preview)) .point:hover,
-    .map:not(:has(.point:is(.preview, :hover))) .point:focus-visible,
-    .map:not(:has(.point:is(.preview, :hover, :focus-visible)))
-      .point[aria-pressed="true"],
-    .map:not(
-        :has(.point:is(.preview, :hover, :focus-visible, [aria-pressed="true"]))
-      )
-      .point:is([aria-current="step"])
-  ):before {
+#example .map .point[data-agent] {
+  overflow: visible;
+  z-index: 4;
+}
+#example .map .point[data-agent]::before {
   content: "";
   position: absolute;
   right: -10px;
