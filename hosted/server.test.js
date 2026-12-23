@@ -4,7 +4,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { start } from "./server.js";
-import { defaultModel, routerModels } from "../local/catalog.js";
+import { defaultModel, routerModels } from "../adapters/openrouter/catalog.js";
 const env = {
   ARMILLARY_SECRET: "fictional",
   GUEST_ALLOWED_MODELS: defaultModel,
@@ -123,49 +123,70 @@ test("hosted funding is explicit, checked on server and never silently switched"
   assert.ok((await a("keys", { provider: "openrouter", key: null })).ok);
   assert.equal((await a("cases", input)).status, 400);
 });
-test("paid model dispatch uses capped request and reconciles the actual receipt", async (t) => {
-  let called;
-  const { browser } = await site(t, async (url, init) => {
-    const body = JSON.parse(init.body);
-    called = { body, key: new Headers(init.headers).get("Authorization") };
-    const chunk = {
-      model: defaultModel,
-      object: "chat.completion.chunk",
-      choices: [
-        {
-          index: 0,
-          delta: { role: "assistant", content: "No evidence" },
-          finish_reason: "stop",
-        },
-      ],
-      usage: {
-        is_byok: false,
-        prompt_tokens: 45,
-        completion_tokens: 28,
-        total_tokens: 73,
-        cost: 0.003,
-      },
-    };
-    return new Response(
-      "data: " + JSON.stringify(chunk) + "\n\ndata: [DONE]\n\n",
-      { headers: { "content-type": "text/event-stream" } },
-    );
-  });
-  const a = await browser();
-  const result = await a("cases", {
-    text: "Airport",
-    provider: "openrouter",
-    modelId: defaultModel,
-    funding: { openrouter: "guest", exa: "guest" },
-  });
-  assert.equal(result.status, 201);
-  const { id } = await result.json();
-  const body = await (await a("cases/" + id + "/events")).text();
-  assert.equal(called?.key, "Bearer test-model");
-  assert.equal(called.body.provider.max_price.prompt, 0.15);
-  assert.match(body, /"modelCost":0.003/);
-  assert.doesNotMatch(body, /test-model/);
-});
+for (const fail of [false, true])
+  test(
+    fail
+      ? "a failed model settlement logs safely and retains the hold"
+      : "paid model dispatch uses capped request and reconciles the actual receipt",
+    async (t) => {
+      const log = t.mock.method(console, "error", () => {});
+      let called;
+      const { browser, dir } = await site(t, async (url, init) => {
+        const body = JSON.parse(init.body);
+        called = { body, key: new Headers(init.headers).get("Authorization") };
+        const chunk = {
+          model: defaultModel,
+          object: "chat.completion.chunk",
+          choices: [
+            {
+              index: 0,
+              delta: { role: "assistant", content: "No evidence" },
+              finish_reason: "stop",
+            },
+          ],
+          usage: {
+            is_byok: false,
+            prompt_tokens: 45,
+            completion_tokens: 28,
+            total_tokens: 73,
+            cost: 0.003,
+          },
+        };
+        return new Response(
+          "data: " + JSON.stringify(chunk) + "\n\ndata: [DONE]\n\n",
+          { headers: { "content-type": "text/event-stream" } },
+        );
+      });
+      const a = await browser();
+      const { DatabaseSync } = await import("node:sqlite");
+      const db = new DatabaseSync(join(dir, "hosted.sqlite"));
+      if (fail)
+        db.exec(
+          "CREATE TRIGGER fail BEFORE UPDATE ON charges BEGIN SELECT RAISE(FAIL,'PRIVATE_MARKER'); END",
+        );
+      const result = await a("cases", {
+        text: "Airport",
+        provider: "openrouter",
+        modelId: defaultModel,
+        funding: { openrouter: "guest", exa: "guest" },
+      });
+      assert.equal(result.status, 201);
+      const { id } = await result.json();
+      const body = await (await a("cases/" + id + "/events")).text();
+      assert.equal(called?.key, "Bearer test-model");
+      assert.equal(called.body.provider.max_price.prompt, 0.15);
+      assert.match(body, /"modelCost":0.003/);
+      assert.doesNotMatch(body, /test-model/);
+      const charge = db.prepare("select amount from charges").get();
+      db.close();
+      if (fail) {
+        assert.ok(charge.amount > 3000000);
+        assert.equal(log.mock.calls.length, 1);
+        assert.match(log.mock.calls[0].arguments[0], /model_settlement/);
+        assert.doesNotMatch(log.mock.calls[0].arguments[0], /PRIVATE_MARKER/);
+      } else assert.equal(charge.amount, 3000000);
+    },
+  );
 test("hosted email sign-in rotates the browser, restores accounts and keeps guest cases separate", async (t) => {
   let token;
   const { browser } = await site(t, async (url, { body }) => {
@@ -254,10 +275,10 @@ test("API activity refreshes the cookie and delayed writes lose authority at log
   assert.match(config.headers.get("set-cookie") ?? "", /Max-Age=2592000/);
 });
 test("an exhausted guest cannot start upload processing", async (t) => {
-  const { library } = await import("../local/library.js");
+  const { openCases } = await import("../adapters/workspace.js");
   const dir = await mkdtemp(join(tmpdir(), "quota-intake-"));
   let uploads = 0;
-  const app = library({
+  const app = openCases({
     dir,
     hosted: {
       begin() {
@@ -432,6 +453,7 @@ test("low space prevents new libraries and credentials but still permits disconn
   bytes = 0;
   const b = await browser();
   assert.deepEqual((await (await b("config")).json()).cases, []);
+  assert.deepEqual(await (await b("cases")).json(), []);
   assert.equal((await readdir(dir)).includes("libraries"), false);
   assert.equal(
     (await b("keys", { provider: "exa", key: "fictional" })).status,
@@ -442,4 +464,111 @@ test("low space prevents new libraries and credentials but still permits disconn
     507,
   );
   assert.equal((await a("keys", { provider: "exa", key: null })).status, 204);
+});
+
+test("share images use the hosted origin and are public, with no library cookie", async (t) => {
+  const { origin } = await site(t);
+  const html = await (await fetch(origin)).text();
+  assert.ok(
+    html.includes('property="og:image" content="' + origin + '/share.png"'),
+  );
+  for (const path of ["/touch.png", "/share.png"]) {
+    const response = await fetch(origin + path);
+    assert.equal(response.headers.get("content-type"), "image/png");
+    assert.equal(response.headers.get("set-cookie"), null);
+  }
+});
+test("public assets revalidate without caching the session or the API", async (t) => {
+  const { origin, browser } = await site(t);
+  const page = await fetch(origin);
+  assert.equal(page.headers.get("cache-control"), "no-store");
+  const asset = await fetch(origin + "/app.js");
+  assert.equal(asset.headers.get("cache-control"), "public, no-cache");
+  assert.ok(asset.headers.get("etag"));
+  assert.equal(
+    (
+      await fetch(origin + "/app.js", {
+        headers: { "If-None-Match": asset.headers.get("etag") },
+      })
+    ).status,
+    304,
+  );
+  assert.equal(
+    (await (await browser())("config")).headers.get("cache-control"),
+    "no-store",
+  );
+});
+test("expiry removes guest cases and saved keys but preserves refreshed guests", async (t) => {
+  let now = Date.now();
+  const { browser, dir, origin } = await site(
+    t,
+    undefined,
+    false,
+    {},
+    { clock: () => now },
+  );
+  const gone = await browser(),
+    active = await browser();
+  for (const client of [gone, active]) {
+    await client("keys", { provider: "exa", key: "fixture" });
+    const { id } = await (
+      await client("cases", { provider: "airport" })
+    ).json();
+    // Busy libraries are deliberately deferred. Advance time only after the
+    // fictional investigation has finished and the stream has closed.
+    await (await client("cases/" + id + "/events")).text();
+  }
+  now += 86400000;
+  await active("config");
+  now += 29 * 86400000;
+  await fetch(origin + "/healthz");
+  const { readdir } = await import("node:fs/promises");
+  assert.equal((await readdir(join(dir, "libraries"))).length, 1);
+  assert.equal((await gone("config")).status, 403);
+  assert.equal(
+    (await (await active("config")).json()).hosted.connected.exa,
+    true,
+  );
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(join(dir, "hosted.sqlite"));
+  try {
+    assert.equal(db.prepare("SELECT count(*) n FROM connections").get().n, 1);
+  } finally {
+    db.close();
+  }
+});
+test("configuration lists titles without loading graphs, the library includes graphs", async (t) => {
+  const { browser } = await site(t);
+  const client = await browser();
+  const { id } = await (await client("cases", { provider: "airport" })).json();
+  await (await client("cases/" + id + "/events")).text();
+  const config = await (await client("config")).json();
+  assert.equal(config.cases[0].id, id);
+  assert.ok(!("graph" in config.cases[0]));
+  const rows = await (await client("cases")).json();
+  assert.ok(rows[0].graph.length);
+});
+
+test("model authentication failure reaches the saved case without raw OpenRouter content", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
+  const { browser } = await site(t, async () =>
+    Response.json({ error: { message: "PRIVATE_MARKER" } }, { status: 401 }),
+  );
+  const a = await browser();
+  const { id } = await (
+    await a("cases", {
+      provider: "openrouter",
+      text: "Airport",
+      funding: { openrouter: "guest", exa: "guest" },
+    })
+  ).json();
+  const stream = await (await a("cases/" + id + "/events")).text();
+  const state = await (await a("cases/" + id)).json();
+  assert.equal(state.failure?.code, "provider_auth");
+  assert.equal(state.failure.stage, "model");
+  assert.equal(state.failure.recovery, "wait");
+  assert.doesNotMatch(
+    JSON.stringify([stream, state, log.mock.calls.map((c) => c.arguments)]),
+    /PRIVATE_MARKER/,
+  );
 });

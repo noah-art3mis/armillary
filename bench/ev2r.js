@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { partition } from "../local/history.js";
-import { archive, openArchive } from "../local/web/portable.js";
+import { partition } from "../domain/history.js";
+import { archive, openArchive } from "../projections/archive.js";
 
 const fact = z.strictObject({
   id: z.string(),

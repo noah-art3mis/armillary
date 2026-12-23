@@ -1,2 +1,3 @@
-export class Notice extends Error {}
-export const notice = (message) => new Notice(message);
+import { PublicError } from "../domain/rejection.js";
+export class Notice extends PublicError {}
+export const notice = (message, code) => new Notice(message, code);

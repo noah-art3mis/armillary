@@ -1,10 +1,7 @@
-import { createProviders } from "../local/providers/index.js";
-import {
-  createResearch,
-  searchCost,
-  readCost,
-} from "../local/research/index.js";
-import { routerModel } from "../local/catalog.js";
+import { incident } from "../diagnostics.js";
+import { createProviders } from "../adapters/openrouter/index.js";
+import { createResearch } from "../adapters/research/index.js";
+import { routerModel } from "../adapters/openrouter/catalog.js";
 import { notice, Notice } from "./notice.js";
 
 export function fundingPolicy(
@@ -60,23 +57,11 @@ export function fundingPolicy(
       return createResearch({
         dir,
         apiKey,
-        fetch: async (url, options) => {
+        fetch: request,
+        authorizeSearch(amount) {
           check("exa", apiKey);
-          const hold =
-            state.funding.exa === "guest"
-              ? reserve(() =>
-                  billing.reserve(
-                    state.id,
-                    url.endsWith("/search") ? searchCost : readCost,
-                  ),
-                )
-              : null;
-          const response = await request(url, options);
-          if (hold && response.ok) {
-            const receipt = await response.clone().json();
-            hold.settle(receipt.costDollars?.total);
-          }
-          return response;
+          if (state.funding.exa === "guest")
+            return reserve(() => billing.reserve(state.id, amount));
         },
       });
     }
@@ -102,10 +87,13 @@ export function fundingPolicy(
           });
           // Failed and interrupted attempts retain the hold unless the provider
           // supplied a receipt. The same hook covers image intake.
-          stream.result().then((message) => {
-            const cost = message.usage?.cost;
-            if (cost?.totalFromProvider) hold?.settle(cost.total);
-          });
+          stream
+            .result()
+            .then((message) => {
+              const cost = message.usage?.cost;
+              if (cost?.totalFromProvider) hold?.settle(cost.total);
+            })
+            .catch((error) => incident("model_settlement", error));
           return stream;
         },
       });

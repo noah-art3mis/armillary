@@ -1,18 +1,17 @@
+import { digest } from "./documents.js";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { archive, loadArchive } from "./archive.js";
 test("one agent can switch leads, abandon, revisit, and replay actual tool outcomes", async (t) => {
+  const dir = mkdtempSync("/tmp/armillary-skills-");
   const client = new Client({ name: "fixture", version: "1" });
   await client.connect(
     new StdioClientTransport({
       command: process.execPath,
-      args: [
-        "live/skills.js",
-        "fr-CA",
-        (await import("node:fs")).mkdtempSync("/tmp/armillary-skills-"),
-      ],
+      args: ["live/skills.js", "fr-CA", dir],
     }),
   );
   t.after(() => client.close());
@@ -58,6 +57,13 @@ test("one agent can switch leads, abandon, revisit, and replay actual tool outco
   }
   const link = "https://example.org/correction";
   const first = await step("submitted", "flights", "open", "claim", null);
+  writeFileSync(dir + "/documents/" + digest(link) + ".json", "PRIVATE_MARKER");
+  const corrupt = await client.callTool({
+    name: "read_document",
+    arguments: { url: link },
+  });
+  assert.equal(corrupt.isError, true);
+  assert.doesNotMatch(JSON.stringify(corrupt), /PRIVATE_MARKER/);
   assert.match(first, /decompose/);
   assert.doesNotMatch(first, /frame timestamp/);
   await step("ready", "flights", "continue", "claim", "skip", true);

@@ -10,6 +10,7 @@
 !hosted
 !prototype
 !local
+!web
 !live
 **/.env*
 **/*.sqlite*
@@ -17,3 +18,9 @@
 !checks/fixtures/airport.json
 !bench/submission.js
 !mcp/guidance.js
+!domain
+!adapters
+!application
+!projections
+!diagnostics.js
+!fixtures

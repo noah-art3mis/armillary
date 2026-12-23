@@ -1,8 +1,10 @@
 export function pan(map, plane, dismiss, signal, hold = () => {}) {
-  const center = document.getElementById("center-map");
-  const mini = document.getElementById("minimap");
+  const control = (name) =>
+    map.closest("main").querySelector('[data-camera="' + name + '"]');
+  const center = control("center-map");
+  const mini = control("minimap");
   const frame = mini.querySelector("rect");
-  const toggle = document.getElementById("pan-mode");
+  const toggle = control("pan-mode");
   toggle.onclick = () => {
     const enabled = map.classList.toggle("panning");
     toggle.setAttribute("aria-pressed", enabled);
@@ -109,8 +111,8 @@ export function pan(map, plane, dismiss, signal, hold = () => {}) {
   }
   for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"])
     map.addEventListener(type, pinch, { signal, passive: false });
-  document.getElementById("zoom-in").onclick = () => magnify(1.25);
-  document.getElementById("zoom-out").onclick = () => magnify(1 / 1.25);
+  control("zoom-in").onclick = () => magnify(1.25);
+  control("zoom-out").onclick = () => magnify(1 / 1.25);
   center.onclick = reset;
   mini.onclick = (event) => {
     hold();

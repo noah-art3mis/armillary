@@ -56,6 +56,18 @@ async (page) => {
     )
   )
     throw Error("Claim must be distinct from the complete submission");
+  await page.click("#more");
+  await page.click(".method-link");
+  await page.locator("#methodology").waitFor();
+  if (!(await page.isVisible("#node-method-11")))
+    throw Error("Missing replay methodology");
+  await page.click("#node-method-11");
+  await page.click("#connections");
+  await page.click("#close-relations");
+  await page.click("#methodology > a");
+  await page.locator("#node-claim").waitFor();
+  if (!(await page.isVisible("#inspector blockquote")))
+    throw Error("Lost replay pin");
   await page.locator("#dismiss").click();
   if (!(await page.locator("#reset").count())) throw Error("missing reset");
   await page.click("#more");

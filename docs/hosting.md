@@ -15,7 +15,9 @@ The Blueprint starts in guest mode. **Saved investigations → Export all** down
 
 To enable email accounts, add both `RESEND_API_KEY` and a verified sender in `RESEND_FROM`. Disable link tracking. Open the single-use link in the requesting browser within 15 minutes. Armillary allows three sends per address and ten per browser in an hour. Signing out returns to the browser’s separate guest library.
 
-A secure cookie remembers access for 30 days of inactivity. Clearing it loses access to guest cases and keys. Expiry leaves data on disk. Delete cases and disconnect provider keys before leaving a shared browser. Disconnecting removes the saved copy. Revoke access with the provider as well. Armillary encrypts provider keys on the server. Anyone who controls the server and its secret can recover them. Case contents, uploaded files and account emails are stored on disk. Set a retention policy before public use.
+A secure cookie remembers access for 30 days of inactivity. Clearing it loses access to guest cases and keys. At startup and on health checks, Armillary deletes expired guest libraries, original uploads and saved keys. Active sessions and account data are preserved. Delete cases and disconnect provider keys before leaving a shared browser. Disconnecting removes the saved copy. Revoke access with the provider as well. Armillary encrypts provider keys on the server. Anyone who controls the server and its secret can recover them. Case contents, uploaded files and account emails are stored on disk.
+
+Armillary does not send deletion emails yet. Advance reminders for guests who opt in with a verified address are planned.
 
 ## Who pays
 

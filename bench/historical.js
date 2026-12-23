@@ -3,8 +3,8 @@ import { homedir } from "node:os";
 import { localCredentials } from "../local/credentials.js";
 import { join } from "node:path";
 import { investigateHistorical } from "./averitec.js";
-import { library } from "../local/library.js";
-import { createProviders } from "../local/providers/index.js";
+import { openCases } from "../adapters/workspace.js";
+import { createProviders } from "../adapters/openrouter/index.js";
 
 export async function runHistorical(app, rows, index, options) {
   const { id } = await investigateHistorical(app, rows[index], options);
@@ -35,7 +35,7 @@ if (import.meta.main) {
   if (!rows[index]?.claim_date) throw Error("Missing dated claim");
   mkdirSync(dir, { mode: 0o700 });
   const providers = await createProviders({ env });
-  const app = library({ dir, providers, apiKey });
+  const app = openCases({ dir, providers, apiKey });
   try {
     const data = await runHistorical(app, rows, Number(index), {
       provider: "openrouter",

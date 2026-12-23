@@ -4,6 +4,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Armillary</title>
+    <meta name="theme-color" content="#080a0f" />
+    <meta name="description" content="Trace a claim back to its sources and see which questions remain open." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Armillary" />
+    <meta property="og:description" content="Trace a claim back to its sources and see which questions remain open." />
+    <link rel="icon" href="data:image/svg+xml;base64,ICON_DATA" />
     <style>
       /* STYLE */
     </style>
@@ -273,16 +279,16 @@
                   <button id="trace">Trace evidence</button
                   ><button id="skip" hidden>Skip</button>
                 </div>
-                <button id="center-map" title="Recenter (Home)">
+                <button id="center-map" data-camera="center-map" title="Recenter (Home)">
                   Recenter
                 </button>
                 <div class="zoom-tools">
-                  <button id="zoom-out" aria-label="Zoom out">−</button
-                  ><button id="pan-mode" aria-pressed="false">Pan</button
-                  ><button id="zoom-in" aria-label="Zoom in">+</button>
+                  <button id="zoom-out" data-camera="zoom-out" aria-label="Zoom out">−</button
+                  ><button id="pan-mode" data-camera="pan-mode" aria-pressed="false">Pan</button
+                  ><button id="zoom-in" data-camera="zoom-in" aria-label="Zoom in">+</button>
                 </div>
                 <button
-                  id="minimap"
+                  id="minimap" data-camera="minimap"
                   aria-label="Minimap"
                   title="Click to navigate"
                 >
@@ -381,15 +387,31 @@
         <a id="source-download" download="source.jsonld">Download source</a>
       </section>
     </main>
-    <main
-      id="methodology"
-      hidden
-      class="mx-auto max-w-[760px] px-6 py-10 md:py-16"
-    >
+    <main id="methodology" hidden>
       <a href="#start">← Back to investigation</a>
-
-      <!-- Methodology -->
+      <button id="method-toggle" popovertarget="method-outline" class="quiet">All topics</button>
+      <template id="method-data"><!-- Methodology --></template>
+      <div class="method-heading">
+        <h1></h1>
+      </div>
+      <div class="method-body">
+        <div class="canvas left">
+          <div class="graph-controls flex items-center justify-center" role="group" aria-label="Graph layout">
+            <div class="control-row method-switch"></div>
+          </div>
+          <div class="relative">
+            <div class="map relative">
+              <div class="plane absolute inset-0">
+                <svg class="absolute inset-0 size-full" aria-hidden="true"></svg>
+              </div>
+            </div>
+          </div>
+          <div class="method-camera"></div>
+        </div>
+        <nav id="method-outline" aria-label="Methodology topic"></nav>
+      </div>
     </main>
+    <div id="citation-preview" popover="manual" role="tooltip"></div>
     <dialog id="relations" aria-labelledby="relations-title">
       <button
         aria-label="Close connections"
