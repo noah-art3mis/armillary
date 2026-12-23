@@ -1112,7 +1112,9 @@ async (page) => {
         window.stream = this;
         window.streamUrl = url;
       }
-      close() {}
+      close() {
+        this.closed = true;
+      }
     };
   });
   Object.assign(data, { status: "running", start: "ticket?", revision: 2 });
@@ -1125,6 +1127,22 @@ async (page) => {
       "/api/cases/north/events?start=ticket%3F",
     "Missing start ticket",
   );
+  // A slow return animation must not keep the investigator running.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const hold = await page.addStyleTag({
+    content:
+      ".star-flight.returning { animation-play-state: paused !important; }",
+  });
+  await page.click("#symbol");
+  await page.locator(".star-flight.returning").waitFor({ state: "attached" });
+  if (!(await page.evaluate(() => window.stream.closed)))
+    throw Error("Investigation still connected during return home");
+  await hold.evaluate((el) => el.remove());
+  await page.locator("#home").waitFor();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.fill("#claim", claim);
+  await page.click("#begin");
+  await page.locator("#node-main").waitFor();
   await page.setViewportSize({ width: 1440, height: 900 });
   if (await page.isVisible("#message")) await page.click("#notes-close");
   await page.click('[data-layout="Constellation"]');

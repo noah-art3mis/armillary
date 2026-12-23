@@ -948,6 +948,10 @@ async function navigate(data) {
       ? { hash: document.querySelector("#methodology > a").hash, id: selected }
       : undefined;
   const n = ++revision;
+  disconnect();
+  const toTokens = !account.enabled && location.hash === "#tokens";
+  if (!toTokens) replaying = null;
+  pauseReplay();
   const toCase =
     location.hash.startsWith("#case=") ||
     (location.hash === "#archive" && imported);
@@ -972,10 +976,8 @@ async function navigate(data) {
   $("budget-sheet").close("cancel");
   hidePreview();
   costs.hide();
-  $("token-page").hidden = account.enabled || location.hash !== "#tokens";
-  if (!$("token-page").hidden) {
-    disconnect();
-    pauseReplay();
+  $("token-page").hidden = !toTokens;
+  if (toTokens) {
     $("menu").hidePopover();
     $("workbench").hidden = false;
     showMethodology(false);
@@ -986,9 +988,6 @@ async function navigate(data) {
   }
   $("tokens").replaceChildren();
   $("workbench").inert = false;
-  disconnect();
-  replaying = null;
-  pauseReplay();
   hidePreview();
   drawers.hideAll();
   reading.close();
