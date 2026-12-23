@@ -26,7 +26,7 @@ const images = new Map([
   ],
 ]);
 
-async function describe(bytes, mime, url, inspectElement) {
+async function describe(bytes, mime, signal, url, inspectElement) {
   if (images.has(mime)) {
     if (!images.get(mime)(bytes))
       throw Error("File does not match its image type");
@@ -38,7 +38,7 @@ async function describe(bytes, mime, url, inspectElement) {
     bytes,
     mime === "text/markdown" ? "text/plain" : mime,
     url,
-    { skipNavigation: true, inspectElement },
+    { skipNavigation: true, inspectElement, signal },
   );
   return { ...details, text: details.text ?? "" };
 }
@@ -92,7 +92,14 @@ export function createResearch({
       const metadata = endPublishedDate
         ? publicationMetadata(endPublishedDate, finalUrl)
         : undefined;
-      const details = await describe(body, mime, finalUrl, metadata?.visit);
+      const details = await describe(
+        body,
+        mime,
+        signal,
+        finalUrl,
+        metadata?.visit,
+      );
+      signal?.throwIfAborted();
       if (metadata) Object.assign(details, metadata.check());
       direct = { ...(await save(body, mime)), finalUrl };
       signal?.throwIfAborted();
@@ -127,12 +134,14 @@ export function createResearch({
     original,
     read,
     search,
-    async upload({ name, type, data }) {
+    async upload({ name, type, data }, signal) {
+      signal?.throwIfAborted();
       if (typeof data !== "string" || !data.length) throw Error("Empty upload");
       const bytes = Buffer.from(data, "base64");
       if (bytes.toString("base64") !== data)
         throw Error("Invalid base64 upload");
-      const details = await describe(bytes, type);
+      const details = await describe(bytes, type, signal);
+      signal?.throwIfAborted();
       return {
         ...details,
         ...(await save(bytes, type)),

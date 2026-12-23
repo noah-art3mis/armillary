@@ -133,11 +133,14 @@ export function library({
         const doc = prior.documents[sourceId];
         if (!doc?.key) throw Error("Select an archived source.");
         const { bytes, mime } = await sources(prior.id).original(doc.key);
-        const saved = await session.research.upload({
-          name: doc.title,
-          type: mime,
-          data: bytes.toString("base64"),
-        });
+        const saved = await session.research.upload(
+          {
+            name: doc.title,
+            type: mime,
+            data: bytes.toString("base64"),
+          },
+          session.signal,
+        );
         return {
           ...doc,
           key: saved.key,
@@ -324,7 +327,7 @@ export function library({
         const reader = sources(id);
         for (const file of files) {
           signal.throwIfAborted();
-          const source = await reader.upload(file);
+          const source = await reader.upload(file, signal);
           const event = register(
             state,
             "claim",

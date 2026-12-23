@@ -138,14 +138,14 @@ export async function extract(
   body,
   mime,
   url,
-  { skipNavigation = false, inspectElement } = {},
+  { skipNavigation = false, inspectElement, signal } = {},
 ) {
   if (mime === "application/pdf") {
     const output = await new Promise((resolve) => {
       const child = execFile(
         "pdftotext",
         ["-htmlmeta", "-", "-"],
-        { encoding: "utf8", timeout: 30000, maxBuffer: limit },
+        { encoding: "utf8", timeout: 30000, maxBuffer: limit, signal },
         (err, text) => resolve(err ? null : text),
       );
       child.stdin.on("error", () => resolve(null));

@@ -528,3 +528,37 @@ test("PDF extraction yields the event loop before processing finishes", async (t
   assert.ok(doc.text);
   assert.ok(yielded);
 });
+test("pausing during PDF extraction prevents an archive write", async (t) => {
+  if (spawnSync("pdftotext", ["-v"]).error) return t.skip("no pdftotext");
+  const bytes = await readFile(
+    new URL("../../bench/schedule/notice.pdf", import.meta.url),
+  );
+  for (const source of ["read", "upload"]) {
+    const controller = new AbortController();
+    let writes = 0;
+    const reader = createResearch({
+      objects: {
+        put: async () => {
+          writes++;
+        },
+      },
+      download: async () => ({ mime: "application/pdf", body: bytes }),
+    });
+    const pending =
+      source === "read"
+        ? reader.read("https://example.org/notice.pdf", {
+            signal: controller.signal,
+          })
+        : reader.upload(
+            {
+              type: "application/pdf",
+              data: bytes.toString("base64"),
+              name: "notice.pdf",
+            },
+            controller.signal,
+          );
+    setImmediate(() => controller.abort());
+    await assert.rejects(pending, { name: "AbortError" });
+    assert.equal(writes, 0);
+  }
+});
