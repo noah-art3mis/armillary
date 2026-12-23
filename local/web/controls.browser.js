@@ -13,6 +13,24 @@ async (page) => {
     throw Error("Expected the original armillary logo by default");
   if (await page.locator("#saved").isVisible())
     throw Error("Saved cases still inline");
+  const sky = page.locator("canvas.sky");
+  if (!(await sky.isVisible())) throw Error("Missing home constellation");
+  const frames = () =>
+    sky.evaluate(async (canvas) => {
+      const image = canvas.toDataURL();
+      await new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      );
+      return image !== canvas.toDataURL();
+    });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await frames();
+  if (await frames()) throw Error("Constellation ignores reduced motion");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.waitForFunction(
+    () => matchMedia("(prefers-reduced-motion: no-preference)").matches,
+  );
+  if (!(await frames())) throw Error("Constellation did not resume");
   await page.click("#funding-button");
   await page.click("#search-provider");
   const exa = page.locator('#search-providers button[data-provider="exa"]');

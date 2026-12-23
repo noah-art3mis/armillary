@@ -1,3 +1,4 @@
+import { homeSky } from "./sky.js";
 import { partition } from "../history.js";
 import { hostedControls, appendReference } from "./hosted.js";
 import { bindLabels, english, languageFor, translate } from "./language.js";
@@ -1604,6 +1605,7 @@ $("clear").onclick = () => {
   select(null);
 };
 const allowMotion = matchMedia("(prefers-reduced-motion: no-preference)");
+homeSky(document.querySelector("canvas.sky"), allowMotion);
 let messageResize;
 function sizeMessage() {
   const start = message.offsetHeight;

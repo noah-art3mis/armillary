@@ -1,69 +1,8 @@
 <template id="landing"
   ><p id="error" role="alert" hidden></p>
   <section id="home" hidden>
-    <svg
-      class="sky"
-      aria-hidden="true"
-      viewBox="0 0 1440 850"
-      preserveAspectRatio="none"
-    >
-      <g class="chart">
-        <path
-          d="M-12 319 73 292 121 193 235 228 350 144 389 172M73 292l99 71 63-135M172 363l-42 102"
-        />
-        <path
-          d="M1036 120 1105 165 1215 131 1314 223 1368 190 1450 250M1314 223l-59 93 100 25"
-        />
-        <path d="M-8 673 115 590 186 682 272 701 342 788M186 682l-69 77" />
-        <path
-          d="M1120 738 1205 658 1283 704 1389 635 1342 524 1221 481M1283 704l39 80"
-        />
-        <path
-          opacity=".5"
-          d="M-40 500Q96 165 550 52M977 865Q1350 674 1480 251"
-        />
-      </g>
-      <path
-        class="stars"
-        d="M73 292h0M121 193h0M235 228h0M350 144h0M389 172h0M172 363h0M130 465h0M1036 120h0M1105 165h0M1215 131h0M1314 223h0M1368 190h0M1255 316h0M1355 341h0M115 590h0M186 682h0M272 701h0M342 788h0M117 759h0M1120 738h0M1205 658h0M1283 704h0M1389 635h0M1342 524h0M1221 481h0M1322 784h0"
-      />
-      <g fill="#ffcf77">
-        <path
-          id="spark"
-          d="M0-10Q1-1 8 0Q1 1 0 10Q-1 1-8 0Q-1-1 0-10"
-          transform="translate(235 228)"
-        />
-        <use href="#spark" x="1079" y="-5" />
-        <use href="#spark" x="-120" y="362" />
-        <use href="#spark" x="1048" y="476" />
-      </g>
-      <path
-        stroke="var(--ink)"
-        stroke-linecap="round"
-        stroke-width="2"
-        opacity=".55"
-        d="M45 118h0M176 89h0M315 273h0M242 411h0M26 528h0M108 384h0M180 533h0M47 772h0M230 795h0M460 137h0M492 230h0M961 201h0M1092 294h0M1241 224h0M1400 106h0M1408 424h0M1207 392h0M1291 596h0M1235 770h0M1410 808h0"
-      />
-    </svg>
-    <svg
-      class="sky phone"
-      aria-hidden="true"
-      viewBox="0 0 390 850"
-      preserveAspectRatio="none"
-    >
-      <path
-        class="chart"
-        d="M-5 182 47 121 103 145 136 82M47 121 27 76M308 90 340 146 389 117M340 146 385 193M-6 688 48 732 118 682 156 717M48 732 34 811M273 788 335 728 323 660 393 606M335 728 395 751"
-      />
-      <path
-        class="stars"
-        d="M47 121h0M103 145h0M136 82h0M27 76h0M308 90h0M340 146h0M389 117h0M385 193h0M48 732h0M118 682h0M156 717h0M34 811h0M273 788h0M335 728h0M323 660h0"
-      />
-      <g fill="#ffcf77">
-        <use href="#spark" x="-188" y="-107" />
-        <use href="#spark" x="100" y="500" />
-      </g>
-    </svg>
+    <div id="mesh" aria-hidden="true"></div>
+    <canvas class="sky" aria-hidden="true"></canvas>
     <div id="home-brand">
       <span class="beta-label">Beta</span>
       <p class="tagline">observable fact checking AI harness</p>

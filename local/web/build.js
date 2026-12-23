@@ -105,6 +105,14 @@ writeFileSync(
 await build({
   entryPoints: ["local/web/app.js"],
   bundle: true,
+  banner: {
+    js:
+      "/*!\n" +
+      ["NOTICE", "LICENSE"]
+        .map((file) => read("node_modules/@paper-design/shaders/" + file))
+        .join("\n") +
+      "*/",
+  },
   outdir: out,
   loader: { ".svg": "text" },
   minify: true,
