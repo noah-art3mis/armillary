@@ -116,6 +116,25 @@ async (page) => {
     if (await page.isHidden("#notes"))
       await page.locator("#notes-toggle").press("Enter");
     await page.locator("#conversation .report-link").first().waitFor();
+    const draft = page.locator("#message");
+    const draftHeight = () => draft.evaluate((input) => input.clientHeight);
+    const single = await draftHeight();
+    await draft.fill(
+      "Check the flight log and compare it with the airport notice to see when cargo flights resumed.",
+    );
+    check((await draftHeight()) > single, "Wrapped draft did not grow");
+    await draft.fill("Check");
+    check((await draftHeight()) === single, "Short draft did not shrink");
+    await draft.press("Shift+Enter");
+    check((await draftHeight()) > single, "New line did not grow");
+    await draft.fill("");
+    check((await draftHeight()) === single, "Empty draft did not shrink");
+    check(
+      await page
+        .locator("#conversation")
+        .evaluate((log) => log.scrollWidth === log.clientWidth),
+      "Log scrolls sideways",
+    );
     const full = await page
       .locator("#conversation .report-link")
       .first()

@@ -42,6 +42,7 @@ import { renderTokens } from "./tokens.js";
 import { icon, nodeTypes } from "./icons.js";
 const $ = (id) => document.getElementById(id);
 let t = english;
+const message = $("message");
 const compact = matchMedia("(max-width: 959px)");
 // Native dialogs above the sheet own Escape, including the source reader.
 window.addEventListener(
@@ -744,7 +745,7 @@ function renderReference(root, data) {
 async function openSample(item) {
   if (submitting) return;
   if (
-    $("message").value &&
+    message.value &&
     !confirm(t("Discard your unsent message and open this claim?"))
   )
     return;
@@ -855,7 +856,8 @@ async function navigate(data) {
   selected = target = current = budget = undefined;
   expanded.clear();
   allBranches = false;
-  $("message").value = "";
+  message.value = "";
+  sizeMessage();
 
   $("example").hidden = $("home").hidden = true;
   error("");
@@ -1230,20 +1232,21 @@ function notes() {
 function prepareCorrection(id, text) {
   if (
     $("compose").hidden ||
-    ($("message").value && !confirm(t("Replace your current draft?")))
+    (message.value && !confirm(t("Replace your current draft?")))
   )
     return;
-  $("message").value = "#" + numbers.get(id) + " " + text;
+  message.value = "#" + numbers.get(id) + " " + text;
   target = id;
   if (compact.matches) select(null);
   if ($("notes").hidden) $("notes-toggle").click();
   syncTarget();
-  $("message").focus();
+  sizeMessage();
+  message.focus();
 }
 function syncTarget() {
   let ids;
   try {
-    ids = references(current.events, $("message").value);
+    ids = references(current.events, message.value);
   } catch {
     ids = [];
   }
@@ -1502,11 +1505,24 @@ $("dismiss").onclick = () => {
   $("node-" + id)?.focus({ preventScroll: true });
 };
 $("clear").onclick = () => {
-  target = $("message").value ? null : undefined;
+  target = message.value ? null : undefined;
   select(null);
 };
-$("message").oninput = () => {
-  if (!$("message").value) {
+function sizeMessage() {
+  message.style.height = "auto";
+  if (message.value && message.clientWidth)
+    message.style.height = message.scrollHeight + "px";
+}
+let messageWidth;
+new ResizeObserver(([entry]) => {
+  const width = entry.contentRect.width;
+  if (width === messageWidth) return;
+  messageWidth = width;
+  sizeMessage();
+}).observe(message);
+message.oninput = () => {
+  sizeMessage();
+  if (!message.value) {
     target = undefined;
     detail();
   } else if (target === undefined) target = selected ?? null;
@@ -1518,8 +1534,9 @@ function send(control, payload) {
   return operation(control, async () => {
     const response = await api(caseUrl(current.id), payload);
     if (n !== revision) return;
-    if (payload.text && $("message").value.trim() === payload.text) {
-      $("message").value = "";
+    if (payload.text && message.value.trim() === payload.text) {
+      message.value = "";
+      sizeMessage();
       target = undefined;
     }
     if (response.revision >= current.revision) render(response);
@@ -1527,7 +1544,7 @@ function send(control, payload) {
 }
 $("compose").onsubmit = (e) => {
   e.preventDefault();
-  const text = $("message").value.trim();
+  const text = message.value.trim();
   if (!text) return;
   let ids;
   try {

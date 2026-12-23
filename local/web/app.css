@@ -202,10 +202,9 @@ input[type="number"] {
   border-bottom: 1px solid var(--a);
   background: var(--panel);
 }
-#compose textarea {
-  max-height: 22vh;
-}
 #target {
+  min-width: 0;
+  overflow-wrap: anywhere;
   flex: 1;
   font-size: 13px;
   color: var(--a);
@@ -436,8 +435,31 @@ header:has(.toolbar:not([hidden])) nav:first-of-type {
   padding: var(--space-2);
   gap: var(--space-2);
 }
+.message-row {
+  display: flex;
+  align-items: flex-end;
+  padding: 5px;
+  gap: var(--space-1);
+}
 #message {
-  padding: var(--space-3);
+  flex: 1;
+  min-width: 0;
+  padding: 6px 7px;
+  font: 14px/20px var(--font-body);
+  background: transparent;
+  max-height: 22vh;
+  overflow-x: hidden;
+}
+#message:placeholder-shown {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#conversation,
+#notes .case-results {
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-wrap: anywhere;
 }
 #intent {
   min-width: 0;
