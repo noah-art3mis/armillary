@@ -39,6 +39,17 @@ async (page) => {
           document.querySelector(".map").getBoundingClientRect().bottom,
         ) <= innerHeight,
     );
+    check(
+      await page
+        .locator(".graph-controls button")
+        .evaluateAll((buttons) =>
+          buttons.every(
+            (button) =>
+              getComputedStyle(button).backgroundColor !== "rgba(0, 0, 0, 0)",
+          ),
+        ),
+      "Transparent graph control",
+    );
     const verdict = await page.locator("#status strong").boundingBox();
     check(
       Math.round(verdict.x + verdict.width / 2) === width / 2,
@@ -529,6 +540,11 @@ async (page) => {
     },
   );
   const problems = [];
+  if (
+    !(await page.locator("#status[data-paused]").count()) ||
+    (await spinner()) !== "none"
+  )
+    problems.push("Missing paused indicator");
   if ((await page.getAttribute("#inspector", "data-event")) !== historical)
     problems.push("Historical selection changed");
   if (
@@ -544,6 +560,18 @@ async (page) => {
   await page.keyboard.press("Escape");
   await page.click("#dismiss-report");
   await page.click("#more");
+  check(
+    (await page.isVisible("#language-field svg")) &&
+      (await page
+        .locator("#language")
+        .evaluate(
+          (select) =>
+            getComputedStyle(select).appearance === "none" &&
+            getComputedStyle(select.parentElement, "::after").content !==
+              "none",
+        )),
+    "Language picker needs icon and shared chevron",
+  );
   await page.selectOption("#language", "es");
   check(
     (await page.innerText("#open-report")) === "Abrir informe",

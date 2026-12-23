@@ -191,6 +191,7 @@ for (const [id, type] of [
   ["budget", "budget"],
   ["provider", "provider"],
   ["search-field", "search"],
+  ["language-field", "language"],
   ["show-tokens", "tokens"],
   ["random-averitec", "shuffle"],
   ["settings-toggle", "settings"],
@@ -662,6 +663,7 @@ function render(data) {
   error(interruption ? "" : t(data.error));
   const running = data.status === "running";
   $("status").toggleAttribute("data-running", running);
+  $("status").toggleAttribute("data-paused", data.status === "paused");
   $("run").hidden = data.readOnly || (!running && !resumable);
   $("run").textContent = running ? t("Pause") : t("Resume");
   $("change-budget").hidden =

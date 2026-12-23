@@ -257,9 +257,30 @@ input[type="number"] {
   column-gap: var(--space-2);
   row-gap: 2px;
 }
-#status[data-running] {
+#status:is([data-running], [data-paused]) {
+  color: var(--a);
   align-items: center;
+  justify-self: center;
+  background: color-mix(in srgb, currentColor 9%, var(--panel));
+  border-radius: var(--radius-control);
+  padding: var(--space-1) var(--space-3);
 }
+#status:is([data-running], [data-paused]) span {
+  font: 600 15px/1.5 var(--font-body);
+}
+#status:is([data-running], [data-paused]) span::first-letter {
+  text-transform: uppercase;
+}
+#status[data-paused] {
+  color: #ffce77;
+}
+#status[data-paused]::before {
+  content: "";
+  width: 0.6em;
+  height: 0.85em;
+  border-inline: 3px solid currentColor;
+}
+
 #status[data-running]::before {
   content: "";
   width: 1em;
@@ -692,16 +713,23 @@ mark {
   --glow-strength: 50%;
 }
 #language-field {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2);
-  font: 14px var(--font-body);
+  gap: var(--space-1) 11px;
+  padding: 10px 12px;
+  font: 14px/1.4 var(--font-body);
+}
+#language-field .select-field {
+  grid-column: 2;
 }
 #language {
   min-width: 0;
-  padding-inline-end: var(--space-6);
+  width: 100%;
+}
+.graph-controls
+  button.quiet:where(:not(:hover, :focus-visible, [aria-expanded="true"])) {
+  background: var(--panel);
 }
 #example .graph-controls [data-layout][aria-pressed="true"] {
   color: var(--a);
