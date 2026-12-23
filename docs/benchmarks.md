@@ -121,3 +121,25 @@ On four public AVeriTeC development claims, DeepSeek V4.1 Flash 1214 with Exa ma
 A follow-up source audit covered 18 findings across the four saved drafts. The critic and verifier blocked a draft whose headline treated a partly unsupported claim as supported, and a separate replay of a revised verdict raised another objection. Because these checks exercised saved drafts, they do not establish the final workflow's end-to-end accuracy.
 
 Keep relevance scoring experimental. Of 170 hits, 7 were graded irrelevant, 63 context and 100 central, and three context hits supplied quoted passages. Filtering for central hits alone would have hidden evidence, so compare the next revision on held-out claims before choosing a default filter.
+
+## Investigator and media experiments – 23 December 2026
+
+### Investigators
+
+Keep the current default until a larger held-out comparison tests whether these differences persist. Across four AVeriTeC development claims, Muse Ember 1.1 matched the most reference verdicts (3/4), GPT-6 Luna finished all four at the lowest recorded cost, and DeepSeek Flash matched both claims it finished while hitting the budget stop on the other two.
+
+| Investigator   | Finished | Matched | Recorded USD | USD per match |
+| -------------- | -------- | ------- | ------------ | ------------- |
+| Muse Ember 1.1 | 4        | 3       | 0.443        | 0.148         |
+| GPT-6 Luna     | 4        | 2       | 0.177        | 0.089         |
+| DeepSeek Flash | 2        | 2       | 0.511        | 0.256         |
+
+At revision `59aabac`, each model investigated claims 233, 258, 360 and 474 once with the original claim date, fresh Exa searches, no publication cutoff and its own provider’s review, without seeing reference labels or earlier drafts. Live search varied between runs. The US$0.16 budget stop halts further calls, so the final call can push spending above it. Recorded costs include searches and stopped attempts, though interrupted calls may be missing from DeepSeek 360, Muse 258 and Luna 474.
+
+All three models matched 233 and 474, while only Muse matched the mixed verdict on 360 by distinguishing trained staff from employers. On 258, neither completed report matched the reference refutation – both questioned whether voting had begun. Check interpretation separately from label agreement in the next comparison.
+
+### Media inputs
+
+All three models read the fictional airport PNG correctly, but none could verify a quotation because the verifier checks document text while the image reading lives in a separate region. DeepSeek filed a report citing only a gap, whereas Muse and Luna left the investigation incomplete. Test verification against the original image region before relying on image citations.
+
+The upload API rejected the fictional WAV with HTTP 400, and the local reader rejected both WAV and MP3 before any model received audio. Transcription and real-world media remain untested.
