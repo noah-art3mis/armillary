@@ -364,16 +364,19 @@
     </div>
     <section id="backup" hidden>
       <p id="guest-history">
-        <strong>Keep a copy</strong><br />Guest access is tied to this browser.
+        <strong>Keep a copy</strong>Guest access is tied to this browser.
         Clearing cookies or 30 days of inactivity ends access. Export cases you
         want to keep.
       </p>
-      <button id="export-all" class="control compact">Export all</button>
+      <div class="backup-actions">
+        <button id="export-all" class="control compact">Export all</button>
+        <button id="import-case" class="control compact" aria-describedby="zip-help">Import data</button>
+      </div>
       <p id="zip-help">
         Unzip the download and import a case.json file to reopen a case.
         Original files are stored separately in the ZIP.
       </p>
-      <p role="alert" id="export-error"></p>
+      <p role="alert" id="backup-error"></p>
     </section>
     <div id="cases"></div>
     <p id="empty">No saved investigations</p>

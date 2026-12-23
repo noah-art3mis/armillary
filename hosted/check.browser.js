@@ -18,6 +18,38 @@ async (page) => {
   );
   await page.click("#home-library");
   await page.waitForSelector("#saved[open]");
+  const importCase = page.locator("#saved #import-case");
+  check(
+    (await importCase.isVisible()) && !(await page.isVisible("#export-all")),
+    "Empty library should allow import without offering an export",
+  );
+  const chooseCase = async (file) => {
+    // Keep the native file chooser from interrupting playwright-cli.
+    const opened = await importCase.evaluate((button) => {
+      let clicked = false;
+      document.getElementById("archive").addEventListener(
+        "click",
+        (event) => {
+          event.preventDefault();
+          clicked = true;
+        },
+        { once: true },
+      );
+      button.click();
+      return clicked;
+    });
+    check(opened, "Import should open the case file picker");
+    await page.setInputFiles("#archive", file);
+  };
+  await chooseCase({
+    name: "case.json",
+    mimeType: "application/json",
+    buffer: Buffer.from("{}"),
+  });
+  await page
+    .locator("#backup [role=alert]")
+    .filter({ hasText: "Choose a saved" })
+    .waitFor();
   await page.keyboard.press("Escape");
   const trigger = page.locator("#search-provider");
   check(
@@ -226,6 +258,10 @@ async (page) => {
   await page.waitForSelector("#settings[open]");
   check(!(await page.isVisible("#account-email")), "Unexpected email input");
   await page.keyboard.press("Escape");
+  await page.click("#more");
+  const exported = page.waitForEvent("download");
+  await page.click("#save");
+  const caseFile = await (await exported).path();
   await page.click("#library");
   await page.waitForSelector("#guest-history");
   const download = page.waitForEvent("download");
@@ -235,6 +271,10 @@ async (page) => {
     result.suggestedFilename() === "armillary.zip" && !(await result.failure()),
     "Download failed",
   );
+  await chooseCase(caseFile);
+  await page.waitForURL("**/#archive");
+  await page.locator("#saved").waitFor({ state: "hidden" });
+  await page.getByText("Read-only archive", { exact: true }).first().waitFor();
   await page.goto(new URL("/", page.url()).href);
   await page.fill("#claim", "Keep this draft");
   const another = await page.context().newPage();

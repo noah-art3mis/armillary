@@ -220,6 +220,7 @@ for (const [id, type] of [
   ["funding-button", "settings"],
   ["save", "save"],
   ["export-all", "download"],
+  ["import-case", "open"],
   ["use-keys", "settings"],
   ["advanced-label", "advanced"],
   ["download", "download"],
@@ -395,9 +396,10 @@ async function home() {
     }),
   );
   $("empty").hidden = cases.length > 0;
-  $("backup").hidden = !hosted || !cases.length;
+  $("backup").hidden = !hosted;
+  $("export-all").hidden = !cases.length;
   $("guest-history").hidden = !!hosted?.email;
-  $("export-error").textContent = "";
+  $("backup-error").textContent = "";
   $("home").hidden = !!current;
 }
 async function create() {
@@ -1722,7 +1724,8 @@ $("copy-report").onclick = async () => {
     );
   }
 };
-$("open-json").onclick = () => {
+$("open-json").onclick = $("import-case").onclick = () => {
+  $("backup-error").textContent = "";
   $("menu").hidePopover();
   $("archive").click();
 };
@@ -1736,7 +1739,9 @@ $("archive").onchange = async () => {
     history.pushState(null, "", "#archive");
     navigate();
   } catch {
-    error(t("Choose a saved Armillary case data file."));
+    const warning = t("Choose a saved Armillary case data file.");
+    if ($("saved").open) $("backup-error").textContent = warning;
+    else error(warning);
   }
 };
 function download(contents, name, type) {
@@ -1749,7 +1754,7 @@ function download(contents, name, type) {
 $("export-all").onclick = async () => {
   const button = $("export-all");
   button.disabled = true;
-  $("export-error").textContent = "";
+  $("backup-error").textContent = "";
   try {
     download(
       await api("/api/cases/export"),
@@ -1757,7 +1762,7 @@ $("export-all").onclick = async () => {
       "application/zip",
     );
   } catch {
-    $("export-error").textContent = t("Export failed. Try again.");
+    $("backup-error").textContent = t("Export failed. Try again.");
   } finally {
     button.disabled = false;
   }
