@@ -231,13 +231,11 @@ input[type="number"] {
   flex-wrap: wrap;
 }
 #home a,
-:is(#inspector, .token-inspector) a,
-#frontier button {
+:is(#inspector, .token-inspector) a {
   color: var(--a);
 }
 #home,
 #notes,
-#frontier,
 :is(#inspector, .token-inspector),
 #relationships {
   overflow-wrap: anywhere;
@@ -399,20 +397,6 @@ header:has(.toolbar:not([hidden])) nav:first-of-type {
 }
 .canvas {
   --notes-width: min(350px, calc(100vw - 32px));
-}
-#frontier {
-  overflow: auto;
-  padding: 14px;
-}
-#frontier h4 {
-  font-weight: 600;
-  margin: 14px 0 5px;
-}
-#frontier button {
-  display: block;
-  white-space: normal;
-  text-align: left;
-  margin: 4px 0;
 }
 :is(#conversation, .token-log) {
   flex: 1;
@@ -654,10 +638,6 @@ mark {
     margin-bottom: 4px;
   }
 }
-.node-order button.alternate {
-  border-color: var(--line);
-  color: var(--ink);
-}
 .map .point[data-affected] {
   outline: 2px dashed var(--a);
   outline-offset: 4px;
@@ -682,9 +662,6 @@ mark {
 @media (min-width: 960px) {
   #example .canvas:has(#notes:not([hidden])) :is(.graph-controls, #case-title) {
     margin-right: calc(var(--notes-width) + var(--space-6));
-  }
-  #example .canvas:has(#nodes:not([hidden])) :is(.graph-controls, #case-title) {
-    margin-left: calc(var(--notes-width) + var(--space-6));
   }
   /* Span the whole header so asymmetric actions cannot shift the verdict. */
   #workbench header:has(#case-status:not([hidden]) #status strong) {
@@ -771,7 +748,7 @@ mark {
   font: 600 16px/1.25 var(--font-display);
 }
 /* The case title already reduces the space available in the panel slot. */
-#example .notes-slot :is(#notes, #nodes) {
+#example .notes-slot #notes {
   height: 100%;
 }
 #example .canvas .map {

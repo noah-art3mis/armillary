@@ -27,21 +27,38 @@ async (page) => {
     "Graph should be interactive beside the toolbar",
   );
   const sheet = page.locator("#notes");
-  await sheet.getByRole("tab", { name: "Sources" }).click();
+  check(
+    (await sheet.getByRole("tab").allTextContents()).join("|") ===
+      "Log|Nodes" && !(await page.locator("#nodes-toggle").count()),
+    "Expected a single Nodes tab in place of the drawer and type tabs",
+  );
+  const nodesTab = sheet.getByRole("tab", { name: "Nodes" });
+  await nodesTab.click();
+  const sources = sheet
+    .locator("details")
+    .filter({ has: page.locator("summary", { hasText: "Source" }) });
+  const source = sources.locator(".case-match").first();
+  check(await source.isVisible(), "Missing source card");
+  await sources.locator("summary").click();
+  check(await source.isHidden(), "Sources did not collapse");
   const search = sheet.getByRole("searchbox");
   await search.fill("nb24");
   check(
-    (await sheet.locator("output").innerText()) === "1 / 2",
-    "Search should count only the active tab",
+    (await source.isVisible()) &&
+      (await sheet.locator(".case-match").count()) === 3,
+    "Search should find the finding, source and passage",
   );
   await search.press("Enter");
   check(
     (await page.innerText("#inspector")).includes("NB24"),
     "Source search lost the matching card",
   );
-  await sheet.getByRole("tab", { name: "Findings" }).click();
+  await sheet.getByRole("tab", { name: "Log" }).click();
   check((await search.inputValue()) === "nb24", "Tab change lost the search");
   await search.fill("");
+  await nodesTab.click();
+  check(await source.isHidden(), "Search lost collapsed groups");
+  await sources.locator("summary").click();
   await sheet.getByRole("tab", { name: "Log" }).click();
   await page.click("#dismiss");
   await page.click("#more");
@@ -101,21 +118,18 @@ async (page) => {
       await page.isVisible("#example #case-title"),
       "Claim should sit with the graph",
     );
-    const aligned = await page.locator("#open-report").evaluate((button) => {
-      const rows = [
-        ...button.parentElement.querySelectorAll(".control-row"),
-      ].map((row) => row.getBoundingClientRect());
-      const rect = button.getBoundingClientRect();
-      return (
-        rect.left === Math.min(...rows.map((r) => r.left)) &&
-        rect.right === Math.max(...rows.map((r) => r.right)) &&
-        rect.top >= Math.max(...rows.map((r) => r.bottom))
-      );
-    });
-    check(aligned, "Workbench report action should match controls at " + width);
     if (await page.isHidden("#notes"))
       await page.locator("#notes-toggle").press("Enter");
-    await page.locator("#conversation .report-link").first().waitFor();
+    const action = sheet.locator("#open-report.primary");
+    const rect = await action.boundingBox(),
+      box = await search.boundingBox();
+    check(
+      rect &&
+        rect.x >= box.x + box.width &&
+        Math.abs(rect.y + rect.height / 2 - box.y - box.height / 2) < 2 &&
+        rect.x + rect.width <= width,
+      "Report should sit beside search at " + width,
+    );
     const draft = page.locator("#message");
     const draftHeight = () => draft.evaluate((input) => input.clientHeight);
     const single = await draftHeight();
@@ -176,15 +190,11 @@ async (page) => {
       "Opening the investigation sheet should not scroll the page at " + width,
     );
     if (width < 960) await page.locator("#notes-close").press("Enter");
-    if (width >= 960) {
-      if (await page.isHidden("#notes")) await page.click("#notes-toggle");
-      const report = await page.locator("#open-report").boundingBox();
-      const log = await page.locator("#notes").boundingBox();
+    if (width < 960)
       check(
-        report.x + report.width <= log.x,
-        "Report button under investigation log",
+        await page.isVisible(".graph-controls #open-report"),
+        "Report unavailable with panel closed",
       );
-    }
   }
   check(
     (await page.isVisible("#case-title")) &&
@@ -319,30 +329,30 @@ async (page) => {
   await page.selectOption("#theme", "Antares");
   await page.selectOption("#logo", "Original");
   await page.keyboard.press("Escape");
+  check(await page.isHidden("#menu"), "Menu covers Nodes after Escape");
+  if (await page.isHidden("#notes")) await page.click("#notes-toggle");
+  await nodesTab.click();
   check(
-    await page.isVisible(".graph-controls #nodes-toggle"),
-    "Nodes missing in graph toolbar",
-  );
-  await page.click("#nodes-toggle");
-  check(
-    await page.locator("#node-index h4").first().isVisible(),
+    await page.locator("#notes summary strong").first().isVisible(),
     "Node groups missing",
   );
   check(
-    (await page.locator("#node-index h4").allTextContents())
+    (await page.locator("#notes summary strong").allTextContents())
       .join("|")
       .startsWith("Verdict|Claim|Question|Finding|Source|Passage"),
     "Node types need a stable reading order",
   );
   await page.click("#order-path");
   check(
-    (await page.locator("#node-index code").first().textContent()) === "01",
+    (
+      await page.locator("#notes .case-match small").first().textContent()
+    ).startsWith("#01"),
     "Chronological index lost the claim",
   );
   await page.click("#order-type");
   await page.click("#open-leads");
   await page
-    .getByRole("button", { name: "Check the passenger schedule", exact: true })
+    .getByRole("button", { name: /Check the passenger schedule/ })
     .first()
     .click();
   await page.locator("#detail-title").waitFor();
@@ -357,7 +367,7 @@ async (page) => {
   await page.locator("#relations[open]").waitFor();
   await page.keyboard.press("Escape");
   await page.click("#dismiss");
-  await page.click("#nodes-close");
+  await sheet.getByRole("tab", { name: "Log" }).click();
   await page.click("#open-report");
   check(
     await page

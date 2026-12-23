@@ -57,8 +57,11 @@ insert("nav", "status-bar");
 insert(lookup(page, "#open-report").parentNode, "case-title-slot");
 remove("#download");
 insert("#new-case", "files-menu", true);
-insert("#order-path", "leads", true);
-insert("#node-index", "paths", true);
+remove("#nodes-toggle");
+const nodesSlot = lookup(page, "#nodes").parentNode;
+nodesSlot.parentNode.childNodes = nodesSlot.parentNode.childNodes.filter(
+  (n) => n !== nodesSlot,
+);
 insert("#notes-title", "log-options", true);
 insert("#conversation", "composer", true);
 insert("#connections", "inspect", true);
@@ -85,9 +88,15 @@ writeFileSync(
   out + "/app.css",
   [
     style,
-    ...["app", "journal", "media", "controls", "models", "tokens", "panels"].map((name) =>
-      read("local/web/" + name + ".css"),
-    ),
+    ...[
+      "app",
+      "journal",
+      "media",
+      "controls",
+      "models",
+      "tokens",
+      "panels",
+    ].map((name) => read("local/web/" + name + ".css")),
   ].join("\n"),
 );
 await build({

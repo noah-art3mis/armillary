@@ -223,7 +223,7 @@ export function buttonExamples(controls, sample, samples) {
     copy.type = "button";
     return copy;
   }
-  const quiet = example("nodes-toggle");
+  const quiet = example("notes-toggle");
   quiet.setAttribute("aria-expanded", "false");
   const expanded = example("notes-toggle");
   expanded.setAttribute("aria-expanded", "true");

@@ -4,13 +4,12 @@ export function installDrawers(
   chip,
   source = records,
   history = updates,
-  groupOrder = [],
   onLogVisibility,
 ) {
   const $ = (id) => document.getElementById(id);
   const lifecycle = new AbortController();
   const { signal } = lifecycle;
-  const panels = [$("notes"), $("nodes")];
+  const panels = [$("notes"), $("nodes")].filter(Boolean);
   const compact = matchMedia("(max-width: 959px)");
   const single = matchMedia("(max-width: 1279px)");
   const toggle = (panel) => $(panel.id + "-toggle");
@@ -26,6 +25,9 @@ export function installDrawers(
     if (members.has(target)) {
       for (const id of members.get(target))
         $("node-" + id)?.classList.add("preview");
+    } else if (target?.matches("summary[data-kind]")) {
+      for (const item of target.parentElement.querySelectorAll(".case-match"))
+        $("node-" + item.dataset.node)?.classList.add("preview");
     } else if (target)
       $("node-" + target.dataset.node)?.classList.add("preview");
   }
@@ -74,7 +76,7 @@ export function installDrawers(
     panel.addEventListener("focusout", () => preview(), { signal });
   }
   single.onchange = () => {
-    if (single.matches && panels.every((p) => !p.hidden))
+    if (panels.length > 1 && single.matches && panels.every((p) => !p.hidden))
       show(
         panels.find((p) => !p.contains(document.activeElement)),
         false,
@@ -113,16 +115,9 @@ export function installDrawers(
     const list = $("node-index");
     const ids = Object.keys(records);
     const label = (id) => records[id].kindName ?? records[id].kind;
-    const rank = (id) => {
-      const pos = groupOrder.indexOf(records[id].group ?? label(id));
-      return pos < 0 ? groupOrder.length : pos;
-    };
     const groups = ordered
       ? new Map([[null, order.length ? order : ids]])
-      : Map.groupBy(
-          groupOrder.length ? ids.toSorted((a, b) => rank(a) - rank(b)) : ids,
-          label,
-        );
+      : Map.groupBy(ids, label);
     list.replaceChildren();
     for (const [kind, items] of groups) {
       if (kind) {
@@ -146,46 +141,48 @@ export function installDrawers(
       }
     }
   }
-  for (const key of ["type", "path"]) {
-    $("order-" + key).onclick = () => {
-      if (ordered === (key === "path")) return;
-      const list = $("node-index");
-      const measure = () =>
-        Array.from(list.querySelectorAll(".chip"), (button) => [
-          button,
-          button.getBoundingClientRect().top,
-        ]);
-      const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const before = motion
-        ? new Map(measure().map(([button, y]) => [button.dataset.node, y]))
-        : null;
-      ordered = key === "path";
-      $("order-type").setAttribute("aria-pressed", !ordered);
-      $("order-path").setAttribute("aria-pressed", ordered);
-      preview();
-      index(source);
-      const selected = list.querySelector('[aria-pressed="true"]');
-      if (selected) selected.scrollIntoView({ block: "nearest" });
-      else list.scrollTop = 0;
-      if (motion)
-        for (const [button, y] of measure()) {
-          const dy = before.get(button.dataset.node) - y;
-          if (dy)
-            button.animate(
-              [
-                { transform: "translateY(" + dy + "px)" },
-                { transform: "translateY(0)" },
-              ],
-              {
-                id: "reorder",
-                duration: 360,
-                easing: "cubic-bezier(.22,1,.36,1)",
-              },
-            );
-        }
-    };
+  if ($("nodes")) {
+    for (const key of ["type", "path"]) {
+      $("order-" + key).onclick = () => {
+        if (ordered === (key === "path")) return;
+        const list = $("node-index");
+        const measure = () =>
+          Array.from(list.querySelectorAll(".chip"), (button) => [
+            button,
+            button.getBoundingClientRect().top,
+          ]);
+        const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const before = motion
+          ? new Map(measure().map(([button, y]) => [button.dataset.node, y]))
+          : null;
+        ordered = key === "path";
+        $("order-type").setAttribute("aria-pressed", !ordered);
+        $("order-path").setAttribute("aria-pressed", ordered);
+        preview();
+        index(source);
+        const selected = list.querySelector('[aria-pressed="true"]');
+        if (selected) selected.scrollIntoView({ block: "nearest" });
+        else list.scrollTop = 0;
+        if (motion)
+          for (const [button, y] of measure()) {
+            const dy = before.get(button.dataset.node) - y;
+            if (dy)
+              button.animate(
+                [
+                  { transform: "translateY(" + dy + "px)" },
+                  { transform: "translateY(0)" },
+                ],
+                {
+                  id: "reorder",
+                  duration: 360,
+                  easing: "cubic-bezier(.22,1,.36,1)",
+                },
+              );
+          }
+      };
+    }
+    index(source);
   }
-  index(source);
   return {
     destroy() {
       hideAll();

@@ -102,3 +102,52 @@
   box-shadow: 0 0 12px #3ad6e646;
   z-index: 5;
 }
+
+.case-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(48%);
+  gap: var(--space-2);
+  margin: 10px 14px;
+}
+.case-search input {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  text-overflow: ellipsis;
+}
+#notes .case-search #open-report {
+  height: 100%;
+  font: 600 14px/1.2 var(--font-body);
+  white-space: normal;
+  background: var(--a);
+  color: var(--paper);
+}
+#notes .node-order button {
+  flex: 1;
+  font: 13px/1.3 var(--font-body);
+  padding: 5px 3px;
+}
+.case-results details {
+  flex: none;
+}
+.case-results summary {
+  cursor: pointer;
+  font: 600 14px/1.4 var(--font-body);
+  padding: 9px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.case-results summary:hover,
+.case-results summary:focus-visible {
+  color: var(--a);
+}
+.case-results summary span {
+  float: right;
+  font-family: var(--font-mono);
+}
+.canvas:has(.case-results summary:is(:hover, :focus-visible))
+  .point:not(.preview) {
+  opacity: 0.25;
+}
+#notes:has(.node-order) #activity {
+  display: none;
+}

@@ -21,8 +21,6 @@ import {
   sourceLink,
   thread,
   connections,
-  frontier,
-  openLead,
   impact,
 } from "./events.js";
 import "../../prototype/chrome.js";
@@ -44,13 +42,13 @@ const $ = (id) => document.getElementById(id);
 let t = english;
 const message = $("message");
 const compact = matchMedia("(max-width: 959px)");
-// Native dialogs above the sheet own Escape, including the source reader.
+// Native dialogs and the menu above the sheet own Escape, including the source reader.
 window.addEventListener(
   "keydown",
   (event) => {
     if (
       event.key === "Escape" &&
-      document.querySelector("dialog:modal:not(#report)")
+      document.querySelector("dialog:modal:not(#report),#menu:popover-open")
     )
       event.stopPropagation();
   },
@@ -63,22 +61,7 @@ const sheet = investigationSheet((id) => {
   drawers.reveal(id);
   select(id);
 });
-const drawers = installDrawers(
-  chip,
-  {},
-  [],
-  [
-    "Verdict",
-    "Claim",
-    "Question",
-    "Finding",
-    "Context",
-    "Open question",
-    "Source",
-    "Passage",
-  ],
-  sheet.draw,
-);
+const drawers = installDrawers(chip, {}, [], sheet.draw);
 new ResizeObserver(([entry]) => {
   $("example").style.setProperty(
     "--claim-height",
@@ -87,7 +70,6 @@ new ResizeObserver(([entry]) => {
 }).observe($("case-title"));
 
 let cards = {},
-  showLeads = false,
   imported,
   replaying,
   stops = [],
@@ -1009,7 +991,6 @@ function draw() {
       "d",
       expanded.size ? "M6 4l6 6 6-6M6 20l6-6 6 6" : "M6 9l6-6 6 6M6 15l6 6 6-6",
     );
-  drawers.index(cards);
   canvas = graph(
     $("workbench").querySelector(".map"),
     select,
@@ -1031,7 +1012,7 @@ function draw() {
     $("node-" + latest.id)?.setAttribute("data-agent", "");
   canvas.select(selected);
   if (focus) $(focus)?.focus({ preventScroll: true });
-  updateFrontier();
+  sheet.update(current, t, cards, selected);
 }
 function refreshAfterDrag(event) {
   // Let the browser dispatch the click before replacing its target.
@@ -1047,6 +1028,7 @@ function select(id) {
   const reveal = id && !cards[id];
   if (reveal) expanded.add(thread(current.events, id));
   if (reveal || leavingLink) draw();
+  else sheet.update(current, t, cards, selected);
   canvas?.select(id);
   drawers.select(id);
   detail();
@@ -1189,9 +1171,6 @@ function bindPreview(b, id, result) {
   b.addEventListener("pointerdown", hidePreview);
   b.addEventListener("click", hidePreview);
 }
-function jump(event) {
-  return chip(event.id);
-}
 function description(e, code) {
   return [
     "#" + code,
@@ -1204,7 +1183,6 @@ function description(e, code) {
     .join(" · ");
 }
 function notes() {
-  sheet.update(current, t);
   renderLog($("conversation"), current, {
     t,
     chip: eventButton,
@@ -1259,29 +1237,6 @@ function syncTarget() {
       : "#" + numbers.get(pinned.id) + " · " + eventTitle(pinned, t)
     : "";
 }
-function updateFrontier() {
-  const groups = frontier(current.events);
-  const count = current.events.filter(openLead).length;
-  $("open-leads").textContent = t("Leads") + " (" + count + ")";
-  $("open-leads").setAttribute("aria-pressed", showLeads);
-  $("node-index").hidden = showLeads;
-  for (const id of ["order-path", "order-type"])
-    $(id).classList.toggle("alternate", showLeads);
-  $("frontier").hidden = !showLeads;
-  $("frontier").replaceChildren(
-    ...groups.flatMap((g) => [node("h4", t(g.title)), ...g.items.map(jump)]),
-  );
-  if (!groups.length) $("frontier").textContent = t("No outstanding leads.");
-}
-$("open-leads").onclick = () => {
-  showLeads = !showLeads;
-  updateFrontier();
-};
-for (const id of ["order-type", "order-path"])
-  $(id).addEventListener("click", () => {
-    showLeads = false;
-    updateFrontier();
-  });
 function externalLink(title, url) {
   const link = node("a", title);
   link.href = url;

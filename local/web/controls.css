@@ -405,8 +405,7 @@ body button.citation,
   transition: none;
   box-shadow: 0 10px 30px #0007;
 }
-:is(#inspector, .token-inspector) .chip svg,
-#frontier .chip svg {
+:is(#inspector, .token-inspector) .chip svg {
   flex: none;
 }
 :is(#conversation, .token-log) .entry > .chip {

@@ -11,14 +11,14 @@ import {
   TabsList,
   TabsTrigger,
 } from "./ui.jsx";
-import { eventTitle, label, number } from "./events.js";
+import { eventTitle, label, number, frontier, openLead } from "./events.js";
 const $ = (id) => document.getElementById(id);
 const fold = (value) =>
   value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
 // Keep the journal and composer mounted across sheet changes. Their renderers
 // own the live text, draft and selection, including while the sheet is closed.
-function slot(element, follow = false) {
+function slot(element, follow = false, initiallyHidden = true) {
   let scroll;
   const home = element.parentNode;
   const next = element.nextSibling;
@@ -29,24 +29,52 @@ function slot(element, follow = false) {
     if (follow) element.scrollTop = scroll ?? element.scrollHeight;
     return () => {
       if (follow) scroll = element.scrollTop;
-      element.hidden = true;
+      element.hidden = initiallyHidden;
       home.insertBefore(element, next?.parentNode === home ? next : null);
     };
   };
 }
 
-function Investigation({ state, t, inspect, open, conversation }) {
+const typeOrder = [
+  "Verdict",
+  "Claim",
+  "Question",
+  "Finding",
+  "Context",
+  "Open question",
+  "Source",
+  "Passage",
+];
+function Investigation({
+  state,
+  t,
+  inspect,
+  open,
+  conversation,
+  reportAction,
+  cards,
+  selected,
+}) {
   const [tab, setTab] = useState("log"),
-    [query, setQuery] = useState("");
+    [query, setQuery] = useState(""),
+    [order, setOrder] = useState("type"),
+    [collapsed, setCollapsed] = useState(new Set());
   const cursor = useRef(-1);
   const term = fold(query);
-  const transcript = tab === "log" && !term;
+  const nodes = tab === "nodes";
+  const transcript = !nodes && !term;
+  const leads = nodes && order === "leads";
+  const groups = leads ? frontier(state.events) : [];
+  const leadIds = new Set(
+    groups.flatMap((group) => group.items.map((e) => e.id)),
+  );
   let total = 0;
   const results =
     transcript || !open
       ? []
       : state.events.flatMap((event, i) => {
-          if (tab !== "log" && event.type !== tab) return [];
+          if (nodes && !(leads ? leadIds.has(event.id) : cards[event.id]))
+            return [];
           total++;
           const title = eventTitle(event, t),
             kind = t(label(event)),
@@ -62,13 +90,49 @@ function Investigation({ state, t, inspect, open, conversation }) {
             event.query,
             ...(event.results || []).flatMap((r) => [r.title, r.url]),
           ];
-          return fold(fields.join(" ")).includes(term)
+          return !term || fold(fields.join(" ")).includes(term)
             ? [{ event, title, kind, code }]
             : [];
         });
-  function choose(i) {
-    cursor.current = i;
-    inspect(results[i].event.id);
+  const grouped = nodes && order !== "path";
+  const matches = new Map(results.map((item) => [item.event.id, item]));
+  const byType = Map.groupBy(results, (item) => label(item.event));
+  const sections = leads
+    ? groups.map(({ title, items }) => [
+        title,
+        items.map((e) => matches.get(e.id)).filter(Boolean),
+      ])
+    : [...new Set([...typeOrder, ...byType.keys()])].map((type) => [
+        type,
+        byType.get(type) || [],
+      ]);
+  const visibleSections = sections.filter(([, items]) => items.length);
+  const ordered = grouped
+    ? visibleSections.flatMap(([, items]) => items)
+    : results;
+  function choose(item) {
+    cursor.current = ordered.indexOf(item);
+    inspect(item.event.id);
+  }
+  function card(item) {
+    const { event, title, kind, code } = item;
+    const detail = event.quote || event.detail || event.url;
+    return (
+      <button
+        key={event.id}
+        type="button"
+        className="chip case-match"
+        data-node={event.id}
+        aria-pressed={selected === event.id}
+        onClick={() => choose(item)}
+      >
+        <small>
+          {code} · {kind}
+        </small>
+        <strong>{title}</strong>
+        {detail && detail !== title && <span>{detail}</span>}
+      </button>
+    );
   }
   return (
     <Sheet
@@ -95,54 +159,99 @@ function Investigation({ state, t, inspect, open, conversation }) {
           <TabsList aria-label={t("Investigation log")}>
             {Object.entries({
               log: "Log",
-              source: "Sources",
-              finding: "Findings",
+              nodes: "Nodes",
             }).map(([key, name]) => (
               <TabsTrigger key={key} value={key}>
                 {t(name)}
               </TabsTrigger>
             ))}
           </TabsList>
-          <input
-            type="search"
-            aria-label={t("Search this case")}
-            placeholder={t("Search this case")}
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              cursor.current = -1;
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && term && results.length) {
-                e.preventDefault();
-                choose((cursor.current + 1) % results.length);
-                if (!$("notes").hidden) e.currentTarget.focus();
-              }
-            }}
-          />
-          {transcript && <TabsContent value="log" ref={conversation} />}
-          {!transcript && (
-            <TabsContent key={tab + term} value={tab} className="case-results">
-              <output>
-                {results.length
-                  ? results.length + " / " + total
-                  : t("No matches")}
-              </output>
-              {results.map(({ event, title, kind, code }, i) => (
+          <div className="case-search">
+            <input
+              type="search"
+              aria-label={t("Search this case")}
+              placeholder={t("Search this case")}
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                cursor.current = -1;
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && term && results.length) {
+                  e.preventDefault();
+                  choose(ordered[(cursor.current + 1) % ordered.length]);
+                  if (!$("notes").hidden) e.currentTarget.focus();
+                }
+              }}
+            />
+            <div ref={reportAction} />
+          </div>
+          {nodes && (
+            <div className="node-order">
+              {Object.entries({
+                type: t("By type"),
+                path: t("In order"),
+                leads:
+                  t("Leads") +
+                  " (" +
+                  state.events.filter(openLead).length +
+                  ")",
+              }).map(([key, name]) => (
                 <button
-                  key={event.id}
                   type="button"
-                  className="chip case-match"
-                  data-node={event.id}
-                  onClick={() => choose(i)}
+                  key={key}
+                  id={key === "leads" ? "open-leads" : "order-" + key}
+                  aria-pressed={order === key}
+                  onClick={() => {
+                    setOrder(key);
+                    cursor.current = -1;
+                  }}
                 >
-                  <small>
-                    {code} · {kind}
-                  </small>
-                  <strong>{title}</strong>
-                  <span>{event.quote || event.detail || event.url}</span>
+                  {name}
                 </button>
               ))}
+            </div>
+          )}
+          {transcript && <TabsContent value="log" ref={conversation} />}
+          {!transcript && (
+            <TabsContent
+              key={tab + order + term}
+              value={tab}
+              className="case-results"
+            >
+              {(term || !results.length) && (
+                <output>
+                  {results.length
+                    ? results.length + " / " + total
+                    : t(
+                        leads && !term ? "No outstanding leads." : "No matches",
+                      )}
+                </output>
+              )}
+              {grouped
+                ? visibleSections.map(([name, items]) => {
+                    const key = order + name;
+                    return (
+                      <details key={key} open={!!term || !collapsed.has(key)}>
+                        <summary
+                          data-kind={name}
+                          onClick={(e) => {
+                            if (term) return;
+                            e.preventDefault();
+                            const next = new Set(collapsed);
+                            if (next.has(key)) next.delete(key);
+                            else next.add(key);
+                            setCollapsed(next);
+                          }}
+                        >
+                          <strong>{t(name)}</strong>
+                          <span>{items.length}</span>
+                        </summary>
+                        {items.map(card)}
+                      </details>
+                    );
+                  })
+                : results.map(card)}
             </TabsContent>
           )}
         </Tabs>
@@ -157,7 +266,8 @@ export function investigationSheet(inspect) {
   log.before(host);
   let conversation = slot(log, true);
   const root = createRoot(host);
-  let state, t;
+  let state, t, cards, selected;
+  const reportAction = slot($("open-report"), false, false);
   function draw() {
     if (!state) return;
     flushSync(() =>
@@ -165,6 +275,9 @@ export function investigationSheet(inspect) {
         <Investigation
           key={state.id}
           state={state}
+          cards={cards}
+          selected={selected}
+          reportAction={reportAction}
           t={t}
           conversation={conversation}
           open={!$("notes").hidden}
@@ -175,7 +288,9 @@ export function investigationSheet(inspect) {
   }
   return {
     draw,
-    update(data, translate) {
+    update(data, translate, index, selection) {
+      cards = index;
+      selected = selection;
       if (data.id !== state?.id) conversation = slot(log, true);
       state = data;
       t = translate;
