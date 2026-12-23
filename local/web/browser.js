@@ -268,20 +268,24 @@ async (page) => {
   )
     throw Error("Expected one tab per dataset");
   const description = page.locator("#benchmark-description");
-  async function selected(name, source) {
+  async function selected(name, source, phrase) {
     check(
       (await page.getByRole("tab", { name, selected: true }).count()) === 1,
       "Wrong active tab " + name,
     );
     check(
-      (await description.innerText()).length > "Original benchmark".length &&
+      (await description.innerText()).includes(phrase) &&
         (await description.locator("a").getAttribute("href")).includes(source),
       "Missing description or link for " + name,
     );
   }
-  await selected("AVeriTeC", "fever.ai");
+  await selected(
+    "AVeriTeC",
+    "fever.ai",
+    "explaining each verdict (dev set only)",
+  );
   await tabs.first().press("ArrowRight");
-  await selected("DRUID", "copenlu/druid");
+  await selected("DRUID", "copenlu/druid", "contradict a claim (single split)");
   await page.getByText("Airport open", { exact: true }).waitFor();
   check(
     !(await page.getByText("Cargo only").count()),
@@ -294,7 +298,11 @@ async (page) => {
     "Missing stance",
   );
   await page.getByRole("tab", { name: "MultiFC" }).click();
-  await selected("MultiFC", "pszemraj/multi_fc");
+  await selected(
+    "MultiFC",
+    "pszemraj/multi_fc",
+    "rating system (dev set only)",
+  );
   await page.getByText("Bay development", { exact: true }).waitFor();
   check(
     (await page.innerText("#benchmark-count")) === "1 / 1",
@@ -303,7 +311,11 @@ async (page) => {
   await page.click("#benchmark-list [aria-expanded]");
   await page.getByText("Mostly true", { exact: true }).waitFor();
   await tabs.last().press("Home");
-  await selected("AVeriTeC", "fever.ai");
+  await selected(
+    "AVeriTeC",
+    "fever.ai",
+    "explaining each verdict (dev set only)",
+  );
   await page.locator("#benchmark-list tbody").nth(1).waitFor();
   await page.fill("#benchmark-search", "averitec-17");
   check(
