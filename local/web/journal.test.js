@@ -529,6 +529,14 @@ test("currency headlines and inline verdicts avoid boilerplate and title matches
     }).text,
     "£5 fee ruled out",
   );
+  assert.equal(
+    logText({
+      type: "report",
+      title: "Advisory report (updated): origin of the airport claim",
+      classification: "Refuted",
+    }).text,
+    "Origin of the airport claim",
+  );
   assert.match(text, /^£5 fee ruled out/);
   assert.equal(text.match(/Refuted/g).length, 1);
   assert.match(text, /The schedule has no fee/);

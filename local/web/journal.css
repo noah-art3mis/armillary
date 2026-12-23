@@ -262,6 +262,41 @@
   list-style: none;
 }
 .evidence-source li {
+  position: relative;
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
+}
+.evidence-source {
+  --stem: calc(var(--space-4) + var(--space-2));
+  --branch: color-mix(in srgb, var(--muted) 55%, transparent);
+}
+.evidence-source > .evidence-line::after {
+  content: "";
+  grid-area: 1 / 1;
+  align-self: stretch;
+  justify-self: end;
+  margin-top: calc(var(--chip-height) + var(--space-1));
+  margin-right: calc(var(--space-4) - 1px);
+  border-left: 1px solid var(--branch);
+}
+.evidence-source > .evidence-line > .citation {
+  grid-area: 1 / 1;
+}
+.evidence-source li::before,
+.evidence-source li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  right: calc(100% + var(--space-1));
+  width: calc(var(--stem) - var(--space-1));
+  border-left: 1px solid var(--branch);
+  pointer-events: none;
+}
+.evidence-source li::before {
+  top: calc(-1 * var(--space-2));
+  height: calc(var(--space-2) + 0.75em);
+  border-bottom: 1px solid var(--branch);
+}
+.evidence-source li:not(:last-child)::after {
+  top: 0.75em;
+  bottom: 0;
 }

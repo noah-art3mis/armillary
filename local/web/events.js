@@ -89,7 +89,7 @@ export function eventTitle(event) {
   }
   if (event.type !== "report") return event.title;
   const title = event.title.replace(
-    /^advisory report(?: \(revised\))?:\s*(\S)/iu,
+    /^advisory report(?: \((?:revised|updated)\))?:\s*(\S)/iu,
     (_, initial) => initial.toUpperCase(),
   );
   if (!event.classification) return title;
