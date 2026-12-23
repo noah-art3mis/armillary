@@ -58,8 +58,6 @@ insert("nav", "status-bar");
 insert(lookup(page, "#open-report").parentNode, "case-title-slot");
 remove("#download");
 insert("#new-case", "files-menu", true);
-insert("#order-path", "leads", true);
-insert("#node-index", "paths", true);
 insert("#notes-title", "log-options", true);
 insert("#conversation", "composer", true);
 insert("#connections", "inspect", true);

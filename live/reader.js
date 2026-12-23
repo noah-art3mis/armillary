@@ -61,8 +61,7 @@ const pt = {
   "Anyone with the link can read the entire investigation, including searches and notes.":
     "Quem tiver o link pode ler toda a investigação, incluindo buscas e notas.",
   "Investigation log": "Registro da investigação",
-  "By type": "Por tipo",
-  "In order": "Em ordem",
+  Log: "Registro",
   Connections: "Conexões",
   "Trace the original message": "Rastrear a mensagem original",
   "Check the original claim": "Verificar a alegação original",

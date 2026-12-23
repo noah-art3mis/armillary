@@ -258,30 +258,27 @@ async (page) => {
   await page.selectOption("#logo", "Original");
   await page.keyboard.press("Escape");
   check(
-    await page.isVisible(".graph-controls #nodes-toggle"),
-    "Nodes missing in graph toolbar",
+    await page
+      .locator(".point")
+      .filter({ hasText: "Check the passenger schedule" })
+      .isVisible(),
+    "Lead missing on simple map",
   );
-  await page.click("#nodes-toggle");
+  if (!(await page.isVisible("#notes"))) await page.click("#notes-toggle");
+  await page.click("#nodes-tab");
   check(
-    await page.locator("#node-index h4").first().isVisible(),
-    "Node groups missing",
+    !(await page.isVisible("#compose")) && !(await page.isVisible("#activity")),
+    "Log actions visible on Nodes",
   );
   check(
     (await page.locator("#node-index h4").allTextContents())
       .join("|")
-      .startsWith("Verdict|Claim|Question|Finding|Source|Passage"),
-    "Node types need a stable reading order",
+      .startsWith("Verdict|Claim|Question|Finding|Source|Passage|Leads (1)"),
+    "Node groups and lead count",
   );
-  await page.click("#order-path");
-  check(
-    (await page.locator("#node-index code").first().textContent()) === "01",
-    "Chronological index lost the claim",
-  );
-  await page.click("#order-type");
-  await page.click("#open-leads");
   await page
-    .getByRole("button", { name: "Check the passenger schedule", exact: true })
-    .first()
+    .locator("#node-index button")
+    .filter({ hasText: "Check the passenger schedule" })
     .click();
   await page.locator("#detail-title").waitFor();
   check(
@@ -295,7 +292,8 @@ async (page) => {
   await page.locator("#relations[open]").waitFor();
   await page.keyboard.press("Escape");
   await page.click("#dismiss");
-  await page.click("#nodes-close");
+  await page.click("#log-tab");
+  check(await page.isVisible("#activity"), "Log actions missing");
   await page.click("#open-report");
   const billing = page.locator("#report .report-costs");
   await billing.locator("summary").click();

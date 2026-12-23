@@ -68,6 +68,7 @@ async (page) => {
       item("dispatch", "lead", "Check the dispatch log", "cargo", {
         status: "open",
       }),
+      item("roster", "lead", "Read the roster", "cargo", { status: "pursued" }),
       item("photo", "source", "Notice image", "main", {
         mime: "image/png",
         original: "/api/cases/abc/original/e1",
@@ -492,6 +493,20 @@ async (page) => {
     throw Error("Report link missing");
   if (await page.isVisible('[data-event="cargo"] details p'))
     throw Error("Question details expanded");
+  await page.click("#nodes-tab");
+  if (
+    !(await page.locator("#node-index h4").allTextContents()).includes(
+      "Leads (2)",
+    ) ||
+    !(await page.innerText("#node-index [data-node=roster]")).includes(
+      "pursued",
+    ) ||
+    (await page.innerText("#node-index [data-node=dispatch]")).includes(
+      "pursued",
+    )
+  )
+    throw Error("Distinguish pursued and open leads");
+  await page.click("#log-tab");
   await page.hover("#spent");
   const costs = page.locator("#cost-details");
   check(
