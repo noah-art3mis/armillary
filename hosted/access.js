@@ -143,13 +143,29 @@ export function access(
           .all(now)
           .map((r) => r.guest),
       );
-      for (const guest of new Set(expired.map((row) => row.guest))) {
+      const removed = [],
+        retired = [];
+      for (const [guest, sessions] of Map.groupBy(
+        expired,
+        (row) => row.guest,
+      )) {
         if (!activeGuests.has(guest)) {
-          if (!(await removeGuest(guest))) continue;
-          q("DELETE FROM connections WHERE owner=?").run(guest);
+          try {
+            if (!(await removeGuest(guest))) continue;
+          } catch (error) {
+            console.warn("Guest cleanup deferred", error.code ?? "unknown");
+            continue;
+          }
+          removed.push(guest);
         }
-        q("DELETE FROM sessions WHERE guest=? AND expires<=?").run(guest, now);
+        for (const { id } of sessions) retired.push(id);
       }
+      q(
+        "DELETE FROM connections WHERE owner IN (SELECT value FROM json_each(?))",
+      ).run(JSON.stringify(removed));
+      q(
+        "DELETE FROM sessions WHERE id IN (SELECT value FROM json_each(?))",
+      ).run(JSON.stringify(retired));
       q("DELETE FROM links WHERE created<=?").run(now - hour);
     },
     visit,

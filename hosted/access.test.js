@@ -144,3 +144,31 @@ test("expiring a signed-in session only retires its guest library", async (t) =>
   assert.equal(a.key(signed, "exa"), "account");
   assert.equal(a.key(guest, "exa"), undefined);
 });
+
+test("cleanup continues after a failed guest deletion and retries it later", async (t) => {
+  const { a, visit, advance } = setup(t);
+  const first = visit(),
+    second = visit();
+  a.setKey(first, "exa", "first");
+  a.setKey(second, "exa", "second");
+  advance(30 * 86400000);
+  const logs = t.mock.method(console, "warn", () => {});
+  await a.expire(async (owner) => {
+    if (owner === first.owner)
+      throw Object.assign(Error("private path"), { code: "EBUSY" });
+    return true;
+  });
+  assert.equal(a.key(second, "exa"), undefined);
+  assert.equal(a.key(first, "exa"), "first");
+  assert.deepEqual(logs.mock.calls[0].arguments, [
+    "Guest cleanup deferred",
+    "EBUSY",
+  ]);
+  const retried = [];
+  await a.expire(async (owner) => {
+    retried.push(owner);
+    return true;
+  });
+  assert.deepEqual(retried, [first.owner]);
+  assert.equal(a.key(first, "exa"), undefined);
+});
