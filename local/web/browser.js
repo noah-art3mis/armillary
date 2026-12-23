@@ -126,7 +126,6 @@ async (page) => {
             searchProviders: [{ id: "exa", label: "Exa", available: true }],
             providers: [
               { id: "openrouter", label: "OpenRouter", available: true },
-              { id: "chatgpt", label: "ChatGPT", available: true },
               {
                 id: "unconfigured",
                 label: "Unconfigured",
@@ -199,7 +198,7 @@ async (page) => {
     "Random claim inherited draft context or submitted",
   );
   await page.click("#context-toggle");
-  async function chooseModel(provider) {
+  async function chooseModel(provider, index = 0) {
     await page.click("#provider");
     check(
       (await page.locator('#models [data-provider="openrouter"]').count()) ===
@@ -208,14 +207,14 @@ async (page) => {
     );
     await page
       .locator('#models [data-provider="' + provider + '"]')
-      .first()
+      .nth(index)
       .click();
   }
   check(
     (await page.inputValue("#search-provider")) === "exa",
     "Missing Exa search",
   );
-  await chooseModel("chatgpt");
+  await chooseModel("openrouter");
   if (await page.isVisible("#settings"))
     throw Error("Available provider interrupted selection");
   await chooseModel("unconfigured");
@@ -237,7 +236,7 @@ async (page) => {
     throw Error("Unavailable submission lost draft or sent data");
   await page.keyboard.press("Escape");
   await page.fill("#claim", "");
-  await chooseModel("chatgpt");
+  await chooseModel("openrouter");
   if ((await page.innerText("#begin")) !== "Submit")
     throw Error("Submit missing for available provider");
   await page.click("#more");
@@ -290,7 +289,7 @@ async (page) => {
     throw Error("Expected only the confirmed investigation to be deleted");
   await page.click("#close-saved");
   check(
-    (await page.locator("#provider").evaluate((e) => e.value)) === "chatgpt",
+    (await page.locator("#provider").evaluate((e) => e.value)) === "openrouter",
     "Deleted case reset provider",
   );
   await chooseModel("openrouter");
@@ -628,7 +627,7 @@ async (page) => {
     "Missing multiline draft",
   );
   await page.locator("#claim").press("Enter");
-  await chooseModel("chatgpt");
+  await chooseModel("openrouter", 1);
   check(
     await page.locator("#begin").isDisabled(),
     "Provider change enabled duplicate submission",

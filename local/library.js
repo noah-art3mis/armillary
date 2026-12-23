@@ -82,6 +82,7 @@ export function library({
   defer = false,
   providers,
   research = createResearch,
+  hosted,
   apiKey,
 }) {
   const store = openStore(dir),
@@ -110,6 +111,8 @@ export function library({
       return { ...snapshot(state), status: "running", start };
     }
     const { id } = state;
+    const account =
+      hosted && state.provider !== "airport" ? hosted.begin(state) : null;
     const controller = new AbortController();
     const session = {
       watchers: new Set(),
@@ -119,7 +122,9 @@ export function library({
       research:
         state.provider === "airport"
           ? airportResearch(sources(id))
-          : sources(id),
+          : account
+            ? account.research(path(id))
+            : sources(id),
       async copy(caseId, sourceId) {
         const prior = current(caseId);
         const doc = prior.documents[sourceId];
@@ -200,7 +205,9 @@ export function library({
         connection ??=
           state.provider === "airport"
             ? airportModel()
-            : await providers.connect(state.provider, state.modelId);
+            : account
+              ? await account.connect()
+              : await providers.connect(state.provider, state.modelId);
         if (state.intake) {
           await interpretImages(session, connection);
           if (session.pausing || session.exhausted)
@@ -237,11 +244,18 @@ export function library({
           state.error = "Budget reached. Review spending before resuming.";
           state.budgetStop = true;
         }
+        if (account?.blocked()) {
+          state.status = "paused";
+          state.error = "Guest limit reached.";
+        }
         sessions.delete(id);
         session.save();
       }
       return snapshot(state);
-    })();
+    })().finally(() => {
+      account?.release();
+      hosted?.onIdle();
+    });
     return snapshot(state);
   }
   async function pause(session) {
@@ -255,6 +269,8 @@ export function library({
       {
         provider,
         modelId = provider === "openrouter" ? defaultModel : undefined,
+        funding,
+        sampleId,
         searchProvider = "exa",
         text = "",
         files = [],
@@ -274,6 +290,8 @@ export function library({
         id,
         title,
         provider,
+        ...(funding && { funding }),
+        ...(!example && sampleId && { sampleId }),
         ...(!example && { modelId, searchProvider, endPublishedDate }),
         budget,
         events: [],
@@ -285,7 +303,9 @@ export function library({
       };
       const connection = example
         ? airportModel()
-        : await providers.connect(provider, modelId);
+        : hosted
+          ? hosted.validate(state)
+          : await providers.connect(provider, modelId);
       await mkdir(path(id), { mode: 0o700 });
       append(state, {
         type: "claim",
@@ -323,7 +343,12 @@ export function library({
         throw error;
       }
       state.intake = true;
-      return launch(state, "Intake", connection);
+      try {
+        return launch(state, "Intake", connection);
+      } catch (error) {
+        await rm(path(id), { recursive: true, force: true });
+        throw error;
+      }
     },
     watch(id, send, start) {
       if (start && tickets.get(id) === start) {
@@ -343,6 +368,7 @@ export function library({
       };
     },
     get: (id) => snapshot(current(id)),
+    busy: () => sessions.size > 0,
     idle: (id) => sessions.get(id)?.task ?? snapshot(current(id)),
     list: () =>
       store.list(thumbnail).map((c) => ({
@@ -359,6 +385,8 @@ export function library({
     async act(id, { action, target = "claim", text, budget }) {
       const state = current(id),
         session = sessions.get(id);
+      if (state.provider === "chatgpt")
+        throw Error("This investigation is read-only.");
       const item = node(state, target);
       if (action === "pause") {
         tickets.delete(id);

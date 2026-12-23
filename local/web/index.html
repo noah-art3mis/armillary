@@ -75,6 +75,20 @@
         <button class="primary" id="begin" type="submit">Submit</button>
       </div>
     </form>
+    <div id="hosted-actions" hidden>
+      <button
+        id="funding-button"
+        type="button"
+        class="compact"
+        aria-haspopup="dialog"
+      ></button
+      ><button
+        id="account-action"
+        type="button"
+        class="compact"
+        aria-haspopup="dialog"
+      ></button>
+    </div>
   </section>
   <dialog id="models" aria-labelledby="models-title">
     <h3 id="models-title">Choose a model</h3>
@@ -117,7 +131,74 @@
       aria-label="Close settings"
     ></button>
     <p id="access"></p>
-    <a id="login" hidden>Sign in with ChatGPT</a>
+    <section id="hosted-settings" hidden>
+      <form id="email-form">
+        <label for="account-email">Sign in by email</label>
+        <p>Guest cases and keys stay separate from your account.</p>
+        <div>
+          <input
+            id="account-email"
+            type="email"
+            required
+            autocomplete="email"
+            placeholder="Email"
+            class="control compact"
+          /><button class="control compact primary" id="send-link">
+            Send link
+          </button>
+        </div>
+      </form>
+      <div id="signed-in" hidden>
+        <span id="account-name"></span
+        ><button class="control compact" id="sign-out">Sign out</button>
+      </div>
+      <section>
+        <strong>OpenRouter</strong>
+        <div id="openrouter-connect">
+          <button id="connect-router" class="control compact">
+            Connect OpenRouter ↗
+          </button>
+        </div>
+        <div id="openrouter-saved" hidden>
+          <label
+            ><input type="checkbox" id="openrouter-guest" /> Use guest
+            credits</label
+          ><button class="control compact" id="forget-openrouter">
+            Disconnect
+          </button>
+        </div>
+      </section>
+      <section>
+        <strong>Exa</strong>
+        <form id="exa-connect">
+          <div>
+            <input
+              id="exa-key"
+              type="password"
+              required
+              class="control compact"
+              placeholder="Exa API key"
+              aria-label="Exa API key"
+              autocomplete="off"
+            /><button class="control compact" id="save-exa">Save key</button>
+          </div>
+        </form>
+        <div id="exa-saved" hidden>
+          <label
+            ><input type="checkbox" id="exa-guest" /> Use guest credits</label
+          ><button class="control compact" id="forget-exa">Disconnect</button>
+        </div>
+      </section>
+      <p id="provider-message" role="status"></p>
+      <section>
+        <strong>Guest credits</strong>
+        <p id="guest-limits"></p>
+        <p>
+          Credit choices apply to new investigations. Saved cases keep their
+          original choice.
+        </p>
+      </section>
+    </section>
     <p class="hint">
       Live checks send submitted material to the configured providers. The
       budget pauses work after costs are reported. A final call can take

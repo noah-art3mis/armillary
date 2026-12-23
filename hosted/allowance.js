@@ -1,0 +1,102 @@
+import { routerModel } from "../local/catalog.js";
+import { notice } from "./notice.js";
+
+// One Render process owns the disk. No awaits between checking and reserving.
+const units = 1e9;
+const debit = (value) => Math.ceil(value * units);
+const denied = () => notice("Guest limit reached.");
+export function allowance(db, settings, now = () => new Date()) {
+  const active = new Set();
+  const day = () => now().toISOString().split("T")[0];
+  db.exec(`
+ CREATE TABLE IF NOT EXISTS admissions(owner TEXT,day TEXT,investigation TEXT,PRIMARY KEY(owner,day,investigation));
+ CREATE TABLE IF NOT EXISTS charges(day TEXT,investigation TEXT,amount INTEGER);
+ CREATE INDEX IF NOT EXISTS charges_day ON charges(day);
+ CREATE INDEX IF NOT EXISTS charges_case ON charges(investigation);`);
+  const spent = db.prepare(
+    "SELECT coalesce(sum(amount),0) total FROM charges WHERE investigation=?",
+  );
+  const daily = db.prepare(
+    "SELECT coalesce(sum(amount),0) total FROM charges WHERE day=?",
+  );
+  const entry = db.prepare("INSERT INTO charges VALUES(?,?,?)");
+  const update = db.prepare("UPDATE charges SET amount=? WHERE rowid=?");
+  function remaining(id) {
+    return Math.min(
+      Math.floor(settings.caseUsd * units) - spent.get(id).total,
+      Math.floor(settings.dailyUsd * units) - daily.get(day()).total,
+    );
+  }
+  function hold(id, amount) {
+    if (!Number.isSafeInteger(amount) || amount <= 0 || amount > remaining(id))
+      throw denied();
+    const { lastInsertRowid } = entry.run(day(), id, amount);
+    let closed = false;
+    return {
+      settle(actual) {
+        if (closed || !Number.isFinite(actual) || actual < 0) return;
+        update.run(debit(actual), lastInsertRowid);
+        closed = true;
+      },
+    };
+  }
+  function validate({ funding, modelId }) {
+    if (funding.openrouter === "guest" && !settings.models.includes(modelId))
+      throw notice("Choose a guest model or connect OpenRouter.");
+  }
+  function start(owner, state, browser = owner) {
+    validate(state);
+    if (!Object.values(state.funding).includes("guest")) return () => {};
+    const identities = [...new Set([owner, browser])];
+    if (identities.some((id) => active.has(id)))
+      throw notice("Another guest investigation is running.");
+    if (remaining(state.id) <= 0) throw denied();
+    const date = day();
+    const pending = identities.filter((identity) => {
+      const row = db
+        .prepare(
+          "SELECT count(*) AS n,count(*) FILTER(WHERE investigation=?) AS existing FROM admissions WHERE owner=? AND day=?",
+        )
+        .get(state.id, identity, date);
+      if (!row.existing) {
+        if (row.n >= settings.dailyCases) throw denied();
+        return true;
+      }
+      return false;
+    });
+    for (const identity of pending) {
+      db.prepare("INSERT INTO admissions VALUES(?,?,?)").run(
+        identity,
+        date,
+        state.id,
+      );
+    }
+    for (const id of identities) active.add(id);
+    return () => {
+      for (const id of identities) active.delete(id);
+    };
+  }
+  function model(id, modelId, payload) {
+    if (payload.model !== modelId || !settings.models.includes(modelId))
+      throw denied();
+    const { input, output } = routerModel(modelId);
+    const amount = remaining(id);
+    payload.provider = {
+      ...payload.provider,
+      max_price: { prompt: input, completion: output, request: 0, image: 0 },
+    };
+    // Account conservatively for the uncompressed input including tools and media.
+    const inputUnits = Math.ceil(
+      Buffer.byteLength(JSON.stringify(payload)) * input * 1000,
+    );
+    const field =
+      payload.max_completion_tokens != null
+        ? "max_completion_tokens"
+        : "max_tokens";
+    const tokens = Math.floor((amount - inputUnits) / (output * 1000));
+    if (tokens <= 0) throw denied();
+    payload[field] = Math.min(payload[field] ?? tokens, tokens);
+    return hold(id, amount);
+  }
+  return { validate, start, model, reserve: (id, usd) => hold(id, debit(usd)) };
+}

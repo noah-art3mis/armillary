@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: armillary
+    runtime: docker
+    plan: starter
+    autoDeployTrigger: "off"
+    healthCheckPath: /healthz
+    disk:
+      name: armillary-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: ARMILLARY_SECRET
+        generateValue: true
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: EXA_API_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM
+        sync: false
+      - key: GUEST_ALLOWED_MODELS
+        value: deepseek/deepseek-v4.1-flash-1214
+      - key: GUEST_CASE_BUDGET_USD
+        value: "0.20"
+      - key: GUEST_DAILY_CASES
+        value: "3"
+      - key: GLOBAL_DAILY_BUDGET_USD
+        value: "10"

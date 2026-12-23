@@ -1,4 +1,5 @@
 import { partition } from "../history.js";
+import { hostedControls, appendReference } from "./hosted.js";
 import { bindLabels, english, languageFor, translate } from "./language.js";
 import { annotateAnswer } from "./answer-links.js";
 import { displayTime, parseTime } from "./time.js";
@@ -113,14 +114,24 @@ function error(message) {
   $("error").textContent = message;
   $("error").hidden = !message;
 }
+let sessionMarker;
 async function api(url, body, method = body ? "POST" : "GET") {
   const response = await fetch(url, {
     method,
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(sessionMarker ? { "X-Armillary-Session": sessionMarker } : {}),
+    },
     body: body ? JSON.stringify(body) : undefined,
   });
+  if (response.status === 403 && sessionMarker) {
+    location.replace("/");
+    throw Error("Access denied.");
+  }
+  if (url === "/api/config")
+    sessionMarker = response.headers.get("X-Armillary-Session");
   const data = response.status === 204 ? null : await response.json();
-  if (!response.ok) throw Error(data?.error ?? response.statusText);
+  if (!response.ok) throw Error(t(data?.error ?? response.statusText));
   return data;
 }
 async function operation(control, task) {
@@ -308,26 +319,22 @@ function confirmDeletion(trigger, id) {
 }
 $("saved").addEventListener("scroll", () => deletion.hidePopover());
 window.addEventListener("resize", () => deletion.hidePopover());
-function providerSettings(provider, login) {
+function providerSettings(provider) {
   $("access").textContent = t(provider?.reason) ?? "";
-  $("login").hidden = !(
-    provider?.id === "chatgpt" &&
-    login &&
-    !provider.available
-  );
-  if (login) $("login").href = login;
 }
 async function home() {
   const n = revision;
-  const { providers, cases, login, searchProviders } = await api("/api/config");
+  const { providers, cases, searchProviders, hosted } =
+    await api("/api/config");
   if (n !== revision) return;
+  account.update(hosted);
   caseTitles = new Map(cases.map((c) => [c.id, c.title]));
   const live = providers.filter((p) => p.id !== "airport");
   const select = $("provider");
-  installChoices(live, searchProviders, t);
+  installChoices(account.models(live), searchProviders, t);
   const update = () => {
     const p = live.find((p) => p.id === select.value);
-    providerSettings(p, login);
+    providerSettings(p);
     $("airport").disabled = submitting;
     $("begin").disabled = submitting;
     $("begin").dataset.available = String(!!p?.available);
@@ -411,6 +418,11 @@ async function create(sample) {
       searchProvider,
       text,
       files: encoded,
+      funding: sample ? undefined : account.funding(),
+      sampleId:
+        !sample && account.enabled && !$("sample-id").hidden
+          ? $("sample-id").dataset.id
+          : undefined,
       endPublishedDate,
       time: sample ? undefined : time || undefined,
       place: sample ? undefined : place || undefined,
@@ -492,6 +504,7 @@ $("random-averitec").onclick = () => {
     attachments();
     time.value = place.value = "";
     claim.value = item.claim;
+    $("sample-id").dataset.id = item.id;
     $("sample-id").dataset.cutoff = item.endPublishedDate ?? "";
     $("sample-id").textContent =
       item.id +
@@ -518,12 +531,10 @@ $("settings-toggle").onclick = async () => {
   if (current) {
     const owner = revision;
     try {
-      const { providers, login } = await api("/api/config");
+      const { providers, hosted } = await api("/api/config");
       if (owner !== revision) return;
-      providerSettings(
-        providers.find((p) => p.id === current.provider),
-        login,
-      );
+      account.update(hosted);
+      providerSettings(providers.find((p) => p.id === current.provider));
     } catch (e) {
       error(e.message);
       return;
@@ -544,7 +555,7 @@ async function navigate(data) {
   $("budget-sheet").close("cancel");
   hidePreview();
   costs.hide();
-  $("token-page").hidden = location.hash !== "#tokens";
+  $("token-page").hidden = account.enabled || location.hash !== "#tokens";
   if (!$("token-page").hidden) {
     disconnect();
     pauseReplay();
@@ -612,7 +623,8 @@ async function navigate(data) {
     if (n === revision) error(e.message);
   }
 }
-window.onhashchange = () => navigate();
+window.onhashchange = () =>
+  location.hash.startsWith("#sign-in=") ? location.reload() : navigate();
 window.addEventListener("pagehide", disconnect);
 window.addEventListener("pageshow", (e) => {
   if (e.persisted) navigate();
@@ -645,7 +657,7 @@ function render(data) {
       ? t("Fictional airport")
       : data.provider === "openrouter"
         ? (routerModel(data.modelId)?.label ?? "OpenRouter")
-        : "ChatGPT";
+        : data.provider;
   const state = replaying
     ? t("Replay") + " " + (step + 1) + " / " + stops.length
     : outcome(data);
@@ -660,7 +672,6 @@ function render(data) {
   $("spent").textContent =
     money(data.cost ?? 0) +
     (budget != null ? " / " + money(budget) : "") +
-    (data.provider === "chatgpt" ? " " + t("excluding plan usage") : "") +
     (data.uncertain ? " · " + t("charge unconfirmed") : "");
   error(interruption ? "" : t(data.error));
   const running = data.status === "running";
@@ -679,6 +690,7 @@ function render(data) {
   $("case-title").textContent = $("case-title").title = data.title;
   $("status").dataset.verdict = data.status === "done" ? state : "";
   renderReport($("report-content"), data, { chip: citation, t });
+  appendReference($("report-content"), data, api, t);
   draw();
   notes();
   detail();
@@ -1352,15 +1364,23 @@ $("copy-link").onclick = async () => {
   try {
     await navigator.clipboard.writeText(location.href);
     $("copy-link").querySelector("span").textContent = t(
-      "Copied · opens on this device",
+      account.enabled ? "Copied" : "Copied · opens on this device",
     );
   } catch {
-    error(t("Copy this local address from your browser."));
+    error(
+      t(
+        account.enabled
+          ? "Copy the address from your browser."
+          : "Copy this local address from your browser.",
+      ),
+    );
   }
 };
 $("menu").addEventListener("toggle", (event) => {
   if (event.newState === "closed") $("advanced").open = false;
-  $("copy-link").querySelector("span").textContent = t("Copy local case link");
+  $("copy-link").querySelector("span").textContent = t(
+    account.enabled ? "Copy private case link" : "Copy local case link",
+  );
 });
 function pauseReplay() {
   clearInterval(timer);
@@ -1446,5 +1466,17 @@ language.onchange = () => {
     home().catch((e) => error(e.message));
   }
 };
+const account = hostedControls(api, (key) => t(key), home);
 setLanguage(null);
-navigate();
+async function boot() {
+  try {
+    await account.boot();
+    if (location.hash.startsWith("#case=") || location.hash === "#tokens")
+      account.update((await api("/api/config")).hosted);
+    await navigate();
+  } catch (e) {
+    await navigate();
+    error(t(e.message));
+  }
+}
+boot();

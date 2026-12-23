@@ -87,6 +87,17 @@ export function costPopover(trigger, panel, money) {
       list.append(dt, dd);
     }
     row(config, "Model", provider);
+    if (data.funding) {
+      for (const [name, key] of [
+        ["OpenRouter", "openrouter"],
+        ["Exa", "exa"],
+      ])
+        row(
+          config,
+          name,
+          t(data.funding[key] === "guest" ? "Guest" : "My credits"),
+        );
+    }
     if (data.provider === "openrouter") row(config, "Provider", "OpenRouter");
     if (data.searchProvider === "exa") row(config, "Search", "Exa");
     if (data.endPublishedDate)
@@ -102,10 +113,7 @@ export function costPopover(trigger, panel, money) {
       row(charges, label, money(value));
     row(charges, "Total", money(data.cost ?? 0));
     panel.replaceChildren(config, charges);
-    for (const text of [
-      data.uncertain && "Charge unconfirmed",
-      data.provider === "chatgpt" && "Excludes ChatGPT plan usage",
-    ]) {
+    for (const text of [data.uncertain && "Charge unconfirmed"]) {
       if (text) {
         const note = document.createElement("small");
         note.textContent = t(text);

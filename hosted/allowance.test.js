@@ -1,0 +1,92 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { allowance } from "./allowance.js";
+import { defaultModel } from "../local/catalog.js";
+const guest = {
+  modelId: defaultModel,
+  funding: { openrouter: "guest", exa: "guest" },
+};
+const config = {
+  models: [defaultModel],
+  caseUsd: 0.2,
+  dailyUsd: 10,
+  dailyCases: 3,
+};
+function setup(t, settings = {}) {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  let now = Date.now();
+  const policy = () =>
+    allowance(db, { ...config, ...settings }, () => new Date(now));
+  return { policy, advance: () => (now += 86400000) };
+}
+test("guest model restrictions and concurrency include retries and mixed funding", (t) => {
+  const { policy, advance } = setup(t);
+  const p = policy();
+  assert.throws(() =>
+    p.start("a", { ...guest, id: "a", modelId: "expensive" }),
+  );
+  const finish = p.start("a", { ...guest, id: "first" });
+  assert.throws(() => p.start("a", { ...guest, id: "second" }));
+  finish();
+  p.start("a", { ...guest, id: "first" })();
+  p.start("a", { ...guest, id: "second" })();
+  p.start("a", {
+    ...guest,
+    id: "third",
+    modelId: "premium",
+    funding: { openrouter: "personal", exa: "guest" },
+  })();
+  assert.throws(() => p.start("a", { ...guest, id: "fourth" }));
+  p.start("a", {
+    ...guest,
+    id: "fifth",
+    funding: { openrouter: "personal", exa: "personal" },
+  })();
+  advance();
+  p.start("a", { ...guest, id: "fourth" })();
+});
+test("pending reservations count globally, survive restart and deletion, and settle once", (t) => {
+  const { policy, advance } = setup(t, { dailyUsd: 0.21 });
+  let p = policy();
+  const a = p.reserve("a", 0.19);
+  assert.throws(() => p.reserve("b", 0.03));
+  a.settle(0.008);
+  a.settle(0);
+  assert.throws(() => p.reserve("a", 0.193));
+  p.reserve("a", 0.192);
+  p = policy();
+  assert.throws(() => p.reserve("b", 0.011));
+  advance();
+  assert.throws(() => p.reserve("a", 0.001));
+  p.reserve("b", 0.2);
+});
+test("provider routing and generation bounds use only the remaining allowance", (t) => {
+  const p = setup(t).policy();
+  p.reserve("x", 0.19);
+  const body = { model: defaultModel, messages: [], max_tokens: 999999 };
+  const hold = p.model("x", defaultModel, body);
+  assert.deepEqual(body.provider.max_price, {
+    prompt: 0.15,
+    completion: 0.6,
+    request: 0,
+    image: 0,
+  });
+  assert.ok(body.max_tokens > 0 && (body.max_tokens * 0.6) / 1e6 <= 0.01);
+  assert.throws(() => p.model("x", defaultModel, body));
+  hold.settle(0.003);
+  assert.throws(() => p.reserve("x", 0.008));
+});
+test("signing in or switching accounts does not reset browser allowance", (t) => {
+  const p = setup(t).policy();
+  const finish = p.start("browser", { ...guest, id: "a" });
+  assert.throws(() => p.start("account", { ...guest, id: "b" }, "browser"));
+  finish();
+  p.start("account", { ...guest, id: "b" }, "browser")();
+  p.start("account", { ...guest, id: "c" }, "browser")();
+  assert.throws(() => p.start("browser", { ...guest, id: "d" }));
+  assert.throws(() => p.start("different", { ...guest, id: "d" }, "browser"));
+  p.start("account", { ...guest, id: "d" }, "other")();
+  assert.throws(() => p.start("account", { ...guest, id: "e" }, "another"));
+});

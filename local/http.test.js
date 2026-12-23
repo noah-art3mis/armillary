@@ -110,7 +110,10 @@ test("loopback browser can investigate, stream, download and delete, cross-site 
     ).status,
     400,
   );
-  assert.equal((await (await request("config")).json()).providers.length, 3);
+  assert.deepEqual(
+    (await (await request("config")).json()).providers.map((p) => p.id),
+    ["airport", "openrouter"],
+  );
   const { id, start } = await (await request("cases", sample)).json();
   const path = "cases/" + id;
   assert.equal((await (await request(path)).json()).status, "paused");
@@ -180,4 +183,24 @@ test("case intake saves the chosen model and exposes only Exa availability", asy
   assert.equal(state.searchProvider, "exa");
   const sample = await (await submit({})).json();
   assert.equal(sample.modelId, "deepseek/deepseek-v4.1-flash-1214");
+});
+test("saved plan investigations are read-only after removing the provider", async (t) => {
+  const { openStore } = await import("./store.js");
+  const { library } = await import("./library.js");
+  const dir = await mkdtemp(join(tmpdir(), "old-provider-"));
+  const db = openStore(dir);
+  db.save({
+    id: "abc",
+    provider: "chatgpt",
+    status: "paused",
+    events: [{ id: "claim", type: "claim", title: "Airport" }],
+  });
+  db.close();
+  const app = library({ dir });
+  t.after(async () => {
+    await app.close();
+    await rm(dir, { recursive: true, force: true });
+  });
+  assert.equal(app.get("abc").readOnly, true);
+  await assert.rejects(app.act("abc", { action: "resume" }), /read-only/);
 });
