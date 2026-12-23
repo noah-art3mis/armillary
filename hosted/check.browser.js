@@ -13,8 +13,8 @@ async (page) => {
   );
   await page.keyboard.press("Escape");
   check(
-    (await page.innerText("#funding-button")).trim() === "Provider settings",
-    "Provider settings must have a stable name",
+    (await page.innerText("#funding-button")).trim() === "Settings",
+    "Settings must have a stable name",
   );
   await page.click("#more");
   await page.click(".method-link");
@@ -59,7 +59,64 @@ async (page) => {
   await page.click("#methodology > a");
   await page.click("#home-library");
   await page.waitForSelector("#saved[open]");
+  const importCase = page.locator("#saved #import-case");
+  check(
+    (await importCase.isVisible()) && !(await page.isVisible("#export-all")),
+    "Empty library should allow import without offering an export",
+  );
+  const chooseCase = async (file) => {
+    // Keep the native file chooser from interrupting playwright-cli.
+    const opened = await importCase.evaluate((button) => {
+      let clicked = false;
+      document.getElementById("archive").addEventListener(
+        "click",
+        (event) => {
+          event.preventDefault();
+          clicked = true;
+        },
+        { once: true },
+      );
+      button.click();
+      return clicked;
+    });
+    check(opened, "Import should open the case file picker");
+    await page.setInputFiles("#archive", file);
+  };
+  await chooseCase({
+    name: "case.json",
+    mimeType: "application/json",
+    buffer: Buffer.from("{}"),
+  });
+  await page
+    .locator("#backup [role=alert]")
+    .filter({ hasText: "Choose a saved" })
+    .waitFor();
   await page.keyboard.press("Escape");
+  check(
+    (await page
+      .locator("#home :is(#budget,#provider,#search-provider)")
+      .count()) === 0,
+    "Draft controls still on home",
+  );
+  await page.fill("#claim", "A saved draft");
+  await page.click("#funding-button");
+  check(
+    (await page
+      .locator("#settings :is(#budget,#provider,#search-provider):visible")
+      .count()) === 3,
+    "Missing settings controls",
+  );
+  for (const [picker, key] of [
+    ["provider", "openrouter-key"],
+    ["search-provider", "exa-key"],
+  ]) {
+    check(
+      await page
+        .locator(`#settings section:has(> #${picker}) #${key}`)
+        .isVisible(),
+      "Provider missing its API key",
+    );
+  }
   const trigger = page.locator("#search-provider");
   check(
     await trigger.evaluate(
@@ -84,10 +141,17 @@ async (page) => {
     await page.locator("#browse-averitec").evaluate((el) => el.hidden),
     "Hosted app exposed the local benchmark browser",
   );
+  await page.click("#close-settings");
+  check(
+    (await page.inputValue("#claim")) === "A saved draft",
+    "Settings lost draft",
+  );
+  await page.fill("#claim", "");
   await page.route("**/api/config", async (route) => {
     const response = await route.fetch();
     const json = await response.json();
     json.hosted.benchmark = true;
+    json.hosted.email = "signed-in@example.org";
     await route.fulfill({ response, json });
   });
   await page.route("**/api/averitec", (route) =>
@@ -101,6 +165,13 @@ async (page) => {
   );
   await page.reload();
   await page.waitForSelector("#funding-button[title]");
+  await page.click("#home-library");
+  await page.waitForSelector("#saved[open]");
+  check(
+    !(await page.isVisible("#guest-history")),
+    "Signed-in users see guest warning",
+  );
+  await page.click("#close-saved");
   await page.click("#more");
   await page.click("#advanced summary");
   await page.click("#hosted-sample");
@@ -156,13 +227,13 @@ async (page) => {
   await page.locator("#privacy").waitFor({ state: "hidden" });
   await page.click("#open-privacy");
   await page.keyboard.press("Escape");
+  await page.click("#funding-button");
   await page.click("#provider");
   check(
     (await page.locator("#models tbody tr").count()) === 1,
     "Unfunded premium models shown",
   );
   await page.keyboard.press("Escape");
-  await page.click("#funding-button");
   await page.fill("#openrouter-key", "discard-me");
   await page.keyboard.press("Escape");
   await page.click("#funding-button");
@@ -266,8 +337,18 @@ async (page) => {
   await page.waitForSelector("#advanced[open] #download");
   await page.click("#settings-toggle");
   await page.waitForSelector("#settings[open]");
+  check(
+    (await page
+      .locator("#settings :is(#provider,#search-provider,#budget):visible")
+      .count()) === 0,
+    "Draft settings on active case",
+  );
   check(!(await page.isVisible("#account-email")), "Unexpected email input");
   await page.keyboard.press("Escape");
+  await page.click("#more");
+  const exported = page.waitForEvent("download");
+  await page.click("#save");
+  const caseFile = await (await exported).path();
   await page.click("#library");
   await page.waitForSelector("#guest-history");
   const download = page.waitForEvent("download");
@@ -277,6 +358,31 @@ async (page) => {
     result.suggestedFilename() === "armillary.zip" && !(await result.failure()),
     "Download failed",
   );
+  await page.click("#close-saved");
+  await page.route("**/api/cases", (route) => route.abort(), { times: 1 });
+  await Promise.all([
+    page.waitForEvent("requestfailed", (req) =>
+      req.url().endsWith("/api/cases"),
+    ),
+    page.click("#library"),
+  ]);
+  check(
+    await page.isVisible("#saved #import-case"),
+    "Failed list blocked local import",
+  );
+  await page
+    .locator("#list-error")
+    .filter({ hasText: "Check your connection" })
+    .waitFor();
+  check(
+    !(await page.isVisible("#export-all")) &&
+      !(await page.locator("#cases a").count()),
+    "Stale cases after failure",
+  );
+  await chooseCase(caseFile);
+  await page.waitForURL("**/#archive");
+  await page.locator("#saved").waitFor({ state: "hidden" });
+  await page.getByText("Read-only archive", { exact: true }).first().waitFor();
   await page.goto(new URL("/", page.url()).href);
   await page.fill("#claim", "Keep this draft");
   const another = await page.context().newPage();

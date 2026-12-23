@@ -251,7 +251,7 @@ export function buttonExamples(controls, sample, samples) {
   menu.append(
     example("settings-toggle"),
     example("save"),
-    example("open-json"),
+    example("menu-library"),
   );
   row("Menu", menu);
   row("Report", example("dismiss-report"), example("copy-report"));

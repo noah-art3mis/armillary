@@ -31,6 +31,7 @@ body :is(button, input, select).control,
   max-width: 100%;
   white-space: nowrap;
 }
+#method-toggle.control.compact,
 body .control.compact,
 #workbench .control.compact:not(.chip) {
   height: var(--compact-height);
@@ -38,7 +39,6 @@ body .control.compact,
   padding: 0 var(--space-3);
 }
 body button.control.primary,
-#new-case.control.primary,
 #workbench button.control.primary:not(.chip) {
   background: var(--a);
   color: var(--paper);
@@ -58,7 +58,7 @@ body button.control:hover:not(:disabled),
 }
 #submit-case .row {
   display: grid;
-  grid-template-columns: auto auto auto minmax(0, 1fr) auto;
+  grid-template-columns: auto auto minmax(0, 1fr);
   gap: var(--space-2);
   padding: var(--space-3);
   align-items: center;
@@ -97,10 +97,54 @@ body button.control:hover:not(:disabled),
   padding: 0;
   border: 0;
 }
-#provider-field {
+
+body:has(#home[hidden])
+  #settings
+  :is(#provider, #search-provider, #budget-field),
+body:has(#home[hidden])
+  #settings-fields
+  section:has(> #search-provider):has(
+    #exa-connect[hidden] + #exa-saved[hidden]
+  ) {
+  display: none;
+}
+#settings-fields:has(#hosted-settings[hidden]) #guest-start,
+body:has(#home[hidden]) #guest-start,
+body:has(#guest-options:not([hidden])) #guest-start {
+  display: none;
+}
+#settings-fields > section:first-of-type {
+  border: 0;
+  margin-top: var(--space-3);
+  padding: 0;
+}
+#settings :is(#provider, #search-provider) {
+  width: 100%;
+  margin-top: var(--space-2);
+}
+
+#budget-field {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--space-2);
-  min-width: 0;
+}
+#settings #budget {
+  width: 10ch;
+  flex: none;
+  appearance: textfield;
+}
+#settings :is(#provider, #search-provider) svg {
+  flex: none;
+}
+#settings #access {
+  margin-inline: 0;
+  overflow-wrap: anywhere;
+}
+#settings .hint {
+  margin-inline: 0;
+  margin-top: var(--space-3);
+  font-size: 13px;
 }
 #provider span {
   overflow: hidden;
@@ -122,32 +166,24 @@ body button.control:hover:not(:disabled),
 #submit-case .row #begin {
   justify-self: end;
 }
-@media (min-width: 641px) and (max-width: 899px) {
-  #submit-case .row {
-    grid-template-columns: auto auto 1fr auto;
-  }
-  #provider-field {
-    grid-column: 1/-1;
-    grid-row: 2;
-  }
-  #begin {
-    grid-row: 1;
-    grid-column: 4;
+@media (max-width: 480px) {
+  #submit-case .row :is(#attach, #context-toggle) span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 #submit-case .row svg {
   flex: none;
 }
-#budget span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 #budget-sheet {
   border: 1px solid var(--line);
   border-radius: 12px;
 }
-#amount::-webkit-inner-spin-button,
-#amount::-webkit-outer-spin-button {
+:is(#budget, #amount)::-webkit-inner-spin-button,
+:is(#budget, #amount)::-webkit-outer-spin-button {
   appearance: none;
   margin: 0;
 }
@@ -183,6 +219,7 @@ body button.control:hover:not(:disabled),
   padding-right: var(--compact-height);
   margin-bottom: var(--space-4);
 }
+#new-case,
 #cases > div {
   display: grid;
   grid-template-columns: 72px minmax(0, 1fr) auto;
@@ -190,6 +227,16 @@ body button.control:hover:not(:disabled),
   padding-block: var(--space-2);
   border-top: 1px solid var(--line);
   overflow-wrap: anywhere;
+}
+#new-case {
+  align-items: center;
+  padding-block: var(--space-4);
+  color: var(--a);
+  text-decoration: none;
+  font: 400 15px/1.4 var(--font-body);
+}
+#new-case:is(:hover, :focus-visible) {
+  background: var(--hover);
 }
 #cases a {
   grid-area: 1 / 1 / 3 / 3;
@@ -413,23 +460,6 @@ body button.citation,
   height: 22px;
 }
 @media (max-width: 640px) {
-  #submit-case .row {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  #provider-field {
-    grid-column: 1/-1;
-    grid-row: 2;
-  }
-
-  #budget {
-    grid-row: 3;
-    grid-column: 1;
-    max-width: 45vw;
-  }
-  #begin {
-    grid-row: 3;
-    grid-column: 2;
-  }
   @media (max-width: 355px) {
     #home {
       width: 96vw;
@@ -501,11 +531,12 @@ button.text-action {
   top: 50%;
   transform: translateY(-70%) rotate(45deg);
 }
-.search-picker span::after {
+:is(.search-picker span, #provider)::after {
+  flex: none;
   transform: translateY(-20%) rotate(45deg);
 }
 .select-field::after,
-.search-picker span::after {
+:is(.search-picker span, #provider)::after {
   content: "";
   width: var(--space-2);
   height: var(--space-2);
@@ -656,6 +687,17 @@ button.text-action {
   width: fit-content;
   max-width: min(32ch, 90vw);
   padding: var(--space-3);
+}
+@media (max-width: 380px) {
+  #settings {
+    padding-inline: var(--space-3);
+  }
+  #settings #provider {
+    padding-inline: var(--space-2);
+  }
+  #settings-fields form input.control {
+    flex-basis: 100%;
+  }
 }
 #benchmark-tip strong {
   display: block;

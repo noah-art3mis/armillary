@@ -1,0 +1,7 @@
+local/web/hyg-stars.json is an extract from David Nash's HYG Database v4.1.
+https://github.com/astronexus/HYG-Database/tree/main/hyg/CURRENT
+The extract retains the distance in parsecs and spectral type for 23 Hipparcos
+identifiers, keyed by HIP number and reformatted as JSON. The extract is
+distributed under the same Creative Commons Attribution-ShareAlike 4.0
+International license as the original data.
+https://creativecommons.org/licenses/by-sa/4.0/

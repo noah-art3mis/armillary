@@ -71,7 +71,7 @@ function audit(container, samples, result) {
   )) {
     if (
       container.contains(item) ||
-      item.closest("#menu,.minimap-slot,.node-order,.map") ||
+      item.closest("#menu,.minimap-slot,.node-order,.map,#star-targets") ||
       (item.closest(".graph-controls") && !item.matches(".control")) ||
       item.matches(".close,.chip:not(.citation),#more")
     )
