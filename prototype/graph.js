@@ -72,7 +72,7 @@ export function graphCard(item) {
       item.date +
       " " +
       item.place +
-      (assessment ? " · " + assessment : ""),
+      (assessment ? " · " + (item.assessment ?? assessment) : ""),
   );
   return el;
 }
@@ -226,7 +226,7 @@ export function graph(
       : (records[target.id].edgeStance ?? target.el.dataset.assessment);
     if (assessment) {
       el.dataset.assessment = assessment;
-      el.setAttribute("aria-label", assessment);
+      el.setAttribute("aria-label", records[target.id].edgeLabel ?? assessment);
     }
 
     const gradient = document.createElementNS(

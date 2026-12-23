@@ -160,7 +160,7 @@ export function mapEvents(events, expanded, selected, t = (s) => s) {
       icon: () => icon(e.type, e.relation),
       summary: eventTitle(e, t),
       place: e.place ?? "",
-      date: e.status ?? displayTime(e.time) ?? "",
+      date: t(e.status) ?? displayTime(e.time) ?? "",
       inactive: ["outdated", "stopped"].includes(e.status)
         ? e.status
         : undefined,
@@ -171,6 +171,8 @@ export function mapEvents(events, expanded, selected, t = (s) => s) {
     const finding = index.get(id);
     return [nearest.get(finding.parent), ...(finding.links ?? [])];
   });
+  for (const card of Object.values(records))
+    card.edgeLabel = t(card.edgeStance) ?? card.assessment;
   return records;
 }
 

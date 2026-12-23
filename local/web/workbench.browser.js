@@ -487,6 +487,8 @@ async (page) => {
       data = await response.json();
     data.title = data.events[0].title =
       "O aeroporto fechou para todos os voos em maio?";
+    data.status = "running";
+    fixture = data;
     const original = data.events.find((e) => e.type === "report");
     data.events.push({
       ...original,
@@ -514,6 +516,32 @@ async (page) => {
     ),
     "Missing assessment history",
   );
+  await page.click("#report summary");
+  const historical = fixture.events.find((e) => e.type === "report").id;
+  await page.click('#report details .chip[data-node="' + historical + '"]');
+  await page.evaluate(
+    (data) => window.testStream.onmessage({ data: JSON.stringify(data) }),
+    {
+      ...fixture,
+      status: "paused",
+      uncertain: true,
+      error: "Budget reached. Review spending before resuming.",
+    },
+  );
+  const problems = [];
+  if ((await page.getAttribute("#inspector", "data-event")) !== historical)
+    problems.push("Historical selection changed");
+  if (
+    !(await page.getAttribute("#node-e90", "aria-label")).includes("Refutada")
+  )
+    problems.push("English verdict label");
+  if (
+    !(await page.innerText("#spent")).includes("cobrança não confirmada") ||
+    !(await page.innerText("#error")).includes("Orçamento")
+  )
+    problems.push("English spending messages");
+  check(!problems.length, problems.join(", "));
+  await page.keyboard.press("Escape");
   await page.click("#dismiss-report");
   await page.click("#more");
   await page.selectOption("#language", "es");

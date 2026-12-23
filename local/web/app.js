@@ -619,7 +619,9 @@ function render(data) {
   const { verdict } = partition(data.events);
   if (
     selected &&
-    current?.events.some((e) => e.id === selected && e.type === "report")
+    current &&
+    current !== data &&
+    partition(current.events).verdict?.id === selected
   )
     selected = verdict?.id;
   const resumable = ["paused", "failed", "incomplete"].includes(data.status);
@@ -655,9 +657,9 @@ function render(data) {
   $("spent").textContent =
     money(data.cost ?? 0) +
     (budget != null ? " / " + money(budget) : "") +
-    (data.provider === "chatgpt" ? " excluding plan usage" : "") +
-    (data.uncertain ? " · charge unconfirmed" : "");
-  error(interruption ? "" : data.error);
+    (data.provider === "chatgpt" ? " " + t("excluding plan usage") : "") +
+    (data.uncertain ? " · " + t("charge unconfirmed") : "");
+  error(interruption ? "" : t(data.error));
   const running = data.status === "running";
   $("status").toggleAttribute("data-running", running);
   $("run").hidden = data.readOnly || (!running && !resumable);
@@ -768,7 +770,7 @@ function chip(id) {
 function eventButton(id, text) {
   const event = byId(id);
   if (event) text ??= eventTitle(event, t);
-  const b = button(text || "Unavailable", () => {
+  const b = button(text || t("Unavailable"), () => {
     if (!byId(id)) return;
     $("relations").close();
     if (report.open && !$("reading").open) {

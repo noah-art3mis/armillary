@@ -17,7 +17,9 @@ export function languageFor(state, preference, browser) {
   const input = state.title ?? "";
   const codes = { por: "pt-BR", spa: "es", eng: "en" };
   if (/[¿¡]/.test(input)) return "es";
-  if (/(?:^|\s)(?:é|não|uma|pela|foi|estão|para todos os)(?=\s|$)/iu.test(input))
+  if (
+    /(?:^|\s)(?:é|não|uma|pela|foi|estão|para todos os)(?=\s|$)/iu.test(input)
+  )
     return "pt-BR";
   const { verdict: report, investigation } = partition(state.events);
   const question = investigation.find((e) => e.type === "question");

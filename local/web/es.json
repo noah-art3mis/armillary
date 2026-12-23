@@ -245,5 +245,9 @@
   "Zoom out": "Alejar",
   "Close connections": "Cerrar conexiones",
   "Case data": "Datos del caso",
-  "Remove": "Quitar"
+  "Remove": "Quitar",
+  "Budget reached. Review spending before resuming.": "Presupuesto agotado. Revisa los gastos antes de continuar.",
+  "The investigator did not classify your message. Resume to try again.": "El investigador no clasificó tu mensaje. Reanuda la investigación para volver a intentarlo.",
+  "excluding plan usage": "sin incluir el uso del plan",
+  "charge unconfirmed": "cargo sin confirmar"
 }
