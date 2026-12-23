@@ -47,7 +47,8 @@ input[type="number"] {
 }
 #home-brand h1 {
   position: relative;
-  font-size: clamp(40px, 7vw, 64px);
+  --wordmark-size: clamp(40px, 7vw, 64px);
+  font-size: var(--wordmark-size);
 }
 #home-brand h1 svg {
   width: 1.15em;
@@ -66,12 +67,15 @@ input[type="number"] {
   display: inline-flex;
   position: absolute;
   left: calc(100% + var(--space-2));
-  bottom: 0.6em;
+  bottom: calc(var(--wordmark-size) * 0.7);
+  font: 500 11px/1.4 var(--font-mono);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--a) 38%, transparent);
   border-radius: var(--radius-control);
-  padding: 2px var(--space-2);
-  font: 600 13px/1.4 var(--font-body);
-  color: var(--paper);
-  background: var(--a);
+  color: var(--a);
+  background: color-mix(in srgb, var(--a) 8%, var(--paper));
   overflow-wrap: normal;
 }
 #home-footer {
