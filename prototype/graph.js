@@ -275,7 +275,8 @@ export function graph(
     .velocityDecay(0.75)
     .force("collide", forceCollide(32))
     .on("tick", draw);
-  const overview = document.querySelector("#minimap g");
+  const scope = map.closest("main");
+  const overview = scope.querySelector('[data-camera="minimap"] g');
   function drawOverview(anchors) {
     overview.replaceChildren();
     for (const { source, target } of links) {
@@ -304,7 +305,7 @@ export function graph(
   }
   const animation = transitions(map, points, draw);
   let signature;
-  const controls = document.querySelectorAll("[data-layout]");
+  const controls = scope.querySelectorAll("[data-layout]");
   function layout(view, animate = false) {
     const source = previous ?? (animate ? snapshot(points, viewport) : null);
     const changed = map.dataset.view !== view;

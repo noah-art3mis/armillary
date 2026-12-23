@@ -300,30 +300,173 @@ header nav:where(:not(#menu)) > :is(a, button):hover {
   text-decoration: underline;
 }
 #methodology {
-  font-size: 17px;
-  line-height: 1.7;
+  padding: 20px clamp(14px, 3vw, 52px);
+  max-width: 1800px;
+  margin: auto;
 }
-#methodology h1 {
-  font-size: clamp(32px, 5vw, 52px);
-  margin: 32px 0 14px;
+#methodology > a {
+  font-size: 14px;
 }
-#methodology h2 {
+.method-heading,
+.method-camera,
+.method-switch {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.method-heading {
+  margin: 18px 0 24px;
+}
+.method-heading h1 {
+  margin-right: auto;
+  font-size: clamp(26px, 3vw, 44px);
+  text-wrap: balance;
+}
+.method-heading select {
+  max-width: 100%;
+  font: 14px Plex;
+}
+.method-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(270px, 25%);
+  gap: 28px;
+}
+#methodology .map {
+  height: calc(100dvh - 222px);
+  min-height: 450px;
+}
+#methodology .map[data-view="Pyramid"] .point {
+  width: 190px;
+  padding: 10px 12px;
+}
+#methodology .map .summary {
+  font: 500 17px/1.2 Fraunces;
+  white-space: normal;
+  text-wrap: balance;
+  display: block;
+  margin-bottom: 0;
+}
+#methodology .map[data-view="Constellation"] .summary,
+#methodology .map[data-view="Pyramid"] .glyph {
+  display: none;
+}
+#methodology .map .point[aria-pressed="true"] {
+  border-color: var(--a);
+  color: var(--a);
+}
+#methodology .map .point[data-kind="Idea"] {
+  border-radius: 14px;
+}
+#methodology .map .point small {
+  font: 14px/1.2 Plex;
+  white-space: normal;
+  width: max-content;
+  max-width: 154px;
+  text-align: center;
+}
+#methodology .glyph svg {
+  width: 34px;
+  height: 34px;
+}
+#methodology .map .metadata {
+  font: 12px Mono;
+}
+.method-camera {
+  justify-content: center;
+  padding: 10px;
+}
+.method-camera button {
+  font: 13px Mono;
+}
+.method-camera [data-camera="minimap"] {
+  width: 80px;
+  height: 48px;
+  padding: 1px;
+}
+.method-camera svg {
+  width: 100%;
+  height: 100%;
+}
+.method-camera line {
+  stroke: var(--muted);
+}
+.method-camera circle {
+  fill: var(--muted);
+}
+.method-camera circle.selected {
+  fill: var(--a);
+}
+.method-camera rect {
+  stroke: var(--a);
+  fill: none;
+}
+#method-reader {
+  align-self: start;
+  padding: 18px 4px;
+}
+#method-reader h2 {
   font-size: 27px;
-  margin: 36px 0 12px;
+  margin: 10px 0 16px;
 }
-#methodology p {
-  margin: 16px 0;
+#method-reader a {
+  display: inline-block;
+  margin-bottom: 16px;
 }
-#methodology .intro {
-  border-left: 2px solid var(--a);
-  padding-left: 16px;
-  color: var(--muted);
-  font-size: 15px;
+#methodology .map .point[data-kind="Idea"] .metadata {
+  color: var(--a);
 }
-#methodology a {
-  text-underline-offset: 3px;
+#methodology .map .edge {
+  stroke: var(--muted);
+  opacity: 0.65;
 }
-
+#methodology .map .edge.on-path {
+  stroke: var(--a);
+  opacity: 1;
+}
+#method-reader p {
+  line-height: 1.6;
+  margin: 14px 0;
+}
+#method-reader button {
+  display: block;
+  text-align: left;
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+  color: var(--a);
+  width: 100%;
+}
+#method-reader button:hover {
+  text-decoration: underline;
+}
+@media (max-width: 850px) {
+  .method-body {
+    display: block;
+  }
+  #methodology .map {
+    height: 48dvh;
+    min-height: 300px;
+  }
+  .method-camera {
+    gap: 4px;
+    padding: 6px 0;
+  }
+  .method-camera button {
+    padding: 6px;
+  }
+  .method-camera [data-camera="minimap"] {
+    width: 56px;
+    height: 36px;
+  }
+  .method-heading {
+    margin: 12px 0;
+  }
+  .method-heading h1 {
+    width: 100%;
+  }
+}
 blockquote {
   font-size: clamp(19px, 1.5vw, 25px);
   margin: 6px 0;

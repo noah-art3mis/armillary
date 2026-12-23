@@ -484,6 +484,41 @@ async (page) => {
       !(await article.isVisible()),
     "methodology page",
   );
+  const method = page.locator("#methodology");
+  test(!(await method.locator(":scope > p").count()), "methodology is a graph");
+  const every = method.locator("#method-topic");
+  await every.selectOption({ label: "All topics" });
+  test(
+    (await method.locator(".point[data-kind=Idea]").count()) > 0 &&
+      (await method.locator(".point[data-kind=Dataset]").count()) > 0,
+    "ideas and datasets",
+  );
+  await every.selectOption({ label: "Keeping facts in context" });
+  test(
+    (await method.locator(".point").count()) === 3,
+    "focus one idea with both linked papers",
+  );
+  await every.selectOption({ label: "What needs checking?" });
+  for (const layout of ["Constellation", "Pyramid"]) {
+    await method.getByRole("button", { name: layout }).click();
+    await method.locator(".map[data-view=" + layout + "]").waitFor();
+    await method.locator(".point").filter({ hasText: "DnDScore" }).click();
+    test(
+      await method
+        .locator('a[href="https://aclanthology.org/2025.emnlp-main.1205/"]')
+        .isVisible(),
+      "paper reference",
+    );
+    await method
+      .locator("#method-reader button")
+      .filter({ hasText: "Keeping facts in context" })
+      .click();
+    test(
+      (await method.locator("#method-reader h2").innerText()) ===
+        "Keeping facts in context",
+      "paper to idea",
+    );
+  }
   await page.getByRole("link", { name: "Back to investigation" }).click();
   await detail.waitFor();
   test(await detail.isVisible(), "return to pinned card");
