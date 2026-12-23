@@ -13,8 +13,8 @@ async (page) => {
   );
   await page.keyboard.press("Escape");
   check(
-    (await page.innerText("#funding-button")).trim() === "Provider settings",
-    "Provider settings must have a stable name",
+    (await page.innerText("#funding-button")).trim() === "Settings",
+    "Settings must have a stable name",
   );
   await page.click("#home-library");
   await page.waitForSelector("#saved[open]");
@@ -51,6 +51,20 @@ async (page) => {
     .filter({ hasText: "Choose a saved" })
     .waitFor();
   await page.keyboard.press("Escape");
+  check(
+    (await page
+      .locator("#home :is(#budget,#provider,#search-provider)")
+      .count()) === 0,
+    "Draft controls still on home",
+  );
+  await page.fill("#claim", "A saved draft");
+  await page.click("#funding-button");
+  check(
+    (await page
+      .locator("#settings :is(#budget,#provider,#search-provider):visible")
+      .count()) === 3,
+    "Missing settings controls",
+  );
   const trigger = page.locator("#search-provider");
   check(
     await trigger.evaluate(
@@ -75,6 +89,12 @@ async (page) => {
     await page.locator("#browse-averitec").evaluate((el) => el.hidden),
     "Hosted app exposed the local benchmark browser",
   );
+  await page.click("#close-settings");
+  check(
+    (await page.inputValue("#claim")) === "A saved draft",
+    "Settings lost draft",
+  );
+  await page.fill("#claim", "");
   await page.route("**/api/config", async (route) => {
     const response = await route.fetch();
     const json = await response.json();
@@ -147,13 +167,13 @@ async (page) => {
   await page.locator("#privacy").waitFor({ state: "hidden" });
   await page.click("#open-privacy");
   await page.keyboard.press("Escape");
+  await page.click("#funding-button");
   await page.click("#provider");
   check(
     (await page.locator("#models tbody tr").count()) === 1,
     "Unfunded premium models shown",
   );
   await page.keyboard.press("Escape");
-  await page.click("#funding-button");
   await page.fill("#openrouter-key", "discard-me");
   await page.keyboard.press("Escape");
   await page.click("#funding-button");
@@ -256,6 +276,10 @@ async (page) => {
   await page.waitForSelector("#advanced[open] #download");
   await page.click("#settings-toggle");
   await page.waitForSelector("#settings[open]");
+  check(
+    await page.isHidden("#provider-field"),
+    "Draft settings on active case",
+  );
   check(!(await page.isVisible("#account-email")), "Unexpected email input");
   await page.keyboard.press("Escape");
   await page.click("#more");

@@ -537,6 +537,7 @@ async (page) => {
   );
   await page.click("#context-toggle");
   async function chooseModel(provider, index = 0) {
+    await page.click("#funding-button");
     await page.click("#provider");
     check(
       (await page.locator('#models [data-provider="openrouter"]').count()) ===
@@ -547,6 +548,7 @@ async (page) => {
       .locator('#models [data-provider="' + provider + '"]')
       .nth(index)
       .click();
+    if (provider !== "unconfigured") await page.click("#close-settings");
   }
   check(
     (await page.locator("#search-provider").evaluate((el) => el.value)) ===
@@ -581,7 +583,7 @@ async (page) => {
   await page.click("#more");
   await page.click("#settings-toggle");
   if (await page.innerText("#access"))
-    throw Error("Provider settings show stale requirements");
+    throw Error("Settings show stale requirements");
   await page.click("#close-settings");
   await page.click("#library");
   await page.waitForSelector("#saved[open]");
@@ -989,6 +991,7 @@ async (page) => {
     buffer: Buffer.from("abc"),
   });
   async function setBudget(value) {
+    await page.click("#funding-button");
     await page.click("#budget");
     await page.fill("#amount", value);
     await page.click("#budget-sheet [value=apply]");
@@ -996,6 +999,7 @@ async (page) => {
       .locator("#budget")
       .filter({ hasText: "$" + Number(value).toFixed(2) })
       .waitFor();
+    await page.click("#close-settings");
   }
   await setBudget("0.5");
 

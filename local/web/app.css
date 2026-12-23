@@ -895,11 +895,6 @@ input[type="checkbox"] {
 #account-name {
   overflow-wrap: anywhere;
 }
-#settings:has(#hosted-settings:not([hidden])) .hint {
-  margin: var(--space-3) 0 0;
-  font-size: 13px;
-  text-align: left;
-}
 
 #beta,
 #backup {

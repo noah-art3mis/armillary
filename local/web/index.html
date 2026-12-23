@@ -30,9 +30,9 @@
           aria-expanded="false"
           aria-controls="context"
         >
-          Time and place
+          <span>Time and place</span>
         </button>
-        <button type="button" id="attach">Add files</button>
+        <button type="button" id="attach"><span>Add files</span></button>
         <div id="context" hidden>
           <div class="time-field">
             <label for="source-date">Time</label
@@ -53,28 +53,6 @@
           </div>
           <label>Place <input id="source-place" /></label>
         </div>
-        <button type="button" id="budget" aria-haspopup="dialog">
-          <span>Budget</span>
-        </button>
-        <div id="provider-field">
-          <button
-            type="button"
-            id="provider"
-            aria-haspopup="dialog"
-            aria-controls="models"
-          >
-            <span></span>
-          </button>
-          <button
-            type="button"
-            id="search-provider"
-            class="search-picker"
-            aria-haspopup="dialog"
-            aria-controls="search-providers"
-          >
-            <span></span>
-          </button>
-        </div>
         <button class="primary" id="begin" type="submit">Submit</button>
       </div>
     </form>
@@ -86,7 +64,7 @@
         aria-haspopup="dialog"
         aria-controls="settings"
       >
-        Provider settings</button
+        Settings</button
       ><button
         class="compact"
         id="home-library"
@@ -158,66 +136,36 @@
       model providers, and searches and URLs to Exa. Avoid sensitive material.
     </p>
   </dialog>
-  <dialog
-    id="search-providers"
-    class="provider-picker"
-    aria-labelledby="search-providers-title"
-  >
-    <h3 id="search-providers-title">Choose a search provider</h3>
-    <button type="button" class="close" aria-label="Close"></button>
-    <table>
-      <thead>
-        <tr>
-          <th>Search provider</th>
-          <th>Status</th>
-        </tr>
-      </thead>
-      <tbody></tbody>
-    </table>
-    <footer hidden>
-      <p>Set ARMILLARY_EXA_API_KEY on the local server to enable web search.</p>
-    </footer>
-  </dialog>
-  <dialog id="models" class="provider-picker" aria-labelledby="models-title">
-    <h3 id="models-title">Choose a model</h3>
-    <button type="button" class="close" aria-label="Close models"></button>
-    <table>
-      <thead>
-        <tr>
-          <th>Model</th>
-          <th>AA Index</th>
-          <th>Input</th>
-          <th>Output</th>
-          <th>Cached</th>
-          <th>Example</th>
-        </tr>
-      </thead>
-      <tbody></tbody>
-    </table>
-    <footer>
-      <p>
-        <a
-          href="https://artificialanalysis.ai/models/"
-          target="_blank"
-          rel="noreferrer"
-          >Artificial Analysis Intelligence Index v5.1</a
-        >
-        · Max reasoning · Higher is better
-      </p>
-      <p>OpenRouter · USD per million tokens · 22 Dec 2026</p>
-      <p>
-        ★ Recommended. The example uses 100,000 uncached input and 10,000 output
-        tokens. Rates can vary by time and context length. Search costs extra.
-      </p>
-    </footer>
-  </dialog>
   <dialog id="settings" aria-labelledby="settings-title">
-    <h3 id="settings-title">Provider settings</h3>
+    <h3 id="settings-title">Settings</h3>
     <button
       id="close-settings"
       class="close"
       aria-label="Close settings"
     ></button>
+    <div id="provider-field">
+      <button
+        type="button"
+        class="control"
+        id="provider"
+        aria-haspopup="dialog"
+        aria-controls="models"
+      >
+        <span></span>
+      </button>
+      <button type="button" class="control" id="budget" aria-haspopup="dialog">
+        <span>Budget</span>
+      </button>
+      <button
+        type="button"
+        id="search-provider"
+        class="control search-picker"
+        aria-haspopup="dialog"
+        aria-controls="search-providers"
+      >
+        <span></span>
+      </button>
+    </div>
     <p id="access"></p>
     <section id="hosted-settings" hidden>
       <form id="email-form">
@@ -304,6 +252,59 @@
       spending over budget.
     </p>
   </dialog>
+  <dialog
+    id="search-providers"
+    class="provider-picker"
+    aria-labelledby="search-providers-title"
+  >
+    <h3 id="search-providers-title">Choose a search provider</h3>
+    <button type="button" class="close" aria-label="Close"></button>
+    <table>
+      <thead>
+        <tr>
+          <th>Search provider</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <footer hidden>
+      <p>Set ARMILLARY_EXA_API_KEY on the local server to enable web search.</p>
+    </footer>
+  </dialog>
+  <dialog id="models" class="provider-picker" aria-labelledby="models-title">
+    <h3 id="models-title">Choose a model</h3>
+    <button type="button" class="close" aria-label="Close models"></button>
+    <table>
+      <thead>
+        <tr>
+          <th>Model</th>
+          <th>AA Index</th>
+          <th>Input</th>
+          <th>Output</th>
+          <th>Cached</th>
+          <th>Example</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <footer>
+      <p>
+        <a
+          href="https://artificialanalysis.ai/models/"
+          target="_blank"
+          rel="noreferrer"
+          >Artificial Analysis Intelligence Index v5.1</a
+        >
+        · Max reasoning · Higher is better
+      </p>
+      <p>OpenRouter · USD per million tokens · 22 Dec 2026</p>
+      <p>
+        ★ Recommended. The example uses 100,000 uncached input and 10,000 output
+        tokens. Rates can vary by time and context length. Search costs extra.
+      </p>
+    </footer>
+  </dialog>
   <dialog id="benchmark" aria-labelledby="benchmark-title">
     <button id="close-benchmark" class="close" aria-label="Close"></button>
     <h3 id="benchmark-title">Benchmark cases</h3>
@@ -370,7 +371,13 @@
       </p>
       <div class="backup-actions">
         <button id="export-all" class="control compact">Export all</button>
-        <button id="import-case" class="control compact" aria-describedby="zip-help">Import data</button>
+        <button
+          id="import-case"
+          class="control compact"
+          aria-describedby="zip-help"
+        >
+          Import data
+        </button>
       </div>
       <p id="zip-help">
         Unzip the download and import a case.json file to reopen a case.
@@ -499,7 +506,7 @@
   <button id="open-json">Import data</button>
   <button id="copy-link"><span>Copy local case link</span></button>
   <a id="show-tokens" href="#tokens">Design tokens</a
-  ><button id="settings-toggle">Provider settings</button>
+  ><button id="settings-toggle">Settings</button>
   <details id="advanced">
     <summary id="advanced-label">Advanced</summary>
     <button id="hosted-sample" hidden>Random AVeriTeC item</button>

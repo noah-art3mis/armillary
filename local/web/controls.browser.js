@@ -11,6 +11,7 @@ async (page) => {
     throw Error("Main screen needs centered branding");
   if (await page.locator("#saved").isVisible())
     throw Error("Saved cases still inline");
+  await page.click("#funding-button");
   await page.click("#search-provider");
   const exa = page.locator('#search-providers button[data-provider="exa"]');
   if (
@@ -28,6 +29,7 @@ async (page) => {
       .evaluate((el) => el === document.activeElement))
   )
     throw Error("Lost search provider focus");
+  await page.click("#close-settings");
   await page.click("#more");
   await page.click("#show-tokens");
   await page.locator(".token-audit").waitFor();
@@ -46,12 +48,11 @@ async (page) => {
   if (
     (await page.locator("#home input[type=number]").count()) ||
     (await page
-      .locator(
-        "#budget svg,#context-toggle svg,#attach svg,#provider-field svg,#begin svg",
-      )
+      .locator("#context-toggle svg,#attach svg,#provider-field svg,#begin svg")
       .count()) !== 6
   )
     throw Error("Expected six icon controls and no inline budget input");
+  await page.click("#funding-button");
   await page.click("#budget");
   await page.fill("#amount", "0.5");
   await page.click("#budget-sheet [value=apply]");
@@ -65,6 +66,7 @@ async (page) => {
   await page.fill("#amount", "");
   await page.click("#budget-sheet [value=apply]");
   await page.locator("#budget").filter({ hasText: "Budget" }).waitFor();
+  await page.click("#close-settings");
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     const centered = await page
@@ -78,6 +80,7 @@ async (page) => {
           }),
       );
     if (!centered) throw Error("Off-center branding at " + width);
+    await page.click("#funding-button");
     const overlap = await page.locator("#search-provider").evaluate((field) => {
       const label = field.querySelector("span");
       return (
@@ -85,6 +88,13 @@ async (page) => {
         label.getBoundingClientRect().left
       );
     });
+    if (
+      await page
+        .locator("#settings")
+        .evaluate((el) => el.scrollWidth > el.clientWidth)
+    )
+      throw Error("Settings overflow at " + width);
+    await page.click("#close-settings");
     if (overlap) throw Error("Search icon overlaps provider name at " + width);
     const stretched = await page
       .locator("#submit-case .row button")
@@ -107,11 +117,9 @@ async (page) => {
     if (stretched.length)
       throw Error("Buttons stretched past text: " + stretched);
     const heights = await page
-      .locator(
-        "#context-toggle,#attach,#budget,#provider,#search-provider,#begin",
-      )
+      .locator("#context-toggle,#attach,#begin")
       .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
-    if (heights.length !== 6 || heights.some((h) => h !== 43))
+    if (heights.length !== 3 || heights.some((h) => h !== 43))
       throw Error("Unequal control heights " + heights);
     if (
       await page.evaluate(

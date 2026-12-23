@@ -58,7 +58,7 @@ body button.control:hover:not(:disabled),
 }
 #submit-case .row {
   display: grid;
-  grid-template-columns: auto auto auto minmax(0, 1fr) auto;
+  grid-template-columns: auto auto minmax(0, 1fr);
   gap: var(--space-2);
   padding: var(--space-3);
   align-items: center;
@@ -97,10 +97,26 @@ body button.control:hover:not(:disabled),
   padding: 0;
   border: 0;
 }
-#provider-field {
-  display: flex;
+#provider-field:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-2);
-  min-width: 0;
+  margin-block: var(--space-4);
+}
+#settings #access {
+  margin-inline: 0;
+  overflow-wrap: anywhere;
+}
+#settings .hint {
+  margin-inline: 0;
+  margin-top: var(--space-3);
+  font-size: 13px;
+}
+#provider-field #provider {
+  grid-column: 1 / -1;
+}
+#provider-field svg {
+  flex: none;
 }
 #provider span {
   overflow: hidden;
@@ -122,17 +138,13 @@ body button.control:hover:not(:disabled),
 #submit-case .row #begin {
   justify-self: end;
 }
-@media (min-width: 641px) and (max-width: 899px) {
-  #submit-case .row {
-    grid-template-columns: auto auto 1fr auto;
-  }
-  #provider-field {
-    grid-column: 1/-1;
-    grid-row: 2;
-  }
-  #begin {
-    grid-row: 1;
-    grid-column: 4;
+@media (max-width: 480px) {
+  #submit-case .row :is(#attach, #context-toggle) span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 #submit-case .row svg {
@@ -432,23 +444,6 @@ body button.citation,
   height: 22px;
 }
 @media (max-width: 640px) {
-  #submit-case .row {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  #provider-field {
-    grid-column: 1/-1;
-    grid-row: 2;
-  }
-
-  #budget {
-    grid-row: 3;
-    grid-column: 1;
-    max-width: 45vw;
-  }
-  #begin {
-    grid-row: 3;
-    grid-column: 2;
-  }
   @media (max-width: 355px) {
     #home {
       width: 96vw;

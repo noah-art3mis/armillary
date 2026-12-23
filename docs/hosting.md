@@ -19,7 +19,7 @@ A secure cookie remembers access for 30 days of inactivity. Clearing it loses ac
 
 ## Who pays
 
-OpenRouter and Exa can each use personal or guest credits. Add your OpenRouter or Exa API key in Provider settings. New investigations use connected personal keys unless you select guest credits. Saved cases retain their payment choices. If you disconnect a required key, reconnect before continuing. Armillary never silently switches a paid case to guest credits.
+OpenRouter and Exa can each use personal or guest credits. Add your OpenRouter or Exa API key in Settings. New investigations use connected personal keys unless you select guest credits. Saved cases retain their payment choices. If you disconnect a required key, reconnect before continuing. Armillary never silently switches a paid case to guest credits.
 
 The Blueprint funds DeepSeek V4.1 Flash 1214 for guests. The defaults allow three distinct investigations per UTC day for each browser, account and network address, one at a time, $0.20 per investigation and $2 per UTC day across the service. These limits apply to guest-funded calls, including when only one provider uses guest credits. People on shared Wi-Fi may share an allowance. Armillary records a keyed hash of the address that changes daily.
 

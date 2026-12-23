@@ -355,12 +355,8 @@ async function home() {
     providerSettings(p);
     $("begin").disabled = submitting;
     $("begin").dataset.available = String(!!p?.available);
-    return p;
   };
-  select.onchange = () => {
-    const provider = update();
-    if (provider && !provider.available) $("settings").showModal();
-  };
+  select.onchange = update;
   update();
   $("cases").replaceChildren(
     ...cases.map((c) => {
@@ -921,6 +917,7 @@ $("settings-toggle").onclick = async () => {
       return;
     }
   }
+  $("provider-field").hidden = !!current;
   $("settings").showModal();
 };
 $("open-privacy").onclick = () => $("privacy").showModal();
@@ -981,6 +978,7 @@ async function navigate(data) {
   message.value = "";
   sizeMessage();
 
+  $("provider-field").hidden = false;
   $("example").hidden = $("home").hidden = true;
   error("");
   try {

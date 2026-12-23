@@ -162,7 +162,7 @@
   "Output": "Salida",
   "Cached": "En caché",
   "Example": "Ejemplo",
-  "Provider settings": "Configuración del proveedor",
+  "Settings": "Configuración",
   "Close settings": "Cerrar configuración",
   "Live checks send submitted material to the configured providers. The budget pauses work after costs are reported. A final call can take spending over budget.": "Las verificaciones envían el material a los proveedores configurados. La investigación se pausa cuando el coste informado alcanza el presupuesto. La última llamada puede superar ese importe.",
   "Saved investigations": "Investigaciones guardadas",
