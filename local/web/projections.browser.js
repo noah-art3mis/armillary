@@ -163,12 +163,29 @@ async (page) => {
       "Missing observation",
     );
     await page.click("#dismiss");
+    const initialWidth = (await layout.boundingBox()).width;
     await layout.press("Enter");
-    await page.click('[data-layout="Constellation"]');
+    check(
+      (await layout.boundingBox()).width === initialWidth,
+      "Layout button moved",
+    );
+    if (width === 390) {
+      await page.setViewportSize({ width: 320, height: 844 });
+      const logo = await page.locator("header h1").boundingBox();
+      check(
+        (await layout.boundingBox()).y < logo.y + logo.height,
+        "Navbar wrapped",
+      );
+      await page.setViewportSize({ width, height: 844 });
+    }
+    check(
+      (await layout.innerText()).includes("Constellation") &&
+        !(await layout.getAttribute("popovertarget")),
+      "Layout button must switch and rename itself in one press",
+    );
     check(
       (await page.isVisible("#node-o")) &&
-        (await trigger.getAttribute("aria-pressed")) === "true" &&
-        !(await page.isVisible("#layout-menu")),
+        (await trigger.getAttribute("aria-pressed")) === "true",
       "Changing layout left Evidence",
     );
     await investigation.press("Enter");
@@ -177,7 +194,11 @@ async (page) => {
       "Layout reset on view change",
     );
     await layout.click();
-    await page.click('[data-layout="Pyramid"]');
+    check(
+      (await layout.innerText()).includes("Pyramid") &&
+        (await page.getAttribute(".map", "data-view")) === "Pyramid",
+      "Toggle did not restore Pyramid",
+    );
     check(
       (await page.isVisible("#node-q")) &&
         (await trigger.getAttribute("aria-pressed")) === "false",

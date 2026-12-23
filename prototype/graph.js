@@ -446,6 +446,7 @@ export function graph(
   }
   return {
     select,
+    layout,
     fill,
     get captured() {
       return captured;

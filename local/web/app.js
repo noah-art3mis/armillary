@@ -1,3 +1,4 @@
+import { bindLayout } from "./layout.js";
 import { evidenceCards, knowledgeDialog, qualifiers } from "./projections.js";
 import { partition } from "../history.js";
 import { hostedControls, appendReference } from "./hosted.js";
@@ -1168,6 +1169,9 @@ function draw() {
     (links, motion, signal) =>
       pulse(links, cards, $("animate-connections"), motion, signal),
   );
+  bindLayout($("graph-layout"), map.dataset.view, (view) =>
+    canvas.layout(view, true),
+  );
   $("node-claim")?.setAttribute(
     "aria-busy",
     String(current.status === "running" && !current.readOnly),
@@ -1885,18 +1889,7 @@ $("end").onclick = () => {
   pauseReplay();
   render(original);
 };
-const layoutMenu = $("layout-menu");
-const viewRow = document.querySelector("#example [data-layout]").parentElement;
-for (const button of viewRow.querySelectorAll("[data-layout]")) {
-  button.classList.add("control", "compact");
-  layoutMenu.append(button);
-}
-layoutMenu.onclick = (e) => {
-  if (e.target.closest("[data-layout]")) {
-    layoutMenu.hidePopover();
-    $("graph-layout").focus();
-  }
-};
+const viewRow = document.querySelector("#example .graph-controls .control-row");
 for (const id of ["open-investigation", "open-evidence"]) {
   const button = $(id);
   viewRow.append(button);

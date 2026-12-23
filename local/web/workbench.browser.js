@@ -8,9 +8,8 @@ async (page) => {
   await page.reload();
   await page.locator("#node-claim").waitFor();
   check(
-    (await page.locator("[data-layout]").count()) === 2 &&
-      !(await page.locator("[data-layout=Radial]").count()),
-    "Missing Armillary layouts",
+    (await page.locator("header nav #graph-layout").count()) === 1,
+    "Missing layout toggle",
   );
   check(
     (await page.innerText("#status")).includes("Refuted"),
@@ -287,7 +286,7 @@ async (page) => {
   );
   for (const view of ["Constellation", "Pyramid"]) {
     await page.click("#graph-layout");
-    await page.click('[data-layout="' + view + '"]');
+
     check((await page.getAttribute(".map", "data-view")) === view, view);
     const target = page.locator("#node-e1");
     const box = await target.boundingBox();
@@ -527,7 +526,7 @@ async (page) => {
   await page.waitForSelector("#node-e1");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.click("#graph-layout");
-  await page.click("[data-layout=Constellation]");
+
   await page.waitForSelector(".map:not([data-moving])");
   const start = await page.locator("#node-e1").boundingBox();
   const x = start.x + start.width / 2,

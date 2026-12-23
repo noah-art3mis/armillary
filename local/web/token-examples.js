@@ -1,3 +1,4 @@
+import { bindLayout } from "./layout.js";
 import { graphCard } from "../../prototype/graph.js";
 import { mapEvents, number } from "./events.js";
 import { icon } from "./icons.js";
@@ -154,19 +155,13 @@ export function tokenExamples(section, renderInspector) {
   grid.className = "map";
   const layouts = document.createElement("div");
   layouts.className = "graph-controls";
-  function layout(view) {
-    grid.dataset.view = view === "Evidence" ? "Pyramid" : view;
-    for (const b of layouts.children)
-      b.setAttribute("aria-pressed", b.dataset.layout === view);
-  }
-  for (const original of document.querySelectorAll(
-    "#workbench [data-layout]",
-  )) {
-    const button = original.cloneNode(true);
-    button.onclick = () => layout(button.dataset.layout);
-    layouts.append(button);
-  }
-  layout("Pyramid");
+  const toggle = document.getElementById("graph-layout").cloneNode(true);
+  toggle.removeAttribute("id");
+  toggle.hidden = false;
+  grid.dataset.view = "Pyramid";
+  bindLayout(toggle, grid.dataset.view, (view) => (grid.dataset.view = view));
+  layouts.append(toggle);
+
   for (const e of examples) {
     const card = graphCard(records[e.id]);
     card.dataset.type = e.type;

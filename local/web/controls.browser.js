@@ -218,7 +218,7 @@ async (page) => {
     .boundingBox();
   if (chipHeight.height !== 18) throw Error("Timeline citation style mismatch");
   for (const layout of ["Constellation", "Pyramid"]) {
-    await page.click('#tokens [data-layout="' + layout + '"]');
+    await page.click("#tokens .layout-toggle");
     if ((await page.getAttribute("#tokens .map", "data-view")) !== layout)
       throw Error("Gallery layout did not switch");
   }
