@@ -256,7 +256,7 @@ newInvestigation.id = "menu-new-case";
 newInvestigation.onclick = () => $("menu").hidePopover();
 $("new-case").before(newInvestigation);
 $("cases").before($("new-case"));
-$("case-title").before($("open-report"));
+$("case-title").after($("open-report"));
 $("open-report").classList.add("control", "compact", "primary", "report-link");
 $("new-case").onclick = $("close-saved").onclick = () => $("saved").close();
 $("saved").onclick = (e) => {

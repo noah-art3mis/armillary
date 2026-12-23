@@ -19,8 +19,12 @@ async (page) => {
     await page.evaluate(() => {
       const map = document.querySelector(".map");
       return (
-        document.elementFromPoint(20, map.getBoundingClientRect().top - 15) ===
-        map
+        document.elementFromPoint(
+          20,
+          document
+            .querySelector("#example .graph-controls")
+            .getBoundingClientRect().bottom - 15,
+        ) === map
       );
     }),
     "Graph should be interactive beside the toolbar",
@@ -119,10 +123,8 @@ async (page) => {
       mini && mini.x < mini.width && mini.y > height / 2,
       "Map controls should be bottom left at " + width,
     );
-    if (width === 390) {
-      const map = await page.locator("#example .left .map").boundingBox();
-      check(map.y + map.height <= mini.y, "Map controls overlap mobile graph");
-    }
+    const map = await page.locator("#example .left .map").boundingBox();
+    check(map.y + map.height <= mini.y, "Map controls overlap graph");
     const summary = page.locator("#case-summary");
     check(await summary.isVisible(), "Missing case summary");
     const verdict = await summary.locator("#status strong").boundingBox();
@@ -136,7 +138,9 @@ async (page) => {
         verdict.x === claim.x &&
         verdict.x < width / 4 &&
         rect.x < width / 2 &&
-        rect.y < claim.y,
+        rect.y >= claim.y + claim.height &&
+        (await page.locator("#example .graph-controls").boundingBox()).y <
+          verdict.y,
       "Verdict, claim and report should sit at top left at " + width,
     );
     if (await page.isHidden("#notes"))
@@ -266,7 +270,7 @@ async (page) => {
     py = startPin.y + startPin.height / 2;
   await page.mouse.move(px, py);
   await page.mouse.down();
-  await page.mouse.move(px + 100, py + 32, { steps: 5 });
+  await page.mouse.move(page.viewportSize().width - 1, py + 32, { steps: 5 });
   await page.mouse.up();
   check(
     (await handle.boundingBox()).x > startPin.x,

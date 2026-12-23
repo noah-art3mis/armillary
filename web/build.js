@@ -58,7 +58,7 @@ lookup(page, "#citation-preview").attrs.find((a) => a.name === "role").value =
   "group";
 insert("#example", "landing");
 insert("nav", "status-bar");
-insert(lookup(page, "#open-report").parentNode, "case-title-slot");
+insert(lookup(page, "#open-report").parentNode, "case-title-slot", true);
 remove("#download");
 insert("#new-case", "files-menu", true);
 insert("#appearance", "language-option");

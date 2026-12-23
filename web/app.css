@@ -343,11 +343,17 @@ body:has(#home:not([hidden])) :is(#library, #menu-new-case, #new-case) {
   margin-inline: var(--space-3) auto;
 }
 #case-summary {
+  position: relative;
+  z-index: 5;
+  pointer-events: none;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-3);
-  padding: var(--space-3) var(--space-4) 0;
+  padding: var(--space-1) var(--space-4) var(--space-2);
+}
+#case-summary > * {
+  pointer-events: auto;
 }
 #case-summary #status {
   flex: none;
@@ -689,9 +695,7 @@ mark {
   text-align: center;
 }
 @media (min-width: 960px) {
-  #example
-    .canvas:has(#notes:not([hidden]))
-    :is(.graph-controls, #case-summary) {
+  #example .canvas:has(#notes:not([hidden])) #case-summary {
     margin-right: calc(var(--notes-width) + var(--space-6));
   }
 }
@@ -753,38 +757,32 @@ mark {
 .map .point:is([data-kind="Main claim"], [data-kind="Verdict"]) .summary {
   font: 600 16px/1.25 var(--font-display);
 }
-/* The case title already reduces the space available in the panel slot. */
+#example .notes-slot {
+  top: calc(var(--space-1) - var(--claim-height, 0px));
+}
 #example .notes-slot #notes {
   height: 100%;
 }
-#example .canvas .map {
+#example .left {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
   height: calc(
     100dvh - var(--header-height) - var(--tools-height) -
       var(--claim-height, 0px)
   );
 }
-@media (max-width: 959px) {
-  #example .left {
-    display: grid;
-    grid-template-rows: minmax(0, 1fr) auto;
-    height: calc(
-      100dvh - var(--header-height) - var(--tools-height) -
-        var(--claim-height, 0px)
-    );
-    min-height: min-content;
-  }
-  #example .canvas .left .map {
-    height: 100%;
-  }
-  .left .minimap-slot {
-    position: static;
-    margin-block: var(--space-2);
-    flex-direction: row;
-    gap: var(--space-2);
-  }
-  .left #minimap {
-    margin: 0;
-  }
+#example .canvas .left .map {
+  height: 100%;
+  min-height: 0;
+}
+#example .left .minimap-slot {
+  position: static;
+  margin-block: var(--space-2);
+  flex-direction: row;
+  gap: var(--space-2);
+}
+#example .left #minimap {
+  margin: 0;
 }
 
 #example
@@ -841,12 +839,14 @@ mark {
   /* Keep initial fit below the controls and let panned nodes use both sides. */
   #example .canvas .map {
     overflow: visible;
-    clip-path: inset(calc(-1 * var(--tools-height)) 0 0);
+    clip-path: inset(
+      calc(-1 * (var(--tools-height) + var(--claim-height, 0px))) 0 0
+    );
   }
   #example .canvas .map::before {
     content: "";
     position: absolute;
-    inset: calc(-1 * var(--tools-height)) 0 100%;
+    inset: calc(-1 * (var(--tools-height) + var(--claim-height, 0px))) 0 100%;
   }
 }
 #home-actions {
