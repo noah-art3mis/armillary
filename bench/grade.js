@@ -1,6 +1,6 @@
+import { claimDate } from "./averitec.js";
 import { validatePrediction } from "./submission.js";
 import { modes } from "./access.js";
-import { z } from "zod";
 import { readFileSync } from "node:fs";
 const labels = {
   averitec: [
@@ -33,10 +33,7 @@ export function prepare(kind, row, i) {
       groups,
     };
   }
-  const [d, m, y] = row.claim_date.split("-");
-  const before = z.iso
-    .date()
-    .parse([y, m.padStart(2, "0"), d.padStart(2, "0")].join("-"));
+  const before = claimDate(row.claim_date);
   return {
     task: {
       id: "averitec-" + i,

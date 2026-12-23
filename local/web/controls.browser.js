@@ -201,7 +201,7 @@ async (page) => {
     .first()
     .boundingBox();
   if (chipHeight.height !== 18) throw Error("Timeline citation style mismatch");
-  for (const layout of ["Radial", "Constellation", "Pyramid"]) {
+  for (const layout of ["Constellation", "Pyramid"]) {
     await page.click('#tokens [data-layout="' + layout + '"]');
     if ((await page.getAttribute("#tokens .map", "data-view")) !== layout)
       throw Error("Gallery layout did not switch");
@@ -223,6 +223,16 @@ async (page) => {
     throw Error("New investigation missing from drawer");
   await page.click("#new-case");
   await page.waitForSelector("#home");
+  await page.click("#library");
+  await page.locator("#cases a").first().click();
+  await page.waitForSelector("#node-claim");
+  await page.click("#more");
+  const fresh = page.locator("#menu > :first-child");
+  if ((await fresh.innerText()).trim() !== "New investigation")
+    throw Error("Missing first menu action");
+  await fresh.click();
+  await page.waitForSelector("#home");
+  await page.locator("#menu").waitFor({ state: "hidden" });
   await page.click("#library");
   await page.locator("#cases a").first().click();
   await page.waitForSelector("#node-claim");

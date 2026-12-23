@@ -115,7 +115,7 @@ The fact-checker can see spending as the investigation progresses and set a budg
 
 ## End with a short fact-check
 
-The conversation ends with a short report. It leads with the claim and proposed verdict, then explains the decisive evidence and any uncertainty that could change the conclusion. The search history stays in the margin. A reader can follow chips to check individual statements, and the fact-checker makes the final call.
+The conversation ends with a short report. It leads with the claim and verdict, then explains the decisive evidence and any uncertainty that could change the conclusion. The search history stays in the margin. A reader can follow chips to check individual statements, and the fact-checker makes the final call.
 
 In the fictional airport case, the report could read like this.
 

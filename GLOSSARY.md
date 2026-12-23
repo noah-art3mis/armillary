@@ -1,6 +1,10 @@
 # Armillary glossary
 
-**Source** – The original or archived material submitted for checking, such as text, a web page, an image, a recording or a document. It is distinct from the claim's origin and from evidence found later.
+**Submission** – What the fact-checker provides, such as a sentence, link, screenshot or document. It may contain several claims.
+
+**Source** – Material the fact-checker supplies or the investigator consults. A source can contain the claim, evidence about it, or both.
+
+**Origin** – Where and how a claim first appeared. Even the earliest source found may be repeating someone else.
 
 **Claim** – An assertion that can be checked. Preserve its exact wording and where it appeared, even when adding context such as dates or names.
 
@@ -10,7 +14,7 @@
 
 **Dead end** – A proposition or assessment set aside with no replacement. It can be restored if new evidence makes it relevant.
 
-**Question** – What the investigator needs to establish. A search query is one way to look for an answer.
+**Question** – What the investigator needs to establish to check a claim. For example, “Did any flights leave on 12 May?” A search query is one way to look for an answer.
 
 **Passage** – The exact part of a document under review, with its location, version and retrieval time.
 
@@ -20,7 +24,11 @@
 
 **Chip** – A link from a note or report to a specific graph item.
 
-**Verdict** – The investigator’s proposed assessment of a claim, which the fact-checker can accept, correct or reject.
+**Finding** – What the investigator concludes from the evidence to answer a question. For example, the departure log shows a cargo flight left on 12 May.
+
+**Verdict** – The investigator’s assessment of the claim. The fact-checker can accept, correct or reject it.
+
+**Report** – The explanation of the verdict, with supporting findings, sources and unresolved questions.
 
 **Investigation** – The saved history of a fact-check, including instructions, actions, evidence, changes of judgment and unanswered questions. The Fact-checker can return to any item and direct further work.
 

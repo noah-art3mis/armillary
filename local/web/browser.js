@@ -79,7 +79,7 @@ async (page) => {
         {
           classification: "Refuted",
           detail:
-            "## Answer\nNorth Bay stayed open. Check: (1) **cargo** flights; (2) passenger records.\n\n<img src=x onerror=alert(1)>",
+            "## Answer\nNorth Bay stayed open [passage, second]. Check: (1) **cargo** flights; (2) passenger records.\n\n<img src=x onerror=alert(1)>",
           links: ["source", "fact"],
         },
       ),
@@ -91,9 +91,9 @@ async (page) => {
     id: "old",
     title: "Old case",
     graph: [
-      [-1, "Main claim"],
-      [0, "Question"],
-      [0, "Source"],
+      [-1, "Main claim", null],
+      [0, "Finding", "supports"],
+      [0, "Finding", "contradicts"],
     ],
     status: "done",
     updatedAt: data.events[0].at,
@@ -109,7 +109,13 @@ async (page) => {
       return route.fulfill({ status: 204 });
     }
     if (req.url().endsWith("/averitec"))
-      return route.fulfill({ json: { claim, id: "averitec-17" } });
+      return route.fulfill({
+        json: {
+          claim,
+          id: "averitec-17",
+          endPublishedDate: "2025-05-13T00:00:00.000Z",
+        },
+      });
     if (req.method() === "POST") {
       requests.push(req.postDataJSON());
       cases = [{ ...saved, id: data.id, title: data.title }];
@@ -142,11 +148,22 @@ async (page) => {
   const check = (ok, message) => {
     if (!ok) problems.push(message);
   };
+  check(
+    await page.locator("#notes-title + #activity").count(),
+    "Activity missing from header",
+  );
   await page.click("#more");
-  if (!(await page.isVisible("#random-averitec")))
+  if (await page.isVisible("#random-averitec"))
+    throw Error("AVeriTeC belongs in Advanced");
+  await page.click("#advanced summary");
+  if (!(await page.isVisible("#advanced #random-averitec")))
     throw Error("Missing AVeriTeC menu item");
   await page.click("#random-averitec");
-  await page.getByText("averitec-17", { exact: true }).waitFor();
+  await page.waitForSelector("#sample-id");
+  check(
+    (await page.innerText("#sample-id")).includes("13/05/2025 00:00 UTC"),
+    "Missing Exa date",
+  );
   check(
     !requests.length && (await page.inputValue("#claim")) === claim,
     "Random case did not stay a draft",
@@ -162,6 +179,7 @@ async (page) => {
 
   await page.evaluate(() => (window.confirm = () => false));
   await page.click("#more");
+  await page.click("#advanced summary");
   await page.click("#random-averitec");
   await page.locator("#random-averitec:enabled").waitFor({ state: "attached" });
   check(
@@ -171,6 +189,7 @@ async (page) => {
   );
   await page.evaluate(() => (window.confirm = () => true));
   await page.click("#more");
+  await page.click("#advanced summary");
   await page.click("#random-averitec");
   await page.waitForSelector("#sample-id");
   check(
@@ -229,6 +248,10 @@ async (page) => {
   await page.click("#library");
   await page.waitForSelector("#saved[open]");
   const thumbnail = page.locator("#cases svg");
+  const fills = await thumbnail
+    .locator("circle")
+    .evaluateAll((els) => els.map((el) => getComputedStyle(el).fill));
+  check(new Set(fills).size === 3, "Missing finding colours in saved graph");
   const dots = await thumbnail
     .locator("circle")
     .evaluateAll((els) =>
@@ -291,6 +314,7 @@ async (page) => {
     },
     { times: 1 },
   );
+  await page.click("#advanced summary");
   await page.click("#random-averitec");
   await page.waitForSelector("#random-averitec:disabled", {
     state: "attached",
@@ -317,27 +341,43 @@ async (page) => {
   await page.mouse.move(0, 0);
   await page.click('[data-event="report"] .report-link');
   check(
-    (await page.isVisible("#report-title q")) &&
-      (await page.innerText("#report-title")) === claim &&
+    (await page.innerText("#report-title")) === "Cargo flights continued" &&
+      (await page.innerText("#report .report-summary q")) === claim &&
       (await page.isVisible('#report .report-summary [data-node="report"]')) &&
-      (await page.innerText("#report .report-summary")).includes(
-        "Cargo flights continued",
-      ) &&
+      (await page.innerText("#report-classification")) === "Refuted" &&
       !/classification: refuted|verdict: claim refuted/i.test(
         await page.innerText("#report"),
       ),
     "Show the claim and a linked explanation without repeated verdict labels",
   );
   check(
-    (await page.innerText("#report")).includes(
-      "Searches 1 · Results 1 · Unique URLs 1 · Opened 0 of 1",
-    ),
+    (await page
+      .locator("#report table.coverage tbody:first-child tr")
+      .evaluateAll((rows) =>
+        rows
+          .map((row) =>
+            [...row.cells].map((cell) => cell.textContent).join(" "),
+          )
+          .join(" · "),
+      )) === "Searches 1 · Results 1 · Unique URLs 1 · Opened 0 of 1",
     "Missing search coverage",
   );
   check(
     (await page.locator(".evidence-source").count()) === 1 &&
+      (await page.locator(".evidence-source").evaluate((group) => {
+        const left = (selector) =>
+          group.querySelector(selector).getBoundingClientRect().left;
+        return (
+          getComputedStyle(group).borderTopWidth === "0px" &&
+          left("li") === left("strong") &&
+          group.scrollWidth === group.clientWidth
+        );
+      })) &&
       (await page.locator(".evidence-source li").count()) === 2 &&
-      (await page.locator(".evidence-source a").count()) === 1,
+      (await page.locator(".evidence-source a").count()) === 0 &&
+      (await page
+        .locator(".evidence-source .citation[data-node=source]")
+        .count()) === 1,
     "Passages not grouped by source",
   );
   check(
@@ -357,6 +397,10 @@ async (page) => {
   await page.keyboard.press("Escape");
   await page.locator("#node-report").press("Enter");
   check(
+    (await page.locator("#inspector .report-body .citation").count()) === 2,
+    "Missing grouped citations in verdict card",
+  );
+  check(
     (await page.innerText("#inspector")).match(/refuted/gi)?.length === 1,
     "Verdict card needs its own classification even without a stance",
   );
@@ -374,6 +418,7 @@ async (page) => {
   await page.locator("#message").fill("Keep my draft");
   await page.evaluate(() => (window.confirm = () => false));
   await page.click("#more");
+  await page.click("#advanced summary");
   await page.click("#random-averitec");
   await page.waitForSelector("#random-averitec:enabled", { state: "attached" });
   if ((await page.inputValue("#message")) !== "Keep my draft")
@@ -387,8 +432,39 @@ async (page) => {
   await page.locator("#dismiss").click();
   if (await page.locator("#intent").count())
     throw Error("Manual classification");
+  const toggle = page.locator("#branches-toggle");
+  check(
+    (await toggle.innerText()).trim() === "Expand all",
+    "Missing expand text",
+  );
+  if (!(await toggle.isVisible())) throw Error("Missing global toggle");
+  await toggle.click();
+  check(
+    (await page.isVisible("#node-lookup")) &&
+      (await toggle.innerText()).trim() === "Collapse all" &&
+      (await toggle.getAttribute("aria-label")) === "Collapse all branches",
+    "Global expansion failed",
+  );
+  await toggle.click();
+  check(
+    !(await page.isVisible("#node-lookup")) &&
+      (await toggle.getAttribute("aria-label")) === "Expand all branches",
+    "Global collapse failed",
+  );
   await page.locator("#node-cargo").click();
   await page.locator("#expand").click();
+  await page.locator("#node-lookup").waitFor();
+  if (!(await page.isVisible("#branches-toggle")))
+    throw Error("Missing collapse all");
+  await page.locator("#node-lookup").press("Enter");
+  await page.click("#branches-toggle");
+  check(
+    !(await page.isVisible("#node-lookup")) &&
+      (await page.isEnabled("#branches-toggle")) &&
+      (await page.innerText("#detail-title")) === "Did cargo flights depart?",
+    "Collapse all lost the active question",
+  );
+  await page.click("#expand");
   await page.locator("#node-lookup").waitFor();
   await page.locator("#dismiss").click();
   await page.locator("#node-lookup").click();
@@ -420,6 +496,10 @@ async (page) => {
     "Missing prior case links",
   );
   await page.locator("#dismiss").click();
+  check(
+    !(await page.isVisible("#citation-preview")),
+    "Closing an inspector opened a preview under the stationary pointer",
+  );
   await page.locator("#node-passage").click();
   check(
     await page.locator("#inspector mark").count(),
@@ -487,8 +567,13 @@ async (page) => {
   await page.locator("#node-cargo").press("Enter");
   await page.locator("#notes-toggle").click();
   await page.locator("#message").fill("#04 Check the date");
+  await page.locator("#message").press("Shift+Enter");
+  check(
+    (await page.inputValue("#message")).includes("\n"),
+    "Shift+Enter lost the line break",
+  );
   await Promise.all([
-    page.locator("#send").click(),
+    page.locator("#message").press("Enter"),
     page.waitForResponse(
       (r) =>
         r.url().endsWith("/api/cases/north") && r.request().method() === "POST",
@@ -498,6 +583,15 @@ async (page) => {
     throw Error("Correction lost its target");
   await page.locator("#symbol").click();
   await page.locator("#claim").fill(claim);
+  if (await page.isHidden("#source-date")) await page.click("#context-toggle");
+  await page.fill("#source-date", "31/02/2025 22:15");
+  await page.click("#begin");
+  check(
+    (await page.innerText("#error")).includes("DD/MM/YYYY"),
+    "Missing invalid time message",
+  );
+  await page.fill("#source-date", "12/05/2025 22:15");
+  await page.click("#context-toggle");
   await page.locator("#files").setInputFiles({
     name: "note.txt",
     mimeType: "text/plain",
@@ -517,6 +611,8 @@ async (page) => {
   Object.assign(data, {
     provider: "openrouter",
     status: "failed",
+    error:
+      "Investigation interrupted. Check access to the selected provider and resume.",
     budget: 0.5,
     uncertain: true,
   });
@@ -526,7 +622,12 @@ async (page) => {
       window.finishRead = () => read.call(this, file);
     };
   });
-  await page.locator("#begin").click();
+  await page.locator("#claim").press("Shift+Enter");
+  check(
+    (await page.inputValue("#claim")).includes("\n"),
+    "Missing multiline draft",
+  );
+  await page.locator("#claim").press("Enter");
   await chooseModel("chatgpt");
   check(
     await page.locator("#begin").isDisabled(),
@@ -537,7 +638,14 @@ async (page) => {
   await page.evaluate(() => window.finishRead());
 
   await page.locator("#node-main").waitFor();
+  check(
+    (await page.innerText("#status")).includes("Investigation interrupted") &&
+      !(await page.isVisible("#error")),
+    "Interruption should use the status row",
+  );
   if (
+    requests[3].endPublishedDate !==
+      (await page.evaluate(() => new Date("2025-05-12T22:15").toISOString())) ||
     requests[3].provider !== "openrouter" ||
     requests[3].modelId !== "deepseek/deepseek-v4.1-flash-1214" ||
     requests[3].searchProvider !== "exa" ||
@@ -652,6 +760,18 @@ async (page) => {
           ...data.events.map((e) =>
             e.type === "report" ? { ...e, status: "outdated" } : e,
           ),
+          item("asked", "message", "Why?", "main", {
+            actor: "user",
+            intent: "question",
+          }),
+          item("explanation", "note", "Investigator", "main", {
+            actor: "investigator",
+            detail: "See the record [passage].",
+          }),
+          item("proceed", "instruction", "Check departures", "main", {
+            actor: "user",
+            intent: "instruction",
+          }),
           item("progress", "note", "Investigator", "main", {
             actor: "investigator",
             detail: "Checking the date of the departure.",
@@ -674,6 +794,12 @@ async (page) => {
   await page.reload();
   await page.waitForSelector("#node-main");
   if (!(await page.isVisible("#activity"))) await page.click("#notes-toggle");
+  check(
+    await page.isVisible(
+      '[data-event="explanation"] .citation[data-node="passage"]',
+    ),
+    "Missing citation on saved answer",
+  );
   const progress = page.locator('[data-event="progress"]');
   check(
     (await progress.locator("button").first().innerText()) ===

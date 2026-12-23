@@ -33,8 +33,24 @@
         </button>
         <button type="button" id="attach">Add files</button>
         <div id="context" hidden>
-          <label>Time <input type="datetime-local" id="source-date" /></label
-          ><label>Place <input id="source-place" /></label>
+          <div class="time-field">
+            <label for="source-date">Time</label
+            ><input
+              id="source-date"
+              placeholder="DD/MM/YYYY HH:mm"
+              autocomplete="off"
+            /><input
+              id="date-picker"
+              type="datetime-local"
+              aria-label="Choose date and time"
+              tabindex="-1"
+            /><button
+              type="button"
+              id="pick-time"
+              aria-label="Choose date and time"
+            ></button>
+          </div>
+          <label>Place <input id="source-place" /></label>
         </div>
         <button type="button" id="budget" aria-haspopup="dialog">
           <span>Budget</span>
@@ -223,14 +239,29 @@
       aria-label="End replay"
     ></button></div
 ></template>
-<template id="files-menu">
-  <a id="show-tokens" href="#tokens">Design tokens</a
-  ><button id="random-averitec">Random AVeriTeC item</button
-  ><button id="settings-toggle">Provider settings</button
-  ><button id="airport">Try the airport example</button
-  ><button id="save">Save case data</button>
-  <button id="open-json">Open case data</button>
+<template id="files-menu"
+  ><label id="language-field"
+    ><span>Language</span
+    ><span class="select-field"
+      ><select id="language" class="control compact">
+        <option value="auto">Automatic</option>
+        <option value="en">English</option>
+        <option value="pt-BR">Português (Brasil)</option>
+        <option value="es">Español</option>
+      </select></span
+    ></label
+  >
+  <button id="save">Export data</button>
+  <button id="open-json">Import data</button>
   <button id="copy-link"><span>Copy local case link</span></button>
+  <a id="show-tokens" href="#tokens">Design tokens</a
+  ><button id="settings-toggle">Provider settings</button
+  ><button id="airport">Try the airport example</button>
+  <details id="advanced">
+    <summary id="advanced-label">Advanced</summary>
+    <button id="random-averitec">Random AVeriTeC item</button>
+    <button id="download">Export knowledge graph</button>
+  </details>
 </template>
 <template id="leads"
   ><button id="open-leads" aria-pressed="false">Open leads</button></template
@@ -244,6 +275,26 @@
   ><button id="expand">Expand branch</button></template
 >
 
+<template id="branch-toggle"
+  ><button
+    id="branches-toggle"
+    class="quiet"
+    aria-label="Expand all branches"
+    title="Expand all branches"
+  >
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.75"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <path d="M6 9l6-6 6 6M6 15l6 6 6-6" /></svg
+    ><span>Expand all</span>
+  </button></template
+>
 <template id="history-toggle"
   ><button
     id="library"
@@ -260,8 +311,11 @@
       stroke-width="1.75"
       aria-hidden="true"
     >
-      <rect x="3" y="4" width="18" height="16" rx="2" />
-      <path d="M15 4v16M17 8h2m-2 4h2" /></svg
+      <rect x="2" y="4" width="20" height="5" rx="1" />
+      <path
+        stroke-linecap="round"
+        d="M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9M9 13h6"
+      /></svg
     ><span>Saved investigations</span>
   </button></template
 >

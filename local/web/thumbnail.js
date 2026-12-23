@@ -1,7 +1,7 @@
 import { arrange } from "../../prototype/layout.js";
 
 // The saved discovery tree in Constellation layout, with uniform dots
-// in place of measured cards. Only parent indexes and kinds leave the store.
+// in place of measured cards. Only parent indexes, kinds and assessments leave the store.
 export function thumbnail(graph) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 100 80");
@@ -36,12 +36,15 @@ export function thumbnail(graph) {
       fill: "none",
     });
   }
-  for (const n of nodes)
+  for (const n of nodes) {
+    const assessment = graph[n.id][2];
     shape("circle", {
+      ...(assessment ? { "data-assessment": assessment } : {}),
       cx: n.x * scale,
       cy: n.y * scale,
       r: n.parent ? 2.5 : 4,
-      fill: n.parent ? "currentColor" : "var(--ink)",
+      fill: n.parent ? "var(--assessment, currentColor)" : "var(--ink)",
     });
+  }
   return svg;
 }

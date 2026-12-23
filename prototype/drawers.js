@@ -1,6 +1,11 @@
 import { records, updates } from "./session.js";
 
-export function installDrawers(chip, source = records, history = updates) {
+export function installDrawers(
+  chip,
+  source = records,
+  history = updates,
+  groupOrder = [],
+) {
   const $ = (id) => document.getElementById(id);
   const lifecycle = new AbortController();
   const { signal } = lifecycle;
@@ -10,16 +15,16 @@ export function installDrawers(chip, source = records, history = updates) {
   const toggle = (panel) => $(panel.id + "-toggle");
   const close = (panel) => $(panel.id + "-close");
   const current = () => panels.find((panel) => !panel.hidden);
+  const members = new WeakMap();
   let highlighted;
   function preview(target) {
     if (highlighted === target) return;
     highlighted = target;
     for (const last of document.querySelectorAll(".point.preview"))
       last.classList.remove("preview");
-    if (target?.dataset.kind) {
-      for (const node of document.querySelectorAll(".point"))
-        if (node.dataset.kind === target.dataset.kind)
-          node.classList.add("preview");
+    if (members.has(target)) {
+      for (const id of members.get(target))
+        $("node-" + id)?.classList.add("preview");
     } else if (target)
       $("node-" + target.dataset.node)?.classList.add("preview");
   }
@@ -104,15 +109,24 @@ export function installDrawers(chip, source = records, history = updates) {
     source = records;
     const list = $("node-index");
     const ids = Object.keys(records);
+    const label = (id) => records[id].kindName ?? records[id].kind;
+    const rank = (id) => {
+      const pos = groupOrder.indexOf(records[id].group ?? label(id));
+      return pos < 0 ? groupOrder.length : pos;
+    };
     const groups = ordered
       ? new Map([[null, order.length ? order : ids]])
-      : Map.groupBy(ids, (id) => records[id].kind);
+      : Map.groupBy(
+          groupOrder.length ? ids.toSorted((a, b) => rank(a) - rank(b)) : ids,
+          label,
+        );
     list.replaceChildren();
     for (const [kind, items] of groups) {
       if (kind) {
         const heading = document.createElement("h4");
-        heading.dataset.kind = kind;
-        heading.textContent = records[items[0]].kindName ?? kind;
+        heading.dataset.kind = records[items[0]].kind;
+        members.set(heading, items);
+        heading.textContent = kind;
         heading.tabIndex = 0;
         list.append(heading);
       }

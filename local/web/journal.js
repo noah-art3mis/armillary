@@ -1,3 +1,5 @@
+import { english } from "./language.js";
+import { partition } from "../history.js";
 import { classifications } from "../../classifications.js";
 import { annotateAnswer } from "./answer-links.js";
 import { reportBody } from "./report-markdown.js";
@@ -13,8 +15,16 @@ import {
 export function journal(events, activity = false) {
   const entries = [],
     byId = new Map();
+  const { conversation, verdict } = partition(events);
   const errors = activity ? [] : events.filter((e) => e.type === "execution");
   for (const event of events) {
+    if (
+      !activity &&
+      event.type === "report" &&
+      event !== verdict &&
+      !conversation.has(event.id)
+    )
+      continue;
     if (!activity && event.type === "execution") {
       if (event === errors.at(-1)) entries.push({ event, errors });
       continue;
@@ -46,18 +56,21 @@ export function journal(events, activity = false) {
 }
 const inactive = (e) => ["stopped", "outdated"].includes(e.status);
 export function assessment(events) {
-  const active = events.filter((e) => !inactive(e));
+  const { investigation, conversation, verdict } = partition(events);
+  const active = investigation.filter((e) => !inactive(e));
   const findings = active.filter((e) => e.type === "finding");
   const answered = new Set(
     findings
       .filter((e) => e.relation !== "insufficient" && e.relation !== "context")
       .map((e) => e.parent),
   );
-  const verdict = active.findLast((e) => e.type === "report");
+
   return {
+    investigation,
+    conversation,
     findings,
     verdict,
-    previous: events.filter((e) => e.type === "report" && e !== verdict),
+    previous: investigation.filter((e) => e.type === "report" && e !== verdict),
     unresolved: active.filter(
       (e) => e.type === "gap" || (e.type === "question" && !answered.has(e.id)),
     ),
@@ -98,33 +111,47 @@ function finalNote(state) {
   return last;
 }
 
-export function logText(event) {
+export function logText(event, t = english) {
   const { type, title, actor, intent } = event;
   if (type === "claim" || type === "question") {
     const prefix = /^Claim to check:\s*(?=\S)/iu;
     const text = title.replace(prefix, "");
-    if (text !== title) return { role: "Claim to check", text };
+    if (text !== title) return { role: t("Claim to check"), text };
   }
   const role =
     actor === "user"
-      ? "You" + (intent || type === "claim" ? " · " + label(event) : "")
-      : label(event);
-  return { role, text: eventTitle(event) };
+      ? t("You") + (intent || type === "claim" ? " · " + t(label(event)) : "")
+      : t(label(event));
+  return { role, text: eventTitle(event, t) };
 }
 
 function logEntry(
   { event: e, sources, leads, errors },
-  { chip, citation, openReport, openActivity, answer, verdict },
+  {
+    chip,
+    citation,
+    openReport,
+    openActivity,
+    answer,
+    verdict,
+    conversation,
+    events,
+    t,
+  },
 ) {
   const article = el("article");
   article.className = "entry journal-item";
   article.dataset.event = e.id;
   if (e === verdict) article.dataset.verdict = classification(verdict);
-  const { role, text } = logText(e);
+  const { role, text } = logText(e, t);
+  const chat = conversation.has(e.id);
+  const reply =
+    chat &&
+    ((e.type === "note" && conversation.has(e.parent)) || e.type === "report");
   const update =
     e.type === "note" &&
     e.actor === "investigator" &&
-    text === "Investigator" &&
+    e.title === "Investigator" &&
     e.detail;
   const title = chip(e.id, update || text);
   if (update) article.classList.add("progress-note");
@@ -139,22 +166,32 @@ function logEntry(
     title.querySelector("svg"),
     [
       "#" + title.dataset.number,
-      errors ? "Update" : e.type === "execution" ? "Tool error" : role,
-      status,
+      reply
+        ? t("Answer")
+        : errors
+          ? t("Update")
+          : e.type === "execution"
+            ? t("Tool error")
+            : e.type === "report" && e !== verdict
+              ? t("Previous verdict")
+              : role,
+      t(status),
     ]
       .filter(Boolean)
       .join(" · "),
   );
   article.append(meta);
   if (errors) {
-    const button = el("button", "View errors");
+    const button = el("button", t("View errors"));
     button.className = "control compact";
     button.type = "button";
     button.onclick = () => openActivity(e.id);
     article.append(
       el(
         "p",
-        "Some actions failed. The investigator kept the evidence collected so far.",
+        t(
+          "Some actions failed. The investigator kept the evidence collected so far.",
+        ),
       ),
       button,
     );
@@ -164,11 +201,16 @@ function logEntry(
     article.append(el("p", text), el("p", e.detail));
     return article;
   }
-  if (e !== answer) article.append(title);
-  if (e === answer || e === verdict) {
+  if (!chat && e !== answer) article.append(title);
+  if (chat && (e.type === "note" || e.type === "report")) {
+    const body = reportBody(e.detail || text);
+    annotateAnswer(body, events, citation);
+    article.append(body);
+  } else if (chat) article.append(el("p", update || text));
+  else if (e === answer || e === verdict) {
     const link = el(
       "button",
-      verdict ? "Open report" : "Open provisional report",
+      verdict ? t("Open report") : t("Open provisional report"),
     );
     link.className = "report-link control compact primary";
     link.type = "button";
@@ -176,9 +218,11 @@ function logEntry(
     article.append(link);
   } else if (e.query || e.type === "search") {
     const summary = disclosure(
-      e.type === "search" ? "Search details" : "Lookup details",
+      e.type === "search" ? t("Search details") : t("Lookup details"),
     );
     summary.append(el("code", e.query));
+    if (e.excludedByDate)
+      summary.append(el("p", t("Excluded by date") + " · " + e.excludedByDate));
     if (e.status === "complete" || e.status === "failed")
       summary.append(el("p", e.detail));
     article.append(summary);
@@ -196,12 +240,13 @@ function logEntry(
       e.actor !== "reader"
     ) {
       const more = disclosure(
-        e.type === "question" ? "Question details" : "Details",
+        e.type === "question" ? t("Question details") : t("Details"),
       );
       more.append(el("p", e.detail));
       article.append(more);
     } else if (e.detail) article.append(el("p", e.detail));
   }
+  if (e.dateWarning) article.append(el("small", t(e.dateWarning)));
   const refs = new Set([...(e.links ?? []), ...sources.map((s) => s.id)]);
   if (
     ["message", "correction", "instruction", "stop", "passage"].includes(
@@ -211,13 +256,14 @@ function logEntry(
   )
     refs.add(e.parent);
   for (const ref of e.references ?? []) refs.add(ref.id);
+  for (const id of refs) if (conversation.has(id)) refs.delete(id);
   if (refs.size) {
     const links = el("span");
     links.append(...Array.from(refs, (id) => citation(id)));
     article.append(links);
   }
   if (leads.length) {
-    const more = disclosure("Links from this source");
+    const more = disclosure(t("Links from this source"));
     for (const lead of leads) {
       const line = el("div");
       line.append(chip(lead.id));
@@ -231,15 +277,19 @@ function logEntry(
 export function renderLog(
   container,
   state,
-  { chip, citation, openReport, openActivity, activity = false },
+  { chip, citation, openReport, openActivity, activity = false, t = english },
 ) {
+  const { verdict, conversation, investigation } = assessment(state.events);
   const handlers = {
+    t,
+    events: state.events,
+    conversation,
     chip,
     citation,
     openReport,
     openActivity,
-    answer: finalNote(state),
-    verdict: assessment(state.events).verdict,
+    answer: finalNote({ ...state, events: investigation }),
+    verdict,
   };
   const sameCase = container.dataset.case === state.id;
   const top = container.scrollTop;
@@ -280,7 +330,9 @@ export function reportDetail(verdict) {
   const text = verdict.detail;
   if (!text || text === verdict.title) return "";
   const prefix =
-    /^(?:classification|verdict):[ \t]*(.+?)\.?[ \t]*(?:\r?\n|$)/iu.exec(text);
+    /^(?:classification|verdict):[ \t]*(.+?)(?:\.[ \t]+(?=\S)|\.?[ \t]*(?:\r?\n|$))/iu.exec(
+      text,
+    );
   return prefix?.[1].toLowerCase() === classification(verdict).toLowerCase()
     ? text.slice(prefix[0].length).trimStart()
     : text;
@@ -288,13 +340,13 @@ export function reportDetail(verdict) {
 function reportHeading(state, verdict) {
   if (state.status === "incomplete") return "Incomplete investigation";
   return verdict && state.status === "done"
-    ? "Proposed verdict"
+    ? "Verdict"
     : "Provisional assessment";
 }
 
-function searchCoverage(events) {
+function searchCoverage(events, t) {
   const searches = events.filter((e) => e.type === "search");
-  if (!searches.length) return "";
+  if (!searches.length) return [];
   const results = searches.flatMap((e) => e.results ?? []);
   // The reader saves a document once, independent of page fragments.
   const documentUrl = (item) => sourceLink(item.url)?.split("#", 1)[0];
@@ -306,17 +358,84 @@ function searchCoverage(events) {
       .filter((url) => urls.has(url)),
   );
   return [
-    "Searches " + searches.length,
-    "Results " + results.length,
-    "Unique URLs " + urls.size,
-    "Opened " + (urls.size ? opened.size + " of " + urls.size : "0"),
-  ].join(" · ");
+    ["Searches", searches.length],
+    ["Results", results.length],
+    ["Unique URLs", urls.size],
+    ["Opened", urls.size ? opened.size + " " + t("of") + " " + urls.size : "0"],
+  ];
 }
 
-export function renderReport(container, state, { chip }) {
-  const { verdict, findings, unresolved, leads, previous } = assessment(
-    state.events,
+function coverageRows(events, t) {
+  const docs = events.filter((e) => e.type === "source");
+  const priorCase = (e) => e.fromCase ?? e.sourceGroup;
+  const cases = new Set(docs.map(priorCase).filter(Boolean));
+  const active = events.filter((e) => !inactive(e));
+  const findings = active.filter((e) => e.type === "finding");
+  const context = findings.filter((e) => e.relation === "context").length;
+  const row = (items) => items.filter(([, count]) => count);
+  return [
+    searchCoverage(events, t),
+    row([
+      ["Documents", docs.length],
+      ["PDFs", docs.filter((e) => e.mime === "application/pdf").length],
+      [
+        "Uploads",
+        docs.filter((e) => e.origin === "upload" && !priorCase(e) && !e.url)
+          .length,
+      ],
+      [
+        "Fact-checks (title match)",
+        docs.filter(
+          (e) =>
+            e.title !== e.url &&
+            /\bfact[ -]?check(?:ing|ed|s)?\b|[–—|-]\s*Full Fact\s*$/iu.test(
+              e.title,
+            ),
+        ).length,
+      ],
+      ["Earlier cases consulted", cases.size],
+    ]),
+    row([
+      ["Passages", active.filter((e) => e.type === "passage").length],
+      ["Context findings", context],
+      [context ? "Other findings" : "Findings", findings.length - context],
+      ["Gaps", active.filter((e) => e.type === "gap").length],
+    ]),
+  ]
+    .filter((group) => group.length)
+    .map((rows) => rows.map(([name, value]) => [t(name), value]));
+}
+
+function coverageTable(groups) {
+  const table = el("table");
+  table.className = "coverage";
+  for (const group of groups) {
+    const body = table.createTBody();
+    for (const [name, value] of group) {
+      const label = el("th", name);
+      label.scope = "row";
+      body.insertRow().append(label, el("td", String(value)));
+    }
+  }
+  return table;
+}
+
+function evidenceSections(findings) {
+  return [
+    ["Context and scope", findings.filter((e) => e.relation === "context")],
+    ["Findings and evidence", findings.filter((e) => e.relation !== "context")],
+  ];
+}
+
+export function renderReport(container, state, { chip, t = english }) {
+  const { verdict, findings, unresolved, leads, previous, investigation } =
+    assessment(state.events);
+  const included = new Set(investigation);
+  const later = coverageRows(
+    state.events.filter((e) => !included.has(e)),
+    t,
   );
+  state = { ...state, events: investigation };
   const byId = new Map(state.events.map((e) => [e.id, e]));
   const report = el("div");
   report.className = "journal-report";
@@ -324,21 +443,26 @@ export function renderReport(container, state, { chip }) {
   const headline = dialog.querySelector("#report-title");
   const result = classification(verdict);
   dialog.dataset.verdict = result;
-  dialog.querySelector("#report-classification").textContent = result;
+  const rating = el("strong", t(result));
+  rating.id = "report-classification";
   const jump = chip;
   function answerBody(text) {
     const body = reportBody(text);
     annotateAnswer(body, state.events, jump);
     return body;
   }
-  headline.replaceChildren(el("q", state.title));
+  const conclusion = verdict && reportSummary(verdict, state.title);
+  headline.textContent = conclusion || state.title;
   function addEvidence(parent, e) {
     const entry = el("div");
     entry.className = "report-entry";
     parent.append(entry);
     if (e !== verdict) {
-      const line = el("p");
-      line.append(el("strong", e.title), " ", jump(e.id));
+      const line = el(
+        "h5",
+        e.type === "report" ? t(classification(e)) + " · " + e.title : e.title,
+      );
+      line.append("\u00a0", jump(e.id));
       entry.append(line);
     }
     if (e.detail && e.detail !== e.title) {
@@ -373,14 +497,6 @@ export function renderReport(container, state, { chip }) {
         head.className = "evidence-line";
         if (source)
           head.append(jump(source.id), el("strong", eventTitle(source)));
-        const url = sourceLink(source?.url) ?? sourceLink(evidence.url);
-        if (url) {
-          const a = el("a", "Original ↗");
-          a.href = url;
-          a.target = "_blank";
-          a.rel = "noopener noreferrer";
-          head.append(a);
-        }
         group.append(head, list);
         entry.append(group);
         groups.set(key, list);
@@ -391,51 +507,56 @@ export function renderReport(container, state, { chip }) {
       groups.get(key).append(row);
     }
   }
-  if (verdict) {
-    const title = reportSummary(verdict, state.title);
-    if (title) {
-      const summary = el("p", title);
-      summary.className = "report-summary";
-      summary.append(" ", jump(verdict.id));
-      report.append(summary);
-    } else headline.append(" ", jump(verdict.id));
-  }
-  const coverage = searchCoverage(state.events);
-  if (coverage) report.append(el("small", coverage));
+  const summary = el("p");
+  summary.className = "report-summary";
+  summary.append(rating);
+  if (conclusion) summary.append(": ", el("q", state.title));
+  if (verdict) summary.append(" ", jump(verdict.id));
+  report.append(summary);
+  const coverage = coverageRows(investigation, t);
+  if (coverage.length) report.append(coverageTable(coverage));
   if (!verdict || state.status !== "done")
-    report.append(el("small", reportHeading(state, verdict)));
+    report.append(el("small", t(reportHeading(state, verdict))));
   if (verdict) addEvidence(report, verdict);
   else
     report.append(
       el(
         "p",
         previous.length
-          ? "The earlier assessment needs review."
+          ? t("The earlier assessment needs review.")
           : state.status === "incomplete"
-            ? "No report was accepted for this investigation."
-            : "No verdict has been proposed yet.",
+            ? t("No report was accepted for this investigation.")
+            : t("No verdict has been proposed yet."),
       ),
     );
   const answer = finalNote(state);
   if (answer)
-    report.append(el("h4", "Investigator response"), answerBody(answer.detail));
+    report.append(
+      el("h4", t("Investigator response")),
+      answerBody(answer.detail),
+    );
   const corrections = state.events.filter(
     (e) => e.type === "correction" && !inactive(e),
   );
   for (const [title, entries] of [
     ["Corrections", corrections],
-    ["Findings and evidence", findings],
+    ...evidenceSections(findings),
     ["Open questions", unresolved],
     ["Possible next steps", leads],
   ]) {
     if (!entries.length) continue;
     const group = el("section");
-    group.append(el("h4", title));
+    group.append(el("h4", t(title)));
     for (const item of entries) addEvidence(group, item);
     report.append(group);
   }
+  if (later.length) {
+    const followup = disclosure(t("After the report"));
+    followup.append(coverageTable(later));
+    report.append(followup);
+  }
   if (previous.length) {
-    const history = disclosure("Earlier assessments");
+    const history = disclosure(t("Earlier assessments"));
     history.open = !!container.querySelector("details[open]");
     for (const old of previous) addEvidence(history, old);
     report.append(history);
@@ -444,20 +565,26 @@ export function renderReport(container, state, { chip }) {
 }
 
 // Copy only the current assessment. Collapsed history is intentionally excluded.
-export function reportText(state) {
-  const { findings, verdict, unresolved, leads } = assessment(state.events);
+export function reportText(state, t = english) {
+  const { findings, verdict, unresolved, leads, investigation } = assessment(
+    state.events,
+  );
+  state = { ...state, events: investigation };
   const byId = new Map(state.events.map((e) => [e.id, e]));
+  const conclusion = verdict && reportSummary(verdict, state.title);
   const sections = [
-    classification(verdict),
-    state.title,
-    reportHeading(state, verdict),
+    ...(conclusion
+      ? [conclusion, t(classification(verdict)) + ": “" + state.title + "”"]
+      : [t(classification(verdict)), state.title]),
+    t(reportHeading(state, verdict)),
+    ...coverageRows(investigation, t).map((group) =>
+      group.map((pair) => pair.join(" ")).join(" · "),
+    ),
   ];
-  const coverage = searchCoverage(state.events);
-  if (coverage) sections.push(coverage);
   function line(event) {
     const body =
       event === verdict
-        ? [reportSummary(event, state.title), reportDetail(event)]
+        ? [reportDetail(event)]
         : [event.title, event.detail !== event.title && event.detail];
     for (const id of event.links ?? []) {
       const item = byId.get(id);
@@ -465,19 +592,19 @@ export function reportText(state) {
     }
     return body.filter(Boolean).join("\n");
   }
-  sections.push(verdict ? line(verdict) : "No current verdict.");
+  sections.push(verdict ? line(verdict) : t("No current verdict."));
   const answer = finalNote(state);
-  if (answer) sections.push("Investigator response", answer.detail);
+  if (answer) sections.push(t("Investigator response"), answer.detail);
   for (const [heading, entries] of [
     [
       "Corrections",
       state.events.filter((e) => e.type === "correction" && !inactive(e)),
     ],
-    ["Findings and evidence", findings],
+    ...evidenceSections(findings),
     ["Open questions", unresolved],
     ["Possible next steps", leads],
   ])
     if (entries.length)
-      sections.push([heading, ...entries.map(line)].join("\n"));
+      sections.push([t(heading), ...entries.map(line)].join("\n"));
   return sections.join("\n\n");
 }

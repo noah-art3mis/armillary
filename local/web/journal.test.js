@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mapEvents } from "./events.js";
 import { journal, assessment, outcome, logText } from "./journal.js";
 
-test("only a completed investigation with an active report shows a proposed verdict", () => {
+test("only a completed investigation with an active report shows a verdict", () => {
   const report = {
     type: "report",
     title: "Cargo flights continued",
@@ -163,7 +163,9 @@ test("report and timeline keep the explanation while removing only matching verd
     title: "Airport closed",
     events: [event],
   });
-  assert.match(copy, /Cargo flights continued\nA cargo flight departed/);
+  assert.match(copy, /^Cargo flights continued\n\nRefuted: “Airport closed”/);
+  assert.match(copy, /A cargo flight departed/);
+  assert.doesNotMatch(copy, /proposed verdict/i);
   assert.equal(copy.match(/Refuted/gi).length, 1);
   const mismatch = { ...event, classification: "Supported" };
   assert.equal(logText(mismatch).text, event.title);
@@ -209,7 +211,7 @@ test("coverage matches saved documents across page fragments and keeps queries d
   });
   assert.match(text, /Results 3 · Unique URLs 2 · Opened 1 of 2/);
 });
-test("the report starts with its recorded classification and never guesses from a finding or free text", () => {
+test("the report leads with its conclusion and recorded classification and never guesses from a finding or free text", () => {
   const verdict = {
     id: "v",
     type: "report",
@@ -218,7 +220,11 @@ test("the report starts with its recorded classification and never guesses from 
     detail: "The terminal closed.",
   };
   const state = { title: "Airport", status: "done", events: [verdict] };
-  assert.ok(reportText(state).startsWith("Refuted\n\nAirport"));
+  assert.ok(
+    reportText(state).startsWith(
+      "Cargo flights continued\n\nRefuted: “Airport”",
+    ),
+  );
   verdict.status = "outdated";
   assert.ok(reportText(state).startsWith("Unclassified"));
 });
@@ -330,4 +336,245 @@ test("claim prefixes move into metadata only in the log, including on questions"
     role: "You · Question",
     text: message.title,
   });
+});
+
+test("a saved follow-up report leaves the original assessment intact and shows scope separately", () => {
+  const events = [
+    { id: "claim", type: "claim", title: "Traffic fell" },
+    {
+      id: "e1",
+      type: "finding",
+      parent: "claim",
+      title: "Cargo fell",
+      relation: "supports",
+    },
+    {
+      id: "e2",
+      type: "finding",
+      parent: "claim",
+      title: "North Bay",
+      relation: "context",
+    },
+    {
+      id: "e3",
+      type: "report",
+      parent: "claim",
+      title: "Period unknown",
+      classification: "Not Enough Evidence",
+      links: ["e2", "e1"],
+    },
+  ];
+  const state = { status: "done", title: "Traffic fell", events };
+  const original = reportText(state);
+  const ids = () => Object.keys(mapEvents(events, new Set(["claim", "e5"])));
+  const before = ids();
+  events.push(
+    {
+      id: "e4",
+      parent: "claim",
+      type: "message",
+      actor: "user",
+      title: "Where?",
+      intent: "question",
+    },
+    { id: "e5", type: "question", parent: "e4", title: "Where?" },
+    {
+      id: "e6",
+      type: "finding",
+      parent: "e5",
+      title: "Follow-up finding",
+      relation: "context",
+    },
+    {
+      id: "e7",
+      type: "report",
+      parent: "e5",
+      title: "Answer",
+      links: ["e6"],
+      classification: "Supported",
+    },
+  );
+  events.splice(
+    events.length - 1,
+    0,
+    {
+      id: "progress",
+      type: "note",
+      actor: "investigator",
+      parent: "claim",
+      title: "Investigator",
+      detail: "Checking location.",
+    },
+    {
+      id: "progress2",
+      type: "note",
+      actor: "investigator",
+      parent: "claim",
+      title: "Investigator",
+      detail: "Another location.",
+    },
+  );
+  assert.equal(reportText(state), original);
+  assert.equal(assessment(events).verdict.id, "e3");
+  assert.deepEqual(ids(), [...before, "e6"]);
+  assert.match(
+    original,
+    /Context and scope\nNorth Bay[\s\S]*Findings and evidence\nCargo fell/,
+  );
+  assert.equal(journal(events).at(-1).event.id, "e7");
+  events.push(
+    {
+      id: "e8",
+      type: "instruction",
+      actor: "user",
+      title: "Reassess",
+      parent: "claim",
+    },
+    { ...events[3], id: "e9" },
+  );
+  assert.equal(assessment(events).verdict.id, "e9");
+});
+
+test("report coverage distinguishes opened fact checks, saved documents and active evidence without searches", () => {
+  const state = {
+    title: "Airport",
+    events: [
+      {
+        type: "source",
+        title: "Fact-checking North Bay",
+        url: "https://example.org/story",
+        mime: "text/html",
+      },
+      {
+        type: "source",
+        title: "Log",
+        mime: "application/pdf",
+        origin: "upload",
+      },
+      { type: "source", title: "Notice", fromCase: "other" },
+      { type: "passage" },
+      { type: "finding", relation: "context" },
+      { type: "finding", relation: "supports" },
+      { type: "finding", status: "outdated" },
+      { type: "gap" },
+      {
+        type: "report",
+        title: "Advisory report: cargo flights continued",
+        classification: "Refuted",
+      },
+    ],
+  };
+  const copy = reportText(state);
+  assert.match(copy, /^Cargo flights continued/);
+  assert.match(
+    copy,
+    /Documents 3 · PDFs 1 · Uploads 1 · Fact-checks \(title match\) 1 · Earlier cases consulted 1/,
+  );
+  assert.match(
+    copy,
+    /Passages 1 · Context findings 1 · Other findings 1 · Gaps 1/,
+  );
+  assert.doesNotMatch(copy, /Searches/);
+});
+
+test("a historical question cannot replace the report through a root-level record", () => {
+  const events = [
+    { id: "claim", type: "claim", title: "Airport" },
+    { id: "e1", type: "gap", title: "Date unknown", parent: "claim" },
+    {
+      id: "e2",
+      type: "report",
+      parent: "claim",
+      title: "Date unknown",
+      links: ["e1"],
+    },
+    {
+      id: "e3",
+      type: "message",
+      parent: "claim",
+      actor: "user",
+      intent: "question",
+      title: "Why?",
+    },
+    {
+      id: "e4",
+      type: "report",
+      parent: "claim",
+      title: "Explanation",
+      links: ["e1"],
+    },
+  ];
+  assert.equal(assessment(events).verdict.id, "e2");
+  assert.ok(assessment(events).conversation.has("e4"));
+});
+
+test("currency headlines and inline verdicts avoid boilerplate and title matches include publisher signatures", () => {
+  const text = reportText({
+    title: "New airport fee",
+    status: "done",
+    events: [
+      { type: "source", title: "Airport fees unchanged – Full Fact" },
+      {
+        type: "report",
+        title: "Advisory report: £5 fee ruled out",
+        classification: "Refuted",
+        detail: "Verdict: Refuted. The schedule has no fee.",
+      },
+    ],
+  });
+  assert.equal(
+    logText({
+      type: "report",
+      title: "Advisory report: £5 fee ruled out",
+      classification: "Refuted",
+    }).text,
+    "£5 fee ruled out",
+  );
+  assert.equal(
+    logText({
+      type: "report",
+      title: "Advisory report (updated): origin of the airport claim",
+      classification: "Refuted",
+    }).text,
+    "Origin of the airport claim",
+  );
+  assert.match(text, /^£5 fee ruled out/);
+  assert.equal(text.match(/Refuted/g).length, 1);
+  assert.match(text, /The schedule has no fee/);
+  assert.match(text, /Fact-checks \(title match\) 1/);
+});
+
+test("a revised verdict replaces the previous card and log entry but replay retains both versions", () => {
+  const claim = { id: "claim", type: "claim", title: "Closed" };
+  const original = {
+    id: "e1",
+    type: "report",
+    title: "Closed",
+    parent: "claim",
+    classification: "Supported",
+  };
+  const revised = {
+    ...original,
+    id: "e2",
+    title: "Open",
+    classification: "Refuted",
+  };
+  const events = [claim, original, revised];
+  assert.deepEqual(Object.keys(mapEvents(events, new Set(["claim"]))), [
+    "claim",
+    "e2",
+  ]);
+  assert.deepEqual(
+    journal(events).map((r) => r.event.id),
+    ["claim", "e2"],
+  );
+  assert.deepEqual(
+    journal(events, true).map((r) => r.event.id),
+    ["claim", "e1", "e2"],
+  );
+  assert.deepEqual(assessment(events).previous, [original]);
+  assert.deepEqual(Object.keys(mapEvents(events.slice(0, -1), new Set())), [
+    "claim",
+    "e1",
+  ]);
 });

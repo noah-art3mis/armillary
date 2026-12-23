@@ -60,9 +60,18 @@ test("reopening rejected actions keeps original numbering without presenting the
     at: last.at,
     parent: last.id,
   });
+  state.events.push({
+    id: "e14",
+    type: "instruction",
+    title: "Review the record",
+    actor: "user",
+    parent: "e13",
+    at: last.at,
+  });
   const graph = JSON.parse(graphJSON(state))["@graph"];
   const find = (id) => graph.find((n) => n["schema:identifier"] === id);
-  assert.equal(find("e13")["prov:used"]["@id"], find(last.parent)["@id"]);
+  assert.equal(find("e13"), undefined);
+  assert.equal(find("e14")["prov:used"]["@id"], find(last.parent)["@id"]);
 });
 test("a stopped premise invalidates the dependent verdict when reopened", async (t) => {
   const state = await airport(t);
@@ -184,4 +193,18 @@ test("JSON-LD maps checked quotations, assessments and reports separately from s
   ]);
   assert.equal(node("search")["@type"], "prov:Activity");
   assert.ok(!JSON.stringify(data).includes("/api/cases/"));
+});
+
+test("an archive preserves reused document counts without exposing case IDs", async (t) => {
+  const { reportText } = await import("./journal.js");
+  const state = await airport(t);
+  for (const e of state.events.filter((e) => e.type === "source")) {
+    e.fromCase = "private-case-id";
+    delete e.url;
+  }
+  const file = archive(state);
+  assert.doesNotMatch(file, /private-case-id/);
+  const copy = reportText(openArchive(file));
+  assert.match(copy, /Earlier cases consulted 1/);
+  assert.doesNotMatch(copy, /Uploads/);
 });

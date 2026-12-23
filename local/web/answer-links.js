@@ -36,6 +36,7 @@ export function annotateAnswer(body, events, chip) {
         e.status,
       ),
   );
+  const knownIds = new Set(events.map((e) => e.id));
   const names = publishers(active);
   const targets = new Map(
     active
@@ -46,7 +47,35 @@ export function annotateAnswer(body, events, chip) {
   const nodes = [];
   while (walker.nextNode()) {
     const text = walker.currentNode;
-    if (!text.parentElement.closest("a,pre,code")) nodes.push(text);
+    if (!text.parentElement.closest("a,pre,code")) {
+      text.data = text.data.replace(
+        /\[([\w-]+(?:,\s*[\w-]+)+)\]/g,
+        (match, group) => {
+          const cited = group.split(/,\s*/);
+          // A model sometimes repeats the source prefix on its own passages.
+          // Require an explicit source or sibling passage in the same group.
+          const parents = new Set(
+            cited.map((id) => {
+              const item = targets.get(id);
+              return item?.type === "passage" ? item.parent : id;
+            }),
+          );
+          const ids = cited.map((id) => {
+            if (!/^source-e\d+$/.test(id) || knownIds.has(id)) return id;
+            const passage = targets.get(id.slice("source-".length));
+            return passage?.type === "passage" &&
+              parents.has(passage.parent) &&
+              targets.get(passage.parent)?.type === "source"
+              ? passage.id
+              : id;
+          });
+          return ids.every((id) => targets.has(id))
+            ? "[" + ids.join("] [") + "]"
+            : match;
+        },
+      );
+      nodes.push(text);
+    }
   }
   const explicit = new Set(
     nodes

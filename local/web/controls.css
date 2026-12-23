@@ -71,12 +71,31 @@ body button.control:hover:not(:disabled),
   padding: 0;
   flex-wrap: wrap;
 }
-#context label {
+#context > :is(label, .time-field) {
   display: grid;
   gap: var(--space-1);
   flex: 1;
   min-width: min(240px, 100%);
   margin: 0;
+}
+#context .time-field {
+  grid-template-columns: minmax(0, 1fr) auto;
+  position: relative;
+}
+#context .time-field label {
+  grid-column: 1/-1;
+  margin: 0;
+}
+#context #date-picker {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  opacity: 0;
+  pointer-events: none;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
 }
 #provider-field {
   display: flex;

@@ -478,3 +478,56 @@ test("Pyramid separates connector heights for a crowded middle fork", () => {
       );
     }
 });
+
+test("the verdict sits directly above the claim and the constellation centers on the claim", () => {
+  const graph = {
+    claim: { kind: "Main claim" },
+    q: { kind: "Question", parent: "claim" },
+    src: { kind: "Source", parent: "q" },
+    v: { kind: "Verdict", parent: "claim" },
+  };
+  const sizes = Object.keys(graph).map((id) => ({
+    id,
+    width: 130,
+    height: 72,
+  }));
+  for (const view of ["Pyramid", "Constellation"]) {
+    const {
+      nodes: [claim, q, src, v],
+      scale,
+    } = arrange(graph, view, sizes, 390, 620);
+    assert.ok(v.y + v.height / 2 < claim.y - claim.height / 2, view);
+    assert.equal(Math.round(v.x), Math.round(claim.x));
+    assert.equal(v.parent, "claim");
+    if (view === "Constellation") {
+      assert.equal(Math.round(claim.x * scale), 195);
+      assert.equal(Math.round(claim.y * scale), 310);
+    } else assert.ok(q.y > claim.y && src.y > q.y);
+  }
+});
+test("Pyramid routes expanded verdict branches clear of the claim and investigation", () => {
+  const graph = {
+    claim: { kind: "Main claim" },
+    q: { parent: "claim" },
+    v: { kind: "Verdict", parent: "claim" },
+    instruction: { parent: "v" },
+    next: { parent: "instruction" },
+  };
+  const sizes = Object.keys(graph).map((id) => ({
+    id,
+    width: 150,
+    height: 80,
+  }));
+  const {
+    nodes: [claim, q, v, instruction, next],
+  } = arrange(graph, "Pyramid", sizes, 900, 800);
+  assert.ok(
+    next.y < instruction.y &&
+      instruction.y < v.y &&
+      v.y < claim.y &&
+      claim.y < q.y,
+  );
+  for (const n of [instruction, next])
+    for (let i = 1; i < n.route.length; i += 2)
+      assert.ok(n.route[i] < claim.y - claim.height / 2);
+});

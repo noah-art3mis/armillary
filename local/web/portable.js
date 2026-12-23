@@ -1,5 +1,5 @@
 import { classifications } from "../../classifications.js";
-import { restoreHistory } from "../history.js";
+import { partition, restoreHistory } from "../history.js";
 import { resolveReferences } from "../references.js";
 import { z } from "zod";
 import { investigation, ref } from "../../semantics.js";
@@ -37,19 +37,34 @@ const event = z.object({
   links: z.array(id).optional(),
   references: z.array(z.object({ label: z.string(), id })).optional(),
   actor: text,
+  duringRun: z.boolean().optional(),
   intent: z.enum(["question", "instruction", "correction"]).optional(),
   at: z.iso.datetime(),
   status: text,
   cost: z.number().nonnegative().optional(),
   query: text,
   url,
-  results: z.array(z.object({ title: text, text, url })).optional(),
+  publishedDate: text,
+  dateWarning: text,
+  excludedByDate: z.number().int().positive().optional(),
+  results: z
+    .array(
+      z.object({
+        title: text,
+        text,
+        url,
+        publishedDate: text,
+        dateWarning: text,
+      }),
+    )
+    .optional(),
   stance: text,
   classification: z.enum(classifications).optional(),
   relation: z
     .enum(["supports", "contradicts", "context", "insufficient"])
     .optional(),
   origin: text,
+  sourceGroup: z.number().int().positive().optional(),
   capturedAt: text,
   sha256: text,
   quote: text,
@@ -77,6 +92,7 @@ const file = z.object({
   provider: z.enum(["airport", "openrouter", "chatgpt"]),
   modelId: z.string().optional(),
   searchProvider: z.literal("exa").optional(),
+  endPublishedDate: z.iso.datetime().optional(),
   status: z
     .enum(["running", "paused", "done", "failed", "incomplete"])
     .transform((status) => (status === "running" ? "paused" : status)),
@@ -151,7 +167,13 @@ function snapshot(input) {
 }
 
 export function archive(state) {
-  return JSON.stringify(snapshot({ ...state, format }), null, 2);
+  const groups = new Map();
+  const events = state.events.map((e) => {
+    if (e.type !== "source" || !e.fromCase) return e;
+    if (!groups.has(e.fromCase)) groups.set(e.fromCase, groups.size + 1);
+    return { ...e, sourceGroup: groups.get(e.fromCase) };
+  });
+  return JSON.stringify(snapshot({ ...state, events, format }), null, 2);
 }
 
 export function openArchive(value) {
@@ -162,9 +184,10 @@ export function graphJSON(state) {
   const data = snapshot({ ...state, format });
   const { graph, root, add, claim, assess } = investigation(data.title);
   const records = new Map();
+  const { conversation } = partition(data.events);
   for (const e of data.events) {
     const parent = records.get(e.parent);
-    if (e.type === "execution") {
+    if (e.type === "execution" || conversation.has(e.id)) {
       // Preserve the thread for replies to historical errors without exporting the error.
       records.set(e.id, parent);
       continue;

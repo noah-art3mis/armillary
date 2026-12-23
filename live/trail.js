@@ -89,12 +89,17 @@ export function trail(records, edges, finished) {
     while (cards[root].parent !== "claim") root = cards[root].parent;
     card.thread = root;
   }
-  // Colour connectors only. A publication is not itself a verdict.
+  colourPaths(cards, "claim", (card) => [card.target, ...card.sources]);
+  return { cards, focus };
+}
+
+// Colour connectors only. A publication is not itself a verdict.
+export function colourPaths(cards, root, premises) {
   const paths = new Map();
   for (const [id, card] of Object.entries(cards)) {
     if (card.kind !== "Finding" || !card.stance || card.inactive) continue;
-    for (let key of [id, card.target, ...card.sources]) {
-      while (key && key !== "claim" && !cards[key].inactive) {
+    for (let key of [id, ...premises(card, id)]) {
+      while (key && key !== root && cards[key] && !cards[key].inactive) {
         if (!paths.has(key)) paths.set(key, new Set());
         const stances = paths.get(key);
         if (stances.has(card.stance)) break;
@@ -111,5 +116,4 @@ export function trail(records, edges, finished) {
             (value) => stances.has(value),
           );
   }
-  return { cards, focus };
 }
