@@ -336,24 +336,6 @@ body:has(#guest-options:not([hidden])) #guest-start {
 #empty {
   color: var(--muted);
 }
-#library svg {
-  flex: none;
-}
-#library span {
-  display: none;
-}
-#library:hover span,
-#library:focus-visible span {
-  display: block;
-  position: absolute;
-  top: 100%;
-  right: var(--space-3);
-  padding: var(--space-2);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  z-index: 50;
-}
 #workbench header {
   position: relative;
   z-index: 20;

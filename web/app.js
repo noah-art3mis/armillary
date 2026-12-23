@@ -1,5 +1,4 @@
 import { pinnedCards } from "./pinned.js";
-import { bindLayout } from "./layout.js";
 import { evidenceCards, knowledgeDialog, qualifiers } from "./projections.js";
 import { homeSky } from "./sky.js";
 import { bindPopover, hidePreview } from "../prototype/preview.js";
@@ -190,6 +189,7 @@ function encode(file) {
 }
 for (const [id, type] of [
   ["begin", "instruction"],
+  ["replay", "play"],
   ["open-investigation", "search"],
   ["open-evidence", "evidence"],
   ["view-knowledge", "knowledge"],
@@ -266,9 +266,10 @@ $("saved").onclick = (e) => {
   )
     $("saved").close();
 };
-for (const id of ["home-library", "menu-library"])
-  $(id).prepend($("library").querySelector("svg").cloneNode(true));
-for (const id of ["menu-library", "library", "home-library"]) {
+$("home-library").prepend(
+  $("menu-library").querySelector("svg").cloneNode(true),
+);
+for (const id of ["menu-library", "home-library"]) {
   $(id).onclick = () => {
     $("menu").hidePopover();
     $("backup-error").textContent = "";
@@ -972,10 +973,11 @@ async function navigate(data) {
     toCase && $("home").getClientRects().length > 0,
     fromCase && toHome,
   );
+  let revealHome;
   if (fromCase && toHome && flight) {
     $("workbench").inert = true;
     $("menu").hidePopover();
-    await flight;
+    revealHome = await flight;
     if (n !== revision) return;
   }
   referenceDialog.close();
@@ -1009,13 +1011,7 @@ async function navigate(data) {
   $("relations").close();
   $("menu").hidePopover();
   $("detail").hidden = true;
-  for (const id of [
-    "save",
-    "download",
-    "copy-link",
-    "case-status",
-    "graph-layout",
-  ])
+  for (const id of ["save", "download", "copy-link", "case-status", "replay"])
     $(id).hidden = true;
   $("workbench").hidden = location.hash === "#methodology";
   showMethodology($("workbench").hidden);
@@ -1037,7 +1033,11 @@ async function navigate(data) {
     if (!toCase) {
       setLanguage(null);
       $("home-brand").prepend(brand);
-      await home();
+      try {
+        await home();
+      } finally {
+        revealHome?.();
+      }
       return;
     }
     header.prepend(brand);
@@ -1078,13 +1078,11 @@ function render(data) {
   current = data;
   hidePreview();
   numbers = new Map(data.events.map((e, i) => [e.id, number(i + 1)]));
-  $("graph-layout").hidden =
-    $("example").hidden =
-    $("case-status").hidden =
-      false;
+  $("example").hidden = $("case-status").hidden = false;
   $("copy-link").hidden = !!data.readOnly;
   $("download").hidden = $("save").hidden = !!replaying;
-  $("play").hidden = data.status === "running";
+  $("play").hidden = !replaying;
+  $("replay").hidden = !!replaying || data.status === "running";
   $("end").hidden = !replaying;
   $("case-status").toggleAttribute("data-replaying", !!replaying);
   $("speed-field").hidden = $("position").hidden = !replaying;
@@ -1204,9 +1202,6 @@ function draw() {
     camera,
     (links, motion, signal) =>
       pulse(links, cards, $("animate-connections"), motion, signal),
-  );
-  bindLayout($("graph-layout"), map.dataset.view, (view) =>
-    canvas.layout(view, true),
   );
   $("node-claim")?.setAttribute(
     "aria-busy",
@@ -1834,7 +1829,8 @@ $("position").oninput = () => {
   pauseReplay();
   showStep(Number($("position").value));
 };
-$("play").onclick = () => {
+$("replay").onclick = $("play").onclick = () => {
+  $("menu").hidePopover();
   if (timer) return pauseReplay();
   if (!replaying || step === stops.length - 1) {
     replaying = current.readOnly && replaying ? replaying : current;
@@ -1852,9 +1848,31 @@ $("end").onclick = () => {
   pauseReplay();
   render(original);
 };
-const viewRow = document.querySelector("#example .graph-controls .control-row");
-// Methodology has already cloned the two standalone layout choices.
-viewRow.replaceChildren();
+const toolbar = document.querySelector("#example .graph-controls");
+const layoutRow = toolbar.querySelector(".control-row");
+const viewRow = document.createElement("div");
+viewRow.className = layoutRow.className = "control-row graph-pair";
+layoutRow.before(viewRow);
+// Use the free space beside the tools only when the complete group fits.
+const notesSlot = $("notes").closest(".notes-slot");
+const alignTools = new ResizeObserver(() => {
+  const inset = parseFloat(getComputedStyle(toolbar).paddingLeft);
+  const status = $("status");
+  const spare = (toolbar.parentElement.clientWidth - toolbar.offsetWidth) / 2;
+  const left =
+    status.parentElement === $("case-summary") ? status.offsetWidth + inset : 0;
+  const right = $("notes").hidden ? 0 : notesSlot.offsetWidth + inset;
+  const shift = Math.max(0, right - spare);
+  const beside = spare - shift >= left;
+  toolbar.style.setProperty("--shift", (beside ? -shift : 0) + "px");
+  $("example").toggleAttribute("data-side-log", beside && right > 0);
+  $("example").toggleAttribute(
+    "data-side-verdict",
+    spare >= left && toolbar.offsetHeight >= status.offsetHeight,
+  );
+});
+for (const item of [toolbar, toolbar.parentElement, $("status"), $("notes")])
+  alignTools.observe(item);
 for (const id of ["open-investigation", "open-evidence"]) {
   const button = $(id);
   viewRow.append(button);

@@ -8,8 +8,9 @@ async (page) => {
   await page.reload();
   await page.locator("#node-claim").waitFor();
   check(
-    (await page.locator("header nav #graph-layout").count()) === 1,
-    "Missing layout toggle",
+    (await page.locator("#example .graph-controls [data-layout]").count()) ===
+      2,
+    "Missing layout pair",
   );
   check(
     (await page.innerText("#status")).includes("Refuted"),
@@ -20,7 +21,7 @@ async (page) => {
       const map = document.querySelector(".map");
       return (
         document.elementFromPoint(
-          20,
+          document.querySelector("#status").getBoundingClientRect().right + 10,
           document
             .querySelector("#example .graph-controls")
             .getBoundingClientRect().bottom - 15,
@@ -29,6 +30,28 @@ async (page) => {
     }),
     "Graph should be interactive beside the toolbar",
   );
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const steady = await page.evaluate(() => {
+    const n = document.querySelector("#node-e1");
+    const w = n.getBoundingClientRect().width;
+    document.querySelector("#example [data-layout=Constellation]").click();
+    return Math.round(n.getBoundingClientRect().width) === Math.round(w);
+  });
+  check(steady, "Node width jumps on first frame");
+  await page.waitForSelector("#example .map:not([data-moving])");
+  await page.click("#open-evidence");
+  check(
+    await page.locator("#example .edge[data-leaving]").count(),
+    "Edges vanished before their nodes moved",
+  );
+  await page.waitForSelector("#example .map:not([data-moving])");
+  check(
+    !(await page.locator("#example .edge[data-leaving]").count()),
+    "Old edges remain after motion",
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.click("#open-investigation");
+  await page.click("#example [data-layout=Pyramid]");
   const sheet = page.locator("#notes");
   check(
     (await sheet.getByRole("tab").allTextContents()).join("|") ===
@@ -128,6 +151,31 @@ async (page) => {
     const summary = page.locator("#case-summary");
     check(await summary.isVisible(), "Missing case summary");
     const verdict = await summary.locator("#status strong").boundingBox();
+    if (width === 1440) {
+      const tools = await page.locator("#open-investigation").boundingBox();
+      check(
+        !(await page.isVisible("#library")) && !(await page.isVisible("#play")),
+        "Redundant header actions",
+      );
+      const logo = await page.locator("header h1").boundingBox();
+      const cost = await page.locator("#spent").boundingBox();
+      check(
+        cost.x < tools.x && cost.x >= logo.x + logo.width,
+        "Cost not beside brand",
+      );
+      const log = await sheet.boundingBox();
+      check(
+        log.y < logo.y + logo.height &&
+          (await page.locator("#more").boundingBox()).x < log.x,
+        "Log should extend beside navbar",
+      );
+      const last = await page.locator("#branches-toggle").boundingBox();
+      check(last.x + last.width <= log.x, "Log and graph controls overlap");
+      check(
+        verdict.y < tools.y + tools.height && log.y < tools.y + tools.height,
+        "Verdict and log leave unused space beside controls",
+      );
+    }
     const claim = await summary.locator("#case-title").boundingBox();
     const action = summary.locator("#open-report.primary");
     const rect = await action.boundingBox();
@@ -139,8 +187,7 @@ async (page) => {
         verdict.x < width / 4 &&
         rect.x < width / 2 &&
         rect.y >= claim.y + claim.height &&
-        (await page.locator("#example .graph-controls").boundingBox()).y <
-          verdict.y,
+        verdict.y >= (await page.locator("header").boundingBox()).height,
       "Verdict, claim and report should sit at top left at " + width,
     );
     if (await page.isHidden("#notes"))
@@ -330,7 +377,7 @@ async (page) => {
     "Lead action remains in timeline",
   );
   for (const view of ["Constellation", "Pyramid"]) {
-    await page.click("#graph-layout");
+    await page.click(`#example [data-layout="${view}"]`);
 
     check((await page.getAttribute(".map", "data-view")) === view, view);
     const target = page.locator("#node-e1");
@@ -501,7 +548,8 @@ async (page) => {
     (await page.isHidden("#report")) && (await sheet.isVisible()),
     "Escape in report should keep the sheet open",
   );
-  await page.click("#play");
+  await page.click("#more");
+  await page.click("#replay");
   await page.locator("#node-claim").press("Enter");
   check(
     (await page.getAttribute("#play", "aria-label")) === "Play" &&
@@ -578,7 +626,7 @@ async (page) => {
   await page.reload();
   await page.waitForSelector("#node-e1");
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.click("#graph-layout");
+  await page.click("#example [data-layout=Constellation]");
 
   await page.waitForSelector(".map:not([data-moving])");
   const start = await page.locator("#node-e1").boundingBox();

@@ -33,7 +33,7 @@ input[type="number"] {
   --sky-cool: #0c343f;
   --sky-warm: #30251d;
 }
-body:has(#home:not([hidden])) :is(#library, #menu-new-case, #new-case) {
+body:has(#home:not([hidden])) :is(#menu-new-case, #new-case) {
   display: none;
 }
 .antares #home {
@@ -334,9 +334,16 @@ body:has(#home:not([hidden])) :is(#library, #menu-new-case, #new-case) {
       )
   );
 }
+#example .canvas {
+  --notes-width: inherit;
+}
 #example .graph-controls {
-  display: grid;
-  grid-template-columns: max-content max-content;
+  display: flex;
+  flex-direction: row;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  gap: var(--space-2);
   padding-inline: var(--space-4);
 }
 #example .minimap-slot {
@@ -362,15 +369,19 @@ body:has(#home:not([hidden])) :is(#library, #menu-new-case, #new-case) {
 #case-summary #open-report {
   width: auto;
 }
-#case-status:has(.case-heading:empty) {
-  justify-content: flex-end;
+#workbench header #case-status:not([data-replaying]):not(:has(#status)) {
+  margin-inline: 0 auto;
+  order: 0;
+  width: auto;
+  flex: none;
+  justify-content: flex-start;
+  padding-inline: 0;
 }
-#case-status .case-heading:empty {
+#case-status .case-heading:not(:has(#status)) {
   display: none;
 }
 @media (max-width: 959px) {
   #example .graph-controls {
-    grid-template-columns: minmax(0, max-content);
     padding-inline: var(--space-2);
   }
   #example .control-row {
@@ -471,7 +482,7 @@ header:has(.toolbar:not([hidden])) nav:first-of-type {
   font-size: 13px;
   padding: 6px 9px;
 }
-.canvas {
+#workbench {
   --notes-width: min(350px, calc(100vw - 32px));
 }
 :is(#conversation, .token-log) {
@@ -830,9 +841,6 @@ mark {
   background: color-mix(in srgb, var(--a) 9%, var(--panel));
 }
 @media (min-width: 960px) {
-  #example .graph-controls {
-    grid-template-columns: repeat(2, minmax(0, max-content));
-  }
   #example .graph-controls .control-row {
     flex-wrap: wrap;
   }
@@ -948,28 +956,37 @@ input[type="checkbox"] {
   color: var(--a);
 }
 
-/* Reserve the longer label's width in both layouts. */
-:is(#workbench, #tokens) .control.layout-toggle:not([hidden]) {
-  display: inline-grid;
-  place-items: center;
-  text-decoration: none;
+.graph-controls .graph-pair {
+  gap: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
 }
-.layout-toggle > span {
-  grid-area: 1 / 1;
-  white-space: nowrap;
+.graph-pair button.quiet {
+  border-radius: 0;
 }
-.layout-toggle > span[aria-hidden="true"] {
-  visibility: hidden;
+.graph-pair button:first-child {
+  border-radius: var(--radius-control) 0 0 var(--radius-control);
 }
-@media (max-width: 640px) {
-  #workbench header nav:has(#graph-layout:not([hidden])) {
-    gap: var(--space-1);
+.graph-pair button:last-child {
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+}
+@media (min-width: 960px) {
+  #example[data-side-verdict] #case-summary #status {
+    position: absolute;
+    bottom: 100%;
+    margin-bottom: var(--space-1);
   }
-}
-@media (max-width: 355px) {
-  #workbench header:has(#graph-layout:not([hidden])) h1 a {
-    font-size: 0;
-    gap: 0;
+  #example .graph-controls {
+    translate: var(--shift, 0px) 0;
+  }
+  #example[data-side-log] .notes-slot {
+    position: fixed;
+    top: var(--space-2);
+    z-index: 21;
+  }
+  #workbench:has(#example[data-side-log]:not([hidden])) header {
+    padding-right: calc(var(--notes-width) + var(--space-6));
   }
 }
 #star-targets {

@@ -1093,7 +1093,8 @@ async (page) => {
     await page.locator("#change-budget").click();
     await page.locator("#amount").fill("1.5");
     await page.getByRole("button", { name: "Apply" }).click();
-    await page.locator("#play").click();
+    await page.click("#more");
+    await page.click("#replay");
     await page.locator("#end").click();
     await Promise.all([
       page.locator("#run").click(),
@@ -1145,13 +1146,22 @@ async (page) => {
     throw Error("Outgoing case still accepts keyboard focus");
   await hold.evaluate((el) => el.remove());
   await page.locator("#home").waitFor();
+  check(
+    await page.evaluate(() =>
+      document
+        .querySelector(".star-flight.returning")
+        ?.getAnimations()
+        .some((a) => a.playState === "running"),
+    ),
+    "Home appears without a fade",
+  );
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.fill("#claim", claim);
   await page.click("#begin");
   await page.locator("#node-main").waitFor();
   await page.setViewportSize({ width: 1440, height: 900 });
   if (await page.isVisible("#message")) await page.click("#notes-close");
-  await page.click("#graph-layout");
+  await page.click("#example [data-layout=Constellation]");
 
   await page.waitForSelector(".map:not([data-moving])");
   const point = await page.locator("#node-cargo").elementHandle();

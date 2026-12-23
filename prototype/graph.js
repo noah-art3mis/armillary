@@ -246,6 +246,7 @@ export function graph(
     if (assessment) svg.append(el);
     else svg.prepend(el);
 
+    target.edge = { parent: source.id, el };
     links.push({ source, target, el, gradient });
   }
   for (const p of points) {
@@ -322,6 +323,8 @@ export function graph(
       const label = el.querySelector("small");
       return {
         id,
+        boxWidth: el.offsetWidth,
+        boxHeight: el.offsetHeight,
         width: Math.max(el.offsetWidth, label.offsetWidth),
         height: el.offsetHeight + (cards ? 0 : 2 * (label.offsetHeight + 6)),
       };

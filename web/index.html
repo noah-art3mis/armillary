@@ -516,10 +516,10 @@
 ></template>
 <template id="status-bar"
   ><div class="toolbar" hidden id="case-status">
+    <button id="spent" class="cost" aria-describedby="cost-details"></button>
     <div class="case-heading">
       <div id="status" role="status" class="case"></div>
     </div>
-    <button id="spent" class="cost" aria-describedby="cost-details"></button>
     <div popover="manual" id="cost-details" role="tooltip"></div>
     <button id="change-budget" hidden>Budget</button
     ><button id="run">Pause</button>
@@ -561,8 +561,23 @@
 <template id="files-menu">
   <button id="save">Export data</button>
   <button id="menu-library" aria-haspopup="dialog" aria-controls="saved">
-    Saved investigations
+    <svg
+      viewBox="0 0 24 24"
+      width="18"
+      height="18"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.75"
+      aria-hidden="true"
+    >
+      <rect x="2" y="4" width="20" height="5" rx="1" />
+      <path
+        stroke-linecap="round"
+        d="M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9M9 13h6"
+      /></svg
+    ><span>Saved investigations</span>
   </button>
+  <button hidden id="replay">Replay</button>
   <button id="copy-link"><span>Copy local case link</span></button>
   <a id="show-tokens" href="#tokens">Design tokens</a
   ><button id="settings-toggle">Settings</button>
@@ -609,41 +624,6 @@
     >
       <path d="M6 9l6-6 6 6M6 15l6 6 6-6" /></svg
     ><span>Expand all</span>
-  </button></template
->
-<template id="history-toggle"
-  ><button
-    hidden
-    id="graph-layout"
-    class="control compact layout-toggle"
-    title="Graph layout"
-  >
-    <span><span aria-hidden="true">△</span> Pyramid</span>
-    <span aria-hidden="true"
-      ><span aria-hidden="true">✺</span> Constellation</span
-    >
-  </button>
-  <button
-    id="library"
-    class="control compact"
-    aria-label="Saved investigations"
-    aria-haspopup="dialog"
-  >
-    <svg
-      viewBox="0 0 24 24"
-      width="18"
-      height="18"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.75"
-      aria-hidden="true"
-    >
-      <rect x="2" y="4" width="20" height="5" rx="1" />
-      <path
-        stroke-linecap="round"
-        d="M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9M9 13h6"
-      /></svg
-    ><span>Saved investigations</span>
   </button></template
 >
 <template id="token-page"

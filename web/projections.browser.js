@@ -95,7 +95,7 @@ async (page) => {
   await page.waitForSelector("#status strong");
   await page.emulateMedia({ reducedMotion: "reduce" });
   const trigger = page.locator("#open-evidence");
-  const layout = page.locator("header nav #graph-layout");
+  const layout = page.locator("#example [data-layout=Constellation]");
   const investigation = page.locator(".graph-controls #open-investigation");
   check(
     (await layout.isVisible()) && (await investigation.isVisible()),
@@ -212,17 +212,17 @@ async (page) => {
     );
     if (width === 390) {
       await page.setViewportSize({ width: 320, height: 844 });
-      const logo = await page.locator("header h1").boundingBox();
       check(
-        (await layout.boundingBox()).y < logo.y + logo.height,
-        "Navbar wrapped",
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        "Graph controls overflow",
       );
       await page.setViewportSize({ width, height: 844 });
     }
     check(
-      (await layout.innerText()).includes("Constellation") &&
-        !(await layout.getAttribute("popovertarget")),
-      "Layout button must switch and rename itself in one press",
+      (await layout.getAttribute("aria-pressed")) === "true",
+      "Layout selection missing",
     );
     check(
       (await page.isVisible("#node-o")) &&
@@ -234,9 +234,9 @@ async (page) => {
       (await page.getAttribute(".map", "data-view")) === "Constellation",
       "Layout reset on view change",
     );
-    await layout.click();
+    await page.click("#example [data-layout=Pyramid]");
     check(
-      (await layout.innerText()).includes("Pyramid") &&
+      (await layout.getAttribute("aria-pressed")) === "false" &&
         (await page.getAttribute(".map", "data-view")) === "Pyramid",
       "Toggle did not restore Pyramid",
     );

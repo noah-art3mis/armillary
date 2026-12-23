@@ -1,4 +1,3 @@
-import { bindLayout } from "./layout.js";
 import { graphCard } from "../prototype/graph.js";
 import { mapEvents, number } from "./events.js";
 import { icon } from "./icons.js";
@@ -155,12 +154,21 @@ export function tokenExamples(section, renderInspector) {
   grid.className = "map";
   const layouts = document.createElement("div");
   layouts.className = "graph-controls";
-  const toggle = document.getElementById("graph-layout").cloneNode(true);
-  toggle.removeAttribute("id");
-  toggle.hidden = false;
-  grid.dataset.view = "Pyramid";
-  bindLayout(toggle, grid.dataset.view, (view) => (grid.dataset.view = view));
-  layouts.append(toggle);
+  const pair = document
+    .querySelector("#example [data-layout]")
+    .parentElement.cloneNode(true);
+  function select(view) {
+    grid.dataset.view = view;
+    for (const button of pair.children)
+      button.setAttribute(
+        "aria-pressed",
+        String(button.dataset.layout === view),
+      );
+  }
+  for (const button of pair.children)
+    button.onclick = () => select(button.dataset.layout);
+  select("Pyramid");
+  layouts.append(pair);
 
   for (const e of examples) {
     const card = graphCard(records[e.id]);
@@ -247,12 +255,9 @@ export function buttonExamples(controls, sample, samples) {
   row("Quiet", quiet, expanded, example("branches-toggle"));
   const close = sample("button", "", "close");
   close.setAttribute("aria-label", "Close");
-  const library = sample("button", "", "control compact");
-  library.setAttribute("aria-label", "Saved investigations");
-  library.append(document.querySelector("#library svg").cloneNode(true));
   const more = example("more");
   more.className = "token-more";
-  row("Icon only", library, more, close);
+  row("Icon only", more, close);
   const zoom = document.createElement("div");
   zoom.className = "zoom-tools token-zoom";
   zoom.append(example("zoom-out"), example("zoom-in"));

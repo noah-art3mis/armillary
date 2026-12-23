@@ -93,7 +93,8 @@ async (page) => {
   await openCase();
   await checkLatest("after switching cases");
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.click("#play");
+  await page.click("#more");
+  await page.click("#replay");
   await page.locator("#position").press("End");
   await latest();
   await checkLatest("after replay");
