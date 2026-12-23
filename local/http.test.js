@@ -35,9 +35,20 @@ test("random AVeriTeC returns only a blind claim and never starts a case", async
   const claim = "North Bay reopened.";
   await writeFile(
     path,
-    JSON.stringify([{ claim, label: "Supported", questions: ["hidden"] }]),
+    JSON.stringify([
+      {
+        claim,
+        claim_date: "4-5-2020",
+        label: "Supported",
+        questions: ["hidden"],
+      },
+    ]),
   );
-  assert.deepEqual(await (await pick()).json(), { claim, id: "averitec-0" });
+  assert.deepEqual(await (await pick()).json(), {
+    claim,
+    id: "averitec-0",
+    time: "2020-05-04",
+  });
   assert.deepEqual(
     (await (await fetch(origin + "/api/config")).json()).cases,
     [],

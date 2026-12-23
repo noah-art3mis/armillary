@@ -355,7 +355,7 @@ async function create(sample) {
         $("source-place").value = "";
       if ($("claim").value === input) {
         $("claim").value = "";
-        $("sample-id").hidden = true;
+        clearSample();
       }
     }
     history.pushState(null, "", caseHash(data.id));
@@ -372,7 +372,15 @@ $("submit-case").onsubmit = (e) => {
   if ($("begin").dataset.available === "false") $("settings").showModal();
   else create(false);
 };
-$("claim").oninput = () => ($("sample-id").hidden = true);
+function clearSample() {
+  $("sample-id").hidden = true;
+  const time = $("source-date");
+  if (time.type === "date") {
+    time.value = "";
+    time.type = "datetime-local";
+  }
+}
+$("claim").oninput = clearSample;
 $("random-averitec").onclick = () => {
   $("menu").hidePopover();
   if (submitting) return;
@@ -400,7 +408,9 @@ $("random-averitec").onclick = () => {
       return;
     files = [];
     attachments();
-    time.value = place.value = "";
+    time.type = item.time ? "date" : "datetime-local";
+    time.value = item.time ?? "";
+    place.value = "";
     claim.value = item.claim;
     $("sample-id").textContent = item.id;
     $("sample-id").hidden = false;

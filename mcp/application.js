@@ -111,11 +111,12 @@ export function createArmillary({ dir, remote = false }) {
         throw Error("Provide a source or request a random case");
       let state = read.get(id);
       if (!state) {
-        let caseId;
+        let caseId, time;
         if (randomAVeriTeC) {
           const item = randomAVeriTeCItem(dir);
           source = item.claim;
           caseId = item.id;
+          time = item.time;
         }
         db.prepare(
           "INSERT INTO cases VALUES (?,?) ON CONFLICT(id) DO NOTHING",
@@ -125,6 +126,7 @@ export function createArmillary({ dir, remote = false }) {
             source,
             sourceUrl,
             caseId,
+            time,
             started: new Date().toISOString(),
             events: [],
             paused: false,
@@ -145,6 +147,7 @@ export function createArmillary({ dir, remote = false }) {
           : await graph.open(id, view)),
         source: state.source,
         caseId: state.caseId,
+        time: state.time,
       };
     },
   );

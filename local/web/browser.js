@@ -109,7 +109,9 @@ async (page) => {
       return route.fulfill({ status: 204 });
     }
     if (req.url().endsWith("/averitec"))
-      return route.fulfill({ json: { claim, id: "averitec-17" } });
+      return route.fulfill({
+        json: { claim, id: "averitec-17", time: "2020-05-04" },
+      });
     if (req.method() === "POST") {
       requests.push(req.postDataJSON());
       cases = [{ ...saved, id: data.id, title: data.title }];
@@ -150,6 +152,10 @@ async (page) => {
   check(
     !requests.length && (await page.inputValue("#claim")) === claim,
     "Random case did not stay a draft",
+  );
+  check(
+    (await page.inputValue("#source-date")) === "2020-05-04",
+    "Missing original date",
   );
   await page.fill("#claim", "My draft");
   await page.click("#context-toggle");
@@ -753,4 +759,4 @@ async (page) => {
   if (problems.length) throw Error(problems.join(", "));
   if (errors.length) throw Error(errors.join("\n"));
   return "passed";
-};
+}
