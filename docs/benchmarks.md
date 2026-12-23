@@ -98,15 +98,17 @@ Inspect `trace.jsonl` for searches, failed calls, repeated reads and the paths t
 
 ## Browse benchmark cases
 
-Open Advanced → Benchmark cases to search by claim or ID, pick a random result or open one as a draft. Only Reference reveals the publisher’s answer and evidence. Submitting a dated case passes its date to the investigator and includes Exa results only through that day in UTC. Undated cases have no automatic cutoff, and editing the claim removes the benchmark date.
+Open Advanced → Benchmark cases to search by claim or ID, shuffle the results or choose **Use as example** to load a claim without submitting it. The AVeriTeC and MultiFC tabs use only the development sets. DRUID has a single split. Only **Full reference** reveals the publisher’s answer and evidence. Submitting a dated case passes its date to the investigator and includes Exa results only through that day in UTC. Undated cases have no automatic cutoff, and editing the claim removes the benchmark date.
 
 ## Install DRUID and MultiFC
 
 Download [DRUID](https://huggingface.co/datasets/copenlu/druid) as `druid.tsv` and [MultiFC](https://huggingface.co/datasets/pszemraj/multi_fc) as `dev.csv`, `train.csv` and `test.csv` into the same directory outside the checkout, then run `node bench/collections.js DIRECTORY` to index them in `~/.armillary/benchmarks.sqlite`.
 
+If you indexed these datasets before the comparison tables were added, rerun the same command to populate the new columns.
+
 DRUID groups passages by claim. Relevance marks whether a passage bears on the claim and stance marks how, unlike the investigator’s split between context and central evidence. BorderLines puts reference answers in the verdict field, while other claims use True, False or Half True. DRUID dates may be fact-check publication dates.
 
-MultiFC keeps each publisher’s labels, and test cases have no reference verdict. The importer skips blank claims and uses only unambiguous ISO dates in the claim date field (`climate` in this release), never substituting the fact-check publication date.
+MultiFC’s **Link host** shows the domain in the fact-check URL, which may belong to an archive. Relative URLs have no domain and show a dash. MultiFC keeps each publisher’s labels, and test cases have no reference verdict. The importer skips blank claims and uses only unambiguous ISO dates in the claim date field (`climate` in this release), never substituting the fact-check publication date.
 
 ## Score a saved investigation
 
