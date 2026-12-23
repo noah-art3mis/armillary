@@ -30,7 +30,7 @@ import { installDrawers } from "../../prototype/drawers.js";
 import {
   outcome,
   reportDetail,
-  renderLog,
+  installLog,
   renderReport,
   reportText,
 } from "./journal.js";
@@ -210,13 +210,14 @@ for (const [id, type] of [
   ["attach", "attach"],
   ["budget", "budget"],
   ["provider", "provider"],
-  ["search-field", "search"],
+  ["search-provider", "search"],
   ["language-field", "language"],
   ["show-tokens", "tokens"],
   ["hosted-sample", "shuffle"],
   ["browse-averitec", "advanced"],
   ["benchmark-shuffle", "shuffle"],
   ["settings-toggle", "settings"],
+  ["funding-button", "settings"],
   ["save", "save"],
   ["export-all", "download"],
   ["use-keys", "settings"],
@@ -278,7 +279,8 @@ $("saved").onclick = (e) => {
   )
     $("saved").close();
 };
-$("library").onclick = async () => {
+$("home-library").prepend($("library").querySelector("svg").cloneNode(true));
+$("library").onclick = $("home-library").onclick = async () => {
   try {
     await home();
   } catch (e) {
@@ -934,6 +936,7 @@ async function navigate(data) {
   $("settings").close();
   $("privacy").close();
   $("models").close();
+  $("search-providers").close();
   $("budget-sheet").close("cancel");
   hidePreview();
   costs.hide();
@@ -997,10 +1000,7 @@ async function navigate(data) {
           (await api(caseUrl(decodeURIComponent(location.hash.slice(6))))));
     if (n === revision) {
       render(snapshot);
-      if (!compact.matches) {
-        $("notes-toggle").click();
-        $("conversation").scrollTop = $("conversation").scrollHeight;
-      }
+      if (!compact.matches) $("notes-toggle").click();
     }
   } catch (e) {
     if (n === revision) error(e.message);
@@ -1320,8 +1320,9 @@ function description(e, code) {
     .filter(Boolean)
     .join(" · ");
 }
+const renderConversation = installLog($("conversation"));
 function notes() {
-  renderLog($("conversation"), current, {
+  renderConversation(current, {
     t,
     chip: eventButton,
     activity,

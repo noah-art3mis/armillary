@@ -53,7 +53,7 @@ function variantOf(item) {
   if (!item.matches(".control")) return null;
   if (item.matches(".report-link")) return "report";
   if (item.matches(".cost")) return "cost";
-  if (item.matches(".icon-select")) return "search";
+  if (item.matches(".search-picker")) return "search";
   if (item.matches(".danger")) return "danger";
   if (item.matches(".compact.primary")) return "compactPrimary";
   if (item.matches(".compact")) return "compact";
@@ -170,7 +170,7 @@ export function renderTokens(container, renderInspector) {
     danger: sample("button", "Delete", "control danger"),
     cost: sample("button", "$0.00", "control compact cost"),
     text: sample("button", "Expand", "text-action"),
-    search: sample("select", "Exa", "control icon-select"),
+    search: sample("button", "", "control search-picker"),
     button: sample("button", "Add files", "control"),
     input: sample("input", "Budget in USD", "control"),
     select: sample("select", "OpenRouter", "control"),
@@ -201,13 +201,11 @@ export function renderTokens(container, renderInspector) {
     row.append(element("code", token + " · " + value(token)), ...items);
     controls.append(row);
   }
-  for (const field of [samples.select, samples.search]) {
-    const select = element("label", null, "select-field");
-    field.replaceWith(select);
-    if (field === samples.search)
-      select.insertAdjacentHTML("afterbegin", icon("search"));
-    select.append(field);
-  }
+  const select = element("label", null, "select-field");
+  samples.select.replaceWith(select);
+  select.append(samples.select);
+  samples.search.insertAdjacentHTML("afterbegin", icon("search"));
+  samples.search.append(element("span", "Exa"));
   buttonExamples(controls, sample, samples);
   tokenExamples(section, renderInspector);
   const colors = section("Palette", "token-colors");

@@ -274,6 +274,32 @@ function logEntry(
   return article;
 }
 
+// Hidden drawers have no scroll geometry. Keep the reader's position across
+// hidden updates and apply it once the log has a viewport again.
+export function installLog(container) {
+  let offset = null;
+  function remember() {
+    if (!container.clientHeight) return;
+    const top = container.scrollTop;
+    offset =
+      Math.ceil(top + container.clientHeight) >= container.scrollHeight
+        ? null
+        : top;
+  }
+  function restore() {
+    if (container.clientHeight)
+      container.scrollTop = offset ?? container.scrollHeight;
+  }
+  container.addEventListener("scroll", remember);
+  new ResizeObserver(restore).observe(container);
+  return (state, options) => {
+    if (container.dataset.case !== state.id) offset = null;
+    else remember();
+    renderLog(container, state, options);
+    restore();
+  };
+}
+
 export function renderLog(
   container,
   state,
@@ -292,10 +318,6 @@ export function renderLog(
     verdict,
   };
   const sameCase = container.dataset.case === state.id;
-  const top = container.scrollTop;
-  const follow =
-    !sameCase ||
-    Math.ceil(top + container.clientHeight) >= container.scrollHeight;
   const expanded = new Set();
   if (sameCase)
     for (const detail of container.querySelectorAll(
@@ -313,7 +335,6 @@ export function renderLog(
   });
   container.dataset.case = state.id;
   container.replaceChildren(...rows);
-  container.scrollTop = follow ? container.scrollHeight : top;
 }
 
 function classification(verdict) {

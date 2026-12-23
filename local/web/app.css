@@ -797,6 +797,9 @@ mark {
   width: max-content;
   max-width: calc(100vw - 2 * var(--space-4));
 }
+#menu #advanced:not(:has(> button:not([hidden]))) {
+  display: none;
+}
 #advanced-label::after {
   margin-inline-start: auto;
 }
@@ -846,18 +849,14 @@ mark {
     inset: calc(-1 * var(--tools-height)) 0 100%;
   }
 }
-#hosted-actions:not([hidden]) {
+#home-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--space-2);
   margin-top: var(--space-3);
 }
-#hosted-actions button {
-  white-space: normal;
-  height: auto;
-  max-width: 100%;
-}
+
 #hosted-settings {
   margin-top: var(--space-4);
   font: 14px/1.4 var(--font-body);
@@ -910,6 +909,7 @@ input[type="checkbox"] {
 #beta {
   text-align: center;
 }
+#funding-summary,
 #guest-options p,
 #low-storage {
   margin-top: var(--space-2);

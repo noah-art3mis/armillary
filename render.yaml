@@ -3,7 +3,7 @@ services:
     name: armillary
     runtime: docker
     plan: starter
-    autoDeployTrigger: "off"
+    autoDeployTrigger: checksPass
     healthCheckPath: /healthz
     disk:
       name: armillary-data

@@ -106,17 +106,13 @@ body button.control:hover:not(:disabled),
   overflow: hidden;
   text-overflow: ellipsis;
 }
-#search-field {
-  position: relative;
+.search-picker {
   flex: none;
-  margin: 0;
 }
-.select-field:has(.icon-select) svg {
-  position: absolute;
-  top: 50%;
-  left: var(--space-3);
-  transform: translateY(-50%);
-  pointer-events: none;
+.search-picker span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 #submit-case .row button {
@@ -494,9 +490,6 @@ body button.citation,
   padding-inline-end: 36px;
   cursor: pointer;
 }
-:is(#workbench, #tokens) .select-field select.control.icon-select {
-  padding-inline: 36px;
-}
 :is(#workbench, #tokens) .control.compact.cost {
   font-family: var(--font-mono);
   white-space: normal;
@@ -522,15 +515,21 @@ button.text-action {
   font: 400 15px/1.45 var(--font-body);
 }
 .select-field::after {
-  content: "";
   position: absolute;
   right: var(--space-3);
   top: 50%;
+  transform: translateY(-70%) rotate(45deg);
+}
+.search-picker span::after {
+  transform: translateY(-20%) rotate(45deg);
+}
+.select-field::after,
+.search-picker span::after {
+  content: "";
   width: var(--space-2);
   height: var(--space-2);
   border: solid currentColor;
   border-width: 0 1.5px 1.5px 0;
-  transform: translateY(-70%) rotate(45deg);
   pointer-events: none;
 }
 

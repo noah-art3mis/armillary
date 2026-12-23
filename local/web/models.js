@@ -1,3 +1,4 @@
+import { icon } from "./icons.js";
 import { routerModels, defaultModel } from "../catalog.js";
 
 const usd = new Intl.NumberFormat("en-US", {
@@ -33,35 +34,28 @@ export function modelRows(providers) {
   );
 }
 
-export function installChoices(providers, searchProviders, t = (key) => key) {
-  const button = document.getElementById("provider");
-  const search = document.getElementById("search-provider");
-  const dialog = document.getElementById("models");
+function installPicker(button, rows, title, renderDetails) {
+  const dialog = document.getElementById(button.getAttribute("aria-controls"));
   const body = dialog.querySelector("tbody");
-  const rows = modelRows(providers);
+  const selected = (row) =>
+    row.provider.id === button.value && row.modelId === button.dataset.modelId;
   function select(row) {
     button.value = row.provider.id;
     if (row.modelId) button.dataset.modelId = row.modelId;
     else delete button.dataset.modelId;
     button.querySelector("span").textContent = row.label;
-    button.title = t("Choose model") + " · " + row.label;
+    const name = title + " · " + row.label;
+    button.title = row.hint ?? name;
+    if (row.status) {
+      button.querySelector("svg").outerHTML = icon(
+        row.disabled ? "warning" : "search",
+      );
+      button.setAttribute("aria-label", name + " · " + row.status);
+    }
   }
   select(
-    rows.find(
-      (r) =>
-        r.provider.id === button.value && r.modelId === button.dataset.modelId,
-    ) ??
-      rows.find((r) => r.provider.available) ??
-      rows[0],
+    rows.find(selected) ?? rows.find((r) => r.provider.available) ?? rows[0],
   );
-  search.replaceChildren(
-    ...searchProviders.map(
-      (p) => new Option(p.label + (p.available ? "" : " ⚠"), p.id),
-    ),
-  );
-  search.title = searchProviders.find((p) => p.id === search.value)?.available
-    ? t("Search provider")
-    : t("Set ARMILLARY_EXA_API_KEY on the local server to enable web search.");
   button.onclick = () => {
     body.replaceChildren();
     for (const row of rows) {
@@ -72,17 +66,27 @@ export function installChoices(providers, searchProviders, t = (key) => key) {
       choose.dataset.provider = row.provider.id;
       choose.textContent =
         (row.modelId === defaultModel ? "★ " : "") + row.label;
-      choose.setAttribute(
-        "aria-pressed",
-        row.provider.id === button.value &&
-          row.modelId === button.dataset.modelId,
-      );
+      choose.disabled = !!row.disabled;
+      choose.setAttribute("aria-pressed", selected(row));
       choose.onclick = () => {
         select(row);
         dialog.close();
         button.dispatchEvent(new Event("change"));
       };
       tr.insertCell().append(choose);
+      renderDetails(tr, row);
+    }
+    dialog.showModal();
+  };
+  dialog.querySelector(".close").onclick = () => dialog.close();
+}
+
+export function installChoices(providers, searchProviders, t = (key) => key) {
+  installPicker(
+    document.getElementById("provider"),
+    modelRows(providers),
+    t("Choose model"),
+    (tr, row) => {
       if (row.modelId) {
         for (const key of [
           "intelligence",
@@ -105,8 +109,19 @@ export function installChoices(providers, searchProviders, t = (key) => key) {
           ? row.label
           : t("Unavailable");
       }
-    }
-    dialog.showModal();
-  };
-  dialog.querySelector(".close").onclick = () => dialog.close();
+    },
+  );
+  const search = document.getElementById("search-provider");
+  const setup = document.querySelector("#search-providers footer");
+  setup.hidden = searchProviders.every((p) => p.available);
+  const rows = searchProviders.map((provider) => ({
+    provider,
+    label: provider.label,
+    disabled: !provider.available,
+    status: provider.available ? t("Available") : t("Unavailable"),
+    hint: provider.available ? undefined : setup.textContent.trim(),
+  }));
+  installPicker(search, rows, t("Search provider"), (tr, row) => {
+    tr.insertCell().textContent = row.status;
+  });
 }

@@ -1,0 +1,97 @@
+// Run against the local app in a disposable browser.
+async (page) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const title = "Did North Bay Airport close on 12 May?";
+  const at = "2026-05-12T12:00:00Z";
+  const data = {
+    id: "north",
+    title,
+    provider: "openrouter",
+    status: "running",
+    revision: 1,
+    events: [{ id: "main", type: "claim", title, at }],
+  };
+  function append() {
+    const id = data.events.length;
+    data.events.push({
+      id: "e" + id,
+      type: "question",
+      title: "Did flight NB" + id + " depart?",
+      parent: "main",
+      at,
+    });
+  }
+  for (let i = 0; i < 20; i++) append();
+  await page.addInitScript(() => {
+    window.EventSource = class {
+      constructor() {
+        window.stream = this;
+      }
+      close() {}
+    };
+  });
+  await page.route("**/api/cases/*", (route) => route.fulfill({ json: data }));
+  await page.goto(page.url().split("#")[0]);
+  await page.reload();
+  await page.waitForSelector("#home");
+  const log = page.locator("#conversation");
+  const latest = () =>
+    log
+      .getByText(data.events.at(-1).title)
+      .first()
+      .waitFor({ state: "attached" });
+  async function openCase() {
+    await page.evaluate((id) => (location.hash = "case=" + id), data.id);
+    await latest();
+    if (await page.isHidden("#notes")) await page.click("#notes-toggle");
+    await page.evaluate(() => document.fonts.ready);
+  }
+  async function update() {
+    append();
+    data.revision++;
+    await page.evaluate(
+      (next) => window.stream.onmessage({ data: JSON.stringify(next) }),
+      data,
+    );
+    await latest();
+  }
+  async function checkLatest(label) {
+    const visible = await log.evaluate((el) => {
+      const last = el.lastElementChild.getBoundingClientRect();
+      const panel = el.getBoundingClientRect();
+      return last.top < panel.bottom && last.bottom > panel.top;
+    });
+    if (!visible) throw Error("Latest log entry out of view " + label);
+  }
+  await openCase();
+  await checkLatest("on first open");
+  await update();
+  await checkLatest("after a result");
+  const offset = await log.evaluate((el) => {
+    el.scrollTop = el.clientHeight;
+    return el.scrollTop;
+  });
+  await update();
+  if (!offset || (await log.evaluate((el) => el.scrollTop)) !== offset)
+    throw Error("New result interrupted reading");
+  await log.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await update();
+  await checkLatest("after returning to the bottom");
+  await page.click("#notes-close");
+  await update();
+  await page.click("#notes-toggle");
+  await checkLatest("after an update while hidden");
+  await log.evaluate((el) => (el.scrollTop = 0));
+  append();
+  data.id = "south";
+  data.status = "done";
+  await openCase();
+  await checkLatest("after switching cases");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.click("#play");
+  await page.locator("#position").press("End");
+  await latest();
+  await checkLatest("after replay");
+  return "passed";
+};
