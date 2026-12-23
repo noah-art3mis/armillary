@@ -402,8 +402,7 @@
       </div>
     </div>
   </dialog>
-  <dialog id="reading" aria-labelledby="detail-title"></dialog>
-  <div id="citation-preview" popover="manual" role="tooltip"></div>
+  <div id="citation-preview" popover="manual" role="group"></div>
   <dialog id="budget-sheet" aria-labelledby="budget-title">
     <form method="dialog">
       <h3 id="budget-title">Spending budget</h3>
@@ -430,10 +429,18 @@
   </dialog>
   <dialog id="knowledge-view" aria-labelledby="knowledge-title">
     <div class="view-switch">
-      <strong>Knowledge</strong
+      <strong>Browse</strong
       ><button class="close" id="close-knowledge" aria-label="Close"></button>
     </div>
     <h3 id="knowledge-title"></h3>
+    <input
+      class="control"
+      type="search"
+      id="browse-query"
+      placeholder="Search this case"
+      aria-label="Search this case"
+    />
+    <div id="browse-tabs" role="group" aria-label="Browse"></div>
     <div id="projection"></div>
   </dialog>
   <input type="file" id="archive" accept=".json" hidden
@@ -456,7 +463,9 @@
     </div>
   </form></template
 >
-<template id="case-title-slot"><h2 id="case-title"></h2></template>
+<template id="case-title-slot"
+  ><div id="case-summary"><h2 id="case-title"></h2></div
+></template>
 <template id="status-bar"
   ><div class="toolbar" hidden id="case-status">
     <div class="case-heading">
@@ -488,7 +497,7 @@
       aria-label="End replay"
     ></button></div
 ></template>
-<template id="files-menu"
+<template id="language-option"
   ><label id="language-field"
     ><span>Language</span
     ><span class="select-field"
@@ -500,6 +509,8 @@
       </select></span
     ></label
   >
+</template>
+<template id="files-menu">
   <button id="save">Export data</button>
   <button id="open-json">Import data</button>
   <button id="copy-link"><span>Copy local case link</span></button>
@@ -517,10 +528,7 @@
 <template id="log-options"
   ><button id="activity" aria-pressed="false">All activity</button></template
 >
-<template id="inspect"
-  ><button id="enlarge" class="text-action">Expand</button
-  ><button id="expand">Expand branch</button></template
->
+<template id="inspect"><button id="expand">Expand branch</button></template>
 
 <template id="branch-toggle"
   ><button id="open-investigation" class="quiet" aria-pressed="true">
@@ -528,13 +536,12 @@
   ><button id="open-evidence" class="quiet" aria-pressed="false">
     Evidence</button
   ><button
-    hidden
     id="view-knowledge"
     class="quiet"
     aria-haspopup="dialog"
     aria-controls="knowledge-view"
   >
-    Knowledge</button
+    Browse</button
   ><button
     id="branches-toggle"
     class="quiet"
@@ -562,7 +569,9 @@
     title="Graph layout"
   >
     <span><span aria-hidden="true">△</span> Pyramid</span>
-    <span aria-hidden="true"><span aria-hidden="true">✺</span> Constellation</span>
+    <span aria-hidden="true"
+      ><span aria-hidden="true">✺</span> Constellation</span
+    >
   </button>
   <button
     id="library"

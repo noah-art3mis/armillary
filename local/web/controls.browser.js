@@ -150,9 +150,6 @@ async (page) => {
       .evaluate((el) => getComputedStyle(el).letterSpacing)) !== "normal"
   )
     issues.push("Body title uses display spacing");
-  await page.click("#enlarge");
-  await page.locator("#reading:modal #detail-title").waitFor();
-  await page.keyboard.press("Escape");
   await page.click("#dismiss");
   await page.click("#dismiss-report");
   await page.click("#more");

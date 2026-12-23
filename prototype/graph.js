@@ -155,7 +155,7 @@ export function graph(
     let press,
       dragged = false;
     el.onclick = (event) => {
-      if (!dragged || event.detail === 0) onSelect(id);
+      if (!dragged || event.detail === 0) onSelect(id, event);
     };
     el.onpointerdown = (event) => {
       if (!event.isPrimary || event.button !== 0) return;

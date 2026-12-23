@@ -144,12 +144,38 @@ async (page) => {
       (await page.innerText("#inspector")).includes("Any operator counts."),
       "Missing interpretation of a qualifier",
     );
-    await page.click("#dismiss");
+    const pinAction = page.locator("#detail [data-pin]");
+    check(await pinAction.isVisible(), "Keyboard and touch need a pin action");
+    await pinAction.press("Enter");
+    const pinned = page.locator(".pinned-card");
+    check(
+      (await pinned.isVisible()) && !(await page.isVisible("#detail")),
+      "Pin duplicated inspector",
+    );
+    check(
+      await pinned.getByRole("button", { name: "Connections" }).isVisible(),
+      "Lost connections",
+    );
+    await pinned.locator("[data-move]").press("Escape");
     await page.click("#view-knowledge");
     check(
       (await page.innerText("#knowledge-view")).includes("North Bay"),
       "Missing role values",
     );
+    check(await page.isVisible("#browse-query"), "Browse needs search");
+    await page.click('[data-category="Documents"]');
+    check(
+      (await page.innerText("#projection")).includes("Airport log") &&
+        !(await page.isVisible('#projection [data-premise="a"]')),
+      "Documents filter",
+    );
+    await page.fill("#browse-query", "unrelated");
+    check(
+      !(await page.locator("#projection [data-premise]").count()),
+      "Search leaked unrelated items",
+    );
+    await page.fill("#browse-query", "North Bay");
+    await page.click('[data-category="Events"]');
     await page.locator('[data-premise="a"]').first().click();
     check(
       (await page.innerText("#inspector")).includes("North Bay") &&
@@ -222,7 +248,7 @@ async (page) => {
     "Report lost underlying source",
   );
   await page.keyboard.press("Escape");
-  await page.click("#node-q");
+  await page.locator("#node-q").press("Enter");
   check(
     (await page.innerText("#inspector")).includes("Airport closure"),
     "Missing claim scope",

@@ -169,7 +169,7 @@ export function renderTokens(container, renderInspector) {
     ),
     danger: sample("button", "Delete", "control danger"),
     cost: sample("button", "$0.00", "control compact cost"),
-    text: sample("button", "Expand", "text-action"),
+    text: sample("button", "Pin", "text-action"),
     search: sample("button", "", "control search-picker"),
     button: sample("button", "Add files", "control"),
     input: sample("input", "Budget in USD", "control"),

@@ -134,46 +134,87 @@ export function evidenceCards(events, t = (s) => s) {
   return cards;
 }
 
-function knowledgeView({ t, link, assertions, entities, matches }) {
-  const list = el("div", null, "knowledge-index");
-  if (!assertions.length)
-    list.append(el("p", t("No assertions recorded yet.")));
-  function section(title, items, row) {
-    if (!items.length) return;
-    list.append(el("h4", t(title)));
-    for (const item of items) {
-      const line = el("div");
-      line.append(...row(item));
-      list.append(line);
-    }
-  }
+function categories(state, t) {
+  const { assertions, entities, matches } = knowledge(state);
+  const { investigation, findings, unresolved } = assessment(state.events);
+  const documents = investigation.filter(
+    (e) =>
+      e.type === "source" &&
+      !["failed", "stopped", "outdated", "pending", "interrupted"].includes(
+        e.status,
+      ),
+  );
   const comparisons = {
     candidate: "Possible match",
     duplicate: "Possible repetition",
     conflict: "Possible conflict",
   };
-  section("Compare assertions", matches, (m) => [
-    el("span", t(comparisons[m.kind])),
-    references([m.left, m.right], link),
+  const byId = new Map(state.events.map((e) => [e.id, e]));
+  const item = (e) => ({
+    label: e.frame ? term(e.frame, t) : t("Source"),
+    text: eventTitle(e, t),
+    ids: [e.id],
+    fields: [e.url, ...Object.values(e.roles ?? {})],
+  });
+  const names = new Set([
+    "subject",
+    "object",
+    "speaker",
+    "participants",
+    "location",
   ]);
-  section("Mentions", entities, (e) => [
-    el("small", term(e.role, t)),
-    el("span", e.label),
-    references(e.assertions, link),
-  ]);
-  section("Assertions", assertions, (e) => [
-    el("small", term(e.frame, t)),
-    el("span", e.title),
-    link(e.id),
-  ]);
-  return list;
+  const groups = [
+    [
+      "Entities",
+      entities
+        .filter((e) => names.has(e.role))
+        .map((e) => ({
+          label: term(e.role, t),
+          text: e.label,
+          ids: e.assertions,
+        })),
+    ],
+    ["Events", assertions.filter((e) => e.frame === "event").map(item)],
+    ["Documents", documents.map(item)],
+    ["Assertions", assertions.filter((e) => e.frame !== "event").map(item)],
+    ["Findings", findings.map((e) => ({ ...item(e), label: t("Finding") }))],
+    [
+      "Gaps",
+      unresolved
+        .filter((e) => e.type === "gap")
+        .map((e) => ({ ...item(e), label: t("Gap") })),
+    ],
+    [
+      "Mentions",
+      entities
+        .filter((e) => !names.has(e.role))
+        .map((e) => ({
+          label: term(e.role, t),
+          text: e.label,
+          ids: e.assertions,
+        })),
+    ],
+    [
+      "Compare assertions",
+      matches.map((m) => ({
+        label: t(comparisons[m.kind]),
+        text: [m.left, m.right].map((id) => byId.get(id).title).join(" · "),
+        ids: [m.left, m.right],
+      })),
+    ],
+  ];
+  return groups.filter(([, rows]) => rows.length);
 }
 
 export function knowledgeDialog(onInspect) {
   const dialog = $("knowledge-view");
   const content = $("projection");
+  const query = $("browse-query"),
+    tabs = $("browse-tabs");
+  let category = "All";
   function draw(state, t, number) {
     const byId = new Map(state.events.map((e) => [e.id, e]));
+    const groups = categories(state, t);
     function link(id) {
       const event = byId.get(id);
       const code = "#" + number.get(id);
@@ -188,17 +229,69 @@ export function knowledgeDialog(onInspect) {
       };
       return button;
     }
-    const top = content.scrollTop;
     $("knowledge-title").textContent = state.title;
-    content.replaceChildren(knowledgeView({ ...knowledge(state), t, link }));
+    if (!groups.some(([key]) => key === category)) category = "All";
+    function filter() {
+      const needle = query.value.trim().toLocaleLowerCase();
+      const list = el("div", null, "knowledge-index");
+      let total = 0;
+      for (const [key, rows] of groups) {
+        const visible = rows.filter(({ text, label, ids, fields = [] }) =>
+          [text, label, ...fields, ...ids.map((id) => "#" + number.get(id))]
+            .join(" ")
+            .toLocaleLowerCase()
+            .includes(needle),
+        );
+        total += visible.length;
+        count(key, visible.length);
+        if (!visible.length || (category !== "All" && category !== key))
+          continue;
+        if (category === "All") list.append(el("h4", t(key)));
+        for (const { text, label, ids } of visible) {
+          const line = el("div");
+          line.append(
+            el("small", label),
+            el("span", text),
+            references(ids, link),
+          );
+          list.append(line);
+        }
+      }
+      count("All", total);
+      if (!list.children.length) list.append(el("p", t("No matches")));
+      content.replaceChildren(list);
+      content.scrollTop = 0;
+    }
+    const buttons = new Map();
+    function count(key, n) {
+      const button = buttons.get(key);
+      button.textContent = t(key) + " · " + n;
+      button.setAttribute("aria-pressed", String(category === key));
+    }
+    for (const key of ["All", ...groups.map(([key]) => key)]) {
+      const button = el("button", null, "control compact");
+      button.dataset.category = key;
+      button.onclick = () => {
+        category = key;
+        filter();
+      };
+      buttons.set(key, button);
+    }
+    tabs.replaceChildren(...buttons.values());
+    query.oninput = filter;
+    const top = content.scrollTop;
+    filter();
     content.scrollTop = top;
   }
   $("close-knowledge").onclick = () => dialog.close();
   return {
     show(state, t, number) {
+      category = "All";
+      query.value = "";
       draw(state, t, number);
       content.scrollTop = 0;
       dialog.showModal();
+      query.focus();
     },
     update(state, t, number) {
       if (dialog.open) draw(state, t, number);

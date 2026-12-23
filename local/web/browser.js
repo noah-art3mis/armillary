@@ -842,7 +842,7 @@ async (page) => {
       (await toggle.getAttribute("aria-label")) === "Expand all branches",
     "Global collapse failed",
   );
-  await page.locator("#node-cargo").click();
+  await page.locator("#node-cargo").press("Enter");
   await page.locator("#expand").click();
   await page.locator("#node-lookup").waitFor();
   if (!(await page.isVisible("#branches-toggle")))
@@ -858,7 +858,7 @@ async (page) => {
   await page.click("#expand");
   await page.locator("#node-lookup").waitFor();
   await page.locator("#dismiss").click();
-  await page.locator("#node-lookup").click();
+  await page.locator("#node-lookup").press("Enter");
   check(
     (await page.innerText("#inspector > small:first-child")) ===
       "#03 · Search · $0.007",
@@ -891,7 +891,7 @@ async (page) => {
     !(await page.isVisible("#citation-preview")),
     "Closing an inspector opened a preview under the stationary pointer",
   );
-  await page.locator("#node-passage").click();
+  await page.locator("#node-passage").press("Enter");
   check(
     await page.locator("#inspector mark").count(),
     "Missing evidence highlight",
@@ -901,14 +901,13 @@ async (page) => {
     "Unbounded passage",
   );
   await page.locator("#dismiss").click();
-  await page.locator("#node-source").click();
+  await page.locator("#node-source").press("Enter");
   check(
     await page.locator("#inspector").evaluate((el) => {
       const content = el.querySelector(".report-body");
       const links = [...el.querySelectorAll("a")];
       return (
         links.length === 2 &&
-        links[0].previousElementSibling?.id === "enlarge" &&
         links.every(
           (a) =>
             a.compareDocumentPosition(content) &
@@ -920,7 +919,7 @@ async (page) => {
   );
   await page.locator("#message").fill("Check the dispatch log");
   await page.locator("#dismiss").click();
-  await page.locator("#node-fact").click();
+  await page.locator("#node-fact").press("Enter");
   check(
     (await page.locator("#inspector").innerText()).includes("contradicts"),
     "Finding lacks relationship",
@@ -932,9 +931,8 @@ async (page) => {
     "Keep actor and assessment out of the finding header",
   );
   check(
-    (await page.innerText("#enlarge")) === "Expand" &&
-      !(await page.locator("#enlarge svg").count()),
-    "Card expansion needs a visible text label",
+    !(await page.locator("#enlarge, #reading").count()),
+    "Redundant expansion action",
   );
   check(
     (await page.locator("#inspector").innerText()).includes("Unsupported"),
@@ -949,7 +947,7 @@ async (page) => {
   ]);
   if (requests[1]?.target !== "source") throw Error("Draft target moved");
   await page.reload();
-  await page.locator("#node-source").click();
+  await page.locator("#node-source").press("Enter");
   await page.getByRole("link", { name: "Original ↗" }).waitFor();
   await page.locator("#dismiss").click();
   await page.locator("#notes-close").click();

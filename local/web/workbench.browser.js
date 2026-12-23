@@ -114,29 +114,29 @@ async (page) => {
         ),
       "Transparent graph control",
     );
-    const verdict = await page.locator("#status strong").boundingBox();
+    const summary = page.locator("#case-summary");
+    check(await summary.isVisible(), "Missing case summary");
+    const verdict = await summary.locator("#status strong").boundingBox();
+    const claim = await summary.locator("#case-title").boundingBox();
+    const action = summary.locator("#open-report.primary");
+    const rect = await action.boundingBox();
     check(
-      Math.round(verdict.x + verdict.width / 2) === width / 2,
-      "Verdict is off center at " + width,
-    );
-    check(
-      await page.isVisible("#example #case-title"),
-      "Claim should sit with the graph",
+      verdict &&
+        claim &&
+        rect &&
+        verdict.x === claim.x &&
+        verdict.x < width / 4 &&
+        rect.x < width / 2 &&
+        rect.y < claim.y,
+      "Verdict, claim and report should sit at top left at " + width,
     );
     if (await page.isHidden("#notes"))
       await page.locator("#notes-toggle").press("Enter");
-    const action = sheet.locator("#open-report.primary");
-    const rect = await action.boundingBox(),
-      box = await search.boundingBox();
     check(
-      rect &&
-        rect.x >= box.x + box.width &&
-        rect.y === box.y &&
-        rect.height === box.height &&
-        Math.abs(rect.width - box.width) < 1 &&
-        (await sheet.locator(".case-search svg").isVisible()) &&
-        rect.x + rect.width <= width,
-      "Report should sit beside search at " + width,
+      (await sheet.locator(".case-search svg").isVisible()) &&
+        (await search.boundingBox()).width >
+          (await sheet.boundingBox()).width / 2,
+      "Use the space for search",
     );
     const draft = page.locator("#message");
     const draftHeight = () => draft.evaluate((input) => input.clientHeight);
@@ -200,7 +200,7 @@ async (page) => {
     if (width < 960) await page.locator("#notes-close").press("Enter");
     if (width < 960)
       check(
-        await page.isVisible(".graph-controls #open-report"),
+        await page.isVisible("#case-summary #open-report"),
         "Report unavailable with panel closed",
       );
   }
@@ -243,6 +243,38 @@ async (page) => {
   );
   await page.mouse.move(0, 0);
   check(!(await pop.isVisible()), "Hover stuck");
+  await sourceCard.click();
+  check(
+    !(await page.isVisible("#detail")) && (await pop.isVisible()),
+    "Mouse click reopened inspector",
+  );
+  await pop.locator("[data-pin]").click();
+  const pin = page.locator(".pinned-card").first();
+  const handle = pin.locator("[data-move]");
+  const startPin = await handle.boundingBox();
+  check(startPin && (await pin.isVisible()), "Card did not pin");
+  const px = startPin.x + startPin.width / 2,
+    py = startPin.y + startPin.height / 2;
+  await page.mouse.move(px, py);
+  await page.mouse.down();
+  await page.mouse.move(px + 100, py + 32, { steps: 5 });
+  await page.mouse.up();
+  check(
+    (await handle.boundingBox()).x > startPin.x,
+    "Pinned card did not drag",
+  );
+  await page.locator("#node-claim").hover();
+  check(
+    (await pop.isVisible()) && (await pin.isVisible()),
+    "Pin prevented comparison",
+  );
+  await pop.locator("[data-pin]").click();
+  check(
+    (await page.locator(".pinned-card").count()) === 2,
+    "Lost previous card",
+  );
+  await page.locator(".pinned-card .close").last().click();
+  await pin.locator(".close").click();
   for (const name of [
     "Did any flights leave on 12 May?",
     "Look for an actual departure.",
@@ -297,6 +329,8 @@ async (page) => {
     await page.mouse.move(x + 3, y + 2, { steps: 3 });
     await page.mouse.move(x + 6, y);
     await page.mouse.up();
+    check(!(await page.isVisible("#detail")), "Unexpected second inspector");
+    await target.press("Enter");
     check(
       (await page.isVisible("#detail-title")) &&
         (await page.innerText("#detail-title")) ===
@@ -455,14 +489,12 @@ async (page) => {
     "Escape in report should keep the sheet open",
   );
   await page.click("#play");
-  await page.click("#node-claim");
-  await page.click("#enlarge");
+  await page.locator("#node-claim").press("Enter");
   check(
     (await page.getAttribute("#play", "aria-label")) === "Play" &&
-      (await page.isVisible("#reading:modal #detail-title")),
+      (await page.isVisible("#detail-title")),
     "Replay did not pause for reading",
   );
-  await page.keyboard.press("Escape");
   await page.click("#dismiss");
   await page.click("#play");
   await page.selectOption("#speed", "16");
@@ -485,7 +517,7 @@ async (page) => {
     "The user claim is not agent activity",
   );
   await page.locator("#position").press("ArrowRight");
-  await page.click("#node-claim");
+  await page.locator("#node-claim").press("Enter");
   check(
     (await page.isVisible("#node-e1[data-agent]")) &&
       !(await page.locator("#node-claim[data-agent]").count()),
@@ -539,7 +571,7 @@ async (page) => {
     .locator(".map")
     .evaluate((m) => m.hasAttribute("data-moving"));
   await page.waitForSelector(".map:not([data-moving])");
-  await page.click("#node-e1");
+  await page.locator("#node-e1").press("Enter");
   const frames = await page.evaluate(async () => {
     document.getElementById("expand").click();
     const point = document.getElementById("node-e2");
@@ -733,6 +765,7 @@ async (page) => {
   await page.click("#more");
   check(
     (await page.isVisible("#language-field svg")) &&
+      (await page.locator("#language-field + #appearance").count()) === 1 &&
       (await page
         .locator("#language")
         .evaluate(

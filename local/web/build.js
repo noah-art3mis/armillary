@@ -59,6 +59,7 @@ insert("nav", "status-bar");
 insert(lookup(page, "#open-report").parentNode, "case-title-slot");
 remove("#download");
 insert("#new-case", "files-menu", true);
+insert("#appearance", "language-option");
 remove("#journal-tabs");
 remove("#node-index");
 const logPanel = lookup(page, "#log-panel");
