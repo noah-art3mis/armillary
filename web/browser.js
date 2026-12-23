@@ -1137,6 +1137,14 @@ async (page) => {
   await page.locator(".star-flight.returning").waitFor({ state: "attached" });
   if (!(await page.evaluate(() => window.stream.closed)))
     throw Error("Investigation still connected during return home");
+  const zoom = page.locator("#zoom-in");
+  if (
+    await zoom.evaluate((button) => {
+      button.focus();
+      return document.activeElement === button;
+    })
+  )
+    throw Error("Outgoing case still accepts keyboard focus");
   await hold.evaluate((el) => el.remove());
   await page.locator("#home").waitFor();
   await page.emulateMedia({ reducedMotion: "reduce" });

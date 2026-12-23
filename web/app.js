@@ -962,6 +962,7 @@ async function navigate(data) {
     fromCase && toHome,
   );
   if (fromCase && toHome && flight) {
+    $("workbench").inert = true;
     $("menu").hidePopover();
     await flight;
     if (n !== revision) return;
