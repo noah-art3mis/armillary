@@ -1,3 +1,5 @@
+import { protect } from "../mcp/tool.js";
+import { PublicError } from "../domain/rejection.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import {
@@ -16,13 +18,13 @@ server.registerTool(
       "Record a thread decision and get the corresponding instructions. Only one active skill. Call sequentially.",
     inputSchema: decisionFields,
   },
-  (args) => {
+  protect((args) => {
     requireScope(args);
     transition(state, args);
     return {
       content: [{ type: "text", text: guidance(args, process.argv[2]) }],
     };
-  },
+  }),
 );
 import { documents } from "./documents.js";
 import { url } from "./report.js";
@@ -32,9 +34,11 @@ if (process.argv[3]) {
     server.registerTool(
       name,
       { description, inputSchema: schema },
-      async (args) => {
+      protect(async (args) => {
         if (!state.active)
-          throw Error("Begin an investigation before reading documents");
+          throw new PublicError(
+            "Begin an investigation before reading documents",
+          );
         const { text, links, ...receipt } = await open(args);
         return {
           content: [
@@ -42,7 +46,7 @@ if (process.argv[3]) {
             { type: "text", text: JSON.stringify({ text, links }) },
           ],
         };
-      },
+      }),
     );
   }
   register(

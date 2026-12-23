@@ -166,6 +166,17 @@ test("loopback browser can investigate, stream, download and delete, cross-site 
       body: body && JSON.stringify(body),
       headers: { origin, "content-type": "application/json", ...headers },
     });
+  assert.equal(
+    (
+      await request("cases", {
+        provider: "openrouter",
+        files: [
+          { name: "bad.dat", type: "application/octet-stream", data: "YQ==" },
+        ],
+      })
+    ).status,
+    400,
+  );
   const intake = await request("cases", {
     provider: "openrouter",
     text: "When?",
@@ -279,8 +290,8 @@ test("case intake saves the chosen model and exposes only Exa availability", asy
   assert.equal(sample.modelId, "deepseek/deepseek-v4.1-flash-1214");
 });
 test("saved plan investigations are read-only after removing the provider", async (t) => {
-  const { openStore } = await import("./store.js");
-  const { library } = await import("./library.js");
+  const { openStore } = await import("../adapters/sqlite/investigations.js");
+  const { openCases } = await import("../adapters/workspace.js");
   const dir = await mkdtemp(join(tmpdir(), "old-provider-"));
   const db = openStore(dir);
   db.save({
@@ -290,7 +301,7 @@ test("saved plan investigations are read-only after removing the provider", asyn
     events: [{ id: "claim", type: "claim", title: "Airport" }],
   });
   db.close();
-  const app = library({ dir });
+  const app = openCases({ dir });
   t.after(async () => {
     await app.close();
     await rm(dir, { recursive: true, force: true });
@@ -317,7 +328,7 @@ test("the local server ignores keys from other projects", async (t) => {
 
 test("an existing investigation can be indexed and reopened without changing the case record format", async (t) => {
   const { DatabaseSync } = await import("node:sqlite");
-  const { openStore } = await import("./store.js");
+  const { openStore } = await import("../adapters/sqlite/investigations.js");
   const dir = await mkdtemp(join(tmpdir(), "old-library-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const path = join(dir, "investigations.sqlite");
@@ -340,10 +351,48 @@ test("an existing investigation can be indexed and reopened without changing the
     const store = openStore(dir);
     try {
       assert.equal(store.titles()[0].title, title);
-      assert.equal(store.list(true)[0].title, title);
+      assert.equal(store.list({ includeGraphs: true })[0].title, title);
       assert.equal(store.load("abc").title, title);
     } finally {
       store.close();
     }
   }
+});
+test("HTTP distinguishes bad input, missing cases and internal storage failures without private details", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "fault-"));
+  const { origin, close } = await serve({ dir, env: {} });
+  t.after(async () => {
+    await close();
+    await rm(dir, { recursive: true });
+  });
+  const log = t.mock.method(console, "error", () => {});
+  const url = origin + "/api/cases/abc";
+  const bad = await fetch(origin + "/api/cases", {
+    method: "POST",
+    headers: { origin, "content-type": "application/json" },
+    body: "PRIVATE_MARKER",
+  });
+  assert.equal(bad.status, 400);
+  assert.equal((await bad.json()).code, "invalid_request");
+  assert.equal((await fetch(url)).status, 404);
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(join(dir, "cases", "investigations.sqlite"));
+  db.prepare("insert into investigations values (?,?)").run(
+    "abc",
+    "PRIVATE_MARKER",
+  );
+  db.close();
+  const response = await fetch(url);
+  assert.equal(response.status, 500);
+  const body = await response.json();
+  assert.equal(log.mock.calls.length, 1);
+  assert.equal(
+    JSON.parse(log.mock.calls[0].arguments[0]).incidentId,
+    body.incidentId,
+  );
+  assert.ok(body.incidentId);
+  assert.doesNotMatch(
+    JSON.stringify([body, log.mock.calls[0].arguments]),
+    /PRIVATE_MARKER/,
+  );
 });

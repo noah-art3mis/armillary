@@ -1,12 +1,13 @@
+import { readJson, requestFailed } from "../adapters/http/errors.js";
 import { benchmark } from "../bench/collections.js";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { join } from "node:path";
 import { json } from "node:stream/consumers";
-import { pages, caseRequest, servePage } from "./routes.js";
-import { createProviders } from "./providers/index.js";
+import { pages, caseRequest, servePage } from "../adapters/http/routes.js";
+import { createProviders } from "../adapters/openrouter/index.js";
 import { averitecCases, averitecReference } from "../bench/averitec.js";
-import { library } from "./library.js";
+import { openCases } from "../adapters/workspace.js";
 
 export async function serve({ dir, collectionDir = dir, env = process.env }) {
   const server = createServer();
@@ -17,7 +18,7 @@ export async function serve({ dir, collectionDir = dir, env = process.env }) {
   let providers, app;
   try {
     providers = await createProviders({ dir, origin, env });
-    app = library({
+    app = openCases({
       dir: join(dir, "cases"),
       defer: true,
       providers,
@@ -122,16 +123,10 @@ export async function serve({ dir, collectionDir = dir, env = process.env }) {
         res,
         url,
         reply,
-        read: () => json(req),
+        read: () => readJson(() => json(req)),
       });
     } catch (error) {
-      if (res.headersSent || res.destroyed) return res.destroy();
-      if (error.message === "Unknown investigation")
-        return reply(404, { error: "Investigation not found." });
-      reply(400, {
-        error:
-          "Could not complete this request. Check the submission, provider and current case status.",
-      });
+      requestFailed(error, res, reply);
     }
   });
   return {

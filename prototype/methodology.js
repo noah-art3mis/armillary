@@ -1,6 +1,6 @@
 import { graph } from "./graph.js";
 import { bindPopover, hidePreview } from "./preview.js";
-import { icon } from "../local/web/icons.js";
+import { icon } from "../web/icons.js";
 import horizon from "./assets/horizon.svg";
 
 const page = document.getElementById("methodology");
