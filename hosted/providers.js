@@ -1,3 +1,4 @@
+import { incident } from "../diagnostics.js";
 import { createProviders } from "../local/providers/index.js";
 import { createResearch } from "../local/research/index.js";
 import { routerModel } from "../local/catalog.js";
@@ -86,10 +87,13 @@ export function fundingPolicy(
           });
           // Failed and interrupted attempts retain the hold unless the provider
           // supplied a receipt. The same hook covers image intake.
-          stream.result().then((message) => {
-            const cost = message.usage?.cost;
-            if (cost?.totalFromProvider) hold?.settle(cost.total);
-          });
+          stream
+            .result()
+            .then((message) => {
+              const cost = message.usage?.cost;
+              if (cost?.totalFromProvider) hold?.settle(cost.total);
+            })
+            .catch((error) => incident("model_settlement", error));
           return stream;
         },
       });

@@ -59,11 +59,19 @@ export function openCases({
       store.save(state);
       return { ...snapshot(state), status: "running", start };
     }
-    const { id } = state;
     const account =
       hosted && state.provider !== "airport"
         ? (admitted ?? hosted.begin(state))
         : null;
+    try {
+      return startRun(state, connection, account);
+    } catch (error) {
+      if (!admitted) account?.release({ cancelIntake: true });
+      throw error;
+    }
+  }
+  function startRun(state, connection, account) {
+    const { id } = state;
     const controller = new AbortController();
     const session = {
       watchers: new Set(),

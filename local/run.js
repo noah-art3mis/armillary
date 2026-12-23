@@ -161,6 +161,7 @@ export async function run(
       ...last,
       status: "failed",
       failure,
+      failures: [...(state.failures ?? []), failure],
       revision: state.revision,
     };
     session.notify(failed);

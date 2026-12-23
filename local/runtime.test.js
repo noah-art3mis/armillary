@@ -1113,6 +1113,7 @@ test("a failed terminal save ends the stream without claiming durable completion
   const result = await app.idle(id);
   assert.equal(result.status, "failed");
   assert.equal(states.at(-1).failure.code, "save_failed");
+  assert.deepEqual(states.at(-1).failures.at(-1), result.failure);
   assert.equal(app.busy(), false);
   assert.equal(app.get(id).status, "paused");
   assert.equal(log.mock.calls.length, 1);
@@ -1190,4 +1191,38 @@ test("malformed Exa responses stay out of the model, log and portable archive", 
     /PRIVATE_MARKER/,
   );
   assert.equal(log.mock.calls.length, 1);
+});
+
+test("failed resume setup releases the guest admission", async (t) => {
+  const { DatabaseSync } = await import("node:sqlite");
+  let active = false;
+  const hosted = {
+    checkSession() {},
+    onIdle() {},
+    begin() {
+      if (active) throw Error("Already active");
+      active = true;
+      return {
+        release() {
+          active = false;
+        },
+        research: (dir) => createResearch({ dir }),
+        blocked: () => false,
+        connect: async () => recorded(() => ["Done."]),
+      };
+    },
+  };
+  const { app, dir } = await setup(t, { hosted });
+  const { id } = await app.create(input);
+  await app.idle(id);
+  const db = new DatabaseSync(join(dir, "investigations.sqlite"));
+  db.exec(
+    "CREATE TRIGGER fail BEFORE INSERT ON investigations BEGIN SELECT RAISE(FAIL,'simulation'); END",
+  );
+  await assert.rejects(app.act(id, { action: "resume" }), /simulation/);
+  db.exec("DROP TRIGGER fail");
+  db.close();
+  await app.act(id, { action: "resume" });
+  await app.idle(id);
+  assert.equal(active, false);
 });

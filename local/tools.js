@@ -1,4 +1,4 @@
-import { safeMessage } from "../diagnostics.js";
+import { safeMessage, incident } from "../diagnostics.js";
 import { PublicError } from "../failure.js";
 import { followUp } from "./history.js";
 import { classifications } from "../classifications.js";
@@ -163,7 +163,15 @@ export function tools(session) {
           function finish(value, error = false) {
             const reply = toolReply(value, error);
             state.operations[key] = { reply };
-            save();
+            // The intent is durable. A failed checkpoint must not erase the receipt
+            // or turn completed work into a rejected action. The next save includes it.
+            try {
+              save();
+            } catch (cause) {
+              (state.failures ??= []).push(
+                incident("tool_save", cause, "save_failed", "reload"),
+              );
+            }
             return reply;
           }
           try {

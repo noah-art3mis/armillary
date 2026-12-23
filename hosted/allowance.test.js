@@ -211,13 +211,29 @@ test("search charges distinguish denial, receipt and replay without another requ
     save() {},
     canSpend: () => true,
   };
+  let fail = true;
+  session.save = () => {
+    if (fail && state.events.at(-1).status === "complete") {
+      fail = false;
+      throw Error("PRIVATE_MARKER");
+    }
+  };
   const tool = tools(session).find((t) => t.name === "search");
   const search = (taskId) =>
     tool.execute(
       { query: "flight", parent: "claim", purpose: "lookup" },
       { taskId },
     );
-  await search(1);
+  const log = t.mock.method(console, "error", () => {});
+  const first = await search(1);
+  const replay = await search(1);
+  assert.equal(state.events[1].cost, 0.005);
+  assert.deepEqual(replay, first);
+  assert.equal(log.mock.calls.length, 1);
+  assert.doesNotMatch(
+    JSON.stringify([log.mock.calls[0].arguments, replay]),
+    /PRIVATE_MARKER/,
+  );
   await search(2);
   assert.equal(calls, 1);
   assert.equal(state.events[2].cost, 0);

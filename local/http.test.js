@@ -166,6 +166,17 @@ test("loopback browser can investigate, stream, download and delete, cross-site 
       body: body && JSON.stringify(body),
       headers: { origin, "content-type": "application/json", ...headers },
     });
+  assert.equal(
+    (
+      await request("cases", {
+        provider: "openrouter",
+        files: [
+          { name: "bad.dat", type: "application/octet-stream", data: "YQ==" },
+        ],
+      })
+    ).status,
+    400,
+  );
   const intake = await request("cases", {
     provider: "openrouter",
     text: "When?",
