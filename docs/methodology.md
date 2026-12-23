@@ -6,7 +6,9 @@ The investigator is a language model that decides what to investigate next. The 
 
 ## What needs checking?
 
-You choose the claim. Whether a statement can be verified and whether it merits attention are separate editorial judgements, as [Panchendrarajan and Zubiaga](https://www.zubiaga.org/publications/files/panchendrarajan2024nlp.pdf) explain. When similar posts circulate, [Jing Yang’s doctoral research at Unicamp](https://ic.unicamp.br/evento/defesa-de-doutorado-de-jing-yang/) suggests asking what each version adds or changes.
+You choose the claim. [Panchendrarajan and Zubiaga](https://www.zubiaga.org/publications/files/panchendrarajan2024nlp.pdf) distinguish between identifying a verifiable claim and deciding whether it is worth checking. [CheckThat! 2022 Task 1](https://checkthat.gitlab.io/clef2022/tasks/task1/definition/) evaluates them separately.
+
+When similar posts circulate, [Jing Yang’s doctoral research at Unicamp](https://ic.unicamp.br/evento/defesa-de-doutorado-de-jing-yang/) suggests asking what each version adds or changes. [CheckThat! 2022 Task 2](https://gitlab.com/checkthat_lab/clef2022-checkthat-lab/clef2022-checkthat-lab/-/tree/main/task2) asks systems to rank previously checked claims by how useful they are for verifying a new one. It could serve as a benchmark for Armillary’s [planned claim-matching module](https://github.com/noah-art3mis/armillary/issues/45).
 
 The investigator can split a claim into questions while keeping the original wording in view. [SAFE](https://arxiv.org/abs/2403.18802) explores checking individual facts, and [DnDScore](https://aclanthology.org/2025.emnlp-main.1205/) shows why each needs context. A date, place or qualification can change which evidence applies.
 
