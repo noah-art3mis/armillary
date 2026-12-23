@@ -208,3 +208,18 @@ test("an archive preserves reused document counts without exposing case IDs", as
   assert.match(copy, /Earlier cases consulted 1/);
   assert.doesNotMatch(copy, /Uploads/);
 });
+test("an exported case keeps safe dated failure history separate from its evidence", async (t) => {
+  const state = await airport(t);
+  const failure = {
+    incidentId: crypto.randomUUID(),
+    code: "internal",
+    stage: "runtime",
+    recovery: "retry",
+    at: state.updatedAt,
+  };
+  const copy = openArchive(
+    archive({ ...state, failures: [{ ...failure, cause: "PRIVATE_MARKER" }] }),
+  );
+  assert.deepEqual(copy.failures, [failure]);
+  assert.deepEqual(copy.events, openArchive(archive(state)).events);
+});

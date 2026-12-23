@@ -351,3 +351,9 @@
   top: 0.75em;
   bottom: 0;
 }
+
+.journal-item.entry > code {
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font: 12px/1.4 var(--font-mono);
+}
