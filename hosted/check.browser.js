@@ -17,10 +17,37 @@ async (page) => {
     (await page.innerText("#allowance")).includes("3"),
     "Missing remaining credits",
   );
+  check(
+    (await page.isVisible("#home-brand .beta-label")) &&
+      (await page.isVisible("footer#home-footer #allowance")),
+    "Missing Beta chip or usage footer",
+  );
+  check(
+    (await page.isVisible('#home-footer a[href="https://simulacro.tech"]')) &&
+      (await page.isVisible(
+        '#home-footer a[href="https://github.com/noah-art3mis/armillary"]',
+      )),
+    "Missing project links",
+  );
+  check(
+    !(await page.locator("#airport,#feedback,#try-airport").count()),
+    "Obsolete menu actions",
+  );
   await page.click("#privacy summary");
   check(
     (await page.innerText("#privacy")).includes("IP address"),
     "Missing data disclosure",
+  );
+  check(
+    await page
+      .locator("#privacy div")
+      .evaluate(
+        (panel) =>
+          panel.offsetWidth === panel.closest("footer").clientWidth &&
+          panel.getBoundingClientRect().bottom <=
+            panel.previousElementSibling.getBoundingClientRect().top,
+      ),
+    "Privacy notice must use the footer width",
   );
   await page.click("#privacy summary");
   await page.click("#provider");
@@ -67,8 +94,25 @@ async (page) => {
   await page.keyboard.press("Escape");
   await page.click("#more");
   check(!(await page.isVisible("#show-tokens")), "Hosted debug menu visible");
-  await page.click("#airport");
-  await page.waitForSelector("#status strong");
+  await page.keyboard.press("Escape");
+  {
+    const origin = new URL(page.url()).origin;
+    const result = await page.request.post(origin + "/api/cases", {
+      headers: { origin },
+      data: { provider: "airport" },
+    });
+    if (!result.ok()) throw Error("Airport setup failed");
+    const { id, start } = await result.json();
+    await page.request.get(
+      origin +
+        "/api/cases/" +
+        id +
+        "/events" +
+        (start ? "?start=" + start : ""),
+    );
+    await page.goto(origin + "/#case=" + id);
+    await page.waitForSelector("#status strong");
+  }
   check(
     (await page.innerText("#status")) === "Refuted",
     "Airport fixture failed",
@@ -78,12 +122,7 @@ async (page) => {
     (await page.innerText("#copy-link")).includes("private case link"),
     "Wrong hosted case link label",
   );
-  check(
-    (await page.innerText("#feedback")).includes("GitHub") &&
-      (await page.getAttribute("#feedback", "href")) ===
-        "https://github.com/noah-art3mis/armillary/issues/new",
-    "Feedback must open a blank public issue",
-  );
+
   await page.click("#settings-toggle");
   await page.waitForSelector("#settings[open]");
   check(!(await page.isVisible("#account-email")), "Unexpected email input");
@@ -127,8 +166,10 @@ async (page) => {
   await page.click("#use-keys");
   await page.waitForSelector("#settings[open]");
   await page.keyboard.press("Escape");
-  await page.click("#try-airport");
-  await page.waitForSelector("#status strong");
+  check(
+    !(await page.innerText("#guest-options")).includes("example"),
+    "Unavailable demo offered",
+  );
   await page.unroute("**/api/config");
   return "Hosted passed";
 };

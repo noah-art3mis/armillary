@@ -2,6 +2,7 @@
   ><p id="error" role="alert" hidden></p>
   <section id="home" hidden>
     <div id="home-brand">
+      <span class="beta-label">Beta</span>
       <p class="tagline">observable fact checking AI harness</p>
     </div>
     <h2>What would you like to check?</h2>
@@ -90,41 +91,49 @@
           aria-haspopup="dialog"
         ></button>
       </div>
-      <p id="usage-line">
-        <span class="beta-label">Beta</span> · <span id="allowance"></span> ·
-        <span>Resets at 00:00 UTC</span>
-      </p>
+
       <section id="guest-options" hidden>
-        <p>
-          Guest credits are unavailable. Use your own keys or try the free
-          example.
-        </p>
+        <p>Guest credits are unavailable.</p>
         <button class="compact" id="use-keys">Use my keys</button>
-        <button class="compact" id="try-airport">
-          Try the airport example
-        </button>
       </section>
       <p id="low-storage" role="status" hidden>
         Storage is nearly full. New work is paused. You can still export or
         delete cases.
       </p>
-      <details id="privacy">
-        <summary>Privacy</summary>
-        <p>
-          We use a cookie for access and a daily hash of your IP address to
-          limit guest use. Saved provider keys are encrypted on the server.
-        </p>
-        <p>
-          The server stores your cases, uploads and captured pages. Service
-          operators can access them. Losing browser access does not delete them.
-        </p>
-        <p>
-          Live checks can send your text, files and evidence to OpenRouter and
-          its model providers, and searches and URLs to Exa. Avoid sensitive
-          material.
-        </p>
-      </details>
     </section>
+    <footer id="home-footer">
+      <p id="usage-line">
+        <span id="allowance"></span> ·
+        <span>Resets at 00:00 UTC</span>
+      </p>
+      <nav>
+        <a
+          href="https://github.com/noah-art3mis/armillary"
+          target="_blank"
+          rel="noreferrer"
+          >GitHub ↗</a
+        >
+        <details id="privacy">
+          <summary>Privacy</summary>
+          <div>
+            <p>
+              We use a cookie for access and a daily hash of your IP address to
+              limit guest use. Saved provider keys are encrypted on the server.
+            </p>
+            <p>
+              The server stores your cases, uploads and captured pages. Service
+              operators can access them. Losing browser access does not delete
+              them.
+            </p>
+            <p>
+              Live checks can send your text, files and evidence to OpenRouter
+              and its model providers, and searches and URLs to Exa. Avoid
+              sensitive material.
+            </p>
+          </div>
+        </details>
+      </nav>
+    </footer>
   </section>
   <dialog id="models" aria-labelledby="models-title">
     <h3 id="models-title">Choose a model</h3>
@@ -386,16 +395,7 @@
   <button id="open-json">Import data</button>
   <button id="copy-link"><span>Copy local case link</span></button>
   <a id="show-tokens" href="#tokens">Design tokens</a
-  ><button id="settings-toggle">Provider settings</button
-  ><button id="airport">Try the airport example</button>
-  <a
-    id="feedback"
-    href="https://github.com/noah-art3mis/armillary/issues/new"
-    rel="noopener noreferrer"
-    target="_blank"
-    hidden
-    >Public feedback on GitHub ↗</a
-  >
+  ><button id="settings-toggle">Provider settings</button>
   <details id="advanced">
     <summary id="advanced-label">Advanced</summary>
     <button id="random-averitec">Random AVeriTeC item</button>

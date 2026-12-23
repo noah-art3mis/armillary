@@ -6,7 +6,7 @@ Follow a rumour back through the articles and messages that repeated it. Inspect
 
 ## Try Armillary locally
 
-Run `npm ci` and `npm start` with Node.js 24, then open the printed address. Try the fictional airport case without credentials or [connect a provider and investigate a claim](docs/local-investigator.md).
+Run `npm ci` and `npm start` with Node.js 24, then open the printed address. [Connect a provider and investigate a claim](docs/local-investigator.md).
 
 For the hosted beta, see the [Render setup and guest limits](docs/hosting.md).
 

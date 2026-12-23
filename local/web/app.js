@@ -211,12 +211,9 @@ for (const [id, type] of [
   ["show-tokens", "tokens"],
   ["random-averitec", "shuffle"],
   ["settings-toggle", "settings"],
-  ["airport", "plane"],
   ["save", "save"],
-  ["feedback", "message"],
   ["export-all", "download"],
   ["use-keys", "settings"],
-  ["try-airport", "plane"],
   ["advanced-label", "advanced"],
   ["download", "download"],
   ["open-json", "open"],
@@ -255,7 +252,10 @@ $("context-toggle").onclick = () => {
 };
 const header = document.querySelector("#workbench header");
 const brand = header.querySelector("h1");
-$("home-brand").append(header.querySelector(".byline"));
+brand.append(document.querySelector(".beta-label"));
+document
+  .querySelector("#home-footer nav")
+  .prepend(header.querySelector(".byline"));
 $("new-case").hidden = false;
 const newInvestigation = $("new-case").cloneNode(true);
 newInvestigation.id = "menu-new-case";
@@ -344,7 +344,6 @@ async function home() {
   const update = () => {
     const p = live.find((p) => p.id === select.value);
     providerSettings(p);
-    $("airport").disabled = submitting;
     $("begin").disabled = submitting;
     $("begin").dataset.available = String(!!p?.available);
     return p;
@@ -392,34 +391,32 @@ async function home() {
   $("guest-history").hidden = !!hosted?.email;
   $("export-error").textContent = "";
   $("home").hidden = !!current;
-  $("airport").hidden = !!current;
 }
-async function create(sample) {
-  if (submitting || (!sample && $("begin").disabled)) return;
+async function create() {
+  if (submitting || $("begin").disabled) return;
   const n = revision;
   const input = $("claim").value;
-  const text = sample ? "" : input.trim();
-  const provider = sample ? "airport" : $("provider").value;
-  const modelId = sample ? undefined : $("provider").dataset.modelId;
-  const searchProvider = sample ? undefined : $("search-provider").value;
+  const text = input.trim();
+  const provider = $("provider").value;
+  const modelId = $("provider").dataset.modelId;
+  const searchProvider = $("search-provider").value;
   const amount = draftBudget;
   const draftTime = timeInput.value;
   const time = parseTime(draftTime),
     place = $("source-place").value.trim();
-  if (!sample && draftTime.trim() && !time) {
+  if (draftTime.trim() && !time) {
     if ($("context").hidden) $("context-toggle").click();
     timeInput.focus();
     return error(t("Enter a valid local date and time (DD/MM/YYYY HH:mm)."));
   }
-  const endPublishedDate = sample
-    ? undefined
-    : (!$("sample-id").hidden && $("sample-id").dataset.cutoff) ||
-      (time ? new Date(time).toISOString() : undefined);
-  const uploads = sample ? [] : [...files];
-  if (!sample && !text && !uploads.length)
+  const endPublishedDate =
+    (!$("sample-id").hidden && $("sample-id").dataset.cutoff) ||
+    (time ? new Date(time).toISOString() : undefined);
+  const uploads = [...files];
+  if (!text && !uploads.length)
     return error(t("Enter a claim or attach a file."));
   submitting = true;
-  $("begin").disabled = $("airport").disabled = true;
+  $("begin").disabled = true;
   error("");
   try {
     const encoded = await Promise.all(uploads.map(encode));
@@ -430,27 +427,24 @@ async function create(sample) {
       searchProvider,
       text,
       files: encoded,
-      funding: sample ? undefined : account.funding(),
+      funding: account.funding(),
       sampleId:
-        !sample && account.enabled && !$("sample-id").hidden
+        account.enabled && !$("sample-id").hidden
           ? $("sample-id").dataset.id
           : undefined,
       endPublishedDate,
-      time: sample ? undefined : time || undefined,
-      place: sample ? undefined : place || undefined,
-      budget: sample ? undefined : amount,
+      time: time || undefined,
+      place: place || undefined,
+      budget: amount,
     });
     if (n !== revision) return;
-    if (!sample) {
-      files = files.filter((f) => !uploads.includes(f));
-      attachments();
-      if (timeInput.value === draftTime) timeInput.value = "";
-      if ($("source-place").value.trim() === place)
-        $("source-place").value = "";
-      if ($("claim").value === input) {
-        $("claim").value = "";
-        $("sample-id").hidden = true;
-      }
+    files = files.filter((f) => !uploads.includes(f));
+    attachments();
+    if (timeInput.value === draftTime) timeInput.value = "";
+    if ($("source-place").value.trim() === place) $("source-place").value = "";
+    if ($("claim").value === input) {
+      $("claim").value = "";
+      $("sample-id").hidden = true;
     }
     history.pushState(null, "", caseHash(data.id));
     navigate(data);
@@ -464,7 +458,7 @@ async function create(sample) {
     if (n === revision) error(e.message);
   } finally {
     submitting = false;
-    $("begin").disabled = $("airport").disabled = false;
+    $("begin").disabled = false;
   }
 }
 for (const [field, submit] of [
@@ -486,7 +480,7 @@ for (const [field, submit] of [
 $("submit-case").onsubmit = (e) => {
   e.preventDefault();
   if ($("begin").dataset.available === "false") $("settings").showModal();
-  else create(false);
+  else create();
 };
 $("claim").oninput = () => ($("sample-id").hidden = true);
 $("random-averitec").onclick = () => {
@@ -540,10 +534,7 @@ $("random-averitec").onclick = () => {
     if (!$("home").hidden) claim.focus();
   });
 };
-$("airport").onclick = () => {
-  $("menu").hidePopover();
-  create(true);
-};
+
 $("settings-toggle").onclick = async () => {
   $("menu").hidePopover();
   if (current) {
@@ -624,7 +615,6 @@ async function navigate(data) {
       return;
     }
     header.prepend(brand);
-    $("airport").hidden = true;
     const snapshot =
       location.hash === "#archive"
         ? imported

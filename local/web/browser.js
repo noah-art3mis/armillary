@@ -318,8 +318,8 @@ async (page) => {
   await page.waitForSelector("#random-averitec:disabled", {
     state: "attached",
   });
-  await page.click("#more");
-  await page.locator("#airport").click();
+  await page.fill("#claim", claim);
+  await page.click("#begin");
   await page.waitForSelector("#node-photo");
   release();
   await page.waitForSelector("#random-averitec:enabled", { state: "attached" });
@@ -699,8 +699,8 @@ async (page) => {
   });
   Object.assign(data, { status: "running", start: "ticket?", revision: 2 });
   await page.locator("#symbol").click();
-  await page.click("#more");
-  await page.locator("#airport").click();
+  await page.fill("#claim", claim);
+  await page.click("#begin");
   await page.locator("#node-main").waitFor();
   check(
     (await page.evaluate(() => window.streamUrl)) ===

@@ -178,7 +178,6 @@
   "Replay speed": "Velocidad de reproducción",
   "Design tokens": "Tokens de diseño",
   "Random AVeriTeC item": "Caso aleatorio de AVeriTeC",
-  "Try the airport example": "Probar el ejemplo del aeropuerto",
   "Export data": "Exportar datos",
   "Import data": "Importar datos",
   "Copy private case link": "Copiar enlace privado del caso",
@@ -285,7 +284,7 @@
   "Investigation not found.": "No se encontró la investigación.",
   "Guest checks left": "Verificaciones gratuitas restantes",
   "Resets at 00:00 UTC": "Se renueva a las 00:00 UTC",
-  "Guest credits are unavailable. Use your own keys or try the free example.": "No hay créditos de invitado disponibles. Usa tus propias claves o prueba el ejemplo gratuito.",
+  "Guest credits are unavailable.": "No hay créditos de invitado disponibles.",
   "Storage is nearly full. New work is paused. You can still export or delete cases.": "Queda poco espacio. Las nuevas investigaciones están en pausa. Todavía puedes exportar o eliminar casos.",
   "People on the same network share the daily limit.": "Las personas en la misma red comparten el límite diario.",
   "Export all": "Exportar todo",
@@ -296,7 +295,6 @@
   "The server stores your cases, uploads and captured pages. Service operators can access them. Losing browser access does not delete them.": "El servidor guarda tus casos, archivos subidos y páginas capturadas. Los operadores del servicio pueden acceder a ellos. Perder el acceso desde el navegador no borra esos datos.",
   "Live checks can send your text, files and evidence to OpenRouter and its model providers, and searches and URLs to Exa. Avoid sensitive material.": "Las verificaciones reales pueden enviar tu texto, archivos y pruebas a OpenRouter y sus proveedores de modelos, además de búsquedas y URLs a Exa. Evita enviar datos sensibles.",
   "We use a cookie for access and a daily hash of your IP address to limit guest use. Saved provider keys are encrypted on the server.": "Usamos una cookie de acceso y un hash diario de tu IP para limitar el uso gratuito. Las claves se guardan cifradas en el servidor.",
-  "Public feedback on GitHub ↗": "Comentarios públicos en GitHub ↗",
   "Use my keys": "Usar mis claves",
   "Export failed. Try again.": "Error al exportar. Inténtalo de nuevo."
 }

@@ -149,7 +149,6 @@
   "Replay speed": "Velocidade de reprodução",
   "Design tokens": "Tokens de design",
   "Random AVeriTeC item": "Item aleatório do AVeriTeC",
-  "Try the airport example": "Testar o exemplo do aeroporto",
   "Export data": "Exportar dados",
   "Import data": "Importar dados",
   "Copy private case link": "Copiar link privado do caso",
@@ -257,7 +256,7 @@
   "Investigation not found.": "Investigação não encontrada.",
   "Guest checks left": "Verificações gratuitas restantes",
   "Resets at 00:00 UTC": "Renova às 00:00 UTC",
-  "Guest credits are unavailable. Use your own keys or try the free example.": "Créditos para visitantes indisponíveis. Use suas próprias chaves ou teste o exemplo gratuito.",
+  "Guest credits are unavailable.": "Créditos para visitantes indisponíveis.",
   "Storage is nearly full. New work is paused. You can still export or delete cases.": "Pouco espaço disponível. Novas investigações estão pausadas. Você ainda pode exportar ou excluir casos.",
   "People on the same network share the daily limit.": "Pessoas na mesma rede compartilham o limite diário.",
   "Export all": "Exportar tudo",
@@ -268,7 +267,6 @@
   "The server stores your cases, uploads and captured pages. Service operators can access them. Losing browser access does not delete them.": "O servidor guarda seus casos, arquivos enviados e páginas capturadas. Os operadores do serviço podem acessá-los. Perder o acesso pelo navegador não apaga esses dados.",
   "Live checks can send your text, files and evidence to OpenRouter and its model providers, and searches and URLs to Exa. Avoid sensitive material.": "Verificações reais podem enviar seu texto, arquivos e evidências para OpenRouter e seus provedores de modelos, além de buscas e URLs para Exa. Evite enviar dados sensíveis.",
   "We use a cookie for access and a daily hash of your IP address to limit guest use. Saved provider keys are encrypted on the server.": "Usamos um cookie de acesso e um hash diário do seu IP para limitar o uso gratuito. As chaves salvas ficam criptografadas no servidor.",
-  "Public feedback on GitHub ↗": "Feedback público no GitHub ↗",
   "Use my keys": "Usar minhas chaves",
   "Export failed. Try again.": "Falha ao exportar. Tente novamente."
 }

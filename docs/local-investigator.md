@@ -1,6 +1,6 @@
 # Investigate in a local browser
 
-Use Node.js 24. Run `npm ci` and `npm start`, then open the printed address. Choose the fictional airport example to try the whole investigation without accounts. The recorded investigator checks a fixed claim about 12 May. It can save a correction, but it cannot research a different date.
+Use Node.js 24. Run `npm ci` and `npm start`, then open the printed address.
 
 ## Check a real claim
 

@@ -16,7 +16,7 @@ export function hostedControls(api, t, refresh) {
     if (!details) return;
     const changed = config?.email !== details.email;
     $("hosted-settings").hidden = $("hosted-actions").hidden = false;
-    $("beta").hidden = $("feedback").hidden = false;
+    $("beta").hidden = false;
     $("account-action").hidden = !details.accounts && !details.email;
     $("allowance").textContent =
       t("Guest checks left") +
@@ -79,7 +79,6 @@ export function hostedControls(api, t, refresh) {
       button.disabled = false;
     }
   }
-  $("try-airport").onclick = () => $("airport").click();
   $("use-keys").onclick = $("funding-button").onclick = () =>
     $("settings-toggle").click();
   $("account-action").onclick = () => {
