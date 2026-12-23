@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mapEvents } from "./events.js";
 import { journal, assessment, outcome, logText } from "./journal.js";
 
-test("only a completed investigation with an active report shows a proposed verdict", () => {
+test("only a completed investigation with an active report shows a verdict", () => {
   const report = {
     type: "report",
     title: "Cargo flights continued",
@@ -165,6 +165,7 @@ test("report and timeline keep the explanation while removing only matching verd
   });
   assert.match(copy, /^Cargo flights continued\n\nRefuted: “Airport closed”/);
   assert.match(copy, /A cargo flight departed/);
+  assert.doesNotMatch(copy, /proposed verdict/i);
   assert.equal(copy.match(/Refuted/gi).length, 1);
   const mismatch = { ...event, classification: "Supported" };
   assert.equal(logText(mismatch).text, event.title);

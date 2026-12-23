@@ -202,6 +202,13 @@ input[type="number"] {
   display: grid;
   gap: var(--space-1);
 }
+#example .map .plane .edge[data-assessment] {
+  stroke-width: 3px;
+  stroke-linecap: round;
+  filter: drop-shadow(
+    0 0 3px color-mix(in srgb, var(--assessment) 50%, transparent)
+  );
+}
 #example .graph-controls {
   display: grid;
   grid-template-columns: max-content max-content;
@@ -212,7 +219,15 @@ input[type="number"] {
 }
 @media (max-width: 959px) {
   #example .graph-controls {
-    grid-template-columns: max-content;
+    grid-template-columns: minmax(0, max-content);
+    padding-inline: var(--space-2);
+  }
+  #example .control-row {
+    flex-wrap: wrap;
+  }
+  #example .control-row .quiet {
+    padding-inline: var(--space-1);
+    gap: var(--space-1);
   }
 }
 #case-title {
@@ -611,7 +626,7 @@ mark {
 .map .point[data-kind] .summary {
   font: 400 15px/1.35 var(--font-body);
 }
-.map .point:is([data-kind="Main claim"], [data-kind="Fact-check"]) .summary {
+.map .point:is([data-kind="Main claim"], [data-kind="Verdict"]) .summary {
   font: 600 16px/1.25 var(--font-display);
 }
 #example .canvas .map {

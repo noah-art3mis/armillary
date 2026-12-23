@@ -13,6 +13,9 @@ function tree(records, sizes) {
     parent?.children.push(node);
   }
   const root = nodes.find((n) => !records[n.id].parent);
+  const verdict = root?.children.findLast(
+    (n) => n.kind === "Verdict" && !records[n.id].inactive,
+  );
   const order = [];
   function visit(n) {
     if (n.depth !== undefined) return;
@@ -32,6 +35,7 @@ function tree(records, sizes) {
     order,
     byId,
     groups,
+    verdict,
     threaded: nodes.some((n) => records[n.id].thread),
   };
 }
@@ -75,7 +79,7 @@ function columns({ root, nodes, groups, byId }) {
 
 // Reserve a card's lane when it appears. Adding a leaf to an earlier
 // branch must not switch the whole tree from rows to stacked columns.
-function pyramid({ order, root, byId }) {
+function pyramid({ order, root, byId, verdict }) {
   // Work in discovery order. A later sibling must not reverse the direction
   // in which an existing fork has already grown.
   // Reserve one lane per set of sibling passages, even when findings
@@ -100,6 +104,11 @@ function pyramid({ order, root, byId }) {
   }
   const rows = new Map();
   for (const node of order) {
+    if (node === verdict) {
+      node.x = root.x;
+      node.y = -(rowGap + node.height / 2);
+      continue;
+    }
     const stack = stacks.get(node);
     if (stack && stack.items[0] !== node) {
       node.x = stack.items[0].x;
@@ -110,7 +119,7 @@ function pyramid({ order, root, byId }) {
     const parent = byId.get(node.parent);
     node.x = parent?.x ?? 0;
     if (parent) {
-      const above = rows.get(parent.depth);
+      const above = rows.get(parent.depth) ?? [];
       const growLeft =
         above.some((n) => n.x > parent.x) && !above.some((n) => n.x < parent.x);
       const direction = growLeft ? -1 : 1;
@@ -240,7 +249,7 @@ function obstructions(parent, point, radius, placed, byId) {
 
 // Only earlier discoveries affect a new position. Prefer clear sightlines,
 // then short links close to the branch's natural direction.
-function spread({ order, root, byId }, view, placements, portrait) {
+function spread({ order, root, byId, verdict }, view, placements, portrait) {
   const placed = [];
   const radial = view === "Radial";
   const axis = portrait ? Math.PI / 2 : 0;
@@ -258,6 +267,9 @@ function spread({ order, root, byId }, view, placements, portrait) {
     ) {
       node.x = pin.x;
       node.y = pin.y;
+    } else if (node === verdict && !radial) {
+      node.x = root.x;
+      node.y = root.y - candidate(root, node, -Math.PI / 2, placed).length;
     } else {
       const sibling = parent.children.indexOf(node);
       const outward = parent === root ? axis : Math.atan2(parent.y, parent.x);
@@ -387,8 +399,8 @@ export function createLayout() {
       height,
       [...placements],
       sizes.map(({ id, width, height }) => {
-        const { parent, thread, kind } = records[id];
-        return [id, width, height, parent, thread, kind];
+        const { parent, thread, kind, inactive } = records[id];
+        return [id, width, height, parent, thread, kind, inactive];
       }),
     ]);
     if (next !== key) {
@@ -423,6 +435,11 @@ export function arrange(
       xs.push(n.route[i]);
       ys.push(n.route[i + 1]);
     }
+  }
+  if (view === "Constellation" && graph.root?.kind === "Main claim") {
+    // Mirror the extents around the claim so fitting never crops a long branch.
+    xs.push(-Math.min(...xs), -Math.max(...xs));
+    ys.push(-Math.min(...ys), -Math.max(...ys));
   }
   const left = Math.min(...xs),
     right = Math.max(...xs),

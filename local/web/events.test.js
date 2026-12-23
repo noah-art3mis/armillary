@@ -273,7 +273,11 @@ test("a verdict belongs to the claim while its evidence follows only its cited p
     { id: "missing", type: "gap", parent: "cargo", title: "Unknown period" },
     report,
   ];
-  assert.equal(mapEvents(events, new Set()).final.parent, events[0].id);
+  const cards = mapEvents(events, new Set());
+  assert.equal(cards.final.parent, events[0].id);
+  assert.equal(cards.final.label, "Verdict");
+  assert.equal(cards.cargo.label, "Question");
+  assert.equal(cards.claim.label, "Claim");
   assert.deepEqual(
     connections(events, "final")
       .filter((e) => e.label === "Evidence")

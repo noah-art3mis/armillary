@@ -325,7 +325,7 @@ export function reportDetail(verdict) {
 function reportHeading(state, verdict) {
   if (state.status === "incomplete") return "Incomplete investigation";
   return verdict && state.status === "done"
-    ? "Proposed verdict"
+    ? "Verdict"
     : "Provisional assessment";
 }
 
@@ -438,8 +438,8 @@ export function renderReport(container, state, { chip }) {
     entry.className = "report-entry";
     parent.append(entry);
     if (e !== verdict) {
-      const line = el("p");
-      line.append(el("strong", e.title), " ", jump(e.id));
+      const line = el("h5", e.title);
+      line.append("\u00a0", jump(e.id));
       entry.append(line);
     }
     if (e.detail && e.detail !== e.title) {

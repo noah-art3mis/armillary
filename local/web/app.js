@@ -38,12 +38,21 @@ import { renderTokens } from "./tokens.js";
 import { icon, nodeTypes } from "./icons.js";
 const $ = (id) => document.getElementById(id);
 const compact = matchMedia("(max-width: 959px)");
-const nodesToggle = $("nodes-toggle");
-$("download").before(nodesToggle);
-nodesToggle.classList.remove("quiet");
-nodesToggle.addEventListener("click", () => $("menu").hidePopover());
-const drawers = installDrawers(chip, {}, []);
-$("nodes-close").addEventListener("click", () => $("more").focus());
+const drawers = installDrawers(
+  chip,
+  {},
+  [],
+  [
+    "Verdict",
+    "Claim",
+    "Question",
+    "Finding",
+    "Context",
+    "Open question",
+    "Source",
+    "Passage",
+  ],
+);
 new ResizeObserver(([entry]) => {
   $("example").style.setProperty(
     "--claim-height",
@@ -541,13 +550,7 @@ async function navigate(data) {
   $("relations").close();
   $("menu").hidePopover();
   $("detail").hidden = true;
-  for (const id of [
-    "save",
-    "download",
-    "copy-link",
-    "case-status",
-    "nodes-toggle",
-  ])
+  for (const id of ["save", "download", "copy-link", "case-status"])
     $(id).hidden = true;
   $("workbench").hidden = location.hash === "#methodology";
   $("methodology").hidden = !$("workbench").hidden;
@@ -602,7 +605,7 @@ function render(data) {
   current = data;
   hidePreview();
   numbers = new Map(data.events.map((e, i) => [e.id, number(i + 1)]));
-  $("example").hidden = $("case-status").hidden = nodesToggle.hidden = false;
+  $("example").hidden = $("case-status").hidden = false;
   $("copy-link").hidden = !!data.readOnly;
   $("download").hidden = $("save").hidden = !!replaying;
   $("play").hidden = data.status === "running";
@@ -690,6 +693,9 @@ function draw() {
     ? "Collapse all branches"
     : "Expand all branches";
   toggle.setAttribute("aria-label", toggle.title);
+  toggle.querySelector("span").textContent = expanded.size
+    ? "Collapse all"
+    : "Expand all";
   toggle
     .querySelector("path")
     .setAttribute(
@@ -852,9 +858,15 @@ function bindPreview(b, id, result) {
       if (!b.contains(e.relatedTarget)) hidePreview();
     };
   };
-  b.onpointerenter = (e) => {
-    if (!e.buttons && e.pointerType !== "touch") show();
-  };
+  // Closing an inspector can uncover a card beneath a stationary pointer.
+  b.addEventListener(card ? "pointermove" : "pointerenter", (e) => {
+    if (
+      !e.buttons &&
+      e.pointerType !== "touch" &&
+      !(card && $("citation-preview").matches(":popover-open"))
+    )
+      show();
+  });
   if (!card) b.onfocus = show;
   b.onblur = b.onpointerleave = (e) => {
     if (!$("citation-preview").contains(e.relatedTarget)) hidePreview();

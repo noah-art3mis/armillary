@@ -14,7 +14,7 @@ async (page) => {
   );
   check(
     (await page.innerText("#status")).includes("Refuted"),
-    "Completed case must show its proposed verdict",
+    "Completed case must show its verdict",
   );
   for (const [width, height] of [
     [390, 844],
@@ -213,11 +213,26 @@ async (page) => {
   await page.selectOption("#logo", "Original");
   await page.keyboard.press("Escape");
   check(
-    !(await page.locator(".graph-controls #nodes-toggle").count()),
-    "Nodes still in graph toolbar",
+    await page.isVisible(".graph-controls #nodes-toggle"),
+    "Nodes missing in graph toolbar",
   );
-  await page.click("#more");
   await page.click("#nodes-toggle");
+  check(
+    await page.locator("#node-index h4").first().isVisible(),
+    "Node groups missing",
+  );
+  check(
+    (await page.locator("#node-index h4").allTextContents())
+      .join("|")
+      .startsWith("Verdict|Claim|Question|Finding|Source|Passage"),
+    "Node types need a stable reading order",
+  );
+  await page.click("#order-path");
+  check(
+    (await page.locator("#node-index code").first().textContent()) === "01",
+    "Chronological index lost the claim",
+  );
+  await page.click("#order-type");
   await page.click("#open-leads");
   await page
     .getByRole("button", { name: "Check the passenger schedule", exact: true })
@@ -237,6 +252,28 @@ async (page) => {
   await page.click("#dismiss");
   await page.click("#nodes-close");
   await page.click("#open-report");
+  check(
+    await page
+      .locator(".journal-report section > h4")
+      .first()
+      .evaluate((section) => {
+        const heading = section.nextElementSibling.querySelector(":scope > h5");
+        return (
+          heading &&
+          parseFloat(getComputedStyle(section).fontSize) >
+            parseFloat(getComputedStyle(heading).fontSize)
+        );
+      }),
+    "Report section and finding headings need distinct levels",
+  );
+  const heights = await page
+    .locator("#report[open] .coverage")
+    .first()
+    .evaluate((table) => Array.from(table.rows, (r) => r.offsetHeight));
+  check(
+    heights.length && heights.every((h) => h === heights[0]),
+    "Short coverage groups stretched to fill the column",
+  );
   await page.locator("#report[open] .chip").first().click();
   await page.locator("#detail-title").waitFor();
   await page.click("#dismiss");
@@ -389,8 +426,36 @@ async (page) => {
   );
   await page.evaluate(
     (x) => window.testStream.onmessage({ data: JSON.stringify(x) }),
-    fixture,
+    {
+      ...fixture,
+      events: [
+        ...fixture.events,
+        { ...fixture.events.find((e) => e.id === "e7"), id: "e99" },
+      ].map((e) =>
+        e.type === "report"
+          ? {
+              ...e,
+              detail:
+                "The airport counted flights [source-e3, source-e7]. Annual reports give 1,123 cargo flights at 30 June 2008, 1,250 at 30 June 2009, 1,289/1,290 at 30 June 2010 and 1,325 at 30 June 2011 [source-e3, e7], and the airport revised its counting method. Total flights rose from 2,002 (2008) to 2,341 (2011) [source-e7, e99]. Unverified [source-e7, source-e4].",
+            }
+          : e,
+      ),
+    },
   );
+  await page.click("#open-report");
+  const answer = page.locator("#report .report-entry .report-body").first();
+  check(
+    (await answer.locator("table tbody tr").count()) === 4 &&
+      (await answer.innerText()).includes("1,289/1,290"),
+    "Dated series lost its rows or alternative values",
+  );
+  check(
+    (await answer.locator(".citation[data-node=e7]").count()) === 3 &&
+      (await answer.innerText()).includes("[source-e7, source-e4]") &&
+      (await answer.innerText()).includes("2,341"),
+    "Source and passage citations or total lost",
+  );
+  await page.click("#dismiss-report");
   check((await busy()) === "false/none", "Loading gradient stuck");
   await page.unrouteAll();
   return "Workbench passed";

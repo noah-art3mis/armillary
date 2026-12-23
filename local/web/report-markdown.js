@@ -111,8 +111,59 @@ function render(parent, tokens) {
     parent.append(node);
   }
 }
+// Only promote a complete dated list in plain prose. Keep the shared citations
+// together and preserve alternative readings without doing arithmetic.
+function datedSeries(paragraph) {
+  if (paragraph.children.length) return;
+  const text = paragraph.textContent;
+  const start =
+    /(?:^|(?<=[.!?] ))([^.!?[\]"\n]+?) (?:give|show|list|report|record) (?=[\d])/iu.exec(
+      text,
+    );
+  if (!start) return;
+  const row =
+    /([\d,]+(?:\.\d+)?(?:\/[\d,]+(?:\.\d+)?)?)(?: ([\p{L} ]+?))? (?:at|on|as of) (\d\d? [A-Za-z]+ \d{4})/uy;
+  const separator = /(?:, (?:and )?| and )/y;
+  const rows = [];
+  let cursor = start.index + start[0].length,
+    measure;
+  while (true) {
+    row.lastIndex = cursor;
+    const match = row.exec(text);
+    if (!match || (match[2] && measure && match[2] !== measure)) return;
+    measure ??= match[2];
+    rows.push([match[3], match[1]]);
+    cursor = row.lastIndex;
+    separator.lastIndex = cursor;
+    if (!separator.test(text)) break;
+    cursor = separator.lastIndex;
+  }
+  const end = /^ (\[[\w-]+(?:,\s*[\w-]+)*\])(?:\.|, and )/.exec(
+    text.slice(cursor),
+  );
+  if (!measure || rows.length < 2 || !end) return;
+  const cell = (text) => ({ text, tokens: [{ type: "text", raw: text }] });
+  const series = table({
+    header: ["Date", measure].map(cell),
+    rows: rows.map((pair) => pair.map(cell)),
+  });
+  series.className = "dated-series";
+  series.createCaption().textContent = start[1] + " " + end[1];
+  const tail = text.slice(cursor + end[0].length).trimStart();
+  paragraph.textContent = text.slice(0, start.index).trimEnd();
+  paragraph.after(series);
+  if (!paragraph.textContent) paragraph.remove();
+  if (tail) {
+    const rest = document.createElement("p");
+    rest.textContent = tail.replace(/^\p{Ll}/u, (c) => c.toUpperCase());
+    series.after(rest);
+  }
+}
 export function reportBody(text) {
-  return markdownBody(lists(text));
+  const body = markdownBody(lists(text));
+  for (const paragraph of body.querySelectorAll(":scope > p"))
+    datedSeries(paragraph);
+  return body;
 }
 export function markdownBody(text) {
   const body = document.createElement("div");

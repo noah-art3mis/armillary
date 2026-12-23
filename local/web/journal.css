@@ -94,6 +94,7 @@
 .journal-report .coverage {
   display: grid;
   grid-auto-flow: column;
+  align-items: start;
   grid-auto-columns: 1fr;
   gap: var(--space-4);
   margin-block: var(--space-4);
@@ -130,7 +131,12 @@
   margin-top: 22px;
   padding-top: 15px;
   border-top: 1px solid var(--line);
-  font-weight: 600;
+  font: 600 20px/1.25 var(--font-display);
+  margin-bottom: var(--space-3);
+}
+.journal-report .report-entry > h5 {
+  font: 600 15px/1.45 var(--font-body);
+  margin-bottom: var(--space-2);
 }
 .journal-report .chip {
   text-align: left;
@@ -171,6 +177,13 @@
 .report-body caption {
   font-size: 15px;
   padding-top: 0;
+}
+.report-body .dated-series {
+  margin-block: var(--space-4);
+  font-variant-numeric: tabular-nums;
+}
+.report-body .dated-series :is(td, th):last-child {
+  text-align: right;
 }
 .report-body th[scope="row"] {
   width: 32%;

@@ -10,7 +10,7 @@ const kinds = {
   finding: "Finding",
   search: "Search",
   passage: "Evidence",
-  report: "Fact-check",
+  report: "Verdict",
 };
 const secondary = new Set(["note", "search", "lead", "instruction", "stop"]);
 export const label = (event) =>
@@ -20,7 +20,7 @@ export const label = (event) =>
     message: event.intent === "question" ? "Question" : "Your message",
     note: event.actor === "reader" ? "Read source" : "Update",
     lead: "Possible next step",
-    report: "Proposed verdict",
+    report: "Verdict",
     gap: "Open question",
   })[event.type] ?? event.type[0].toUpperCase() + event.type.slice(1);
 export const emptyTurn = (e) =>

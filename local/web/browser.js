@@ -426,10 +426,15 @@ async (page) => {
   if (await page.locator("#intent").count())
     throw Error("Manual classification");
   const toggle = page.locator("#branches-toggle");
+  check(
+    (await toggle.innerText()).trim() === "Expand all",
+    "Missing expand text",
+  );
   if (!(await toggle.isVisible())) throw Error("Missing global toggle");
   await toggle.click();
   check(
     (await page.isVisible("#node-lookup")) &&
+      (await toggle.innerText()).trim() === "Collapse all" &&
       (await toggle.getAttribute("aria-label")) === "Collapse all branches",
     "Global expansion failed",
   );
@@ -484,6 +489,10 @@ async (page) => {
     "Missing prior case links",
   );
   await page.locator("#dismiss").click();
+  check(
+    !(await page.isVisible("#citation-preview")),
+    "Closing an inspector opened a preview under the stationary pointer",
+  );
   await page.locator("#node-passage").click();
   check(
     await page.locator("#inspector mark").count(),
