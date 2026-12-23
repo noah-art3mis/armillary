@@ -51,7 +51,8 @@ trace.parentNode.childNodes = trace.parentNode.childNodes.filter(
 remove("layout:Radial");
 for(const layout of ["Pyramid","Constellation"]) lookup(page,"layout:"+layout).attrs.push({name:"class",value:"quiet"});
 insert(lookup(page, "#logo").parentNode, "motion-option", true);
-insert("#notes-toggle", "branch-toggle", true);
+insert("#notes-toggle", "branch-toggle");
+insert("#more", "case-cost");
 insert("#methodology", "token-page");
 lookup(page, "#citation-preview").attrs.find((a) => a.name === "role").value =
   "group";

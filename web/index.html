@@ -514,9 +514,16 @@
 <template id="case-title-slot"
   ><div id="case-summary"><h2 id="case-title"></h2></div
 ></template>
+<template id="case-cost">
+  <button
+    hidden
+    id="spent"
+    class="control compact cost"
+    aria-describedby="cost-details"
+  ></button>
+</template>
 <template id="status-bar"
   ><div class="toolbar" hidden id="case-status">
-    <button id="spent" class="cost" aria-describedby="cost-details"></button>
     <div class="case-heading">
       <div id="status" role="status" class="case"></div>
     </div>

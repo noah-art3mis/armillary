@@ -1011,7 +1011,14 @@ async function navigate(data) {
   $("relations").close();
   $("menu").hidePopover();
   $("detail").hidden = true;
-  for (const id of ["save", "download", "copy-link", "case-status", "replay"])
+  for (const id of [
+    "save",
+    "download",
+    "copy-link",
+    "case-status",
+    "spent",
+    "replay",
+  ])
     $(id).hidden = true;
   $("workbench").hidden = location.hash === "#methodology";
   showMethodology($("workbench").hidden);
@@ -1078,7 +1085,7 @@ function render(data) {
   current = data;
   hidePreview();
   numbers = new Map(data.events.map((e, i) => [e.id, number(i + 1)]));
-  $("example").hidden = $("case-status").hidden = false;
+  $("example").hidden = $("case-status").hidden = $("spent").hidden = false;
   $("copy-link").hidden = !!data.readOnly;
   $("download").hidden = $("save").hidden = !!replaying;
   $("play").hidden = !replaying;
@@ -1852,7 +1859,7 @@ const toolbar = document.querySelector("#example .graph-controls");
 const layoutRow = toolbar.querySelector(".control-row");
 const viewRow = document.createElement("div");
 viewRow.className = layoutRow.className = "control-row graph-pair";
-layoutRow.before(viewRow);
+layoutRow.after(viewRow);
 // Use the free space beside the tools only when the complete group fits.
 const notesSlot = $("notes").closest(".notes-slot");
 const alignTools = new ResizeObserver(() => {

@@ -367,6 +367,7 @@ body:has(#home:not([hidden])) :is(#menu-new-case, #new-case) {
   background: transparent;
 }
 #case-summary #open-report {
+  margin-block-start: var(--space-1);
   width: auto;
 }
 #workbench header #case-status:not([data-replaying]):not(:has(#status)) {
@@ -467,6 +468,7 @@ body:has(#home:not([hidden])) :is(#menu-new-case, #new-case) {
   color: var(--muted);
 }
 #spent {
+  cursor: help;
   color: var(--muted);
 }
 .toolbar {
@@ -605,7 +607,7 @@ mark {
 @media (max-width: 959px) {
   #case-status[data-replaying] {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
     gap: var(--space-1);
   }
   #case-status[data-replaying] .case-heading {
@@ -623,7 +625,7 @@ mark {
     min-width: 0;
     margin: 0;
   }
-  #case-status[data-replaying] #spent {
+  #spent {
     max-width: 30vw;
   }
 }
@@ -718,9 +720,7 @@ mark {
   color: var(--verdict, var(--ink));
   font-size: clamp(21px, 2.5vw, 32px);
 }
-#case-status #spent {
-  cursor: help;
-}
+
 #delete-case,
 #star-tip,
 #benchmark-tip,

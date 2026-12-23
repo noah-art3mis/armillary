@@ -151,6 +151,23 @@ async (page) => {
     const summary = page.locator("#case-summary");
     check(await summary.isVisible(), "Missing case summary");
     const verdict = await summary.locator("#status strong").boundingBox();
+    const cost = await page.locator("#spent").boundingBox();
+    const menu = await page.locator("#more").boundingBox();
+    check(
+      cost.x + cost.width <= menu.x &&
+        cost.y < menu.y + menu.height &&
+        cost.x > width / 2,
+      "Cost should sit beside menu",
+    );
+    const buttons = await page
+      .locator("#example .graph-controls button:visible")
+      .evaluateAll((items) => items.map((b) => b.id || b.dataset.layout));
+    check(
+      buttons[0] === "Pyramid" &&
+        buttons[1] === "Constellation" &&
+        buttons.at(-1) === "notes-toggle",
+      "Layout pair first and log last",
+    );
     if (width === 1440) {
       const tools = await page.locator("#open-investigation").boundingBox();
       check(
@@ -158,18 +175,14 @@ async (page) => {
         "Redundant header actions",
       );
       const logo = await page.locator("header h1").boundingBox();
-      const cost = await page.locator("#spent").boundingBox();
-      check(
-        cost.x < tools.x && cost.x >= logo.x + logo.width,
-        "Cost not beside brand",
-      );
+
       const log = await sheet.boundingBox();
       check(
         log.y < logo.y + logo.height &&
           (await page.locator("#more").boundingBox()).x < log.x,
         "Log should extend beside navbar",
       );
-      const last = await page.locator("#branches-toggle").boundingBox();
+      const last = await page.locator("#notes-toggle").boundingBox();
       check(last.x + last.width <= log.x, "Log and graph controls overlap");
       check(
         verdict.y < tools.y + tools.height && log.y < tools.y + tools.height,
