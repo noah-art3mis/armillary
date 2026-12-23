@@ -354,6 +354,13 @@ async (page) => {
     (await page.innerText("#inspector")).match(/refuted/gi)?.length === 1,
     "Verdict card needs its own classification even without a stance",
   );
+  check(
+    (await page.isVisible("#inspector h5")) &&
+      (await page.locator("#inspector ol li").count()) === 2 &&
+      (await page.isVisible("#inspector ol strong")) &&
+      !(await page.locator("#inspector img").count()),
+    "Report cards must render safe Markdown even without actor metadata",
+  );
   await page.click("#dismiss");
   await page.locator("#node-photo").press("Enter");
   const regions = page.locator("#inspector").getByText("Correct this reading");

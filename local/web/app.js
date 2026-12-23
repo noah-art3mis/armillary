@@ -1,7 +1,7 @@
 import { thumbnail } from "./thumbnail.js";
 import { highlightedPassage } from "./excerpt.js";
 import { costPopover } from "./costs.js";
-import { markdownBody } from "./report-markdown.js";
+import { markdownBody, reportBody } from "./report-markdown.js";
 import { installChoices } from "./models.js";
 import { routerModel } from "../catalog.js";
 import { graph } from "../../prototype/graph.js";
@@ -931,9 +931,11 @@ function renderInspector(body, e, code, parent, onCorrect) {
   const detail = result ? reportDetail(e) : e.detail;
   if (!media && detail && detail !== e.title && !e.results?.length)
     body.append(
-      e.type === "source" || e.actor === "investigator"
-        ? markdownBody(detail)
-        : node("p", detail),
+      e.type === "report"
+        ? reportBody(detail)
+        : e.type === "source" || e.actor === "investigator"
+          ? markdownBody(detail)
+          : node("p", detail),
     );
   return title;
 }
