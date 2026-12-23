@@ -127,37 +127,30 @@
   <dialog id="benchmark" aria-labelledby="benchmark-title">
     <button id="close-benchmark" class="close" aria-label="Close"></button>
     <h3 id="benchmark-title">Benchmark cases</h3>
-    <select class="control" id="benchmark-dataset" aria-label="Dataset">
-      <option value="averitec">AVeriTeC · dev</option>
-      <option value="druid">DRUID</option>
-      <option value="multifc-dev">MultiFC · dev</option>
-      <option value="multifc-train">MultiFC · train</option>
-      <option value="multifc-test">MultiFC · test</option>
-    </select>
-    <div class="benchmark-tools">
-      <input
-        class="control"
-        id="benchmark-search"
-        type="search"
-        aria-label="Search claims or case IDs"
-        placeholder="Search claims or case IDs"
-      />
-      <button class="control" id="random-averitec">Random case</button>
+    <div id="benchmark-tabs" role="tablist" aria-label="Dataset"></div>
+    <div id="benchmark-panel" role="tabpanel">
+      <p id="benchmark-description">
+        <span></span> <a target="_blank" rel="noreferrer">Original benchmark</a>
+      </p>
+      <div class="benchmark-tools">
+        <input
+          class="control"
+          id="benchmark-search"
+          type="search"
+          aria-label="Search claims or case IDs"
+          placeholder="Search claims or case IDs"
+        />
+        <button class="control" id="random-averitec">Random case</button>
+      </div>
+      <div class="benchmark-meta">
+        <span role="status" id="benchmark-count"></span>
+        <label
+          ><input type="checkbox" id="benchmark-details" checked /> Show
+          benchmark details</label
+        >
+      </div>
+      <div id="benchmark-list"></div>
     </div>
-    <div class="benchmark-meta">
-      <span role="status" id="benchmark-count"></span>
-      <label
-        ><input type="checkbox" id="benchmark-details" checked /> Show benchmark
-        details</label
-      >
-      <a
-        target="_blank"
-        rel="noreferrer"
-        href="https://fever.ai/dataset/averitec.html"
-        >Original benchmark</a
-      >
-    </div>
-    <div id="benchmark-list"></div>
   </dialog>
   <dialog id="saved" aria-labelledby="saved-title">
     <div>

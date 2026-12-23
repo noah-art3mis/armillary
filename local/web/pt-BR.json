@@ -250,5 +250,8 @@
   "No reference verdict": "Sem veredito de referência",
   "Dataset unavailable": "Conjunto de dados indisponível",
   "Relevant": "Relevante",
-  "Irrelevant": "Irrelevante"
+  "Irrelevant": "Irrelevante",
+  "Claims with questions, answers and web sources explaining each verdict (dev set only).": "Afirmações com perguntas, respostas e fontes da web que explicam cada veredito (apenas o conjunto de desenvolvimento).",
+  "Evidence passages annotated for relevance and whether they support or contradict a claim (single split).": "Trechos classificados por relevância e por apoiar ou contradizer uma afirmação (conjunto único).",
+  "Claims from multiple fact-checking publishers, each with its own rating system (dev set only).": "Afirmações de várias agências de checagem, cada uma com seu sistema de classificação (apenas o conjunto de desenvolvimento)."
 }

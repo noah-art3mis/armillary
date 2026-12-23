@@ -108,6 +108,14 @@ async (page) => {
       cases = [];
       return route.fulfill({ status: 204 });
     }
+    if (req.url().endsWith("/multifc-dev"))
+      return route.fulfill({
+        json: [{ id: "multifc-dev-bay", claim: "Bay development" }],
+      });
+    if (req.url().endsWith("/multifc-dev/bay"))
+      return route.fulfill({
+        json: { claim: "Bay development", label: "Mostly true" },
+      });
     if (req.url().endsWith("/druid"))
       return route.fulfill({
         json: [{ id: "druid-bay_1", claim: "Airport open" }],
@@ -253,7 +261,27 @@ async (page) => {
     !(await page.getByText("Cargo flights continued.").count()),
     "Reference visible before reveal",
   );
-  await page.selectOption("#benchmark-dataset", "druid");
+  const tabs = page.getByRole("tab");
+  if (
+    (await tabs.allTextContents()).map((s) => s.trim()).join(",") !==
+    "AVeriTeC,DRUID,MultiFC"
+  )
+    throw Error("Expected one tab per dataset");
+  const description = page.locator("#benchmark-description");
+  async function selected(name, source) {
+    check(
+      (await page.getByRole("tab", { name, selected: true }).count()) === 1,
+      "Wrong active tab " + name,
+    );
+    check(
+      (await description.innerText()).length > "Original benchmark".length &&
+        (await description.locator("a").getAttribute("href")).includes(source),
+      "Missing description or link for " + name,
+    );
+  }
+  await selected("AVeriTeC", "fever.ai");
+  await tabs.first().press("ArrowRight");
+  await selected("DRUID", "copenlu/druid");
   await page.getByText("Airport open", { exact: true }).waitFor();
   check(
     !(await page.getByText("Cargo only").count()),
@@ -265,7 +293,17 @@ async (page) => {
     (await page.innerText("#benchmark-list")).includes("insufficient-supports"),
     "Missing stance",
   );
-  await page.selectOption("#benchmark-dataset", "averitec");
+  await page.getByRole("tab", { name: "MultiFC" }).click();
+  await selected("MultiFC", "pszemraj/multi_fc");
+  await page.getByText("Bay development", { exact: true }).waitFor();
+  check(
+    (await page.innerText("#benchmark-count")) === "1 / 1",
+    "Expected only MultiFC development cases",
+  );
+  await page.click("#benchmark-list [aria-expanded]");
+  await page.getByText("Mostly true", { exact: true }).waitFor();
+  await tabs.last().press("Home");
+  await selected("AVeriTeC", "fever.ai");
   await page.locator("#benchmark-list tbody").nth(1).waitFor();
   await page.fill("#benchmark-search", "averitec-17");
   check(

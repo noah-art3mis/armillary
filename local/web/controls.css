@@ -560,7 +560,7 @@ button.text-action {
   font: 500 26px/1.2 var(--font-display);
   padding-right: var(--compact-height);
 }
-#benchmark > p,
+#benchmark-description,
 #benchmark small,
 .benchmark-meta {
   color: var(--muted);
@@ -766,11 +766,52 @@ button.text-action {
     align-items: center;
   }
 }
-#benchmark-dataset {
-  width: 100%;
-  background: var(--paper);
-  color: inherit;
+
+#benchmark-tabs {
+  display: flex;
+  justify-content: center;
+  border-bottom: 1px solid var(--line);
 }
+#benchmark-tabs button {
+  flex: 1;
+  max-width: 10rem;
+  height: var(--control-height);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  font: 500 15px/1 var(--font-body);
+  color: var(--muted);
+}
+#benchmark-tabs button:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+#benchmark-tabs [aria-selected="true"] {
+  color: var(--a);
+  border-bottom-color: var(--a);
+}
+#benchmark-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+}
+#benchmark-description {
+  font-size: 14px;
+}
+#benchmark-description a {
+  white-space: nowrap;
+}
+@media (max-height: 560px) {
+  #benchmark-panel {
+    min-height: auto;
+  }
+  #benchmark-list {
+    height: 50dvh;
+  }
+}
+
 #benchmark-list {
   overflow-wrap: anywhere;
 }

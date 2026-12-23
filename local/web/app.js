@@ -476,6 +476,56 @@ const comparisonColumns = [
   ["reannotation", "Required reannotation"],
 ];
 const benchmark = $("benchmark");
+const datasets = [
+  {
+    id: "averitec",
+    name: "AVeriTeC",
+    url: "https://fever.ai/dataset/averitec.html",
+    description:
+      "Claims with questions, answers and web sources explaining each verdict (dev set only).",
+  },
+  {
+    id: "druid",
+    name: "DRUID",
+    url: "https://huggingface.co/datasets/copenlu/druid",
+    description:
+      "Evidence passages annotated for relevance and whether they support or contradict a claim (single split).",
+  },
+  {
+    id: "multifc-dev",
+    name: "MultiFC",
+    url: "https://huggingface.co/datasets/pszemraj/multi_fc",
+    description:
+      "Claims from multiple fact-checking publishers, each with its own rating system (dev set only).",
+  },
+];
+let selectedDataset = datasets[0];
+const datasetTabs = datasets.map((dataset, index) => {
+  const tab = node("button", dataset.name);
+  tab.id = "tab-" + dataset.id;
+  tab.setAttribute("role", "tab");
+  tab.setAttribute("aria-controls", "benchmark-panel");
+  tab.onclick = () => {
+    if (dataset === selectedDataset) return;
+    selectedDataset = dataset;
+    loadCases();
+  };
+  tab.onkeydown = (event) => {
+    const last = datasetTabs.length - 1;
+    const next = {
+      ArrowLeft: index === 0 ? last : index - 1,
+      ArrowRight: index === last ? 0 : index + 1,
+      Home: 0,
+      End: last,
+    }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    datasetTabs[next].focus();
+    datasetTabs[next].click();
+  };
+  $("benchmark-tabs").append(tab);
+  return tab;
+});
 const resizeCases = new ResizeObserver(() => {
   if (benchmark.open) $("benchmark-list").onscroll?.();
 });
@@ -484,21 +534,22 @@ $("close-benchmark").onclick = () => benchmark.close();
 $("browse-averitec").onclick = async () => {
   $("menu").hidePopover();
   if (submitting) return;
-  $("benchmark-dataset").onchange = loadCases;
   benchmark.showModal();
   loadCases();
 };
 async function loadCases() {
-  const dataset = $("benchmark-dataset").value;
+  const { id: dataset, description, url } = selectedDataset;
+  datasetTabs.forEach((tab, index) => {
+    const selected = datasets[index] === selectedDataset;
+    tab.tabIndex = selected ? 0 : -1;
+    tab.setAttribute("aria-selected", String(selected));
+    if (selected) $("benchmark-panel").setAttribute("aria-labelledby", tab.id);
+  });
+  $("benchmark-description").querySelector("span").textContent = t(description);
+  $("benchmark-description").querySelector("a").href = url;
   const columns = dataset === "averitec" ? comparisonColumns : [];
   $("benchmark-details").parentElement.hidden = !columns.length;
   benchmark.classList.toggle("claims-only", !columns.length);
-  benchmark.querySelector(".benchmark-meta a").href =
-    dataset === "averitec"
-      ? "https://fever.ai/dataset/averitec.html"
-      : dataset === "druid"
-        ? "https://huggingface.co/datasets/copenlu/druid"
-        : "https://huggingface.co/datasets/pszemraj/multi_fc";
   const list = $("benchmark-list"),
     search = $("benchmark-search"),
     random = $("random-averitec"),

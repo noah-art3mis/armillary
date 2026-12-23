@@ -98,7 +98,7 @@ Inspect `trace.jsonl` for searches, failed calls, repeated reads and the paths t
 
 ## Browse benchmark cases
 
-Open Advanced → Benchmark cases to search by claim or ID, pick a random result or open one as a draft. Only Reference reveals the publisher’s answer and evidence. Submitting a dated case passes its date to the investigator and includes Exa results only through that day in UTC. Undated cases have no automatic cutoff, and editing the claim removes the benchmark date.
+Open Advanced → Benchmark cases to search by claim or ID, pick a random result or open one as a draft. The AVeriTeC and MultiFC tabs use only the development sets. DRUID has a single split. Only Reference reveals the publisher’s answer and evidence. Submitting a dated case passes its date to the investigator and includes Exa results only through that day in UTC. Undated cases have no automatic cutoff, and editing the claim removes the benchmark date.
 
 ## Install DRUID and MultiFC
 
