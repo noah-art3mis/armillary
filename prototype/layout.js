@@ -88,6 +88,18 @@ function pyramid({ order, root, byId, verdict }) {
   const railGap = 12;
   const rowGap = 36;
   const passageGap = 28;
+  if (verdict) {
+    // Mirror the verdict's whole subtree above the claim, including its rails.
+    const above = new Set([verdict]);
+    for (const node of order)
+      if (above.has(byId.get(node.parent))) above.add(node);
+    pyramid({ order: [...above], root: verdict, byId });
+    for (const node of above) {
+      node.y = -rowGap - node.y;
+      node.route = node.route.map((v, i) => (i % 2 ? -rowGap - v : v));
+    }
+    order = order.filter((node) => !above.has(node));
+  }
   const stacks = new Map();
   for (const parent of order) {
     if (parent.kind !== "Source") continue;
@@ -104,11 +116,6 @@ function pyramid({ order, root, byId, verdict }) {
   }
   const rows = new Map();
   for (const node of order) {
-    if (node === verdict) {
-      node.x = root.x;
-      node.y = -(rowGap + node.height / 2);
-      continue;
-    }
     const stack = stacks.get(node);
     if (stack && stack.items[0] !== node) {
       node.x = stack.items[0].x;
@@ -116,10 +123,10 @@ function pyramid({ order, root, byId, verdict }) {
     }
     if (!rows.has(node.depth)) rows.set(node.depth, []);
     const row = rows.get(node.depth);
-    const parent = byId.get(node.parent);
+    const parent = node === root ? undefined : byId.get(node.parent);
     node.x = parent?.x ?? 0;
     if (parent) {
-      const above = rows.get(parent.depth) ?? [];
+      const above = rows.get(parent.depth);
       const growLeft =
         above.some((n) => n.x > parent.x) && !above.some((n) => n.x < parent.x);
       const direction = growLeft ? -1 : 1;
