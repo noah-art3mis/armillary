@@ -1099,9 +1099,11 @@ function renderInspector(body, e, code, parent, onCorrect) {
           ? markdownBody(detail)
           : node("p", detail);
     if (
-      e.type === "report" ||
-      e.type === "finding" ||
-      (e.type === "note" && ["investigator", "reviewer"].includes(e.actor))
+      current &&
+      byId(e.id) === e &&
+      (e.type === "report" ||
+        e.type === "finding" ||
+        (e.type === "note" && ["investigator", "reviewer"].includes(e.actor)))
     )
       annotateAnswer(content, current.events, citation);
     body.append(content);

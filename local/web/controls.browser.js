@@ -16,6 +16,10 @@ async (page) => {
   await page.locator(".token-audit").waitFor();
   if (await page.locator(".token-audit li,.token-audit details").count())
     throw Error(await page.innerText(".token-audit"));
+  await page.locator('#tokens .point[data-type="finding"]').first().click();
+  if (!(await page.isVisible("#tokens dialog[open] h3")))
+    throw Error("Missing example finding before loading a case");
+  await page.keyboard.press("Escape");
   await page.click("#tokens-back");
   await page.click("#library");
   await page.locator("#saved[open] #cases a").first().waitFor();
