@@ -16,7 +16,7 @@ function collection(dir, name = "averitec-dev.json") {
   return rows;
 }
 
-function blindItem(row, index) {
+function datedItem(row, index) {
   return datedCase(
     "averitec-" + index,
     row.claim,
@@ -25,7 +25,7 @@ function blindItem(row, index) {
 }
 
 export async function investigateHistorical(app, row, options) {
-  const { claim, date, endPublishedDate } = blindItem(row, 0);
+  const { claim, date, endPublishedDate } = datedItem(row, 0);
   if (!date) throw Error("A historical run requires a dated claim");
   return app.create({ ...options, text: claim, time: date, endPublishedDate });
 }
@@ -91,7 +91,7 @@ export function averitecCases(dir) {
   const rows = collection(dir),
     lookup = references(dir);
   return rows.map((row, index) => {
-    const item = blindItem(row, index);
+    const item = datedItem(row, index);
     const ref = lookup(row, index);
     if (ref) item.metadata = comparison(ref);
     return item;
@@ -106,8 +106,15 @@ export function averitecReference(dir, index) {
 export function randomAVeriTeCItem(dir) {
   try {
     const rows = collection(dir);
+    return blindItem(rows);
+  } catch {
+    throw Error("AVeriTeC collection unavailable");
+  }
+}
+export function blindItem(rows) {
+  try {
     const index = randomInt(rows.length);
-    const { id, claim, endPublishedDate } = blindItem(rows[index], index);
+    const { id, claim, endPublishedDate } = datedItem(rows[index], index);
     return { id, claim, ...(endPublishedDate && { endPublishedDate }) };
   } catch {
     throw Error("AVeriTeC collection unavailable");

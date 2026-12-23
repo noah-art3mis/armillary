@@ -1,15 +1,15 @@
 # Investigate in a local browser
 
-Use Node.js 24. Run `npm ci` and `npm start`, then open the printed address. Choose the fictional airport example to try the whole investigation without accounts. The recorded investigator checks a fixed claim about 12 May. It can save a correction, but it cannot research a different date.
+Use Node.js 24. Run `npm ci` and `npm start`, then open the printed address.
 
 ## Check a real claim
 
-Set the following variables in your shell or in a private `.env` in this checkout, then restart the server.
+Use dedicated keys in your shell or a private `.env` file in this checkout. Restart the server after changing credentials. Armillary ignores the generic `OPENROUTER_API_KEY` and `EXA_API_KEY` variables. If either `~/.config/armillary/openrouter-key` or `~/.config/armillary/exa-key` exists, the local server uses only those files for provider credentials. Keep each file private and put one key in each.
 
-| Setting               | Purpose                                                                 |
-| --------------------- | ----------------------------------------------------------------------- |
-| `OPENROUTER_API_KEY`  | Choose a model through OpenRouter.                                      |
-| `EXA_API_KEY`         | Search the web and request fallback copies when direct retrieval fails. |
+| Setting                        | Purpose                                                                 |
+| ------------------------------ | ----------------------------------------------------------------------- |
+| `ARMILLARY_OPENROUTER_API_KEY` | Choose a model through OpenRouter.                                      |
+| `ARMILLARY_EXA_API_KEY`        | Search the web and request fallback copies when direct retrieval fails. |
 
 Open the model picker to compare input, output and cached input prices. The star marks the default for new investigations, DeepSeek V4.1 Flash 1214. The example estimates model costs for 100,000 uncached input tokens and 10,000 output tokens. Provider rates can change. Exa charges separately for search and fallback retrieval. Reopening an investigation keeps its original model.
 
@@ -17,7 +17,7 @@ Choose **Advanced → Benchmark cases → AVeriTeC** to search `~/.armillary/ave
 
 For dated samples, Exa includes publications through the claim date (UTC). Editing the claim clears this cutoff. For regular checks, the cutoff excludes anything at or after the local time you enter. Armillary excludes search results and opened pages dated at or after the cutoff. Undated material stays available with a warning. Later edits can still appear. The web cutoff does not apply to uploads or material from earlier investigations. Choose **Submit** to start the investigation. See [benchmarks](benchmarks.md) for the development set and licence.
 
-For ChatGPT, choose that provider and sign in from Armillary. This route depends on your account's access to the model and the sign-in service. Both routes use Exa for discovery. Without Exa the investigator can still inspect uploaded material and direct public HTTPS links. Install `pdftotext` for PDFs with embedded text. For a scan, attach the relevant page as an image.
+Armillary uses Exa for discovery. Without Exa the investigator can still inspect uploaded material and direct public HTTPS links. Install `pdftotext` for PDFs with embedded text. For a scan, attach the relevant page as an image.
 
 Submit a claim, public link or files together. The selected provider receives the submission and the material the investigator inspects, including relevant earlier evidence it chooses to consult. A separate call reads each submitted image. Exa receives queries and any URLs requested for fallback copies. Avoid sensitive material. The browser connects to a loopback server for a single trusted local user. Run one server per library and keep it private.
 
@@ -31,7 +31,7 @@ A rejected action leaves the evidence unchanged. Choose **View errors** in the l
 
 The investigator can finish only with a current report linked to findings or evidence gaps. If it stops without one, the case shows **Incomplete investigation**. Open the provisional report to see what was established or choose **Resume** to continue from the saved evidence.
 
-The dollar budget is a threshold. A request already in flight can take the total past it. The display combines reported or estimated model and research costs. ChatGPT plan usage is separate. If a charge is unconfirmed, check the provider before resuming. Leaving the last connected view pauses work. Reopening a paused case starts no calls.
+The dollar budget is a threshold. A request already in flight can take the total past it. The display combines reported or estimated model and research costs. If a charge is unconfirmed, check the provider before resuming. Leaving the last connected view pauses work. Reopening a paused case starts no calls.
 
 Armillary keeps local cases, credentials and originals under `~/.armillary/local`. Local storage is unencrypted. Deleting a case removes its records and files from the app. A copy already consulted in another case stays with that case. Deletion cannot recall material already sent to a provider.
 
@@ -43,4 +43,4 @@ Armillary keeps local cases, credentials and originals under `~/.armillary/local
 - [Browser](https://github.com/noah-art3mis/armillary/pull/34) (#28) – the graph, log and inspector read the same events. [Session scenarios](session.md) describe the intended experience.
 - [Research](https://github.com/noah-art3mis/armillary/pull/32) (#29) – [discovery and quotation checks](adr/0001-research-tools.md) use [archived originals](adr/0003-investigation-and-media-storage.md).
 - [Providers](https://github.com/noah-art3mis/armillary/pull/33) (#30) – Pi AI handles model access. The investigator only sees a reading of each submitted image.
-- Integration (#31) – run `npm test` and `npm run build:local`. The tests use fictional data and recorded model output. They check the tool contracts and recovery, not the accuracy of a live model. Live sign-in, billing and research need separate verification.
+- Integration (#31) – run `npm test` and `npm run build:local`. The tests use fictional data and recorded model output. They check the tool contracts and recovery, not the accuracy of a live model. Live billing and research need separate verification.

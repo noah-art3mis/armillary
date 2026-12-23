@@ -40,8 +40,18 @@ export function costSummary(data, budget, money, t, locale) {
       ? t("Fictional airport")
       : data.provider === "openrouter"
         ? (model?.label ?? data.modelId ?? "OpenRouter")
-        : "ChatGPT";
+        : data.provider;
   const config = [[t("Model"), name]];
+  if (data.funding) {
+    for (const [name, key] of [
+      ["OpenRouter", "openrouter"],
+      ["Exa", "exa"],
+    ])
+      config.push([
+        name,
+        t(data.funding[key] === "guest" ? "Guest" : "My credits"),
+      ]);
+  }
   if (data.provider === "openrouter")
     config.push([t("Provider"), "OpenRouter"]);
   if (data.searchProvider === "exa") config.push([t("Search"), "Exa"]);
@@ -55,12 +65,7 @@ export function costSummary(data, budget, money, t, locale) {
     money(value),
   ]);
   charges.push([t("Total"), money(data.cost ?? 0)]);
-  const notes = [
-    data.uncertain && "Charge unconfirmed",
-    data.provider === "chatgpt" && "Excludes ChatGPT plan usage",
-  ]
-    .filter(Boolean)
-    .map(t);
+  const notes = data.uncertain ? [t("Charge unconfirmed")] : [];
   const rates = model
     ? [
         [t("Input"), money(model.input)],

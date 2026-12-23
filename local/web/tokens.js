@@ -36,7 +36,7 @@ function sample(tag, label, classes) {
     item.placeholder = label;
     item.setAttribute("aria-label", label);
   } else if (tag === "select") {
-    item.append(element("option", label), element("option", "ChatGPT"));
+    item.append(element("option", label));
     item.setAttribute("aria-label", "Example provider");
   } else {
     item.type = "button";
@@ -46,6 +46,7 @@ function sample(tag, label, classes) {
 }
 
 function variantOf(item) {
+  if (item.matches('input[type="checkbox"]')) return "checkbox";
   if (item.matches(".citation")) return "citation";
   if (item.matches(".text-action")) return "text";
   if (!item.matches(".control")) return null;
@@ -152,7 +153,11 @@ export function renderTokens(container, renderInspector) {
   const refresh = sample("button", "Check again", "control compact");
   check.append(refresh, result);
   const controls = section("Controls", "token-controls");
+  const checkbox = sample("input", "Use guest credits");
+  checkbox.type = "checkbox";
+  checkbox.checked = true;
   const samples = {
+    checkbox,
     primary: sample("button", "Submit", "control primary"),
     compactPrimary: sample("button", "Send", "control compact primary"),
     report: sample(
@@ -186,6 +191,7 @@ export function renderTokens(container, renderInspector) {
     ],
     ["--control-height", [samples.input, samples.select, samples.search]],
     ["--compact-height", [samples.compact, samples.cost, active, samples.text]],
+    ["--a", [samples.checkbox, element("span", "Use guest credits")]],
     ["--chip-height", [samples.citation, element("span", "Flight log")]],
   ]) {
     const row = element("div");
