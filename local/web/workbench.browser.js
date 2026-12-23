@@ -26,6 +26,30 @@ async (page) => {
     }),
     "Graph should be interactive beside the toolbar",
   );
+  await page.click("#more");
+  check(
+    (await page.isVisible("#save")) && !(await page.isVisible("#download")),
+    "Only case data should be visible before expanding Advanced",
+  );
+  for (const [button, filename] of [
+    ["#save", "case.json"],
+    ["#download", "graph.jsonld"],
+  ]) {
+    if (button === "#download") {
+      await page.click("#more");
+      await page.click("#advanced summary");
+      check(
+        (await page.innerText(button)) === "Export knowledge graph",
+        "Missing knowledge graph label",
+      );
+    }
+    const downloaded = page.waitForEvent("download");
+    await page.click(button);
+    check(
+      (await downloaded).suggestedFilename() === filename,
+      "Incorrect file for " + button,
+    );
+  }
   for (const [width, height] of [
     [390, 844],
     [1024, 768],

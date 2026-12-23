@@ -716,6 +716,13 @@ mark {
   width: max-content;
   max-width: calc(100vw - 2 * var(--space-4));
 }
+#advanced-label::after {
+  margin-inline-start: auto;
+}
+#menu #advanced #download {
+  padding-inline-start: 40px;
+  overflow-wrap: anywhere;
+}
 #language-field {
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr);

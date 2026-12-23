@@ -18,6 +18,9 @@ const paths = {
 };
 export const nodeTypes = Object.keys(paths);
 const actions = {
+  advanced:
+    "M3 7h8m5 0h5M3 17h3m5 0h10 M13.5 4.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 1 1 0-5 M8.5 14.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 1 1 0-5",
+  download: "M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5",
   language:
     "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M2 12h20 M12 2c-5 5-5 15 0 20 5-5 5-15 0-20",
   calendar: "M3 5h18v16H3z M3 10h18 M8 3v4 M16 3v4",
