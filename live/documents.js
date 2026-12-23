@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { get } from "node:https";
 import { lookup } from "node:dns";
+import { tmpdir } from "node:os";
 import { isIP } from "node:net";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -145,7 +146,19 @@ export async function extract(
       const child = execFile(
         "pdftotext",
         ["-htmlmeta", "-", "-"],
-        { encoding: "utf8", timeout: 30000, maxBuffer: limit, signal },
+        {
+          env: {
+            PATH: process.env.PATH,
+            ...(process.platform === "win32"
+              ? { SystemRoot: process.env.SystemRoot }
+              : {}),
+          },
+          cwd: tmpdir(),
+          encoding: "utf8",
+          timeout: 30000,
+          maxBuffer: limit,
+          signal,
+        },
         (err, text) => resolve(err ? null : text),
       );
       child.stdin.on("error", () => resolve(null));
