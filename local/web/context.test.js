@@ -92,3 +92,17 @@ test("report settings retain separate hosted model and search funding", () => {
   assert.deepEqual(summary.rates, []);
   assert.deepEqual(summary.notes, ["Charge unconfirmed"]);
 });
+test("ChatGPT archives preserve a recorded model without inferring reference rates", () => {
+  const { config, rates } = costSummary(
+    { provider: "chatgpt", modelId: "saved-model", events: [] },
+    null,
+    String,
+    (key) => key,
+    "en",
+  );
+  assert.deepEqual(config, [
+    ["Model", "saved-model"],
+    ["Provider", "ChatGPT"],
+  ]);
+  assert.deepEqual(rates, []);
+});

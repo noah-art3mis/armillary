@@ -35,12 +35,14 @@ export function costRows({ events, cost, modelCost }, t = (key) => key) {
 export function costSummary(data, budget, money, t, locale) {
   const model =
     data.provider === "openrouter" ? routerModel(data.modelId) : undefined;
+  const provider =
+    data.provider === "openrouter"
+      ? "OpenRouter"
+      : data.provider === "chatgpt"
+        ? "ChatGPT"
+        : undefined;
   const name =
-    data.provider === "airport"
-      ? t("Fictional airport")
-      : data.provider === "openrouter"
-        ? (model?.label ?? data.modelId ?? "OpenRouter")
-        : data.provider;
+    model?.label ?? data.modelId ?? provider ?? t("Fictional airport");
   const config = [[t("Model"), name]];
   if (data.funding) {
     for (const [name, key] of [
@@ -52,8 +54,7 @@ export function costSummary(data, budget, money, t, locale) {
         t(data.funding[key] === "guest" ? "Guest" : "My credits"),
       ]);
   }
-  if (data.provider === "openrouter")
-    config.push([t("Provider"), "OpenRouter"]);
+  if (provider) config.push([t("Provider"), provider]);
   if (data.searchProvider === "exa") config.push([t("Search"), "Exa"]);
   if (data.endPublishedDate)
     config.push([t("Published before"), displayTime(data.endPublishedDate)]);

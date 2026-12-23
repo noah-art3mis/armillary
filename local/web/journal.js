@@ -589,10 +589,7 @@ export function renderReport(container, state, { chip, t = english, billing }) {
     report.append(history);
   }
   const costs = reportCosts(billing, t);
-  costs.open =
-    container.dataset.case === state.id &&
-    !!container.querySelector(".report-costs[open]");
-  container.dataset.case = state.id;
+  costs.open = !!container.querySelector(".report-costs[open]");
   report.append(costs);
   container.replaceChildren(report);
 }

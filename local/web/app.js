@@ -819,6 +819,7 @@ async function navigate(data) {
   drawers.hideAll();
   reading.close();
   report.close();
+  $("report-content").replaceChildren();
   $("relations").close();
   $("menu").hidePopover();
   $("detail").hidden = true;
