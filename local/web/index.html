@@ -523,12 +523,9 @@
 >
 
 <template id="branch-toggle"
-  ><button
-    id="open-evidence"
-    class="quiet"
-    data-layout="Evidence"
-    aria-pressed="false"
-  >
+  ><button id="open-investigation" class="quiet" aria-pressed="true">
+    Investigation</button
+  ><button id="open-evidence" class="quiet" aria-pressed="false">
     Evidence</button
   ><button
     hidden
@@ -559,6 +556,17 @@
 >
 <template id="history-toggle"
   ><button
+    hidden
+    id="graph-layout"
+    class="control compact"
+    popovertarget="layout-menu"
+    aria-label="Graph layout"
+    title="Graph layout"
+  >
+    <span aria-hidden="true">△</span><span aria-hidden="true">✺</span>
+  </button>
+  <div id="layout-menu" popover role="group" aria-label="Graph layout"></div>
+  <button
     id="library"
     class="control compact"
     aria-label="Saved investigations"

@@ -93,6 +93,12 @@ async (page) => {
   await page.waitForSelector("#status strong");
   await page.emulateMedia({ reducedMotion: "reduce" });
   const trigger = page.locator("#open-evidence");
+  const layout = page.locator("header nav #graph-layout");
+  const investigation = page.locator(".graph-controls #open-investigation");
+  check(
+    (await layout.isVisible()) && (await investigation.isVisible()),
+    "Graph controls missing",
+  );
   check(await trigger.isVisible(), "No evidence view");
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
@@ -157,14 +163,27 @@ async (page) => {
       "Missing observation",
     );
     await page.click("#dismiss");
+    await layout.press("Enter");
     await page.click('[data-layout="Constellation"]');
+    check(
+      (await page.isVisible("#node-o")) &&
+        (await trigger.getAttribute("aria-pressed")) === "true" &&
+        !(await page.isVisible("#layout-menu")),
+      "Changing layout left Evidence",
+    );
+    await investigation.press("Enter");
+    check(
+      (await page.getAttribute(".map", "data-view")) === "Constellation",
+      "Layout reset on view change",
+    );
+    await layout.click();
+    await page.click('[data-layout="Pyramid"]');
     check(
       (await page.isVisible("#node-q")) &&
         (await trigger.getAttribute("aria-pressed")) === "false",
       "Leaving Evidence should restore the investigation",
     );
   }
-  await page.click('[data-layout="Pyramid"]');
   await page.locator("#node-s").press("Enter");
   check(
     (await page.innerText("#inspector")).includes("Airport log"),

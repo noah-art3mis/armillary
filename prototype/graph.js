@@ -316,10 +316,7 @@ export function graph(
     if (!width || !height) return;
     const cards = view === "Pyramid";
     for (const button of controls)
-      button.setAttribute(
-        "aria-pressed",
-        button.dataset.layout === (camera?.projection ?? view),
-      );
+      button.setAttribute("aria-pressed", button.dataset.layout === view);
     const dimensions = points.map(({ id, el }) => {
       const label = el.querySelector("small");
       return {
@@ -409,10 +406,7 @@ export function graph(
       }
   }
   for (const button of controls)
-    button.onclick = () => {
-      if (!camera?.changeProjection?.(button.dataset.layout))
-        layout(button.dataset.layout, true);
-    };
+    button.onclick = () => layout(button.dataset.layout, true);
   layout(map.dataset.view || "Pyramid");
   document.fonts.ready.then(() => {
     if (!lifecycle.signal.aborted) layout(map.dataset.view);

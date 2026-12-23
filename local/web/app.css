@@ -826,7 +826,41 @@ mark {
   button.quiet:where(:not(:hover, :focus-visible, [aria-expanded="true"])) {
   background: var(--panel);
 }
-#example .graph-controls [data-layout][aria-pressed="true"] {
+#layout-menu {
+  position: fixed;
+  inset: var(--header-height) var(--space-3) auto auto;
+  margin: 0;
+  padding: var(--space-1);
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+}
+#layout-menu:popover-open {
+  display: grid;
+  gap: var(--space-1);
+}
+#workbench #layout-menu button {
+  justify-content: flex-start;
+}
+#graph-layout span {
+  font-size: 18px;
+}
+#graph-layout span + span,
+#graph-layout:has(
+    + #layout-menu [data-layout="Constellation"][aria-pressed="true"]
+  )
+  span:first-child {
+  display: none;
+}
+#graph-layout:has(
+    + #layout-menu [data-layout="Constellation"][aria-pressed="true"]
+  )
+  span:last-child {
+  display: inline;
+}
+#workbench #layout-menu [aria-pressed="true"],
+#example .graph-controls button[aria-pressed="true"] {
   color: var(--a);
   border-color: transparent;
   background: color-mix(in srgb, var(--a) 9%, var(--panel));

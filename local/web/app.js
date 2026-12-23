@@ -114,14 +114,6 @@ const expanded = new Set();
 let allBranches = false;
 const byId = (id) => current.events.find((e) => e.id === id);
 const camera = {
-  changeProjection(view) {
-    if (view !== "Evidence" && !camera.projection) return false;
-    camera.projection = view === "Evidence" ? view : undefined;
-    camera.held = false;
-    draw(view === "Evidence" ? "Pyramid" : view);
-    if (selected && !cards[selected]) select(null);
-    return true;
-  },
   held: false,
   hold() {
     camera.held = true;
@@ -218,6 +210,7 @@ function encode(file) {
 let draftBudget;
 for (const [id, type] of [
   ["begin", "instruction"],
+  ["open-investigation", "search"],
   ["open-evidence", "evidence"],
   ["view-knowledge", "knowledge"],
   ["context-toggle", "time"],
@@ -981,7 +974,13 @@ async function navigate(data) {
   $("relations").close();
   $("menu").hidePopover();
   $("detail").hidden = true;
-  for (const id of ["save", "download", "copy-link", "case-status"])
+  for (const id of [
+    "save",
+    "download",
+    "copy-link",
+    "case-status",
+    "graph-layout",
+  ])
     $(id).hidden = true;
   $("workbench").hidden = location.hash === "#methodology";
   $("methodology").hidden = !$("workbench").hidden;
@@ -1045,7 +1044,10 @@ function render(data) {
   current = data;
   hidePreview();
   numbers = new Map(data.events.map((e, i) => [e.id, number(i + 1)]));
-  $("example").hidden = $("case-status").hidden = false;
+  $("graph-layout").hidden =
+    $("example").hidden =
+    $("case-status").hidden =
+      false;
   $("copy-link").hidden = !!data.readOnly;
   $("download").hidden = $("save").hidden = !!replaying;
   $("play").hidden = data.status === "running";
@@ -1116,7 +1118,7 @@ function render(data) {
     };
   }
 }
-function draw(layout) {
+function draw() {
   if (canvas?.captured) {
     canvas.captured.addEventListener("lostpointercapture", refreshAfterDrag, {
       once: true,
@@ -1131,7 +1133,11 @@ function draw(layout) {
     for (const e of current.events)
       if (e.type === "claim" || e.type === "question") expanded.add(e.id);
   const map = $("workbench").querySelector(".map");
-  if (layout) map.dataset.view = layout;
+  $("open-investigation").setAttribute(
+    "aria-pressed",
+    String(!camera.projection),
+  );
+  $("open-evidence").setAttribute("aria-pressed", String(!!camera.projection));
   cards = camera.projection
     ? evidenceCards(current.events, t)
     : mapEvents(current.events, expanded, selected, t);
@@ -1879,11 +1885,30 @@ $("end").onclick = () => {
   pauseReplay();
   render(original);
 };
-for (const button of document.querySelectorAll("#example [data-layout]"))
-  button.classList.add("quiet");
-document
-  .querySelector("#example [data-layout=Constellation]")
-  .after($("open-evidence"));
+const layoutMenu = $("layout-menu");
+const viewRow = document.querySelector("#example [data-layout]").parentElement;
+for (const button of viewRow.querySelectorAll("[data-layout]")) {
+  button.classList.add("control", "compact");
+  layoutMenu.append(button);
+}
+layoutMenu.onclick = (e) => {
+  if (e.target.closest("[data-layout]")) {
+    layoutMenu.hidePopover();
+    $("graph-layout").focus();
+  }
+};
+for (const id of ["open-investigation", "open-evidence"]) {
+  const button = $(id);
+  viewRow.append(button);
+  button.onclick = () => {
+    const evidence = id === "open-evidence";
+    if (Boolean(camera.projection) === evidence) return;
+    camera.projection = evidence;
+    camera.held = false;
+    draw();
+    if (selected && !cards[selected]) select(null);
+  };
+}
 $("view-knowledge").onclick = () => {
   if (timer) pauseReplay();
   hidePreview();

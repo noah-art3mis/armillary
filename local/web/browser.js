@@ -1101,6 +1101,7 @@ async (page) => {
   );
   await page.setViewportSize({ width: 1440, height: 900 });
   if (await page.isVisible("#message")) await page.click("#notes-close");
+  await page.click("#graph-layout");
   await page.click('[data-layout="Constellation"]');
   await page.waitForSelector(".map:not([data-moving])");
   const point = await page.locator("#node-cargo").elementHandle();
