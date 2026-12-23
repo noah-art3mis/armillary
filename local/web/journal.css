@@ -56,11 +56,13 @@
   color: var(--a);
   background: none;
 }
+:is(#conversation, .token-log) .journal-item.entry.progress-note > .chip {
+  font-size: 14px;
+}
 :is(#conversation, .token-log)
   .journal-item.entry.progress-note
   > .chip:not(:hover, :focus-visible, [aria-pressed="true"]) {
   color: var(--muted);
-  font-size: 14px;
 }
 .journal-item :is(p, blockquote, code) {
   white-space: pre-wrap;

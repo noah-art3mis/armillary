@@ -681,6 +681,12 @@ async (page) => {
       !(await progress.innerText()).includes("Investigator"),
     "Show the update once without the generic actor title",
   );
+  const update = progress.locator("button").first();
+  const size = () => update.evaluate((el) => getComputedStyle(el).fontSize);
+  await page.mouse.move(0, 0);
+  const normalSize = await size();
+  await update.hover();
+  check((await size()) === normalSize, "Hover resized the update");
   check(
     (await page.isVisible("#run")) &&
       (await page.innerText("#status")).includes("Incomplete"),
