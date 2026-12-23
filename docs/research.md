@@ -25,3 +25,7 @@ The Harvey Team’s [fact graph post](https://www.harvey.ai/blog/fact-graph-for-
 ## When several sources describe the same event
 
 Legora uses its [Atlas](https://legora.com/product/atlas) knowledge graph in [Fact Intelligence](https://legora.com/blog/introducing-fact-intelligence) to compare conflicting accounts alongside their source passages. [Kush Madlani](https://legora.com/blog/reasoning-across-millions-of-documents) explains how Legora deduplicates attachments while keeping citations to every copy, and compares similar assertions without treating an instruction to pay as evidence that a transfer settled. Armillary could follow both patterns to trace who repeated a claim without counting each repetition as independent corroboration, and to avoid merging distinct claims on wording alone.
+
+## When the date is uncertain
+
+Aeon Timeline supports [varying date precision, uncertainty and ranges](https://www.aeontimeline.com/guides/add-and-customize-dates), along with [links, files and images attached directly to events](https://www.aeontimeline.com/guides/add-links-files-and-images). If a 12 May bulletin says only that North Bay Airport closed in May, Armillary could record May for the closure and attach the bulletin with its publication date rather than assuming the airport closed on 12 May.
