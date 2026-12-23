@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { openCases } from "../local/cases.js";
+import { openCases } from "../adapters/workspace.js";
 
 async function setup(t, options = {}) {
   const dir = await mkdtemp(join(tmpdir(), "local-airport-"));

@@ -1,3 +1,4 @@
+import { followUp } from "../../domain/history.js";
 import { join } from "node:path";
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/chord/context";
 import {
@@ -10,10 +11,9 @@ import {
 } from "@earendil-works/pi-durable";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { tools } from "./tools.js";
-import { append } from "../../domain/investigation.js";
+import { beginTurn, recordTurn } from "../../domain/turn.js";
 import { identity } from "../openrouter/index.js";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
-import { followUp } from "../../domain/history.js";
 import { instructions } from "./prompt.js";
 
 // Apply the threshold at dispatch, including retries. A provider only
@@ -21,9 +21,8 @@ import { instructions } from "./prompt.js";
 function guarded(models, session) {
   const gate = (model, context, options) => {
     if (!session.pausing && !session.exhausted && session.canSpend(0)) {
-      if (session.state.provider === "openrouter") {
-        if (session.state.modelPending) session.state.uncertain = true;
-        session.state.modelPending = true;
+      if (session.metered) {
+        beginTurn(session.state);
         session.save();
       }
       delete session.providerStatus;
@@ -80,36 +79,20 @@ export async function runtime(session, connection, dir) {
       hooks: [
         hook(GenerationTask, {
           afterResponse(message) {
-            if (session.state?.modelPending && message.stopReason === "aborted")
-              state.uncertain = true;
-            delete state.modelPending;
-            const cost = message.usage.cost.total;
-            if (
-              state.provider === "openrouter" &&
-              !message.usage.cost.totalFromProvider &&
-              !cost &&
-              message.stopReason !== "aborted"
-            )
-              state.uncertain = true;
-            state.modelCost += cost;
-            state.tokens += message.usage.totalTokens;
             const text = message.content
               .filter((p) => p.type === "text")
               .map((p) => p.text)
               .join("\n")
               .trim();
-            const question = followUp(state.events);
-            if (
-              text &&
-              state.events.at(-1)?.type !== "report" &&
-              (!question || message.stopReason === "stop")
-            )
-              append(state, {
-                type: "note",
-                title: question ? "Answer" : "Investigator",
-                detail: text,
-                parent: question?.id ?? "claim",
-              });
+            recordTurn(state, {
+              text,
+              cost: message.usage.cost.total,
+              tokens: message.usage.totalTokens,
+              receipted: message.usage.cost.totalFromProvider,
+              metered: session.metered,
+              aborted: message.stopReason === "aborted",
+              complete: message.stopReason === "stop",
+            });
             save();
           },
         }),
@@ -146,7 +129,7 @@ export async function runtime(session, connection, dir) {
     );
   }
   return {
-    submit,
+    steer: (content) => submit(content, true),
     close: () => harness.close(ctx),
     async run(input) {
       if (input) {

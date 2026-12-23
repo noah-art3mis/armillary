@@ -103,3 +103,7 @@ export function thumbnail(events) {
     c.inactive ? null : (c.verdict ?? c.stance ?? null),
   ]);
 }
+
+export function originalLink(caseId, sourceId) {
+  return "/api/cases/" + caseId + "/original/" + sourceId;
+}

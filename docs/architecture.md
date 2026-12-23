@@ -8,6 +8,17 @@ The browser renders a fictional investigation where the graph, margin and report
 
 The same graph runs inside an MCP Apps host and in a browser. When the agent calls `start_investigation` or `open_graph`, the host loads the bundled viewer, which calls `read_graph` with the session and its position in the event stream. Writes wake waiting readers in the same process, and after 20 seconds of silence the viewer requests updates again until it receives the report. Reopening a case reads the saved events without running another search.
 
+## Autonomous investigations
+
+The local and hosted apps share one case lifecycle, while each entry point supplies its own credentials and access policies. `adapters/workspace.js` connects `application/cases.js` to SQLite, file storage, research services and the Pi Durable investigator. The MCP server keeps a separate, agent-driven workflow.
+
+- `domain/` holds evidence, correction and spending rules.
+- `application/` coordinates intake, pause, resume and research actions.
+- `projections/` builds snapshots, graphs and archives.
+- `adapters/` handles provider responses, HTTP status codes and SDK calls.
+
+Run `node --test checks/architecture.test.js application/cases.test.js` to verify import direction and exercise the case lifecycle in memory.
+
 ## Investigator
 
 The model chooses actions through named tools, and the host records inputs, outputs, failures, the responsible actor, timestamps and stable identifiers. A tool result updates the graph and conversation together, and replaying saved records must reconstruct both without another search or model call. The model can supply an action’s purpose as part of the call, avoiding a separate narration pass that would add cost and risk diverging from what happened.

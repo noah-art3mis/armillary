@@ -8,7 +8,7 @@ import { json } from "node:stream/consumers";
 import { pages, caseRequest } from "../adapters/http/routes.js";
 import { createProviders } from "../adapters/openrouter/index.js";
 import { averitecCases, averitecReference } from "../bench/averitec.js";
-import { openCases } from "./cases.js";
+import { openCases } from "../adapters/workspace.js";
 
 export async function serve({ dir, collectionDir = dir, env = process.env }) {
   const server = createServer();

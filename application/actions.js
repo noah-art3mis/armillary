@@ -1,3 +1,4 @@
+import { verify } from "../domain/evidence.js";
 import { PublicError } from "../domain/rejection.js";
 import { followUp } from "../domain/history.js";
 import { validateReferences } from "../domain/premises.js";
@@ -73,7 +74,7 @@ export function actions(session, encode) {
       if (name === "record") return finish(record(state, args));
       if (name === "quote") {
         const doc = state.documents[parent.id];
-        const exact = doc && research.verify(doc, args.quote);
+        const exact = doc && verify(doc, args.quote);
         if (!exact)
           throw new PublicError(
             parent.id +

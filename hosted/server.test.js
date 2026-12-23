@@ -275,7 +275,7 @@ test("API activity refreshes the cookie and delayed writes lose authority at log
   assert.match(config.headers.get("set-cookie") ?? "", /Max-Age=2592000/);
 });
 test("an exhausted guest cannot start upload processing", async (t) => {
-  const { openCases } = await import("../local/cases.js");
+  const { openCases } = await import("../adapters/workspace.js");
   const dir = await mkdtemp(join(tmpdir(), "quota-intake-"));
   let uploads = 0;
   const app = openCases({

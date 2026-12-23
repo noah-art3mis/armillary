@@ -4,7 +4,8 @@ import { mkdtemp, rm, readFile, rename } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { createResearch, verify } from "./index.js";
+import { verify } from "../../domain/evidence.js";
+import { createResearch } from "./index.js";
 
 async function scratch(t) {
   const dir = await mkdtemp(join(tmpdir(), "armillary-research-"));

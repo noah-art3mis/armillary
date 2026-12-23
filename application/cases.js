@@ -1,34 +1,30 @@
 import { PublicError } from "../domain/rejection.js";
-import * as diagnostics from "../diagnostics.js";
 import { run } from "./run.js";
 import { thumbnail } from "../projections/graph.js";
-
-import { defaultModel } from "../adapters/openrouter/catalog.js";
 import { resolveReferences } from "../domain/references.js";
-import { randomUUID } from "node:crypto";
-import { mkdir, rm } from "node:fs/promises";
-import { join } from "node:path";
-import { openStore } from "../adapters/sqlite/investigations.js";
 import { append, node, revise } from "../domain/investigation.js";
-import { registerSource } from "../application/sources.js";
+import { registerSource } from "./sources.js";
 import { snapshot } from "../projections/snapshot.js";
 import { totalCost, canSpend } from "../domain/spending.js";
-import { airportModel, airportResearch, claim } from "../fixtures/airport.js";
-import { createResearch } from "../adapters/research/index.js";
 
-export function openCases({
-  dir,
+// Store reads and writes are synchronous. Assets own the original files.
+// Admission reserves resources until release, including failed intake.
+// An investigator runs saved input, accepts steering and closes on pause.
+export function createCases({
+  store,
+  assets,
+  settings,
+  prepare,
+  admit,
+  checkSession,
+  onIdle,
+  openInvestigator,
+  diagnostics,
   defer = false,
-  providers,
-  research = createResearch,
-  hosted,
-  apiKey,
 }) {
-  const store = openStore(dir),
-    sessions = new Map(),
+  const sessions = new Map(),
     tickets = new Map();
-  const path = (id) => join(dir, id);
-  const sources = (id) => research({ dir: path(id), apiKey });
+  const sources = assets.sources;
   let closed = false;
   function current(id) {
     const state = sessions.get(id)?.state ?? store.load(id);
@@ -39,12 +35,13 @@ export function openCases({
     return state;
   }
   function launch(state, input, connection, ready = false, admitted) {
-    hosted?.checkSession();
+    checkSession?.();
     delete state.failure;
     delete state.error;
-    if (input) state.pendingInput = { content: input, requestId: randomUUID() };
+    if (input)
+      state.pendingInput = { content: input, requestId: crypto.randomUUID() };
     if (defer && !ready) {
-      const start = randomUUID();
+      const start = crypto.randomUUID();
       tickets.set(state.id, start);
       state.status = "paused";
       state.updatedAt = new Date().toISOString();
@@ -52,14 +49,11 @@ export function openCases({
       store.save(state);
       return { ...snapshot(state), status: "running", start };
     }
-    const account =
-      hosted && state.provider !== "airport"
-        ? (admitted ?? hosted.begin(state))
-        : null;
+    const account = admitted ?? admit(state);
     try {
       return startRun(state, connection, account);
     } catch (error) {
-      if (!admitted) account?.release({ cancelIntake: true });
+      if (!admitted) account.release?.({ cancelIntake: true });
       throw error;
     }
   }
@@ -72,12 +66,8 @@ export function openCases({
       state,
       signal: controller.signal,
       controller,
-      research:
-        state.provider === "airport"
-          ? airportResearch(sources(id))
-          : account
-            ? account.research(path(id))
-            : sources(id),
+      metered: account.metered,
+      research: account.research(),
       async copy(caseId, sourceId) {
         const prior = current(caseId);
         const doc = prior.documents[sourceId];
@@ -106,8 +96,8 @@ export function openCases({
           .filter(
             (c) =>
               c.id !== id &&
-              c.provider !== "airport" &&
-              state.provider !== "airport",
+              !settings(c.provider).exampleTitle &&
+              !settings(state.provider).exampleTitle,
           );
         if (caseId) {
           if (!prior.some((c) => c.id === caseId))
@@ -164,14 +154,13 @@ export function openCases({
     session.task = run(session, {
       connection,
       account,
-      providers,
-      dir: path(id),
+      openInvestigator,
       reload: () => store.load(id),
     })
       .finally(() => {
         sessions.delete(id);
-        account?.release();
-        hosted?.onIdle();
+        account.release?.();
+        onIdle?.();
       })
       .catch((error) => {
         const failure = diagnostics.incident(
@@ -196,10 +185,10 @@ export function openCases({
     async create(
       {
         provider,
-        modelId = provider === "openrouter" ? defaultModel : undefined,
+        modelId = settings(provider).modelId,
         funding,
         sampleId,
-        searchProvider = "exa",
+        searchProvider = settings(provider).searchProvider,
         text = "",
         files = [],
         budget,
@@ -209,10 +198,10 @@ export function openCases({
       },
       signal = new AbortController().signal,
     ) {
-      const id = randomUUID();
-      const example = provider === "airport";
+      const id = crypto.randomUUID();
+      const example = settings(provider).exampleTitle;
       const title = example
-        ? claim
+        ? example
         : text.trim() || files.map((f) => f.name).join(", ");
       const state = {
         id,
@@ -229,14 +218,10 @@ export function openCases({
         tokens: 0,
         cost: 0,
       };
-      const connection = example
-        ? airportModel()
-        : hosted
-          ? undefined
-          : await providers.connect(provider, modelId);
-      const admitted = hosted && !example ? hosted.begin(state) : null;
+      const connection = await prepare?.(state);
+      const admitted = defer ? undefined : admit(state);
       try {
-        await mkdir(path(id), { mode: 0o700 });
+        await assets.allocate(id);
         append(state, {
           type: "claim",
           id: "claim",
@@ -270,8 +255,8 @@ export function openCases({
         state.intake = true;
         return launch(state, "Intake", connection, false, admitted);
       } catch (error) {
-        admitted?.release({ cancelIntake: true });
-        await rm(path(id), { recursive: true, force: true });
+        admitted?.release?.({ cancelIntake: true });
+        await assets.remove(id);
         throw error;
       }
     },
@@ -327,7 +312,7 @@ export function openCases({
     async act(id, { action, target = "claim", text, budget }) {
       const state = current(id),
         session = sessions.get(id);
-      if (state.provider === "chatgpt")
+      if (settings(state.provider).readOnly)
         throw new PublicError("This investigation is read-only.");
       const item = node(state, target);
       if (action === "pause") {
@@ -353,7 +338,7 @@ export function openCases({
       }
       if (
         state.status === "paused" ||
-        (session && (session.pausing || !session.pi))
+        (session && (session.pausing || !session.investigator))
       )
         throw new PublicError("Resume the investigation first.");
       if (action === "pursue") {
@@ -387,13 +372,13 @@ export function openCases({
       });
       if (!session) return launch(state, JSON.stringify(event));
       session.save();
-      await session.pi.submit(JSON.stringify(event), true);
+      await session.investigator.steer(JSON.stringify(event));
       return snapshot(state);
     },
     async remove(id) {
       const state = current(id);
       if (sessions.has(id)) await pause(sessions.get(id));
-      await rm(path(state.id), { recursive: true, force: true });
+      await assets.remove(state.id);
       tickets.delete(id);
       store.drop(state.id);
     },

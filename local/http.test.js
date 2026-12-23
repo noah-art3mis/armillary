@@ -291,7 +291,7 @@ test("case intake saves the chosen model and exposes only Exa availability", asy
 });
 test("saved plan investigations are read-only after removing the provider", async (t) => {
   const { openStore } = await import("../adapters/sqlite/investigations.js");
-  const { openCases } = await import("./cases.js");
+  const { openCases } = await import("../adapters/workspace.js");
   const dir = await mkdtemp(join(tmpdir(), "old-provider-"));
   const db = openStore(dir);
   db.save({

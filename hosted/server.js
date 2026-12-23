@@ -11,7 +11,7 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import { openCases } from "../local/cases.js";
+import { openCases } from "../adapters/workspace.js";
 import { routerModel, routerModels } from "../adapters/openrouter/catalog.js";
 import { caseRequest, pages } from "../adapters/http/routes.js";
 import { access } from "./access.js";

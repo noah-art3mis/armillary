@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { localCredentials } from "../local/credentials.js";
 import { join } from "node:path";
 import { investigateHistorical } from "./averitec.js";
-import { openCases } from "../local/cases.js";
+import { openCases } from "../adapters/workspace.js";
 import { createProviders } from "../adapters/openrouter/index.js";
 
 export async function runHistorical(app, rows, index, options) {

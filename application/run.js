@@ -1,10 +1,6 @@
-import { providerFailure } from "../adapters/openrouter/failure.js";
-import { incident, safeMessage } from "../diagnostics.js";
 import { append, awaitingIntent } from "../domain/investigation.js";
 import { snapshot } from "../projections/snapshot.js";
-import { airportModel } from "../fixtures/airport.js";
 
-import { runtime } from "../adapters/pi/investigator.js";
 import { completion } from "../domain/history.js";
 
 async function interpretImages(session, connection) {
@@ -59,7 +55,7 @@ async function interpretImages(session, connection) {
         detail:
           (signal.aborted
             ? "Image reading interrupted"
-            : safeMessage("image", error)) +
+            : session.diagnostics.safeMessage("image", error)) +
           (error.uncertain ? " Charge unconfirmed." : ""),
         cost: error.cost ?? 0,
       });
@@ -68,36 +64,18 @@ async function interpretImages(session, connection) {
   }
 }
 
-function runFailure(session, stage, error) {
-  const { providerStatus, state } = session;
-  const [code, recovery] =
-    error?.code === "provider_auth"
-      ? ["provider_auth", "reconnect"]
-      : providerFailure(providerStatus);
-  const guest = state.funding?.openrouter === "guest";
-  return incident(
-    providerStatus >= 400 ? "model" : stage,
-    error,
-    code,
-    guest && code !== "internal" ? "wait" : recovery,
-  );
-}
-
 export async function run(
   session,
-  { connection, account, providers, dir, reload },
+  { connection, account, openInvestigator, reload },
 ) {
   const { state } = session;
+  const { incident, runFailure } = session.diagnostics;
   let stage = "connect";
   let closing;
-  session.stop = () => session.pi && (closing ??= session.pi.close());
+  session.stop = () =>
+    session.investigator && (closing ??= session.investigator.close());
   try {
-    connection ??=
-      state.provider === "airport"
-        ? airportModel()
-        : account
-          ? await account.connect()
-          : await providers.connect(state.provider, state.modelId);
+    connection ??= await account.connect();
     stage = "intake";
     if (state.intake) {
       await interpretImages(session, connection);
@@ -109,9 +87,9 @@ export async function run(
       session.save();
     }
     stage = "runtime";
-    session.pi = await runtime(session, connection, dir);
+    session.investigator = await openInvestigator(session, connection);
     stage = "investigate";
-    if (!session.pausing) await session.pi.run(state.pendingInput);
+    if (!session.pausing) await session.investigator.run(state.pendingInput);
     if (awaitingIntent(state)) {
       state.status = "failed";
       state.error =
@@ -119,7 +97,7 @@ export async function run(
     } else state.status = completion(state.events);
   } catch (error) {
     state.status = "failed";
-    if (!session.pausing && !session.exhausted && !account?.blocked())
+    if (!session.pausing && !session.exhausted && !account.blocked?.())
       state.failure = runFailure(session, stage, error);
   }
   try {
@@ -141,7 +119,7 @@ export async function run(
     state.error = "Budget reached. Review spending before resuming.";
     state.budgetStop = true;
   }
-  if (account?.blocked()) {
+  if (account.blocked?.()) {
     state.status = "paused";
     state.error = "Guest limit reached.";
   }
