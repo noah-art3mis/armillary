@@ -49,7 +49,11 @@
             <span></span>
           </button>
           <label id="search-field" class="select-field"
-            ><select id="search-provider" aria-label="Search provider"></select
+            ><select
+              id="search-provider"
+              class="icon-select"
+              aria-label="Search provider"
+            ></select
           ></label>
         </div>
         <button class="primary" id="begin" type="submit">Submit</button>
@@ -136,7 +140,7 @@
         >
           Cancel
         </button>
-        <button class="control" id="confirm-delete">Delete</button>
+        <button class="control danger" id="confirm-delete">Delete</button>
       </div>
     </div>
   </dialog>
@@ -193,7 +197,7 @@
     <div class="case-heading">
       <div id="status" role="status" class="case"></div>
     </div>
-    <button id="spent" aria-describedby="cost-details"></button>
+    <button id="spent" class="cost" aria-describedby="cost-details"></button>
     <div popover="manual" id="cost-details" role="tooltip"></div>
     <button id="change-budget" hidden>Budget</button
     ><button id="run">Pause</button>
@@ -236,7 +240,7 @@
   ><button id="activity" aria-pressed="false">All activity</button></template
 >
 <template id="inspect"
-  ><button id="enlarge">Expand</button
+  ><button id="enlarge" class="text-action">Expand</button
   ><button id="expand">Expand branch</button></template
 >
 

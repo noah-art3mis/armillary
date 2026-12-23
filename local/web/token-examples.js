@@ -185,7 +185,7 @@ export function tokenExamples(section, renderInspector) {
   );
 }
 
-export function buttonExamples(controls, sample) {
+export function buttonExamples(controls, sample, samples) {
   function row(label, ...buttons) {
     const line = document.createElement("div"),
       name = document.createElement("code");
@@ -201,8 +201,8 @@ export function buttonExamples(controls, sample) {
   row(
     "Primary",
     action("Submit", "instruction", "control primary"),
-    action("Send", null, "control compact primary"),
-    action("Open report", null, "control compact primary"),
+    samples.compactPrimary,
+    samples.report,
   );
   row(
     "With icon",

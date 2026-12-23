@@ -181,9 +181,8 @@ input[type="number"] {
   height: 50px;
   object-fit: contain;
 }
-#status,
-#spent {
-  font: 13px Mono;
+#status {
+  font: 13px var(--font-mono);
 }
 #new-case {
   text-decoration: none;
@@ -204,8 +203,17 @@ input[type="number"] {
   gap: var(--space-1);
 }
 #example .graph-controls {
-  flex-direction: row;
+  display: grid;
+  grid-template-columns: max-content max-content;
   padding-inline: var(--space-4);
+}
+#example #open-report {
+  grid-column: 1 / -1;
+}
+@media (max-width: 959px) {
+  #example .graph-controls {
+    grid-template-columns: max-content;
+  }
 }
 #case-title {
   padding: var(--space-2) var(--space-4) 0;
@@ -334,20 +342,13 @@ mark {
 #reading {
   border-color: var(--line);
 }
-#detail #enlarge {
-  background: transparent;
-  border: 0;
-  padding: 0;
-  color: var(--a);
-  text-decoration: underline;
-  font: inherit;
-}
 #detail #inspector > small:first-child {
   padding-right: var(--control-height);
 }
 :is(#inspector, .token-inspector) > h3 {
   font: inherit;
   font-weight: 600;
+  letter-spacing: normal;
   padding: 0;
 }
 .card-assessment {
@@ -406,11 +407,6 @@ mark {
   #case-status:has(#status strong) #spent {
     grid-area: 1/1;
     justify-self: start;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    height: auto;
-    min-height: var(--compact-height);
-    padding-inline: var(--space-1);
   }
   #case-status:has(#status strong) #play {
     grid-area: 1/3;
@@ -437,9 +433,6 @@ mark {
     margin: 0;
   }
   #case-status[data-replaying] #spent {
-    padding: 0 var(--space-1);
-    white-space: normal;
-    overflow-wrap: anywhere;
     max-width: 30vw;
   }
 }
@@ -555,10 +548,6 @@ mark {
     grid-area: 1/2;
     justify-self: end;
     max-width: 25%;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    height: auto;
-    min-height: var(--compact-height);
   }
   #case-status:has(#status strong) #play {
     grid-area: 1/3;
@@ -574,7 +563,6 @@ mark {
 }
 #case-status #spent {
   cursor: help;
-  font-family: var(--font-mono);
 }
 #delete-case,
 #cost-details {

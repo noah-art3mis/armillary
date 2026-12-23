@@ -195,6 +195,7 @@ $("home-brand").append(header.querySelector(".byline"));
 $("cases").before($("new-case"));
 $("new-case").hidden = false;
 $("new-case").classList.add("control", "primary");
+$("open-report").classList.add("control", "compact", "primary", "report-link");
 $("new-case").onclick = $("close-saved").onclick = () => $("saved").close();
 $("saved").onclick = (e) => {
   if (

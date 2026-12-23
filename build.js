@@ -45,6 +45,11 @@ const fonts = [
     "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal",
     "400",
   ],
+  [
+    "Mono",
+    "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-600-normal",
+    "600",
+  ],
 ]
   .map(
     ([family, file, weight, style = "normal"]) =>

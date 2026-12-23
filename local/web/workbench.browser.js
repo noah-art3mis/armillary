@@ -31,6 +31,37 @@ async (page) => {
       await page.isVisible("#example #case-title"),
       "Claim should sit with the graph",
     );
+    const aligned = await page.locator("#open-report").evaluate((button) => {
+      const rows = [
+        ...button.parentElement.querySelectorAll(".control-row"),
+      ].map((row) => row.getBoundingClientRect());
+      const rect = button.getBoundingClientRect();
+      return (
+        rect.left === Math.min(...rows.map((r) => r.left)) &&
+        rect.right === Math.max(...rows.map((r) => r.right)) &&
+        rect.top >= Math.max(...rows.map((r) => r.bottom))
+      );
+    });
+    check(aligned, "Workbench report action should match controls at " + width);
+    if (await page.isHidden("#notes"))
+      await page.locator("#notes-toggle").press("Enter");
+    await page.locator("#conversation .report-link").first().waitFor();
+    const full = await page
+      .locator("#conversation .report-link")
+      .first()
+      .evaluate((button) => {
+        const entry = button.parentElement;
+        const css = getComputedStyle(entry);
+        return (
+          getComputedStyle(button).fontFamily.includes("Fraunces") &&
+          button.offsetWidth ===
+            entry.clientWidth -
+              parseFloat(css.paddingLeft) -
+              parseFloat(css.paddingRight)
+        );
+      });
+    check(full, "Log report action should fill its line at " + width);
+    if (width < 960) await page.locator("#notes-close").press("Enter");
     if (width >= 960) {
       if (await page.isHidden("#notes")) await page.click("#notes-toggle");
       const report = await page.locator("#open-report").boundingBox();

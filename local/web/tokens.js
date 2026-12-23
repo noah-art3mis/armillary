@@ -1,5 +1,12 @@
+import { icon } from "./icons.js";
 import { buttonExamples, tokenExamples } from "./token-examples.js";
-const typography = ["fontSize", "fontFamily", "fontWeight", "lineHeight"];
+const typography = [
+  "fontSize",
+  "fontFamily",
+  "fontWeight",
+  "lineHeight",
+  "letterSpacing",
+];
 const measurements = [
   "height",
   "borderTopLeftRadius",
@@ -38,6 +45,20 @@ function sample(tag, label, classes) {
   return item;
 }
 
+function variantOf(item) {
+  if (item.matches(".citation")) return "citation";
+  if (item.matches(".text-action")) return "text";
+  if (!item.matches(".control")) return null;
+  if (item.matches(".report-link")) return "report";
+  if (item.matches(".cost")) return "cost";
+  if (item.matches(".icon-select")) return "search";
+  if (item.matches(".danger")) return "danger";
+  if (item.matches(".compact.primary")) return "compactPrimary";
+  if (item.matches(".compact")) return "compact";
+  if (item.matches(".primary")) return "primary";
+  return item.localName === "summary" ? "button" : item.localName;
+}
+
 function audit(container, samples, result) {
   const differences = element("ul");
   const unclassified = new Set();
@@ -48,9 +69,8 @@ function audit(container, samples, result) {
   )) {
     if (
       container.contains(item) ||
-      item.closest(
-        "#menu,.graph-controls,.minimap-slot,.node-order,#node-index,.map",
-      ) ||
+      item.closest("#menu,.minimap-slot,.node-order,#node-index,.map") ||
+      (item.closest(".graph-controls") && !item.matches(".control")) ||
       item.matches(".close,.chip:not(.citation),#more")
     )
       continue;
@@ -59,17 +79,7 @@ function audit(container, samples, result) {
       : [item.parentElement?.closest("[id]")?.id, item.localName]
           .filter(Boolean)
           .join(" › ");
-    const variant = item.matches(".citation")
-      ? "citation"
-      : item.matches(".control.compact")
-        ? "compact"
-        : item.matches(".control.primary")
-          ? "primary"
-          : item.matches(".control")
-            ? item.localName === "summary"
-              ? "button"
-              : item.localName
-            : null;
+    const variant = variantOf(item);
     if (!variant) {
       if (item.localName !== "summary") unclassified.add(name);
       continue;
@@ -79,9 +89,17 @@ function audit(container, samples, result) {
       !!item.getClientRects().length;
     checked++;
     if (visible) measured++;
+    const actual = getComputedStyle(item);
+    const sample = samples[variant];
+    // A long amount can wrap beside a wide verdict. Measure its natural
+    // height at the same width without copying the control's styles.
+    if (visible && variant === "cost") {
+      sample.textContent = item.textContent;
+      sample.style.width = actual.width;
+    }
     const changes = controlDifferences(
-      getComputedStyle(item),
-      getComputedStyle(samples[variant]),
+      actual,
+      getComputedStyle(sample),
       visible,
     );
     if (!changes.length) continue;
@@ -136,6 +154,16 @@ export function renderTokens(container, renderInspector) {
   const controls = section("Controls", "token-controls");
   const samples = {
     primary: sample("button", "Submit", "control primary"),
+    compactPrimary: sample("button", "Send", "control compact primary"),
+    report: sample(
+      "button",
+      "Open report",
+      "control compact primary report-link",
+    ),
+    danger: sample("button", "Delete", "control danger"),
+    cost: sample("button", "$0.00", "control compact cost"),
+    text: sample("button", "Expand", "text-action"),
+    search: sample("select", "Exa", "control icon-select"),
     button: sample("button", "Add files", "control"),
     input: sample("input", "Budget in USD", "control"),
     select: sample("select", "OpenRouter", "control"),
@@ -152,19 +180,26 @@ export function renderTokens(container, renderInspector) {
       String(active.getAttribute("aria-pressed") !== "true"),
     );
   for (const [token, items] of [
-    ["--control-height", [samples.primary, samples.button, unavailable]],
-    ["--control-height", [samples.input, samples.select]],
-    ["--compact-height", [samples.compact, active]],
+    [
+      "--control-height",
+      [samples.primary, samples.button, samples.danger, unavailable],
+    ],
+    ["--control-height", [samples.input, samples.select, samples.search]],
+    ["--compact-height", [samples.compact, samples.cost, active, samples.text]],
     ["--chip-height", [samples.citation, element("span", "Flight log")]],
   ]) {
     const row = element("div");
     row.append(element("code", token + " · " + value(token)), ...items);
     controls.append(row);
   }
-  const select = element("label", null, "select-field");
-  samples.select.replaceWith(select);
-  select.append(samples.select);
-  buttonExamples(controls, sample);
+  for (const field of [samples.select, samples.search]) {
+    const select = element("label", null, "select-field");
+    field.replaceWith(select);
+    if (field === samples.search)
+      select.insertAdjacentHTML("afterbegin", icon("search"));
+    select.append(field);
+  }
+  buttonExamples(controls, sample, samples);
   tokenExamples(section, renderInspector);
   const colors = section("Palette", "token-colors");
   for (const [token, name] of [

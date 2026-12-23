@@ -39,7 +39,7 @@ body .control.compact,
 }
 body button.control.primary,
 #new-case.control.primary,
-#workbench button.control.primary {
+#workbench button.control.primary:not(.chip) {
   background: var(--a);
   color: var(--paper);
   font-weight: 600;
@@ -92,18 +92,14 @@ body button.control:hover:not(:disabled),
   flex: none;
   margin: 0;
 }
-#search-field svg {
+.select-field:has(.icon-select) svg {
   position: absolute;
   top: 50%;
   left: var(--space-3);
   transform: translateY(-50%);
   pointer-events: none;
 }
-#search-field #search-provider.control {
-  padding-left: 36px;
-  padding-right: 36px;
-  cursor: pointer;
-}
+
 #submit-case .row button {
   width: fit-content;
   justify-self: start;
@@ -254,13 +250,13 @@ body button.control:hover:not(:disabled),
   justify-content: flex-end;
   gap: var(--space-2);
 }
-#delete-case #confirm-delete {
+:is(#workbench, #tokens) button.control.danger {
   background: #ff8985;
   color: var(--paper);
   font-weight: 600;
   border-color: transparent;
 }
-#delete-case #confirm-delete:hover {
+:is(#workbench, #tokens) button.control.danger:hover {
   filter: brightness(1.12);
 }
 #settings {
@@ -479,6 +475,33 @@ body button.citation,
   appearance: none;
   padding-inline-end: 36px;
   cursor: pointer;
+}
+:is(#workbench, #tokens) .select-field select.control.icon-select {
+  padding-inline: 36px;
+}
+:is(#workbench, #tokens) .control.compact.cost {
+  font-family: var(--font-mono);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  height: auto;
+  min-height: var(--compact-height);
+}
+@media (max-width: 959px) {
+  :is(#workbench, #tokens) .control.compact.cost {
+    padding-inline: var(--space-1);
+  }
+}
+:is(#workbench, #tokens) button.control.compact.report-link {
+  width: 100%;
+  font: 600 16px/1.25 var(--font-display);
+}
+button.text-action {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: var(--a);
+  text-decoration: underline;
+  font: 400 15px/1.45 var(--font-body);
 }
 .select-field::after {
   content: "";

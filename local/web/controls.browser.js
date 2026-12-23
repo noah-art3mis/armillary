@@ -11,6 +11,12 @@ async (page) => {
     throw Error("Main screen needs centered branding");
   if (await page.locator("#saved").isVisible())
     throw Error("Saved cases still inline");
+  await page.click("#more");
+  await page.click("#show-tokens");
+  await page.locator(".token-audit").waitFor();
+  if (await page.locator(".token-audit li,.token-audit details").count())
+    throw Error(await page.innerText(".token-audit"));
+  await page.click("#tokens-back");
   await page.click("#library");
   await page.locator("#saved[open] #cases a").first().waitFor();
   const drawer = await page.locator("#saved").boundingBox();
@@ -104,6 +110,7 @@ async (page) => {
     throw Error("Missing saved graph");
   await page.locator("#cases a").first().click();
   await page.waitForSelector("#node-claim");
+  const issues = [];
   await page.click("#open-report");
   const chip = page.locator("#report .citation").first();
   if ((await chip.boundingBox())?.height !== 18)
@@ -121,6 +128,12 @@ async (page) => {
   await page.locator("#detail-title").waitFor();
   if (!(await page.isVisible("#report[open]")))
     throw Error("Report disappeared");
+  if (
+    (await page
+      .locator("#detail-title")
+      .evaluate((el) => getComputedStyle(el).letterSpacing)) !== "normal"
+  )
+    issues.push("Body title uses display spacing");
   await page.click("#enlarge");
   await page.locator("#reading:modal #detail-title").waitFor();
   await page.keyboard.press("Escape");
@@ -129,8 +142,27 @@ async (page) => {
   await page.click("#more");
   await page.click("#show-tokens");
   await page.locator("#tokens").waitFor();
+  const audit = page.locator(".token-audit");
+  if (await audit.locator("li,details").count())
+    issues.push(await audit.innerText());
+  await page
+    .locator("#spent")
+    .evaluate((button) => (button.style.fontFamily = "serif"));
+  await audit.locator("button").click();
+  if (!(await audit.innerText()).includes("#spent"))
+    issues.push("Cost font drift missed");
+  await page
+    .locator("#spent")
+    .evaluate((button) => button.style.removeProperty("font-family"));
+  await audit.locator("button").click();
+  if (issues.length) throw Error(issues.join(", "));
   for (const selector of [
     ".control.compact.primary",
+    ".control.cost",
+    ".control.danger",
+    ".control.icon-select",
+    ".text-action",
+    ".control.report-link",
     "button.quiet",
     "button.close",
     ".graph-controls button",
