@@ -1,3 +1,6 @@
+import { colourPaths } from "../../live/trail.js";
+import { displayTime } from "./time.js";
+import { partition } from "../history.js";
 import { resolveReferences } from "../references.js";
 import { icon } from "./icons.js";
 const kinds = {
@@ -7,16 +10,17 @@ const kinds = {
   finding: "Finding",
   search: "Search",
   passage: "Evidence",
-  report: "Fact-check",
+  report: "Verdict",
 };
 const secondary = new Set(["note", "search", "lead", "instruction", "stop"]);
 export const label = (event) =>
   ({
     claim: "Claim",
+    finding: event.relation === "context" ? "Context" : "Finding",
     message: event.intent === "question" ? "Question" : "Your message",
     note: event.actor === "reader" ? "Read source" : "Update",
     lead: "Possible next step",
-    report: "Proposed verdict",
+    report: "Verdict",
     gap: "Open question",
   })[event.type] ?? event.type[0].toUpperCase() + event.type.slice(1);
 export const emptyTurn = (e) =>
@@ -70,7 +74,15 @@ export function replayStops(events) {
   }
   return stops;
 }
-export function eventTitle(event) {
+export function eventTitle(event, t = (s) => s) {
+  if (
+    event.type === "execution" ||
+    (event.type === "note" &&
+      ["Investigator", "Answer", "Earlier investigations"].includes(
+        event.title,
+      ))
+  )
+    return t(event.title);
   if (event.type === "source") {
     const url = sourceLink(event.title);
     if (!url) return event.title;
@@ -84,16 +96,22 @@ export function eventTitle(event) {
       return hostname;
     }
   }
-  if (event.type !== "report" || !event.classification) return event.title;
+  if (event.type !== "report") return event.title;
+  const title = event.title.replace(
+    /^advisory report(?: \((?:revised|updated)\))?:\s*(\S)/iu,
+    (_, initial) => initial.toUpperCase(),
+  );
+  if (!event.classification) return title;
   const match = /^verdict:\s*(?:claim\s+)?(.+?)\s*[-–—:]\s*(\S.*)$/iu.exec(
-    event.title,
+    title,
   );
   if (match?.[1].toLowerCase() !== event.classification.toLowerCase())
-    return event.title;
+    return title;
   return match[2].replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
 }
 
-export function mapEvents(events, expanded, selected) {
+export function mapEvents(events, expanded, selected, t = (s) => s) {
+  const { conversation, verdict } = partition(events);
   const followed = new Set(events.map((e) => e.parent));
   const branch = branches(events),
     nearest = new Map();
@@ -105,7 +123,9 @@ export function mapEvents(events, expanded, selected) {
       nearest.get(e.parent) ?? (e === events[0] ? undefined : events[0].id);
     if (
       parent &&
-      (e.type === "execution" ||
+      (conversation.has(e.id) ||
+        (e.type === "report" && e !== verdict) ||
+        e.type === "execution" ||
         (extractedLink(e) &&
           e.id !== selected &&
           !followed.has(e.id) &&
@@ -119,23 +139,40 @@ export function mapEvents(events, expanded, selected) {
     nearest.set(e.id, e.id);
     records[e.id] = {
       parent:
-        (["report", "finding"].includes(e.type) &&
-          e.links?.find((id) => records[id])) ||
-        parent,
+        e.type === "report"
+          ? events[0].id
+          : (e.type === "finding" && e.links?.find((id) => records[id])) ||
+            parent,
+      verdict: e.type === "report" ? e.classification : undefined,
       stance: e.relation === "context" ? "contextualizes" : e.relation,
       kind: kinds[e.type] ?? "Action",
-      kindName: label(e),
-      label: label(e),
+      group: label(e),
+      kindName: t(label(e)),
+      label: t(label(e)),
+      assessment: t(
+        e.type === "report"
+          ? e.classification
+          : e.relation === "context"
+            ? "contextualizes"
+            : e.relation,
+      ),
       code: number(ordinal),
       icon: () => icon(e.type, e.relation),
-      summary: eventTitle(e),
+      summary: eventTitle(e, t),
       place: e.place ?? "",
-      date: e.status ?? e.time ?? "",
+      date: t(e.status) ?? displayTime(e.time) ?? "",
       inactive: ["outdated", "stopped"].includes(e.status)
         ? e.status
         : undefined,
     };
   }
+  const index = new Map(events.map((e) => [e.id, e]));
+  colourPaths(records, events[0]?.id, (_, id) => {
+    const finding = index.get(id);
+    return [nearest.get(finding.parent), ...(finding.links ?? [])];
+  });
+  for (const card of Object.values(records))
+    card.edgeLabel = t(card.edgeStance) ?? card.assessment;
   return records;
 }
 
@@ -192,6 +229,7 @@ export function connections(events, id) {
   const event = events.find((e) => e.id === id);
   const related = [];
   // Only link the captures when an extracted reference led to the same URL.
+  const { conversation } = partition(events);
   const index = new Map(events.map((e) => [e.id, e]));
   const extracted = new Map();
   for (const link of events) {
@@ -214,7 +252,8 @@ export function connections(events, id) {
     if (source.id === id) related.push({ id: citing.id, label: "Cited by" });
   }
   for (const e of events) {
-    if (e.type === "execution" || extractedLink(e)) continue;
+    if (conversation.has(e.id) || e.type === "execution" || extractedLink(e))
+      continue;
     if (event.links?.includes(e.id))
       related.push({ id: e.id, label: "Evidence" });
     else if (e.links?.includes(id))

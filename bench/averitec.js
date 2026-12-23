@@ -4,11 +4,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 export function claimDate(value) {
-  const [day, month, year, ...rest] = value.split("-");
-  if (rest.length) throw Error("Invalid claim date");
+  const [d, m, y] = value.split("-");
   return z.iso
     .date()
-    .parse([year, month.padStart(2, "0"), day.padStart(2, "0")].join("-"));
+    .parse([y, m.padStart(2, "0"), d.padStart(2, "0")].join("-"));
 }
 
 // Keep annotations and verdicts outside both investigator interfaces.
@@ -21,12 +20,14 @@ export function randomAVeriTeCItem(dir) {
     const index = randomInt(rows.length);
     const claim = rows[index].claim;
     if (typeof claim !== "string" || !claim.trim()) throw Error();
-    const date = rows[index].claim_date;
-    return {
-      id: "averitec-" + index,
-      claim,
-      ...(date && { time: claimDate(date) }),
-    };
+    const item = { id: "averitec-" + index, claim };
+    if (rows[index].claim_date) {
+      item.time = claimDate(rows[index].claim_date);
+      const end = new Date(item.time);
+      end.setUTCDate(end.getUTCDate() + 1);
+      item.endPublishedDate = end.toISOString();
+    }
+    return item;
   } catch {
     throw Error("AVeriTeC collection unavailable");
   }

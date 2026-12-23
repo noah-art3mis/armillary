@@ -67,7 +67,7 @@ const examples = [
   ["stop", "Stop checking arrivals."],
   [
     "report",
-    "The airport stayed open to cargo flights",
+    "North Bay Airport stayed open to cargo flights on 12 May",
     {
       links: ["finding"],
       detail: "**Refuted.** One departure rules out a complete closure.",
@@ -233,7 +233,7 @@ export function buttonExamples(controls, sample, samples) {
         "aria-expanded",
         String(b.getAttribute("aria-expanded") !== "true"),
       );
-  row("Quiet", quiet, expanded);
+  row("Quiet", quiet, expanded, example("branches-toggle"));
   const close = sample("button", "", "close");
   close.setAttribute("aria-label", "Close");
   const library = sample("button", "", "control compact");

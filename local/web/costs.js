@@ -1,4 +1,5 @@
-export function costRows({ events, cost, modelCost }) {
+import { displayTime } from "./time.js";
+export function costRows({ events, cost, modelCost }, t = (key) => key) {
   let searches = 0,
     search = 0,
     reads = 0,
@@ -23,7 +24,7 @@ export function costRows({ events, cost, modelCost }) {
       "Model",
       modelCost ?? Math.max(0, (cost ?? 0) - search - reads - images - other),
     ],
-    ["Searches (" + searches + ")", search],
+    [t("Searches") + " (" + searches + ")", search],
     ["Source reads", reads],
     ...(images ? [["Images", images]] : []),
     ...(other ? [["Other", other]] : []),
@@ -75,23 +76,29 @@ export function costPopover(trigger, panel, money) {
     if (!trigger.contains(e.target) && !panel.contains(e.target)) hide();
   });
   window.addEventListener("resize", hide);
-  function render(data, provider, budget) {
+  function render(data, provider, budget, t = (key) => key) {
     const config = document.createElement("dl"),
       charges = document.createElement("dl");
     function row(list, label, value) {
       const dt = document.createElement("dt"),
         dd = document.createElement("dd");
-      dt.textContent = label;
+      dt.textContent = t(label);
       dd.textContent = value;
       list.append(dt, dd);
     }
     row(config, "Model", provider);
     if (data.provider === "openrouter") row(config, "Provider", "OpenRouter");
     if (data.searchProvider === "exa") row(config, "Search", "Exa");
+    if (data.endPublishedDate)
+      row(config, "Published before", displayTime(data.endPublishedDate));
     if (data.tokens != null)
-      row(config, "Tokens", data.tokens.toLocaleString("en-US"));
+      row(
+        config,
+        "Tokens",
+        data.tokens.toLocaleString(document.documentElement.lang),
+      );
     if (budget != null) row(config, "Budget", money(budget));
-    for (const [label, value] of costRows(data))
+    for (const [label, value] of costRows(data, t))
       row(charges, label, money(value));
     row(charges, "Total", money(data.cost ?? 0));
     panel.replaceChildren(config, charges);
@@ -101,7 +108,7 @@ export function costPopover(trigger, panel, money) {
     ]) {
       if (text) {
         const note = document.createElement("small");
-        note.textContent = text;
+        note.textContent = t(text);
         panel.append(note);
       }
     }

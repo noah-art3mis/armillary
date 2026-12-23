@@ -8,13 +8,48 @@ async (page) => {
   await page.reload();
   await page.locator("#node-claim").waitFor();
   check(
-    (await page.locator("[data-layout]").count()) === 3,
+    (await page.locator("[data-layout]").count()) === 2 &&
+      !(await page.locator("[data-layout=Radial]").count()),
     "Missing Armillary layouts",
   );
   check(
     (await page.innerText("#status")).includes("Refuted"),
-    "Completed case must show its proposed verdict",
+    "Completed case must show its verdict",
   );
+  check(
+    await page.evaluate(() => {
+      const map = document.querySelector(".map");
+      return (
+        document.elementFromPoint(20, map.getBoundingClientRect().top - 15) ===
+        map
+      );
+    }),
+    "Graph should be interactive beside the toolbar",
+  );
+  await page.click("#more");
+  check(
+    (await page.isVisible("#save")) && !(await page.isVisible("#download")),
+    "Only case data should be visible before expanding Advanced",
+  );
+  for (const [button, filename] of [
+    ["#save", "case.json"],
+    ["#download", "graph.jsonld"],
+  ]) {
+    if (button === "#download") {
+      await page.click("#more");
+      await page.click("#advanced summary");
+      check(
+        (await page.innerText(button)) === "Export knowledge graph",
+        "Missing knowledge graph label",
+      );
+    }
+    const downloaded = page.waitForEvent("download");
+    await page.click(button);
+    check(
+      (await downloaded).suggestedFilename() === filename,
+      "Incorrect file for " + button,
+    );
+  }
   for (const [width, height] of [
     [390, 844],
     [1024, 768],
@@ -22,6 +57,23 @@ async (page) => {
   ]) {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => document.fonts.ready);
+    await page.waitForFunction(
+      () =>
+        Math.round(
+          document.querySelector(".map").getBoundingClientRect().bottom,
+        ) <= innerHeight,
+    );
+    check(
+      await page
+        .locator(".graph-controls button")
+        .evaluateAll((buttons) =>
+          buttons.every(
+            (button) =>
+              getComputedStyle(button).backgroundColor !== "rgba(0, 0, 0, 0)",
+          ),
+        ),
+      "Transparent graph control",
+    );
     const verdict = await page.locator("#status strong").boundingBox();
     check(
       Math.round(verdict.x + verdict.width / 2) === width / 2,
@@ -152,7 +204,7 @@ async (page) => {
       .count()) === 0,
     "Lead action remains in timeline",
   );
-  for (const view of ["Radial", "Constellation", "Pyramid"]) {
+  for (const view of ["Constellation", "Pyramid"]) {
     await page.click('[data-layout="' + view + '"]');
     check((await page.getAttribute(".map", "data-view")) === view, view);
     const target = page.locator("#node-e1");
@@ -205,7 +257,27 @@ async (page) => {
   await page.selectOption("#theme", "Antares");
   await page.selectOption("#logo", "Original");
   await page.keyboard.press("Escape");
+  check(
+    await page.isVisible(".graph-controls #nodes-toggle"),
+    "Nodes missing in graph toolbar",
+  );
   await page.click("#nodes-toggle");
+  check(
+    await page.locator("#node-index h4").first().isVisible(),
+    "Node groups missing",
+  );
+  check(
+    (await page.locator("#node-index h4").allTextContents())
+      .join("|")
+      .startsWith("Verdict|Claim|Question|Finding|Source|Passage"),
+    "Node types need a stable reading order",
+  );
+  await page.click("#order-path");
+  check(
+    (await page.locator("#node-index code").first().textContent()) === "01",
+    "Chronological index lost the claim",
+  );
+  await page.click("#order-type");
   await page.click("#open-leads");
   await page
     .getByRole("button", { name: "Check the passenger schedule", exact: true })
@@ -225,6 +297,28 @@ async (page) => {
   await page.click("#dismiss");
   await page.click("#nodes-close");
   await page.click("#open-report");
+  check(
+    await page
+      .locator(".journal-report section > h4")
+      .first()
+      .evaluate((section) => {
+        const heading = section.nextElementSibling.querySelector(":scope > h5");
+        return (
+          heading &&
+          parseFloat(getComputedStyle(section).fontSize) >
+            parseFloat(getComputedStyle(heading).fontSize)
+        );
+      }),
+    "Report section and finding headings need distinct levels",
+  );
+  const heights = await page
+    .locator("#report[open] .coverage")
+    .first()
+    .evaluate((table) => Array.from(table.rows, (r) => r.offsetHeight));
+  check(
+    heights.length && heights.every((h) => h === heights[0]),
+    "Short coverage groups stretched to fill the column",
+  );
   await page.locator("#report[open] .chip").first().click();
   await page.locator("#detail-title").waitFor();
   await page.click("#dismiss");
@@ -369,17 +463,159 @@ async (page) => {
       .evaluate((el) =>
         [el.ariaBusy, getComputedStyle(el, "::after").animationName].join("/"),
       );
+  const spinner = () =>
+    page
+      .locator("#status")
+      .evaluate((el) => getComputedStyle(el, "::before").animationName);
+  check((await spinner()) === "investigating", "Running indicator missing");
   check((await busy()) === "true/source-sweep", "Loading gradient missing");
   await page.emulateMedia({ reducedMotion: "reduce" });
   check(
-    (await busy()) === "true/none",
+    (await spinner()) === "none" && (await busy()) === "true/none",
     "Loading gradient ignores motion preference",
   );
   await page.evaluate(
     (x) => window.testStream.onmessage({ data: JSON.stringify(x) }),
-    fixture,
+    {
+      ...fixture,
+      events: [
+        ...fixture.events,
+        { ...fixture.events.find((e) => e.id === "e7"), id: "e99" },
+      ].map((e) =>
+        e.type === "report"
+          ? {
+              ...e,
+              detail:
+                "The airport counted flights [source-e3, source-e7]. Annual reports give 1,123 cargo flights at 30 June 2008, 1,250 at 30 June 2009, 1,289/1,290 at 30 June 2010 and 1,325 at 30 June 2011 [source-e3, e7], and the airport revised its counting method. Total flights rose from 2,002 (2008) to 2,341 (2011) [source-e7, e99]. Unverified [source-e7, source-e4].\n\nThe records do not show 10 flights on 1 May 2024 and 20 on 2 May 2024 [source-e3].",
+            }
+          : e,
+      ),
+    },
   );
-  check((await busy()) === "false/none", "Loading gradient stuck");
+  await page.click("#open-report");
+  const answer = page.locator("#report .report-entry .report-body").first();
+  check(
+    (await answer.innerText()).includes("The records do not show 10 flights"),
+    "Negated figures presented as observations",
+  );
+  check(
+    (await answer.locator("table tbody tr").count()) === 4 &&
+      (await answer.innerText()).includes("1,289/1,290"),
+    "Dated series lost its rows or alternative values",
+  );
+  check(
+    (await answer.locator(".citation[data-node=e7]").count()) === 3 &&
+      (await answer.innerText()).includes("[source-e7, source-e4]") &&
+      (await answer.innerText()).includes("2,341"),
+    "Source and passage citations or total lost",
+  );
+  await page.click("#dismiss-report");
+  check(
+    !(await page.locator("#status[data-running]").count()) &&
+      (await busy()) === "false/none",
+    "Loading gradient stuck",
+  );
+  await page.unrouteAll();
+
+  await page.route("**" + api, async (route) => {
+    const response = await route.fetch(),
+      data = await response.json();
+    data.title = data.events[0].title =
+      "O aeroporto fechou para todos os voos em maio?";
+    data.status = "running";
+    fixture = data;
+    const original = data.events.find((e) => e.type === "report");
+    data.events.push({
+      ...original,
+      id: "e90",
+      title: "Um voo de carga decolou em maio",
+      detail: "O aeroporto não fechou para todos os voos.",
+    });
+    await route.fulfill({ response, json: data });
+  });
+  await page.reload();
+  await page.waitForSelector("#node-claim");
+  check(
+    (await page.innerText("#open-report")) === "Abrir relatório",
+    "Portuguese case language",
+  );
+  check(
+    (await page.locator(".point[data-kind=Verdict]").count()) === 1 &&
+      (await page.isVisible("#node-e90")),
+    "Only the latest verdict should appear",
+  );
+  await page.click("#open-report");
+  check(
+    (await page.locator("#report summary").allTextContents()).includes(
+      "Avaliações anteriores",
+    ),
+    "Missing assessment history",
+  );
+  await page.click("#report summary");
+  const historical = fixture.events.find((e) => e.type === "report").id;
+  await page.click('#report details .chip[data-node="' + historical + '"]');
+  await page.evaluate(
+    (data) => window.testStream.onmessage({ data: JSON.stringify(data) }),
+    {
+      ...fixture,
+      status: "paused",
+      uncertain: true,
+      error: "Budget reached. Review spending before resuming.",
+    },
+  );
+  const problems = [];
+  if (
+    !(await page.locator("#status[data-paused]").count()) ||
+    (await spinner()) !== "none"
+  )
+    problems.push("Missing paused indicator");
+  if ((await page.getAttribute("#inspector", "data-event")) !== historical)
+    problems.push("Historical selection changed");
+  if (
+    !(await page.getAttribute("#node-e90", "aria-label")).includes("Refutada")
+  )
+    problems.push("English verdict label");
+  if (
+    !(await page.innerText("#spent")).includes("cobrança não confirmada") ||
+    !(await page.innerText("#error")).includes("Orçamento")
+  )
+    problems.push("English spending messages");
+  check(!problems.length, problems.join(", "));
+  await page.keyboard.press("Escape");
+  await page.click("#dismiss-report");
+  await page.click("#more");
+  check(
+    (await page.isVisible("#language-field svg")) &&
+      (await page
+        .locator("#language")
+        .evaluate(
+          (select) =>
+            select.getBoundingClientRect().left >=
+              select
+                .closest("label")
+                .querySelector("span")
+                .getBoundingClientRect().right &&
+            getComputedStyle(select).appearance === "none" &&
+            getComputedStyle(select.parentElement, "::after").content !==
+              "none",
+        )),
+    "Language picker needs icon and shared chevron",
+  );
+  await page.selectOption("#language", "es");
+  check(
+    (await page.innerText("#open-report")) === "Abrir informe",
+    "Spanish controls",
+  );
+  await page.reload();
+  await page.waitForSelector("#node-claim");
+  check(
+    (await page.innerText("#open-report")) === "Abrir informe" &&
+      (await page.innerText("#report-title")) ===
+        "Um voo de carga decolou em maio",
+    "Language persisted without translating the source",
+  );
+  await page.click("#more");
+  await page.selectOption("#language", "auto");
   await page.unrouteAll();
   return "Workbench passed";
 };

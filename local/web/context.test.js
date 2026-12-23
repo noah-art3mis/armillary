@@ -47,3 +47,24 @@ test("cost rows count search and reading charges once and retain other expenses"
     "0.0200",
   );
 });
+
+test("24-hour local times round trip independently of browser locale and keep UTC cutoffs explicit", async () => {
+  const { parseTime, displayTime } = await import("./time.js");
+  assert.equal(parseTime("08/12/2025 21:00"), "2025-12-08T21:00");
+  assert.equal(parseTime("29 02 2024 00:00"), "2024-02-29T00:00");
+  assert.equal(displayTime("2025-12-08"), "08/12/2025");
+  assert.equal(
+    displayTime("2025-12-08T21:00:15-03:00"),
+    "08/12/2025 21:00 -03:00",
+  );
+  assert.equal(displayTime("2025-12-08T21:00"), "08/12/2025 21:00");
+  assert.equal(displayTime("2025-12-09T00:00:00.000Z"), "09/12/2025 00:00 UTC");
+  for (const value of [
+    "29/02/2025 12:00",
+    "31/04/2025 10:23",
+    "01/12/2025 24:00",
+    "10/10/2025 11:60",
+    "12/09/2025 3:45 PM",
+  ])
+    assert.equal(parseTime(value), null);
+});

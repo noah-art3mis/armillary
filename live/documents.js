@@ -89,22 +89,67 @@ function fetchPage(url, signal) {
   });
 }
 const clean = (s) => s.replace(/\s+/gu, " ").trim();
-export function extract(body, mime, url, { skipNavigation = false } = {}) {
+export function annualReportTitle(cover) {
+  if (!cover) return;
+  const heading = cover.replace(/^[A-Z]\.\d+\s+/u, "");
+  const period = String.raw`\d{4}(?:[\/–-]\d{2,4})?`;
+  return new RegExp(
+    "^[\\p{L} .’'&-]+? (?:" +
+      period +
+      " annual report|annual report " +
+      period +
+      ")\\b",
+    "iu",
+  ).exec(heading)?.[0];
+}
+function pdfContent(html) {
+  const root = parse(html).childNodes.find((n) => n.tagName === "html");
+  function read(section, tag) {
+    const parent = root.childNodes.find((n) => n.tagName === section);
+    return (
+      parent?.childNodes
+        .find((n) => n.tagName === tag)
+        ?.childNodes.map((n) => n.value)
+        .join("") ?? ""
+    );
+  }
+  const text = read("body", "pre");
+  const metadata = clean(read("head", "title"));
+  const heading = text
+    .split(/\r?\n|\f/)
+    .map(clean)
+    .find((s) => /\p{L}/u.test(s) && !/^https?:\/\//i.test(s));
+  const title =
+    metadata &&
+    !/^(untitled|document\d*|microsoft word\b.*|https?:\/\/.*|.*\.(?:pdf|docx?))$/i.test(
+      metadata,
+    )
+      ? metadata
+      : heading;
+  const pages = text.replace(/\f$/, "").split("\f").map(clean);
+  return {
+    title: annualReportTitle(pages[0]) ?? title,
+    text: clean(text) || null,
+    pages,
+    links: [],
+  };
+}
+export function extract(
+  body,
+  mime,
+  url,
+  { skipNavigation = false, inspectElement } = {},
+) {
   if (mime === "application/pdf") {
-    const result = spawnSync("pdftotext", ["-", "-"], {
+    const result = spawnSync("pdftotext", ["-htmlmeta", "-", "-"], {
       input: body,
       encoding: "utf8",
       timeout: 30000,
       maxBuffer: limit,
     });
-    return {
-      text: result.status === 0 ? clean(result.stdout) || null : null,
-      pages:
-        result.status === 0
-          ? result.stdout.replace(/\f$/, "").split("\f").map(clean)
-          : [],
-      links: [],
-    };
+    return result.status === 0
+      ? pdfContent(result.stdout)
+      : { text: null, pages: [], links: [] };
   }
   const links = new Map();
   if (mime === "text/plain") return { text: body.toString(), links: [] };
@@ -114,6 +159,7 @@ export function extract(body, mime, url, { skipNavigation = false } = {}) {
     base = url;
   function visit(node) {
     if (node.nodeName === "#text") return node.value;
+    inspectElement?.(node);
     if (
       ["script", "style", "noscript", "template", "svg"].includes(node.tagName)
     )

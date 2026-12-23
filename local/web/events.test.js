@@ -261,3 +261,92 @@ test("every investigation node has an identifiable icon", () => {
   assert.ok(icons.every((icon) => icon?.includes("<svg")));
   assert.equal(new Set(icons).size, types.length);
 });
+
+test("a verdict belongs to the claim while its evidence follows only its cited premises", () => {
+  const report = {
+    ...investigation.find((e) => e.id === "final"),
+    parent: "cargo",
+    links: ["proof", "missing"],
+  };
+  const events = [
+    ...investigation.filter((e) => e.id !== "final"),
+    { id: "missing", type: "gap", parent: "cargo", title: "Unknown period" },
+    report,
+  ];
+  const cards = mapEvents(events, new Set());
+  assert.equal(cards.final.parent, events[0].id);
+  assert.equal(cards.final.label, "Verdict");
+  assert.equal(cards.cargo.label, "Question");
+  assert.equal(cards.claim.label, "Claim");
+  assert.deepEqual(
+    connections(events, "final")
+      .filter((e) => e.label === "Evidence")
+      .map((e) => e.id),
+    report.links,
+  );
+});
+
+test("shared evidence edges combine all active finding relations in either order", () => {
+  const relations = ["supports", "contradicts", "context", "insufficient"];
+  const expected = [
+    undefined,
+    "supports",
+    "contradicts",
+    "Conflicting",
+    "contextualizes",
+    "supports",
+    "contradicts",
+    "Conflicting",
+    "insufficient",
+    "supports",
+    "contradicts",
+    "Conflicting",
+    "contextualizes",
+    "supports",
+    "contradicts",
+    "Conflicting",
+  ];
+  for (const [mask, stance] of expected.entries()) {
+    const findings = relations
+      .filter((_, i) => mask & (1 << i))
+      .map((relation) => ({
+        type: "finding",
+        id: relation,
+        relation,
+        parent: "q",
+        links: ["p", "other"],
+      }));
+    for (const order of [findings, [...findings].reverse()]) {
+      const events = [
+        { id: "claim", type: "claim" },
+        { id: "q", type: "question", parent: "claim" },
+        { id: "s", type: "search", parent: "q" },
+        { id: "doc", type: "source", parent: "s" },
+        { id: "p", type: "passage", parent: "doc" },
+        { id: "other", type: "passage", parent: "claim" },
+        ...order,
+        {
+          id: "old",
+          type: "finding",
+          status: "outdated",
+          parent: "q",
+          links: ["p"],
+          relation: "supports",
+        },
+        {
+          id: "stopped",
+          type: "finding",
+          status: "stopped",
+          parent: "q",
+          links: ["p"],
+          relation: "contradicts",
+        },
+      ];
+      const cards = mapEvents(events, new Set(["q"]));
+      for (const key of ["q", "s", "doc", "p", "other"])
+        assert.equal(cards[key].edgeStance, stance, key + " mask " + mask);
+      assert.equal(cards.doc.stance, undefined);
+      assert.equal(cards.claim.edgeStance, undefined);
+    }
+  }
+});

@@ -1,4 +1,5 @@
 import { review } from "./review.js";
+import { followUp } from "./history.js";
 import { classifications } from "../classifications.js";
 import { validateReferences } from "./premises.js";
 import { defineTool } from "@earendil-works/pi-durable";
@@ -205,6 +206,14 @@ export function tools(session) {
                 },
                 true,
               );
+            if (followUp(state.events))
+              return finish(
+                {
+                  error:
+                    "Answer this question in text using the saved record. Cite evidence IDs in brackets. Do not call tools or revise the report.",
+                },
+                true,
+              );
             const parent = validateReferences(state, args, inactive, name);
             if (name === "inspect") {
               if (parent.type === "search" && parent.status === "complete")
@@ -326,11 +335,16 @@ export function tools(session) {
             save();
             const signal = session.signal;
             if (name === "search") {
-              const { results, cost } = await research.search(args.query, {
-                signal,
-              });
+              const { results, cost, excludedByDate } = await research.search(
+                args.query,
+                {
+                  signal,
+                  endPublishedDate: state.endPublishedDate,
+                },
+              );
               pending.cost = cost;
               pending.results = results;
+              if (excludedByDate) pending.excludedByDate = excludedByDate;
               pending.detail = results.length
                 ? results.map((r) => r.title || r.url).join("\n")
                 : "No results for this query.";
@@ -341,12 +355,14 @@ export function tools(session) {
               pending.status = "complete";
               return finish({
                 id: pending.id,
-                results: results.map(({ title, url }) => ({ title, url })),
+                excludedByDate,
+                results: results.map(({ text, ...result }) => result),
               });
             }
             const doc = await research.read(args.url, {
               signal,
               allowFallback: true,
+              endPublishedDate: state.endPublishedDate,
               beforeFallback() {
                 signal.throwIfAborted();
                 if (awaitingIntent(state) || inactive(state, pending))

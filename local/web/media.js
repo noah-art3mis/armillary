@@ -5,7 +5,7 @@ function element(tag, text) {
   return item;
 }
 
-function regionCard(region, onCorrect) {
+function regionCard(region, onCorrect, t) {
   const card = element("details", "");
   card.open = true;
   card.append(element("summary", region.location));
@@ -15,21 +15,21 @@ function regionCard(region, onCorrect) {
     ["Observation", region.description],
     ["Uncertainty", region.uncertainty],
   ]) {
-    if (value) fields.append(element("dt", label), element("dd", value));
+    if (value) fields.append(element("dt", t(label)), element("dd", value));
   }
   card.append(fields);
   if (onCorrect) {
-    const correct = element("button", "Correct this reading");
+    const correct = element("button", t("Correct this reading"));
     correct.className = "control compact";
     correct.type = "button";
     correct.onclick = () =>
-      onCorrect("In the image (" + region.location + "), ");
+      onCorrect(t("In the image") + " (" + region.location + "), ");
     card.append(correct);
   }
   return card;
 }
 
-export function renderMedia(container, event, onCorrect) {
+export function renderMedia(container, event, onCorrect, t = (key) => key) {
   const section = element("section", "");
   section.className = "media-inspector";
   if (event.pageText && event.quote) {
@@ -40,8 +40,8 @@ export function renderMedia(container, event, onCorrect) {
     event.pages.forEach((text, i) => {
       const page = element("details", "");
       page.append(
-        element("summary", "Page " + (i + 1)),
-        element("p", text || "No extracted text."),
+        element("summary", t("Page") + " " + (i + 1)),
+        element("p", text || t("No extracted text.")),
       );
       section.append(page);
     });
@@ -51,14 +51,14 @@ export function renderMedia(container, event, onCorrect) {
   ) {
     if (/^\/api\/cases\/[a-f0-9-]+\/original\/[\w-]+$/.test(event.original)) {
       const image = element("img", "");
-      image.alt = event.title || "Saved image";
+      image.alt = event.title || t("Saved image");
       image.onerror = () =>
-        image.replaceWith(element("p", "Saved image unavailable."));
+        image.replaceWith(element("p", t("Saved image unavailable.")));
       image.src = event.original;
       section.append(image);
     }
     for (const region of event.regions ?? [])
-      section.append(regionCard(region, onCorrect));
+      section.append(regionCard(region, onCorrect, t));
     if (!event.regions?.length && event.detail)
       section.append(element("p", event.detail));
   } else return false;

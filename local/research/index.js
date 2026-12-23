@@ -1,4 +1,5 @@
 import { localObjects, originals } from "./objects.js";
+import { publicationMetadata } from "./publication.js";
 import { exa } from "./exa.js";
 export { searchCost, readCost } from "./exa.js";
 import {
@@ -25,7 +26,7 @@ const images = new Map([
   ],
 ]);
 
-function describe(bytes, mime, url) {
+function describe(bytes, mime, url, inspectElement) {
   if (images.has(mime)) {
     if (!images.get(mime)(bytes))
       throw Error("File does not match its image type");
@@ -37,7 +38,7 @@ function describe(bytes, mime, url) {
     bytes,
     mime === "text/markdown" ? "text/plain" : mime,
     url,
-    { skipNavigation: true },
+    { skipNavigation: true, inspectElement },
   );
   return { ...details, text: details.text ?? "" };
 }
@@ -69,7 +70,7 @@ export function createResearch({
   const { search, contents } = exa(apiKey, fetch);
   async function read(
     value,
-    { signal, allowFallback = false, beforeFallback } = {},
+    { signal, allowFallback = false, beforeFallback, endPublishedDate } = {},
   ) {
     const url = address(value);
     let document, direct;
@@ -88,7 +89,11 @@ export function createResearch({
     if (document) {
       const { body, finalUrl } = document;
       const mime = document.mime.trim().toLowerCase();
-      const details = describe(body, mime, finalUrl);
+      const metadata = endPublishedDate
+        ? publicationMetadata(endPublishedDate, finalUrl)
+        : undefined;
+      const details = describe(body, mime, finalUrl, metadata?.visit);
+      if (metadata) Object.assign(details, metadata.check());
       direct = { ...(await save(body, mime)), finalUrl };
       signal?.throwIfAborted();
       if (details.text || images.has(mime) || !allowFallback) {
@@ -103,14 +108,19 @@ export function createResearch({
       }
     }
     if (apiKey) beforeFallback?.();
-    return contents(url, signal, async (copy) => ({
-      ...copy,
-      ...(direct ? { direct } : {}),
-      ...(await save(Buffer.from(copy.text), "text/plain")),
-      origin: "exa",
+    return contents(
       url,
-      links: [],
-    }));
+      signal,
+      async (copy) => ({
+        ...copy,
+        ...(direct ? { direct } : {}),
+        ...(await save(Buffer.from(copy.text), "text/plain")),
+        origin: "exa",
+        url,
+        links: [],
+      }),
+      endPublishedDate,
+    );
   }
   return {
     verify,
@@ -127,7 +137,7 @@ export function createResearch({
         ...details,
         ...(await save(bytes, type)),
         origin: "upload",
-        title: name,
+        title: (type === "application/pdf" && details.title) || name,
         cost: 0,
       };
     },

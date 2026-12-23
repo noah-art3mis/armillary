@@ -14,7 +14,11 @@ import { runtime } from "./runtime.js";
 function thumbnail(events) {
   const cards = mapEvents(events, new Set());
   const indexes = new Map(Object.keys(cards).map((id, i) => [id, i]));
-  return Object.values(cards).map((c) => [indexes.get(c.parent) ?? -1, c.kind]);
+  return Object.values(cards).map((c) => [
+    indexes.get(c.parent) ?? -1,
+    c.kind,
+    c.inactive ? null : (c.verdict ?? c.stance ?? null),
+  ]);
 }
 
 async function interpretImages(session, connection) {
@@ -262,6 +266,7 @@ export function library({
         budget,
         time,
         place,
+        endPublishedDate,
       },
       signal = new AbortController().signal,
     ) {
@@ -274,7 +279,7 @@ export function library({
         id,
         title,
         provider,
-        ...(!example && { modelId, searchProvider }),
+        ...(!example && { modelId, searchProvider, endPublishedDate }),
         budget,
         events: [],
         operations: {},
@@ -397,6 +402,10 @@ export function library({
         throw Error("Unknown action");
       const references =
         action === "message" ? resolveReferences(state.events, text) : [];
+      const lastUser = state.events.findLast((e) => e.actor === "user");
+      // Another question can arrive before the first one has even been classified.
+      const steering =
+        session && (lastUser?.type !== "message" || lastUser.duringRun);
       const event = append(state, {
         parent: target,
         type:
@@ -406,6 +415,7 @@ export function library({
               ? "stop"
               : "instruction",
         actor: "user",
+        ...(steering && action === "message" ? { duringRun: true } : {}),
         title: text || "Stop " + item.title,
         ...(references.length ? { references } : {}),
         detail: "",

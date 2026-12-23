@@ -9,7 +9,9 @@ function lookup(root, selector) {
   if (
     root.tagName === selector ||
     root.attrs?.some(
-      (attr) => attr.name === "id" && "#" + attr.value === selector,
+      (attr) =>
+        (attr.name === "id" && "#" + attr.value === selector) ||
+        (attr.name === "data-layout" && "layout:" + attr.value === selector),
     )
   )
     return root;
@@ -46,15 +48,18 @@ const trace = lookup(page, "#trace").parentNode;
 trace.parentNode.childNodes = trace.parentNode.childNodes.filter(
   (n) => n !== trace,
 );
+remove("layout:Radial");
+insert("#notes-toggle", "branch-toggle", true);
 insert("#more", "history-toggle");
 insert("#methodology", "token-page");
 insert("#example", "landing");
 insert("nav", "status-bar");
 insert(lookup(page, "#open-report").parentNode, "case-title-slot");
-insert("#download", "files-menu", true);
+remove("#download");
+insert("#new-case", "files-menu", true);
 insert("#order-path", "leads", true);
 insert("#node-index", "paths", true);
-insert("#conversation", "log-options");
+insert("#notes-title", "log-options", true);
 insert("#conversation", "composer", true);
 insert("#connections", "inspect", true);
 const sheet = lookup(page, "#report-title").parentNode;
@@ -67,11 +72,6 @@ sheet.childNodes.splice(
   sheet.childNodes.indexOf(title) + 1,
   sheet.childNodes.indexOf(actions) - sheet.childNodes.indexOf(title) - 1,
   parseFragment('<div id="report-content"></div>').childNodes[0],
-);
-sheet.childNodes.splice(
-  sheet.childNodes.indexOf(title),
-  0,
-  parseFragment('<strong id="report-classification"></strong>').childNodes[0],
 );
 lookup(page, "head").childNodes.push(
   ...parseFragment(

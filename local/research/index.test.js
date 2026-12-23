@@ -112,6 +112,12 @@ test("PDF claims are located on their page without joining across page boundarie
     type: "application/pdf",
     data: bytes.toString("base64"),
   });
+  assert.equal(source.title, "Universidade da Mare - oferta provisoria 2027.1");
+  const direct = await createResearch({
+    dir: await scratch(t),
+    download: async () => ({ mime: "application/pdf", body: bytes }),
+  }).read("https://example.org/928763.pdf");
+  assert.equal(direct.title, source.title);
   assert.match(source.pages[0], /Universidade/);
   assert.equal(verify(source, "Consultar turmas").locator, "Page 1");
   assert.equal(
@@ -354,4 +360,156 @@ test("failed paid requests retain the billed amount or report uncertain cost", a
   await assert.rejects(disk.read(url, { allowFallback: true }), {
     cost: 0.004,
   });
+});
+
+test("Exa receives the exclusive publication cutoff on dated searches", async (t) => {
+  const endPublishedDate = "2025-01-01T00:00:00.000Z";
+  let body;
+  const api = createResearch({
+    dir: await scratch(t),
+    apiKey: "fictional",
+    fetch: async (endpoint, init) => {
+      body = JSON.parse(init.body);
+      return Response.json({ results: [] });
+    },
+  });
+  await api.search("flight", { endPublishedDate });
+  assert.equal(body.endPublishedDate, endPublishedDate);
+});
+
+test("publication cutoff filters late Exa results before snippets reach the investigator", async (t) => {
+  const endPublishedDate = "2025-05-13T00:00:00.000Z";
+  const results = [
+    "2025-05-12T23:59:59Z",
+    endPublishedDate,
+    "2025-05-13T02:01:00+02:00",
+  ].map((publishedDate, i) => ({
+    url: "https://example.org/" + i,
+    publishedDate,
+    highlights: ["Flight " + i],
+  }));
+  const api = createResearch({
+    dir: await scratch(t),
+    apiKey: "fictional",
+    fetch: async () => Response.json({ results }),
+  });
+  const response = await api.search("flight", { endPublishedDate });
+  assert.deepEqual(
+    response.results.map((r) => r.publishedDate),
+    [results[0].publishedDate],
+  );
+  assert.equal(response.excludedByDate, 2);
+  assert.doesNotMatch(JSON.stringify(response), /Flight 1/);
+  assert.equal((await api.search("flight")).results.length, 3);
+});
+test("publication cutoff rejects late direct pages and Exa fallback text before saving", async (t) => {
+  const endPublishedDate = "2025-05-13T00:00:00.000Z",
+    url = "https://example.org/flight";
+  const api = createResearch({
+    dir: await scratch(t),
+    apiKey: "fictional",
+    download: async (link) => {
+      if (link.endsWith("fallback")) throw Error("not accessible");
+      const meta = link.endsWith("structured")
+        ? '<script type="application/ld+json">{"@type":"NewsArticle","datePublished":"2025-05-13T15:49:53+00:00"}</script>'
+        : '<meta property="article:published_time" content="2025-05-13 15:49:53.592277+00:00">';
+      return {
+        mime: "text/html",
+        body: Buffer.from(meta + "<p>Late news</p>"),
+      };
+    },
+    fetch: async () =>
+      Response.json({
+        results: [
+          {
+            url: url + "/fallback",
+            text: "Late news",
+            publishedDate: endPublishedDate,
+          },
+        ],
+      }),
+  });
+  for (const suffix of ["", "/structured", "/fallback"])
+    await assert.rejects(
+      api.read(url + suffix, { endPublishedDate, allowFallback: true }),
+      /cutoff/,
+    );
+  assert.equal((await api.read(url)).text, "Late news");
+});
+
+test("publication cutoff leaves undated results and reads available with a warning", async (t) => {
+  const endPublishedDate = "2025-05-13T00:00:00.000Z",
+    url = "https://example.org/undated";
+  const api = createResearch({
+    dir: await scratch(t),
+    apiKey: "fictional",
+    fetch: async () =>
+      Response.json({
+        results: [{ url, highlights: ["Departure"], publishedDate: "unknown" }],
+      }),
+    download: async () => ({
+      mime: "text/html",
+      body: Buffer.from("<p>Departures</p>"),
+    }),
+  });
+  const { results } = await api.search("flight", { endPublishedDate });
+  assert.match(results[0].dateWarning, /unavailable/);
+  const doc = await api.read(url, { endPublishedDate });
+  assert.match(doc.dateWarning, /unavailable/);
+  assert.equal(doc.text, "Departures");
+  assert.equal((await api.read(url)).dateWarning, undefined);
+});
+
+test("a later embedded video or related article does not change the publication date of the page", async (t) => {
+  const api = createResearch({
+    dir: await scratch(t),
+    download: async () => ({
+      mime: "text/html",
+      body: Buffer.from(`<script type="application/ld+json">{"@graph":[
+{"@type":["Article","NewsArticle"],"datePublished":"2025-05-10","url":"https://example.org/flight"},
+{"@type":"VideoObject","datePublished":"2025-05-15"},
+{"@type":"NewsArticle","url":"https://example.org/other","datePublished":"2025-05-16"}
+]}</script><p>Flight schedule</p>`),
+    }),
+  });
+  const doc = await api.read("https://example.org/flight", {
+    endPublishedDate: "2025-05-13T00:00:00Z",
+  });
+  assert.equal(doc.publishedDate, "2025-05-10");
+});
+test("saved PDF cards reuse the matching search title without changing the archive", async () => {
+  const { snapshot } = await import("../store.js");
+  const url = "https://example.org/987.pdf";
+  const state = {
+    documents: { doc: { mime: "application/pdf" } },
+    events: [
+      { type: "search", results: [{ title: "Airport closure notice", url }] },
+      { type: "source", title: url, url, id: "doc" },
+    ],
+  };
+  assert.equal(snapshot(state).events[1].title, "Airport closure notice");
+  assert.equal(state.events[1].title, url);
+});
+test("annual report covers identify the publisher and period even when metadata names a section", async () => {
+  const { snapshot } = await import("../store.js");
+  const url = "https://example.org/987.pdf";
+  for (const cover of [
+    "G.6 North Bay Airport 2008/09 annual report",
+    "North Bay Airport 2008/09 annual report Introduction",
+  ]) {
+    const state = {
+      documents: { doc: { mime: "application/pdf", pages: [cover] } },
+      events: [
+        {
+          type: "search",
+          results: [{ title: "Commissioner's overview", url }],
+        },
+        { type: "source", title: url, url, id: "doc" },
+      ],
+    };
+    assert.equal(
+      snapshot(state).events[1].title,
+      "North Bay Airport 2008/09 annual report",
+    );
+  }
 });

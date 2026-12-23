@@ -13,6 +13,7 @@ import { tools } from "./tools.js";
 import { append } from "./store.js";
 import { identity } from "./providers/index.js";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
+import { followUp } from "./history.js";
 import { instructions } from "./prompt.js";
 
 // Apply the threshold at dispatch, including retries. A provider only
@@ -36,7 +37,13 @@ function guarded(models, session) {
         seen.add(message.toolCallId);
       }
       session.contextUsage = { toolBytes, repeatedToolBytes };
-      return models.streamSimple(model, context, options);
+      return models.streamSimple(
+        model,
+        context,
+        followUp(session.state.events)
+          ? { ...options, toolChoice: "none" }
+          : options,
+      );
     }
     if (!session.pausing) session.exhausted = true;
     const output = createAssistantMessageEventStream();
@@ -109,12 +116,17 @@ export async function runtime(session, connection, dir) {
               .map((p) => p.text)
               .join("\n")
               .trim();
-            if (text && state.events.at(-1)?.type !== "report")
+            const question = followUp(state.events);
+            if (
+              text &&
+              state.events.at(-1)?.type !== "report" &&
+              (!question || message.stopReason === "stop")
+            )
               append(state, {
                 type: "note",
-                title: "Investigator",
+                title: question ? "Answer" : "Investigator",
                 detail: text,
-                parent: "claim",
+                parent: question?.id ?? "claim",
               });
             save();
           },
