@@ -17,3 +17,7 @@ Neither result establishes when an agent should follow another link on the open 
 [Silva, Freitas and Handschuh's XTE](https://arxiv.org/pdf/2009.12431) chooses between syntactic and semantic matching for a text and hypothesis, and can explain semantic links with external knowledge. UFRJ's [faculty directory](https://www.ppgi.ufrj.br/corpo-docente/) and [research profile](https://conecta.parque.ufrj.br/id/6480849016794725) link Vivian dos Santos Silva to UFRJ and her doctoral work at Passau. That makes XTE a plausible match for the UFRJ reference, though these sources do not confirm that a trained model is available to download.
 
 For example, a bulletin saying "The airport authority denied the closure." establishes that the authority issued a denial, while the airport's actual status remains a separate question. A tool could record the exact passage, its origin and the statement being tested so the interface can distinguish a recorded retrieval from a model's interpretation of what the passage entails.
+
+## When new evidence changes a finding
+
+The Harvey Team’s [fact graph post](https://www.harvey.ai/blog/fact-graph-for-litigation-disputes-internal-investigations) (5 November 2026) describes a commercial legal product that links facts to their sources, people, events and issues and flags outdated work. Armillary could use similar links to show which sentences in a report need review when a follow-up changes a finding.
