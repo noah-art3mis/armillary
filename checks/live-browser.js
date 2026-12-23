@@ -11,10 +11,25 @@ async (page) => {
     };
   });
   await page.reload();
+  await page.click("#more");
+  await page.click(".method-link");
+  await page.locator("#methodology").waitFor();
+  if (!(await page.isVisible("#node-method-11")))
+    throw Error("Missing live methodology");
+  await page.click("#node-method-11");
+  await page.evaluate(() =>
+    window.pushEvent({ type: "claim", text: "Guadalajara" }),
+  );
+  if (
+    !(await page.isVisible("#methodology #detail")) ||
+    (await page.innerText("#detail-title")) !== "DnDScore"
+  )
+    throw Error("Live update replaced paper");
+  await page.click("#methodology > a");
+  await page.locator("#node-claim").waitFor();
   return page.evaluate(() => {
     const failures = [];
     const q = (s) => document.querySelector(s);
-    window.pushEvent({ type: "claim", text: "Guadalajara" });
     const busy = () => q("#node-claim").getAttribute("aria-busy") === "true";
     if (busy()) failures.push("busy before start");
     window.pushEvent({ type: "start" });
