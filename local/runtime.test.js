@@ -85,6 +85,7 @@ test("blank tool chatter is skipped and missing Exa configuration is not retried
   );
   const result = await app.idle((await app.create(input)).id);
   assert.equal(result.status, "incomplete");
+  assert.equal(result.incompleteReason, "access");
   assert.deepEqual(
     result.events.filter((e) => e.type === "note").map((e) => e.detail),
     ["Check public records."],
@@ -157,6 +158,7 @@ test("a rejected finding and report give typed repair advice and leave a resumab
   const { id } = await app.create({ ...input, files: [document] });
   const state = await app.idle(id);
   assert.equal(state.status, "incomplete");
+  assert.equal(state.incompleteReason, "tool");
   assert.equal(state.events.filter((e) => e.type === "execution").length, 2);
   assert.ok(!state.events.some((e) => e.type === "gap"));
   assert.deepEqual(
@@ -896,4 +898,246 @@ test("unclassified messages block further research and surface a missing classif
   const done = await app.idle(id);
   assert.equal(reads, 0);
   assert.equal(done.status, "failed");
+});
+
+test("fresh challenge and verification prevent an ambiguous verdict and preserve the revision", async (t) => {
+  const requests = [];
+  const draft = {
+    parent: "claim",
+    type: "report",
+    title: "Revenue fell",
+    detail: "Annual figures differ",
+    links: ["e1"],
+    classification: "Refuted",
+  };
+  const turns = [
+    [
+      [
+        "record",
+        {
+          parent: "claim",
+          type: "gap",
+          title: "Period missing",
+          detail: "The comparison period is unknown.",
+        },
+      ],
+    ],
+    [["record", draft]],
+    [
+      [
+        "record",
+        {
+          ...draft,
+          classification: "Not Enough Evidence",
+          detail: "The period could change the result.",
+        },
+      ],
+    ],
+    ["Done"],
+  ];
+  const { app } = await setup(
+    t,
+    fake(() => turns.shift() ?? ["Done"], {
+      async decide(stage, data) {
+        requests.push({ stage, data });
+        const result =
+          stage === "challenge"
+            ? {
+                objections:
+                  data.draft.classification === "Refuted"
+                    ? [
+                        {
+                          reason: "Annual and monthly periods differ",
+                        },
+                      ]
+                    : [],
+              }
+            : { decisions: [{ confirmed: true, reason: "Period unknown" }] };
+        return {
+          stopReason: "stop",
+          content: [{ type: "text", text: JSON.stringify(result) }],
+          usage: {
+            totalTokens: 10,
+            cost: { total: 0.002, totalFromProvider: true },
+          },
+        };
+      },
+    }),
+  );
+  const state = await app.idle(
+    (await app.create({ ...input, time: "2020-05-12" })).id,
+  );
+  assert.deepEqual(
+    requests.map((r) => r.stage),
+    ["challenge", "verify", "challenge"],
+  );
+  assert.equal(requests[0].data.evidence[0].time, "2020-05-12");
+  assert.deepEqual(
+    state.events
+      .filter((e) => e.type === "report")
+      .map((e) => e.classification),
+    ["Not Enough Evidence"],
+  );
+  assert.equal(state.status, "done");
+  assert.equal(state.tokens, 30);
+  assert.equal(state.cost, 0.006);
+  assert.ok(
+    state.events.some(
+      (e) => e.actor === "reviewer" && e.detail.includes("Period unknown"),
+    ),
+  );
+});
+
+test("compact search and reading replies keep omitted material available on demand", async (t) => {
+  const calls = [
+    ["search", { query: "airport", purpose: "Find log", parent: "claim" }],
+    [
+      "read",
+      {
+        parent: "claim",
+        url: "https://example.org/log",
+        purpose: "Check departure",
+        focus: "NB24",
+      },
+    ],
+    ["inspect", { parent: "source-e2" }],
+    ["inspect", { parent: "e1" }],
+  ];
+  const replies = [];
+  const { app } = await setup(
+    t,
+    fake(
+      (ms) => {
+        const last = ms.at(-1);
+        if (last.role === "toolResult")
+          replies.push(JSON.parse(last.content[0].text));
+        return calls.length ? [calls.shift()] : ["Done"];
+      },
+      {
+        search: async () => ({
+          cost: 0,
+          results: [
+            {
+              url: "https://example.org/log",
+              title: "Log",
+              text: "Long highlight",
+            },
+          ],
+        }),
+        read: async (url) => ({
+          url,
+          title: "Log",
+          text: "Other flight\nNB24 departed",
+          links: [{ label: "More", url: url + "/more" }],
+        }),
+      },
+    ),
+  );
+  const result = await app.idle((await app.create(input)).id);
+  assert.equal(replies[0].results[0].text, undefined);
+  assert.deepEqual(replies[1].matches, ["NB24 departed"]);
+  assert.equal(replies[1].detail, undefined);
+  assert.equal(replies[2].detail, "Other flight\nNB24 departed");
+  assert.equal(replies[2].outgoing[0].title, "More");
+  assert.equal(replies[3].results[0].text, "Long highlight");
+  assert.ok(result.usage.some((u) => u.repeatedToolBytes > 0));
+});
+
+test("an unavailable reviewer leaves a resumable case, never an accepted report", async (t) => {
+  const steps = [
+    [
+      [
+        "record",
+        {
+          type: "gap",
+          title: "Unknown period",
+          detail: "Unknown",
+          parent: "claim",
+        },
+      ],
+    ],
+    [
+      [
+        "record",
+        {
+          type: "report",
+          classification: "Not Enough Evidence",
+          title: "Unknown",
+          detail: "Unknown",
+          parent: "claim",
+          links: ["e1"],
+        },
+      ],
+    ],
+  ];
+  const { app } = await setup(
+    t,
+    fake(() => steps.shift() ?? ["Stop"], {
+      decide: async () => {
+        throw Error("unavailable");
+      },
+    }),
+  );
+  const result = await app.idle((await app.create(input)).id);
+  assert.equal(result.status, "incomplete");
+  assert.equal(result.incompleteReason, "review");
+  assert.ok(!result.events.some((e) => e.type === "report"));
+  assert.ok(result.uncertain);
+});
+test("a malformed review is not billed repeatedly on a retry and a dismissed objection allows a report", async (t) => {
+  const draft = [
+    "record",
+    {
+      type: "report",
+      classification: "Not Enough Evidence",
+      title: "Unknown",
+      detail: "Unknown",
+      parent: "claim",
+      links: ["e1"],
+    },
+  ];
+  const steps = [
+    [
+      [
+        "record",
+        {
+          type: "gap",
+          title: "Unknown period",
+          detail: "Unknown",
+          parent: "claim",
+        },
+      ],
+    ],
+    [draft],
+    [draft],
+    ["Stop"],
+    [draft],
+    ["Done"],
+  ];
+  let calls = 0;
+  const { app } = await setup(
+    t,
+    fake(() => steps.shift() ?? ["Stop"], {
+      async decide() {
+        const text = [
+          "invalid",
+          '```json\n{"objections":[{"reason":"Possible alternative [e1]"}]}\n```',
+          '{"decisions":[{"confirmed":false,"reason":"Already qualified."}]}',
+        ][calls++];
+        return {
+          stopReason: "stop",
+          content: [{ type: "text", text }],
+          usage: { totalTokens: 10, cost: { total: 0.001 } },
+        };
+      },
+    }),
+  );
+  const result = await app.idle((await app.create(input)).id);
+  assert.equal(calls, 1);
+  assert.equal(result.status, "incomplete");
+  await app.act(result.id, { action: "resume" });
+  const done = await app.idle(result.id);
+  assert.equal(done.status, "done");
+  assert.equal(calls, 3);
+  assert.equal(done.events.at(-1).type, "report");
 });

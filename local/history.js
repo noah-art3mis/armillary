@@ -7,6 +7,20 @@ export function completion(events) {
     : "incomplete";
 }
 
+export function incompleteReason(events) {
+  const failure = events.findLast(
+    (e) =>
+      e.type === "execution" ||
+      e.failure ||
+      e.review?.blocked ||
+      ["failed", "interrupted"].includes(e.status),
+  );
+  if (failure?.review?.blocked || failure?.failure === "review")
+    return "review";
+  if (failure?.type === "execution") return "tool";
+  return failure ? "access" : "missing-report";
+}
+
 // Project pre-existing rejected calls without changing saved IDs or original files.
 export function restoreHistory(state) {
   const rejected = new Set(),
@@ -42,5 +56,7 @@ export function restoreHistory(state) {
     }
   }
   if (state.status === "done") state.status = completion(state.events);
+  if (state.status === "incomplete")
+    state.incompleteReason ??= incompleteReason(state.events);
   return state;
 }

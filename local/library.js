@@ -1,5 +1,5 @@
 import { mapEvents } from "./web/events.js";
-import { completion } from "./history.js";
+import { completion, incompleteReason } from "./history.js";
 import { defaultModel } from "./catalog.js";
 import { resolveReferences } from "./references.js";
 import { randomUUID } from "node:crypto";
@@ -189,6 +189,7 @@ export function library({
     };
     sessions.set(id, session);
     state.status = "running";
+    delete state.incompleteReason;
     delete state.error;
     session.save();
     session.task = (async () => {
@@ -213,7 +214,11 @@ export function library({
           state.status = "failed";
           state.error =
             "The investigator did not classify your message. Resume to try again.";
-        } else state.status = completion(state.events);
+        } else {
+          state.status = completion(state.events);
+          if (state.status === "incomplete")
+            state.incompleteReason = incompleteReason(state.events);
+        }
       } catch {
         state.status = "failed";
         state.error =
