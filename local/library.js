@@ -99,7 +99,8 @@ export function library({
     }
     return state;
   }
-  function launch(state, input, connection, ready = false) {
+  function launch(state, input, connection, ready = false, admitted) {
+    hosted?.checkSession();
     if (input) state.pendingInput = { content: input, requestId: randomUUID() };
     if (defer && !ready) {
       const start = randomUUID();
@@ -112,7 +113,9 @@ export function library({
     }
     const { id } = state;
     const account =
-      hosted && state.provider !== "airport" ? hosted.begin(state) : null;
+      hosted && state.provider !== "airport"
+        ? (admitted ?? hosted.begin(state))
+        : null;
     const controller = new AbortController();
     const session = {
       watchers: new Set(),
@@ -196,10 +199,10 @@ export function library({
         );
       },
     };
-    sessions.set(id, session);
     state.status = "running";
     delete state.error;
     session.save();
+    sessions.set(id, session);
     session.task = (async () => {
       try {
         connection ??=
@@ -304,20 +307,21 @@ export function library({
       const connection = example
         ? airportModel()
         : hosted
-          ? hosted.validate(state)
+          ? undefined
           : await providers.connect(provider, modelId);
-      await mkdir(path(id), { mode: 0o700 });
-      append(state, {
-        type: "claim",
-        id: "claim",
-        time,
-        place,
-        title,
-        detail: "",
-        actor: "user",
-      });
-      const reader = sources(id);
+      const admitted = hosted && !example ? hosted.begin(state) : null;
       try {
+        await mkdir(path(id), { mode: 0o700 });
+        append(state, {
+          type: "claim",
+          id: "claim",
+          time,
+          place,
+          title,
+          detail: "",
+          actor: "user",
+        });
+        const reader = sources(id);
         for (const file of files) {
           signal.throwIfAborted();
           const source = await reader.upload(file);
@@ -338,14 +342,10 @@ export function library({
           if (source.mime.startsWith("image/")) event.status = "unread";
         }
         signal.throwIfAborted();
+        state.intake = true;
+        return launch(state, "Intake", connection, false, admitted);
       } catch (error) {
-        await rm(path(id), { recursive: true, force: true });
-        throw error;
-      }
-      state.intake = true;
-      try {
-        return launch(state, "Intake", connection);
-      } catch (error) {
+        admitted?.release({ cancelIntake: true });
         await rm(path(id), { recursive: true, force: true });
         throw error;
       }

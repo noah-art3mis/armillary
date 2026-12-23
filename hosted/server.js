@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { reference } from "./reference.js";
-import { randomAVeriTeCItem } from "../bench/averitec.js";
+import { blindItem } from "../bench/averitec.js";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { DatabaseSync } from "node:sqlite";
@@ -106,7 +106,9 @@ export async function start({
     };
   }
   const server = createServer(async (req, res) => {
+    let renew;
     const reply = (code, data) => {
+      if (code !== 403 && !res.hasHeader("Set-Cookie")) renew?.();
       res.writeHead(code, { "Content-Type": "application/json" });
       res.end(JSON.stringify(data));
     };
@@ -154,8 +156,20 @@ export async function start({
       )
         return deny();
       if (!req.headers.cookie?.includes("__Host-armillary=")) return deny();
-      const session = auth.visit(req.headers.cookie, () => {}, false);
+      let cookie;
+      const session = auth.visit(
+        req.headers.cookie,
+        (value) => (cookie = value),
+        false,
+      );
       if (!session) return deny();
+      renew = () => {
+        if (auth.active(session)) res.setHeader("Set-Cookie", cookie);
+      };
+      const cancellation = new AbortController();
+      res.once("close", () => {
+        if (!res.writableFinished) cancellation.abort();
+      });
       const { owner } = session;
       const marker = req.headers["x-armillary-session"];
       if (marker !== undefined && marker !== session.id) return deny();
@@ -164,7 +178,11 @@ export async function start({
       if (callback) {
         let target = "/";
         try {
-          await auth.exchange(session, url.searchParams.get("code"));
+          await auth.exchange(
+            session,
+            url.searchParams.get("code"),
+            cancellation.signal,
+          );
         } catch {
           target = "/#connection-error";
         }
@@ -172,16 +190,16 @@ export async function start({
         res.end();
         return;
       }
+      let body;
       if (method === "POST") {
+        body = await read(req);
+        if (!auth.active(session)) return deny();
         if (path === "/api/email") {
-          await auth.send(session, (await read(req)).email);
+          await auth.send(session, body.email, cancellation.signal);
           return reply(204);
         }
         if (path === "/api/sign-in") {
-          res.setHeader(
-            "Set-Cookie",
-            auth.signIn(session, (await read(req)).token),
-          );
+          res.setHeader("Set-Cookie", auth.signIn(session, body.token));
           return reply(204);
         }
         if (path === "/api/sign-out") {
@@ -196,13 +214,13 @@ export async function start({
               provider: z.enum(["openrouter", "exa"]),
               key: z.string().trim().min(1).nullable(),
             })
-            .parse(await read(req));
+            .parse(body);
           auth.setKey(session, provider, key);
           return reply(204);
         }
       }
       if (method === "GET" && path === "/api/averitec" && rows)
-        return reply(200, randomAVeriTeCItem(env.AVERITEC_DIR));
+        return reply(200, blindItem(rows));
       if (path !== "/api/config" && !path.startsWith("/api/cases"))
         return reply(404, { error: "Page unavailable." });
       const lease = acquire(owner);
@@ -243,7 +261,7 @@ export async function start({
             ],
           });
         }
-        await browser.run(session.guest, () =>
+        await browser.run(session, () =>
           caseRequest({
             app: lease.app,
             req,
@@ -251,7 +269,7 @@ export async function start({
             url,
             hosted: true,
             reply,
-            read: () => read(req),
+            read: () => body,
           }),
         );
       } finally {

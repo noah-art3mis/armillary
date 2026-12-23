@@ -72,8 +72,13 @@ export function allowance(db, settings, now = () => new Date()) {
       );
     }
     for (const id of identities) active.add(id);
-    return () => {
+    return ({ cancelIntake = false } = {}) => {
       for (const id of identities) active.delete(id);
+      if (cancelIntake)
+        for (const identity of pending)
+          db.prepare(
+            "DELETE FROM admissions WHERE owner=? AND day=? AND investigation=?",
+          ).run(identity, date, state.id);
     };
   }
   function model(id, modelId, payload) {

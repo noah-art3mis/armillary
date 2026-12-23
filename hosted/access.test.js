@@ -99,3 +99,30 @@ test("inactive sessions cannot call the API or regain guest secrets", (t) => {
   );
   assert.notEqual(visit(v.cookie).owner, v.owner);
 });
+test("rotating a session invalidates all other pending links", async (t) => {
+  const { a, visit, sent } = setup(t);
+  const session = visit();
+  for (const address of ["one@example.test", "two@example.test"])
+    await a.send(session, address);
+  const [first, second] = sent.map((s) => s.text.split("#sign-in=")[1]);
+  a.signIn(session, first);
+  assert.throws(() => a.signIn(session, second));
+});
+test("auth provider calls respect cancellation and flag unknown email delivery", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const signals = [];
+  const a = access(db, config, async (url, init) => {
+    signals.push(init.signal);
+    throw Error("lost response");
+  });
+  const session = a.visit("", () => {});
+  const cancel = new AbortController();
+  await assert.rejects(
+    a.send(session, "a@example.test", cancel.signal),
+    /confirm/i,
+  );
+  a.begin(session);
+  await assert.rejects(a.exchange(session, "code", cancel.signal));
+  assert.deepEqual(signals, [cancel.signal, cancel.signal]);
+});

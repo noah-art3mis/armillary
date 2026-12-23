@@ -26,7 +26,7 @@ const images = new Map([
   ],
 ]);
 
-function describe(bytes, mime, url, inspectElement) {
+async function describe(bytes, mime, url, inspectElement) {
   if (images.has(mime)) {
     if (!images.get(mime)(bytes))
       throw Error("File does not match its image type");
@@ -34,7 +34,7 @@ function describe(bytes, mime, url, inspectElement) {
   }
   if (mime === "application/pdf" && bytes.toString("latin1", 0, 5) !== "%PDF-")
     throw Error("File does not match PDF format");
-  const details = extract(
+  const details = await extract(
     bytes,
     mime === "text/markdown" ? "text/plain" : mime,
     url,
@@ -92,7 +92,7 @@ export function createResearch({
       const metadata = endPublishedDate
         ? publicationMetadata(endPublishedDate, finalUrl)
         : undefined;
-      const details = describe(body, mime, finalUrl, metadata?.visit);
+      const details = await describe(body, mime, finalUrl, metadata?.visit);
       if (metadata) Object.assign(details, metadata.check());
       direct = { ...(await save(body, mime)), finalUrl };
       signal?.throwIfAborted();
@@ -132,7 +132,7 @@ export function createResearch({
       const bytes = Buffer.from(data, "base64");
       if (bytes.toString("base64") !== data)
         throw Error("Invalid base64 upload");
-      const details = describe(bytes, type);
+      const details = await describe(bytes, type);
       return {
         ...details,
         ...(await save(bytes, type)),

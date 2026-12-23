@@ -247,6 +247,7 @@
   "Request a new link in this browser.": "Peça um novo link neste navegador.",
   "Check your API key.": "Confira a chave de API.",
   "Too many sign-in requests. Try again later.": "Muitas tentativas de acesso. Tente de novo mais tarde.",
+  "We could not confirm delivery. Check your inbox before requesting another link.": "Não foi possível confirmar o envio. Confira seu e-mail antes de pedir outro link.",
   "Could not send the sign-in email.": "Não foi possível enviar o e-mail de acesso.",
   "Another guest investigation is running.": "Já há uma investigação de visitante em andamento.",
   "Choose a guest model or connect OpenRouter.": "Escolha um modelo de visitante ou conecte o OpenRouter.",

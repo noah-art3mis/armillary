@@ -16,6 +16,13 @@ export function randomAVeriTeCItem(dir) {
     const rows = JSON.parse(
       readFileSync(join(dir, "averitec-dev.json"), "utf8"),
     );
+    return blindItem(rows);
+  } catch {
+    throw Error("AVeriTeC collection unavailable");
+  }
+}
+export function blindItem(rows) {
+  try {
     if (!Array.isArray(rows) || !rows.length) throw Error();
     const index = randomInt(rows.length);
     const claim = rows[index].claim;

@@ -23,7 +23,7 @@ async (page) => {
   await page.reload();
   await page.waitForSelector("#funding-button");
   check(
-    (await page.innerText("#funding-button")).includes("Exa"),
+    (await page.innerText("#funding-button")).includes("Exa · My credits"),
     "Lost personal search funding",
   );
   await page.click("#funding-button");
@@ -31,6 +31,24 @@ async (page) => {
     !(await page.inputValue("#exa-key")),
     "Credential returned to the browser",
   );
+  await page.keyboard.press("Escape");
+  let submitted;
+  await page.route(
+    "**/api/cases",
+    async (route) => {
+      submitted = route.request().postDataJSON().funding;
+      await route.fulfill({ status: 400, json: { error: "Fixture" } });
+    },
+    { times: 1 },
+  );
+  await page.fill("#claim", "North Bay Airport closed.");
+  await page.click("#begin");
+  await page.locator("#error").waitFor();
+  check(
+    submitted?.exa === "personal" && submitted?.openrouter === "guest",
+    "Unexpected mixed funding",
+  );
+  await page.click("#funding-button");
   await page.click("#forget-exa");
   await page.waitForSelector("#save-exa");
   await page.keyboard.press("Escape");

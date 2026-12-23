@@ -23,6 +23,7 @@ export function fundingPolicy(
     return key;
   };
   function validate(state) {
+    access.requireSession(browser.getStore());
     if (
       state.provider !== "openrouter" ||
       !routerModel(state.modelId) ||
@@ -35,7 +36,7 @@ export function fundingPolicy(
   }
   function begin(state) {
     validate(state);
-    const release = billing.start(owner, state, browser.getStore());
+    const release = billing.start(owner, state, browser.getStore().guest);
     let blocked = false;
     function reserve(fn) {
       try {
@@ -112,5 +113,9 @@ export function fundingPolicy(
       connect,
     };
   }
-  return { validate, begin, onIdle };
+  return {
+    checkSession: () => access.requireSession(browser.getStore()),
+    begin,
+    onIdle,
+  };
 }

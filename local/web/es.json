@@ -275,6 +275,7 @@
   "Request a new link in this browser.": "Solicita otro enlace en este navegador.",
   "Check your API key.": "Revisa la clave de API.",
   "Too many sign-in requests. Try again later.": "Demasiados intentos de acceso. Inténtalo más tarde.",
+  "We could not confirm delivery. Check your inbox before requesting another link.": "No se pudo confirmar el envío. Revisa tu correo antes de solicitar otro enlace.",
   "Could not send the sign-in email.": "No se pudo enviar el correo de acceso.",
   "Another guest investigation is running.": "Ya hay una investigación de invitado en curso.",
   "Choose a guest model or connect OpenRouter.": "Elige un modelo de invitado o conecta OpenRouter.",

@@ -61,7 +61,7 @@ async function site(
       return r;
     };
   }
-  return { browser, origin };
+  return { browser, origin, dir };
 }
 test("separate libraries, no client secrets, no cross-origin writes, no local login", async (t) => {
   const { browser, origin } = await site(t);
@@ -215,4 +215,84 @@ test("stale tabs cannot change a different session's credentials", async (t) => 
     403,
   );
   assert.equal((await (await b("config")).json()).hosted.connected.exa, false);
+});
+
+test("a picker and comparisons use the same startup dataset", async (t) => {
+  const { browser, dir } = await site(t, undefined, true);
+  await writeFile(join(dir, "averitec-dev.json"), "[]");
+  const a = await browser();
+  assert.equal((await (await a("averitec")).json()).claim, "North Bay");
+});
+test("API activity refreshes the cookie and delayed writes lose authority at logout", async (t) => {
+  const { browser, origin } = await site(t);
+  const a = await browser();
+  const config = await a("config");
+  const cookie = config.headers.get("set-cookie").split(";")[0];
+  const options = {
+    method: "POST",
+    headers: { cookie, origin, "content-type": "application/json" },
+  };
+  const { request } = await import("node:http");
+  const { promise, resolve, reject } = Promise.withResolvers();
+  const pending = request(origin + "/api/keys", options, (res) => {
+    res.resume();
+    resolve(res.statusCode);
+  });
+  pending.on("error", reject);
+  pending.write('{"provider":"exa",');
+  const logout = await fetch(origin + "/api/sign-out", {
+    ...options,
+    body: "{}",
+  });
+  assert.equal(logout.status, 204);
+  pending.end('"key":"unwanted"}');
+  assert.equal(await promise, 403);
+  assert.match(config.headers.get("set-cookie") ?? "", /Max-Age=2592000/);
+});
+test("an exhausted guest cannot start upload processing", async (t) => {
+  const { library } = await import("../local/library.js");
+  const dir = await mkdtemp(join(tmpdir(), "quota-intake-"));
+  let uploads = 0;
+  const app = library({
+    dir,
+    hosted: {
+      begin() {
+        throw Error("denied");
+      },
+    },
+    research: () => ({
+      upload() {
+        uploads++;
+        throw Error("parsed");
+      },
+    }),
+  });
+  t.after(async () => {
+    await app.close();
+    await rm(dir, { recursive: true, force: true });
+  });
+  await assert.rejects(
+    app.create({
+      provider: "openrouter",
+      text: "Airport",
+      files: [{ name: "log.pdf" }],
+    }),
+    /denied/,
+  );
+  assert.equal(uploads, 0);
+});
+test("a failed upload releases its unused admission", async (t) => {
+  const { browser } = await site(t);
+  const a = await browser();
+  const input = {
+    provider: "openrouter",
+    text: "Airport",
+    funding: { openrouter: "guest", exa: "guest" },
+    files: [{ name: "empty.pdf", type: "application/pdf", data: "!" }],
+  };
+  for (let i = 0; i <= Number(env.GUEST_DAILY_CASES); i++) {
+    const response = await a("cases", input);
+    assert.equal(response.status, 400);
+    assert.doesNotMatch((await response.json()).error, /limit|running/i);
+  }
 });

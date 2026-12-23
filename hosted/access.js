@@ -88,16 +88,29 @@ export function access(db, config, request = fetch, clock = Date.now) {
       cipher.final(),
     ]).toString();
   }
+  function active(session) {
+    return !!q("SELECT 1 FROM sessions WHERE id=? AND expires>?").get(
+      session.id,
+      clock(),
+    );
+  }
+  function requireSession(session) {
+    if (!active(session)) throw notice("Access denied.");
+  }
   function signOut(session) {
+    requireSession(session);
     q("DELETE FROM sessions WHERE id=?").run(session.id);
     return cookie(open(session.guest));
   }
   return {
     visit,
+    active,
+    requireSession,
     key,
     setKey,
     signOut,
-    async send(session, address) {
+    async send(session, address, signal) {
+      requireSession(session);
       if (session.email) throw notice("Sign out first.");
       const email = z.email().parse(address.trim().toLowerCase());
       const now = clock();
@@ -116,6 +129,7 @@ export function access(db, config, request = fetch, clock = Date.now) {
         now,
       );
       const response = await request("https://api.resend.com/emails", {
+        signal,
         method: "POST",
         redirect: "error",
         headers: {
@@ -132,10 +146,15 @@ export function access(db, config, request = fetch, clock = Date.now) {
             "/#sign-in=" +
             code,
         }),
+      }).catch(() => {
+        throw notice(
+          "We could not confirm delivery. Check your inbox before requesting another link.",
+        );
       });
       if (!response.ok) throw notice("Could not send the sign-in email.");
     },
     signIn(session, code) {
+      requireSession(session);
       const link = q(
         "SELECT email FROM links WHERE id=? AND session=? AND created>?",
       ).get(hash(code), session.id, clock() - 15 * 60000);
@@ -160,13 +179,15 @@ export function access(db, config, request = fetch, clock = Date.now) {
         })
       );
     },
-    async exchange(session, code) {
+    async exchange(session, code, signal) {
+      requireSession(session);
       const verifier = q("SELECT verifier FROM sessions WHERE id=?").get(
         session.id,
       )?.verifier;
       if (!verifier || !code) throw notice("Connect OpenRouter again.");
       q("UPDATE sessions SET verifier=NULL WHERE id=?").run(session.id);
       const res = await request("https://openrouter.ai/api/v1/auth/keys", {
+        signal,
         method: "POST",
         redirect: "error",
         headers: { "content-type": "application/json" },
@@ -181,8 +202,7 @@ export function access(db, config, request = fetch, clock = Date.now) {
         .string()
         .min(1)
         .parse((await res.json()).key);
-      if (!q("SELECT 1 FROM sessions WHERE id=?").get(session.id))
-        throw notice("Connect OpenRouter again.");
+      requireSession(session);
       setKey(session, "openrouter", value);
     },
   };
