@@ -142,3 +142,47 @@ test("duplicate facts from the same passage must not inflate precision", async (
     /Duplicate/,
   );
 });
+
+test("duplicate claims require the original row identity even when the dates match", async () => {
+  const { scoreSaved } = await import("./ev2r.js");
+  const rows = [
+    ref,
+    {
+      ...ref,
+      questions: [{ question: "Alternate?", answers: [{ answer: "No" }] }],
+    },
+  ];
+  const judge = async () => ({ model: "fixture", judgment });
+  await assert.rejects(scoreSaved(run, rows, 0, judge), /Ambiguous/);
+  const tagged = { ...run, benchmarkId: "averitec-0" };
+  await assert.rejects(scoreSaved(tagged, rows, 1, judge), /row/);
+  assert.equal(
+    (await scoreSaved(tagged, rows, 0, judge)).benchmarkId,
+    "averitec-0",
+  );
+});
+test("gap-only reports still check replay identity", async () => {
+  const gap = { id: "e7", type: "gap", parent: "claim", title: "Unknown", at };
+  const report = { ...events.at(-1), links: ["e7"] };
+  await assert.rejects(
+    score(
+      { ...run, events: [events[0], gap, report] },
+      ref,
+      replay({ digest: "unrelated" }),
+    ),
+    /match/,
+  );
+});
+test("judge request is cancellable", async () => {
+  const controller = new AbortController();
+  controller.abort();
+  const judge = ollama(
+    "test",
+    async (url, opts) => {
+      opts.signal.throwIfAborted();
+      assert.fail();
+    },
+    controller.signal,
+  );
+  await assert.rejects(score(run, ref, judge), { name: "AbortError" });
+});

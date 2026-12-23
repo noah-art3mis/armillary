@@ -39,7 +39,7 @@ test("runner waits for the submitted case and returns the saved investigation", 
     },
   };
   assert.deepEqual(
-    await runHistorical(app, row, { provider: "openrouter", budget: 1 }),
-    { id: "terminal", status: "done" },
+    await runHistorical(app, [row], 0, { provider: "openrouter", budget: 1 }),
+    { id: "terminal", status: "done", benchmarkId: "averitec-0" },
   );
 });
