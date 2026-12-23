@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { excerpt } from "./excerpt.js";
-import { costRows } from "./costs.js";
+import { costRows, costSummary } from "./costs.js";
 test("quotes retain both ends, preserve Unicode and borrow unused space from the other side", () => {
   const quote = "Cargo left";
   for (const [before, after] of [
@@ -36,7 +36,7 @@ test("cost rows count search and reading charges once and retain other expenses"
   ];
   const data = { cost: 0.049, modelCost: 0.02, events };
   assert.deepEqual(costRows(data), [
-    ["Model", 0.02],
+    ["Model cost", 0.02],
     ["Searches (2)", 0.014],
     ["Source reads", 0.004],
     ["Images", 0.01],
@@ -67,4 +67,42 @@ test("24-hour local times round trip independently of browser locale and keep UT
     "12/09/2025 3:45 PM",
   ])
     assert.equal(parseTime(value), null);
+});
+
+test("report settings retain separate hosted model and search funding", () => {
+  const summary = costSummary(
+    {
+      provider: "openrouter",
+      modelId: "archived/model",
+      events: [],
+      funding: { openrouter: "guest", exa: "personal" },
+      uncertain: true,
+    },
+    null,
+    String,
+    (key) => key,
+    "en",
+  );
+  assert.deepEqual(summary.config, [
+    ["Model", "archived/model"],
+    ["OpenRouter", "Guest"],
+    ["Exa", "My credits"],
+    ["Provider", "OpenRouter"],
+  ]);
+  assert.deepEqual(summary.rates, []);
+  assert.deepEqual(summary.notes, ["Charge unconfirmed"]);
+});
+test("ChatGPT archives preserve a recorded model without inferring reference rates", () => {
+  const { config, rates } = costSummary(
+    { provider: "chatgpt", modelId: "saved-model", events: [] },
+    null,
+    String,
+    (key) => key,
+    "en",
+  );
+  assert.deepEqual(config, [
+    ["Model", "saved-model"],
+    ["Provider", "ChatGPT"],
+  ]);
+  assert.deepEqual(rates, []);
 });
