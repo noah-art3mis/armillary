@@ -711,7 +711,6 @@ button.text-action {
     flex-basis: 100%;
   }
 }
-#star-tip strong,
 #benchmark-tip strong {
   display: block;
   margin-bottom: var(--space-1);
