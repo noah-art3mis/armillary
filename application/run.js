@@ -80,7 +80,10 @@ export async function run(
       await interpretImages(session, connection);
       if (session.pausing || session.exhausted) throw Error("Intake paused");
       state.pendingInput.content = JSON.stringify({
-        submission: state.events,
+        submission: state.events.map((event) => ({
+          ...event,
+          regions: state.documents[event.id]?.regions,
+        })),
       });
       delete state.intake;
       session.save();

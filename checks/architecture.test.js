@@ -7,13 +7,7 @@ import { build } from "esbuild";
 test("domain, projections and application stay independent of adapters", async () => {
   const layers = {
     domain: ["domain/"],
-    projections: [
-      "domain/",
-      "projections/",
-      "classifications.js",
-      "semantics.js",
-      "zod",
-    ],
+    projections: ["domain/", "projections/", "semantics.js", "zod"],
     application: ["domain/", "projections/", "application/"],
   };
   const entryPoints = globSync(

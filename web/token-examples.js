@@ -35,11 +35,27 @@ const examples = [
     { quote: "Departed at noon", parent: "source", locator: "Cargo terminal" },
   ],
   [
+    "observation",
+    "NB24 departure",
+    { quote: "Departed at noon", parent: "source" },
+  ],
+  [
+    "assertion",
+    "The log records a noon departure.",
+    {
+      parent: "observation",
+      links: ["observation"],
+      frame: "event",
+      roles: { time: "noon" },
+      missing: ["location"],
+    },
+  ],
+  [
     "finding",
     "A cargo flight departed",
     {
       relation: "contradicts",
-      links: ["passage"],
+      links: ["assertion"],
       detail: "The log rules out a complete closure.",
     },
   ],
@@ -138,19 +154,22 @@ export function tokenExamples(section, renderInspector) {
   grid.className = "map";
   const layouts = document.createElement("div");
   layouts.className = "graph-controls";
-  function layout(view) {
+  const pair = document
+    .querySelector("#example [data-layout]")
+    .parentElement.cloneNode(true);
+  function select(view) {
     grid.dataset.view = view;
-    for (const b of layouts.children)
-      b.setAttribute("aria-pressed", b.dataset.layout === view);
+    for (const button of pair.children)
+      button.setAttribute(
+        "aria-pressed",
+        String(button.dataset.layout === view),
+      );
   }
-  for (const original of document.querySelectorAll(
-    "#workbench [data-layout]",
-  )) {
-    const button = original.cloneNode(true);
-    button.onclick = () => layout(button.dataset.layout);
-    layouts.append(button);
-  }
-  layout("Pyramid");
+  for (const button of pair.children)
+    button.onclick = () => select(button.dataset.layout);
+  select("Pyramid");
+  layouts.append(pair);
+
   for (const e of examples) {
     const card = graphCard(records[e.id]);
     card.dataset.type = e.type;
@@ -236,12 +255,9 @@ export function buttonExamples(controls, sample, samples) {
   row("Quiet", quiet, expanded, example("branches-toggle"));
   const close = sample("button", "", "close");
   close.setAttribute("aria-label", "Close");
-  const library = sample("button", "", "control compact");
-  library.setAttribute("aria-label", "Saved investigations");
-  library.append(document.querySelector("#library svg").cloneNode(true));
   const more = example("more");
   more.className = "token-more";
-  row("Icon only", library, more, close);
+  row("Icon only", more, close);
   const zoom = document.createElement("div");
   zoom.className = "zoom-tools token-zoom";
   zoom.append(example("zoom-out"), example("zoom-in"));

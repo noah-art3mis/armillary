@@ -1,3 +1,4 @@
+import { validateAssessment, scopeStatements } from "./frames.js";
 import { PublicError } from "./rejection.js";
 export function append(state, event) {
   const at = new Date().toISOString();
@@ -66,7 +67,9 @@ export function classify(state, args) {
     for (const e of state.events.slice(state.events.indexOf(event) + 1)) {
       if (
         related.has(e.id) &&
-        ["source", "lead", "passage"].includes(e.type) &&
+        ["source", "lead", "observation", "assertion", "gap"].includes(
+          e.type,
+        ) &&
         e.status !== "stopped"
       )
         e.status = "outdated";
@@ -74,10 +77,17 @@ export function classify(state, args) {
   }
   return event;
 }
+export function checksOrResolves(event, has) {
+  return event.checks?.some((c) => has(c.target)) || event.resolves?.some(has);
+}
 export function affected(state, id) {
   const ids = new Set([id]);
   for (const event of state.events) {
-    if (ids.has(event.parent) || event.links?.some((ref) => ids.has(ref)))
+    if (
+      ids.has(event.parent) ||
+      checksOrResolves(event, (id) => ids.has(id)) ||
+      event.links?.some((ref) => ids.has(ref))
+    )
       ids.add(event.id);
   }
   return ids;
@@ -89,7 +99,11 @@ export function revise(state, target, status) {
       event.status = "outdated";
     if (
       event.status !== "stopped" &&
-      (status === "stopped" || ["finding", "report"].includes(event.type))
+      (status === "stopped" ||
+        event.scopes?.length ||
+        ["observation", "assertion", "gap", "finding", "report"].includes(
+          event.type,
+        ))
     )
       event.status = status;
   }
@@ -100,7 +114,20 @@ export function inactive(state, item) {
   }
 }
 export function record(state, args) {
+  if (args.scopes) {
+    if (args.type !== "question")
+      throw new PublicError("Use scopes on a question.");
+    args = {
+      ...args,
+      scopes: scopeStatements(args.scopes, state.events[0].title),
+    };
+  }
+  validateAssessment(state.events, args);
   if (args.type === "correction") revise(state, args.parent, "outdated");
+  if (args.material || args.resolves?.length)
+    for (const item of state.events)
+      if (item.type === "report" && !inactive(state, item))
+        item.status = "outdated";
   const event = append(state, args);
   if (event.type === "lead") event.status = "open";
   return event;

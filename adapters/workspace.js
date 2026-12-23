@@ -1,3 +1,4 @@
+import * as publicationPolicy from "./research/publication.js";
 import * as diagnostics from "../diagnostics.js";
 
 import { defaultModel } from "./openrouter/catalog.js";
@@ -42,6 +43,7 @@ export function openCases({
       ? airportModel()
       : providers.connect(state.provider, state.modelId);
   return createCases({
+    publicationPolicy,
     store: openStore(dir),
     defer,
     assets: {

@@ -372,7 +372,7 @@ header nav:where(:not(#menu)) > :is(a, button):hover {
   position: relative;
   top: auto;
 }
-#citation-preview {
+#citation-preview, .pinned-card {
   position: fixed;
   margin: 0;
   inset: auto;

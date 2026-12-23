@@ -49,7 +49,20 @@ export function openStore(dir) {
   const all = db.prepare(
     "SELECT id,summary,CASE WHEN ? THEN graph END graph FROM case_index ORDER BY json_extract(summary,'$.updatedAt') DESC",
   );
+  const histories = db.prepare(
+    "SELECT i.id,c.summary,json_extract(i.data,'$.events') events FROM investigations i JOIN case_index c ON i.id=c.id WHERE i.id != ? ORDER BY json_extract(c.summary,'$.updatedAt') DESC",
+  );
   return {
+    histories: (except) =>
+      histories
+        .all(except)
+        .map(({ id, summary, events }) =>
+          restoreHistory({
+            id,
+            ...JSON.parse(summary),
+            events: JSON.parse(events),
+          }),
+        ),
     ids: () =>
       db
         .prepare("SELECT id FROM investigations ORDER BY id")

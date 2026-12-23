@@ -13,11 +13,16 @@ const paths = {
   stop: "M8 3h8l5 5v8l-5 5H8l-5-5V8z M9 9h6v6H9z",
   lead: "M5 22V3m0 1c5-4 9 4 15 0v10c-6 4-10-4-15 0",
   gap: "M9 3H3v18h6 M15 3h6v18h-6 M8 12h.1m4 0h.1m4 0h.1",
+  observation: "M6 4h12v17l-6-4-6 4z",
+  assertion: "M3 3h18v14H9l-6 4z M7 8h10 M7 12h7",
   passage: "M6 4h12v17l-6-4-6 4z",
   note: "M4 3h16v12l-6 6H4z M14 21v-6h6 M8 8h8m-8 4h4",
 };
 export const nodeTypes = Object.keys(paths);
 const actions = {
+  pin: "M14 3l7 7-3 1-5 5-1 4-8-8 4-1 5-5z M8 16l-6 6",
+  knowledge: "M3 5q4-2 9 1 5-3 9-1v15q-4-2-9 0-5-2-9 0z M12 6v14",
+  evidence: "M3 17h18v4H3z M6 10h12v4H6z M9 3h6v4H9z",
   warning: "M12 3 22 21H2z M12 9v5m0 3v.1",
   advanced:
     "M3 7h8m5 0h5M3 17h3m5 0h10 M13.5 4.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 1 1 0-5 M8.5 14.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 1 1 0-5",

@@ -1,3 +1,4 @@
+import { priorMatches } from "../domain/knowledge.js";
 import { PublicError } from "../domain/rejection.js";
 import { run } from "./run.js";
 import { resolveReferences } from "../domain/references.js";
@@ -6,10 +7,63 @@ import { registerSource } from "./sources.js";
 import { snapshot as project } from "../projections/snapshot.js";
 import { totalCost, canSpend } from "../domain/spending.js";
 
+function beforeCutoff(events, cutoff, { tooLate }) {
+  if (!cutoff) return events;
+  const excluded = new Set();
+  return events.filter((e) => {
+    if (
+      (e.type === "source" && tooLate(e, cutoff)) ||
+      excluded.has(e.parent) ||
+      e.links?.some((id) => excluded.has(id)) ||
+      e.resolves?.some((id) => excluded.has(id)) ||
+      e.checks?.some((check) => excluded.has(check.target))
+    ) {
+      excluded.add(e.id);
+      return false;
+    }
+    return true;
+  });
+}
+
+const recallFields = [
+  "id",
+  "title",
+  "type",
+  "status",
+  "quote",
+  "url",
+  "parent",
+  "links",
+  "frame",
+  "roles",
+  "missing",
+  "role",
+  "material",
+  "resolves",
+];
+function priorIndex(events, cutoff, policy) {
+  return beforeCutoff(events, cutoff, policy)
+    .filter((e) =>
+      [
+        "source",
+        "finding",
+        "gap",
+        "passage",
+        "observation",
+        "assertion",
+      ].includes(e.type),
+    )
+    .map((e) => ({
+      ...Object.fromEntries(recallFields.map((key) => [key, e[key]])),
+      ...(e.type === "source" && policy.publication(e.publishedDate, cutoff)),
+    }));
+}
+
 // Store reads and writes are synchronous. Assets own the original files.
 // Admission reserves resources until release, including failed intake.
 // An investigator runs saved input, accepts steering and closes on pause.
 export function createCases({
+  publicationPolicy,
   store,
   assets,
   settings,
@@ -77,6 +131,13 @@ export function createCases({
         const prior = current(caseId);
         const doc = prior.documents[sourceId];
         if (!doc?.key) throw new PublicError("Select an archived source.");
+        const dates = publicationPolicy.verifyPublication(
+          publicationPolicy.publication(
+            doc.publishedDate,
+            state.endPublishedDate,
+          ),
+          state.endPublishedDate,
+        );
         const { bytes, mime } = await sources(prior.id).original(doc.key);
         const saved = await session.research.upload(
           {
@@ -88,6 +149,7 @@ export function createCases({
         );
         return {
           ...doc,
+          ...dates,
           key: saved.key,
           cost: 0,
           fromCase: prior.id,
@@ -95,15 +157,14 @@ export function createCases({
         };
       },
       recall({ query, caseId }) {
-        // All archive copies must first pass this lookup.
-        const prior = store
-          .list()
-          .filter(
-            (c) =>
-              c.id !== id &&
-              !settings(c.provider).exampleTitle &&
-              !settings(state.provider).exampleTitle,
-          );
+        // Previous investigations are indexed only within this owner’s store.
+        const matches = priorMatches(state.events, query);
+        const prior = (caseId ? store.list() : store.histories(id)).filter(
+          (c) =>
+            c.id !== id &&
+            !settings(c.provider).exampleTitle &&
+            !settings(state.provider).exampleTitle,
+        );
         if (caseId) {
           if (!prior.some((c) => c.id === caseId))
             throw new PublicError("Previous case not found");
@@ -112,24 +173,23 @@ export function createCases({
             {
               id: caseId,
               title,
-              events: events
-                .filter((e) =>
-                  ["source", "finding", "gap", "passage"].includes(e.type),
-                )
-                .map(({ id, title, type, status, quote, url }) => ({
-                  id,
-                  title,
-                  type,
-                  status,
-                  quote,
-                  url,
-                })),
+              events: priorIndex(
+                events,
+                state.endPublishedDate,
+                publicationPolicy,
+              ),
             },
           ];
         }
-        return prior.filter((c) =>
-          c.title.toLowerCase().includes(query.toLowerCase()),
-        );
+        return prior.flatMap(({ events, ...summary }) => {
+          const graph = matches(
+            beforeCutoff(events, state.endPublishedDate, publicationPolicy),
+          );
+          if (graph.assertionIds.length) return [{ ...summary, ...graph }];
+          return summary.title.toLowerCase().includes(query.toLowerCase())
+            ? [summary]
+            : [];
+        });
       },
       save() {
         state.revision = (state.revision ?? 0) + 1;

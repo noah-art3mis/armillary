@@ -19,7 +19,7 @@ const fold = (value) =>
 
 // Keep the journal and composer mounted across sheet changes. Their renderers
 // own the live text, draft and selection, including while the sheet is closed.
-function slot(element, initiallyHidden = true) {
+function slot(element) {
   const home = element.parentNode;
   const next = element.nextSibling;
   return (target) => {
@@ -27,7 +27,7 @@ function slot(element, initiallyHidden = true) {
     element.hidden = false;
     target.append(element);
     return () => {
-      element.hidden = initiallyHidden;
+      element.hidden = true;
       home.insertBefore(element, next?.parentNode === home ? next : null);
     };
   };
@@ -40,7 +40,9 @@ const typeOrder = [
   "Finding",
   "Context",
   "Open question",
+  "Assertion",
   "Source",
+  "Observation",
   "Passage",
   "Leads",
 ];
@@ -50,7 +52,6 @@ function Investigation({
   inspect,
   open,
   conversation,
-  reportAction,
   logControl,
   cards,
   selected,
@@ -77,10 +78,14 @@ function Investigation({
     transcript || !open
       ? []
       : state.events.flatMap((event, i) => {
-          if (nodes && !cards[event.id]) return [];
+          if (nodes && !cards[event.id] && event.type !== "observation")
+            return [];
           total++;
           const title = eventTitle(event, t),
-            kind = nodes ? cards[event.id].groupName : t(label(event)),
+            kind =
+              nodes && cards[event.id]
+                ? cards[event.id].groupName
+                : t(label(event)),
             code = "#" + number(i + 1);
           const fields = [
             title,
@@ -90,6 +95,7 @@ function Investigation({
             code,
             event.detail,
             event.quote,
+            ...Object.values(event.roles ?? {}),
             event.url,
             event.query,
             ...(event.results || []).flatMap((r) => [r.title, r.url]),
@@ -112,7 +118,7 @@ function Investigation({
   }
   function card(item) {
     const { event, title, kind, code } = item;
-    const status = nodes && cards[event.id].indexStatus;
+    const status = nodes && cards[event.id]?.indexStatus;
     const detail = event.quote || event.detail || event.url;
     return (
       <button
@@ -186,7 +192,6 @@ function Investigation({
                 }}
               />
             </label>
-            <div ref={reportAction} />
           </div>
           {nodes && (
             <div className="node-order">
@@ -263,7 +268,6 @@ export function investigationSheet(inspect) {
   const root = createRoot(host);
   const logControl = React.createRef();
   let state, t, cards, selected;
-  const reportAction = slot($("open-report"), false);
   function draw() {
     if (!state) return;
     flushSync(() =>
@@ -273,7 +277,6 @@ export function investigationSheet(inspect) {
           state={state}
           cards={cards}
           selected={selected}
-          reportAction={reportAction}
           logControl={logControl}
           t={t}
           conversation={conversation}

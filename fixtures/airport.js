@@ -103,7 +103,10 @@ export function airportModel() {
         return {};
       }
     });
-    const id = (key) => found.find((e) => e.title === key)?.id;
+    const id = (key) =>
+      found
+        .flatMap((e) => [e, ...(e.assertions ?? [])])
+        .find((e) => e.title === key)?.id;
     // The offline transcript only simulates follow-ups to the North Bay story.
     const users = messages.filter((m) => m.role === "user");
     for (const user of users.slice(1)) {
@@ -138,6 +141,7 @@ export function airportModel() {
     const question = "Did any flights leave on 12 May?";
     const parent = id(question);
     const passage = "NB24 left at noon";
+    const assertion = "Cargo flight NB24 departed on 12 May at noon.";
     const finding = "A cargo departure rules out a complete closure";
     switch (prior.length) {
       case 0:
@@ -147,6 +151,17 @@ export function airportModel() {
             {
               type: "question",
               title: question,
+              scopes: [
+                {
+                  title: claim,
+                  frame: "event",
+                  roles: {
+                    subject: "North Bay Airport",
+                    predicate: "closed to all flights",
+                    time: "12 May",
+                  },
+                },
+              ],
               detail:
                 "One recorded departure would disprove the claim that every flight stopped.",
               parent: "claim",
@@ -180,7 +195,22 @@ export function airportModel() {
         return [
           [
             "quote",
-            { parent: id("Airport departure log"), title: passage, quote },
+            {
+              parent: id("Airport departure log"),
+              title: passage,
+              quote,
+              assertions: [
+                {
+                  title: assertion,
+                  frame: "event",
+                  roles: {
+                    subject: "Cargo flight NB24",
+                    predicate: "departed",
+                    time: "12 May at noon",
+                  },
+                },
+              ],
+            },
           ],
         ];
       case 4:
@@ -192,7 +222,7 @@ export function airportModel() {
               type: "finding",
               title: finding,
               detail: "NB24 departed during the reported closure.",
-              links: [id(passage)],
+              links: [id(assertion)],
               relation: "contradicts",
             },
           ],

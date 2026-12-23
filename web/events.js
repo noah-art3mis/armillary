@@ -1,5 +1,7 @@
+import { affected, checksOrResolves } from "../domain/investigation.js";
 import {
   projectGraph,
+  kinds,
   sourceLink,
   extractedLink,
   emptyTurn,
@@ -9,6 +11,8 @@ import { displayTime } from "./time.js";
 import { partition } from "../domain/history.js";
 import { resolveReferences } from "../domain/references.js";
 import { icon } from "./icons.js";
+export const isObservation = (event) =>
+  ["observation", "passage"].includes(event?.type);
 export const label = (event) =>
   ({
     claim: "Claim",
@@ -84,31 +88,39 @@ export function eventTitle(event, t = (s) => s) {
   return match[2].replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
 }
 
+export function eventCard(e, ordinal, t) {
+  const group = e.type === "lead" && !extractedLink(e) ? "Leads" : label(e);
+  return {
+    verdict: e.type === "report" ? e.classification : undefined,
+    stance: e.relation === "context" ? "contextualizes" : e.relation,
+    kind: kinds[e.type] ?? "Action",
+    group,
+    kindName: t(label(e)),
+    groupName: t(group),
+    indexStatus: group === "Leads" && !openLead(e) ? t(e.status) : undefined,
+    label: t(label(e)),
+    assessment: t(
+      e.type === "report"
+        ? e.classification
+        : e.relation === "context"
+          ? "contextualizes"
+          : e.relation,
+    ),
+    code: number(ordinal),
+    icon: () => icon(e.type, e.relation),
+    summary: eventTitle(e, t),
+    place: e.place ?? "",
+    date: t(e.status) ?? displayTime(e.time) ?? "",
+    inactive: ["outdated", "stopped"].includes(e.status) ? e.status : undefined,
+  };
+}
+
 export function mapEvents(events, expanded, selected, t = (s) => s) {
   const { records, nearest } = projectGraph(events, expanded, selected);
   for (const [i, e] of events.entries()) {
     const card = records[e.id];
     if (!card) continue;
-    const group = e.type === "lead" && !extractedLink(e) ? "Leads" : label(e);
-    Object.assign(card, {
-      group,
-      kindName: t(label(e)),
-      groupName: t(group),
-      indexStatus: group === "Leads" && !openLead(e) ? t(e.status) : undefined,
-      label: t(label(e)),
-      assessment: t(
-        e.type === "report"
-          ? e.classification
-          : e.relation === "context"
-            ? "contextualizes"
-            : e.relation,
-      ),
-      code: number(i + 1),
-      icon: () => icon(e.type, e.relation),
-      summary: eventTitle(e, t),
-      place: e.place ?? "",
-      date: t(e.status) ?? displayTime(e.time) ?? "",
-    });
+    Object.assign(card, eventCard(e, i + 1, t));
   }
   const index = new Map(events.map((e) => [e.id, e]));
   colourPaths(records, events[0]?.id, (_, id) => {
@@ -125,16 +137,11 @@ export const openLead = (e) =>
 export function impact(events, id) {
   const change = events.find((e) => e.id === id);
   if (change?.type !== "correction") return [];
-  const affected = new Set([change.parent]),
-    out = [];
-  for (const e of events) {
-    if (e === change) break;
-    if (affected.has(e.parent) || e.links?.some((link) => affected.has(link)))
-      affected.add(e.id);
-    if (affected.has(e.id) && ["finding", "report"].includes(e.type))
-      out.push(e.id);
-  }
-  return out;
+  const before = events.slice(0, events.indexOf(change));
+  const ids = affected({ events: before }, change.parent);
+  return before
+    .filter((e) => ids.has(e.id) && ["finding", "report"].includes(e.type))
+    .map((e) => e.id);
 }
 export function connections(events, id) {
   const event = events.find((e) => e.id === id);
@@ -169,7 +176,10 @@ export function connections(events, id) {
       related.push({ id: e.id, label: "Evidence" });
     else if (e.links?.includes(id))
       related.push({ id: e.id, label: "Used in" });
-    else if (e.id === event.parent)
+    else if (
+      e.id === event.parent ||
+      checksOrResolves(event, (ref) => ref === e.id)
+    )
       related.push({
         id: e.id,
         label:
@@ -179,7 +189,7 @@ export function connections(events, id) {
               ? "Found via"
               : "From",
       });
-    else if (e.parent === id)
+    else if (e.parent === id || checksOrResolves(e, (ref) => ref === id))
       related.push({
         id: e.id,
         label: e.type === "correction" ? "Corrected by" : "Led to",

@@ -33,7 +33,7 @@ input[type="number"] {
   --sky-cool: #0c343f;
   --sky-warm: #30251d;
 }
-body:has(#home:not([hidden])) :is(#library, #menu-new-case, #new-case) {
+body:has(#home:not([hidden])) :is(#menu-new-case, #new-case) {
   display: none;
 }
 .antares #home {
@@ -334,17 +334,55 @@ body:has(#home:not([hidden])) :is(#library, #menu-new-case, #new-case) {
       )
   );
 }
+#example .canvas {
+  --notes-width: inherit;
+}
 #example .graph-controls {
-  display: grid;
-  grid-template-columns: max-content max-content;
+  display: flex;
+  flex-direction: row;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  gap: var(--space-2);
   padding-inline: var(--space-4);
 }
-#example #open-report {
-  grid-column: 1 / -1;
+#example .minimap-slot {
+  margin-inline: var(--space-3) auto;
+}
+#case-summary {
+  position: relative;
+  z-index: 5;
+  pointer-events: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-1) var(--space-4) var(--space-2);
+}
+#case-summary > * {
+  pointer-events: auto;
+}
+#case-summary #status {
+  flex: none;
+  background: transparent;
+}
+#case-summary #open-report {
+  margin-block-start: var(--space-1);
+  width: auto;
+}
+#workbench header #case-status:not([data-replaying]):not(:has(#status)) {
+  margin-inline: 0 auto;
+  order: 0;
+  width: auto;
+  flex: none;
+  justify-content: flex-start;
+  padding-inline: 0;
+}
+#case-status .case-heading:not(:has(#status)) {
+  display: none;
 }
 @media (max-width: 959px) {
   #example .graph-controls {
-    grid-template-columns: minmax(0, max-content);
     padding-inline: var(--space-2);
   }
   #example .control-row {
@@ -356,9 +394,11 @@ body:has(#home:not([hidden])) :is(#library, #menu-new-case, #new-case) {
   }
 }
 #case-title {
-  padding: var(--space-2) var(--space-4) 0;
+  flex: 1 0 100%;
+  min-width: 0;
+  padding: 0;
   font: 600 18px/1.3 var(--font-display);
-  text-align: center;
+  text-align: left;
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
@@ -428,6 +468,7 @@ body:has(#home:not([hidden])) :is(#library, #menu-new-case, #new-case) {
   color: var(--muted);
 }
 #spent {
+  cursor: help;
   color: var(--muted);
 }
 .toolbar {
@@ -443,7 +484,7 @@ header:has(.toolbar:not([hidden])) nav:first-of-type {
   font-size: 13px;
   padding: 6px 9px;
 }
-.canvas {
+#workbench {
   --notes-width: min(350px, calc(100vw - 32px));
 }
 :is(#conversation, .token-log) {
@@ -535,8 +576,7 @@ mark {
   color: var(--paper);
 }
 #workbench #detail,
-#workbench #citation-preview,
-#reading {
+#workbench #citation-preview {
   border-color: var(--line);
 }
 #detail #inspector > small:first-child {
@@ -550,30 +590,6 @@ mark {
 }
 .card-assessment {
   color: var(--muted);
-}
-#reading {
-  width: min(92vw, 960px);
-  max-width: 100%;
-  max-height: 90dvh;
-  padding: 0;
-  background: var(--panel);
-  color: var(--ink);
-}
-#reading #detail {
-  position: relative;
-  width: 100%;
-  max-height: 88dvh;
-  border: none;
-  padding: var(--space-6);
-}
-#reading #enlarge {
-  display: none;
-}
-#reading #inspector {
-  line-height: 1.6;
-}
-#workbench #detail[inert] #enlarge {
-  display: none;
 }
 #workbench #speed.control {
   padding-inline: var(--space-2) var(--compact-height);
@@ -589,25 +605,9 @@ mark {
   box-shadow: 0 0 0 var(--space-1) var(--a);
 }
 @media (max-width: 959px) {
-  #case-status:has(#status strong) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  }
-  #case-status:has(#status strong) .case-heading {
-    grid-area: 1/2;
-    max-width: 42vw;
-  }
-  #case-status:has(#status strong) #spent {
-    grid-area: 1/1;
-    justify-self: start;
-  }
-  #case-status:has(#status strong) #play {
-    grid-area: 1/3;
-    justify-self: end;
-  }
   #case-status[data-replaying] {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
     gap: var(--space-1);
   }
   #case-status[data-replaying] .case-heading {
@@ -625,7 +625,7 @@ mark {
     min-width: 0;
     margin: 0;
   }
-  #case-status[data-replaying] #spent {
+  #spent {
     max-width: 30vw;
   }
 }
@@ -708,48 +708,19 @@ mark {
   text-align: center;
 }
 @media (min-width: 960px) {
-  #example .canvas:has(#notes:not([hidden])) :is(.graph-controls, #case-title) {
+  #example .canvas:has(#notes:not([hidden])) #case-summary {
     margin-right: calc(var(--notes-width) + var(--space-6));
-  }
-  /* Span the whole header so asymmetric actions cannot shift the verdict. */
-  #workbench header:has(#case-status:not([hidden]) #status strong) {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-  }
-  #case-status:has(#status strong) {
-    display: contents;
-  }
-  header:has(#case-status:not([hidden]) #status strong) > h1 {
-    grid-area: 1/1;
-  }
-  header:has(#case-status:not([hidden]) #status strong) > nav:first-of-type {
-    grid-area: 1/4;
-  }
-  #case-status:has(#status strong) .case-heading {
-    grid-area: 1/1/2/-1;
-    justify-self: center;
-    max-width: 33%;
-  }
-  #case-status:has(#status strong) #spent {
-    grid-area: 1/2;
-    justify-self: end;
-    max-width: 25%;
-  }
-  #case-status:has(#status strong) #play {
-    grid-area: 1/3;
   }
 }
 #case-status #status {
   justify-content: center;
   align-items: center;
 }
-#case-status #status strong {
+#case-summary #status strong {
   color: var(--verdict, var(--ink));
   font-size: clamp(21px, 2.5vw, 32px);
 }
-#case-status #spent {
-  cursor: help;
-}
+
 #delete-case,
 #star-tip,
 #benchmark-tip,
@@ -797,38 +768,32 @@ mark {
 .map .point:is([data-kind="Main claim"], [data-kind="Verdict"]) .summary {
   font: 600 16px/1.25 var(--font-display);
 }
-/* The case title already reduces the space available in the panel slot. */
+#example .notes-slot {
+  top: calc(var(--space-1) - var(--claim-height, 0px));
+}
 #example .notes-slot #notes {
   height: 100%;
 }
-#example .canvas .map {
+#example .left {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
   height: calc(
     100dvh - var(--header-height) - var(--tools-height) -
       var(--claim-height, 0px)
   );
 }
-@media (max-width: 959px) {
-  #example .left:has(.map[data-view="Constellation"]) {
-    display: grid;
-    grid-template-rows: minmax(0, 1fr) auto;
-    height: calc(
-      100dvh - var(--header-height) - var(--tools-height) -
-        var(--claim-height, 0px)
-    );
-    min-height: min-content;
-  }
-  #example .left .map[data-view="Constellation"] {
-    height: 100%;
-  }
-  .left:has(.map[data-view="Constellation"]) .minimap-slot {
-    position: static;
-    margin: var(--space-2) auto;
-    flex-direction: row;
-    gap: var(--space-2);
-  }
-  .left:has(.map[data-view="Constellation"]) #minimap {
-    margin: 0;
-  }
+#example .canvas .left .map {
+  height: 100%;
+  min-height: 0;
+}
+#example .left .minimap-slot {
+  position: static;
+  margin-block: var(--space-2);
+  flex-direction: row;
+  gap: var(--space-2);
+}
+#example .left #minimap {
+  margin: 0;
 }
 
 #example
@@ -869,27 +834,27 @@ mark {
   button.quiet:where(:not(:hover, :focus-visible, [aria-expanded="true"])) {
   background: var(--panel);
 }
-:is(#example, #methodology) .graph-controls [data-layout][aria-pressed="true"] {
+#example .graph-controls button[aria-pressed="true"],
+#methodology .graph-controls [data-layout][aria-pressed="true"] {
   color: var(--a);
   border-color: transparent;
   background: color-mix(in srgb, var(--a) 9%, var(--panel));
 }
 @media (min-width: 960px) {
-  #example .graph-controls {
-    grid-template-columns: repeat(2, minmax(0, max-content));
-  }
   #example .graph-controls .control-row {
     flex-wrap: wrap;
   }
   /* Keep initial fit below the controls and let panned nodes use both sides. */
   #example .canvas .map {
     overflow: visible;
-    clip-path: inset(calc(-1 * var(--tools-height)) 0 0);
+    clip-path: inset(
+      calc(-1 * (var(--tools-height) + var(--claim-height, 0px))) 0 0
+    );
   }
   #example .canvas .map::before {
     content: "";
     position: absolute;
-    inset: calc(-1 * var(--tools-height)) 0 100%;
+    inset: calc(-1 * (var(--tools-height) + var(--claim-height, 0px))) 0 100%;
   }
 }
 #home-actions {
@@ -991,6 +956,39 @@ input[type="checkbox"] {
   color: var(--a);
 }
 
+.graph-controls .graph-pair {
+  gap: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+}
+.graph-pair button.quiet {
+  border-radius: 0;
+}
+.graph-pair button:first-child {
+  border-radius: var(--radius-control) 0 0 var(--radius-control);
+}
+.graph-pair button:last-child {
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+}
+@media (min-width: 960px) {
+  #example[data-side-verdict] #case-summary #status {
+    position: absolute;
+    bottom: 100%;
+    margin-bottom: var(--space-1);
+  }
+  #example .graph-controls {
+    translate: var(--shift, 0px) 0;
+  }
+  #example[data-side-log] .notes-slot {
+    position: fixed;
+    top: var(--space-2);
+    z-index: 21;
+  }
+  #workbench:has(#example[data-side-log]:not([hidden])) header {
+    padding-right: calc(var(--notes-width) + var(--space-6));
+  }
+}
 #star-targets {
   position: absolute;
   inset: 0;

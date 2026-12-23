@@ -37,9 +37,10 @@ async (page) => {
     "Missing method paper hover",
   );
   await paper.click();
-  await page.click("#enlarge");
-  await page.waitForSelector("#reading[open] #detail");
-  await page.keyboard.press("Escape");
+  check(
+    !(await page.locator("#enlarge, #reading").count()),
+    "Unexpected expand action",
+  );
   await page.waitForSelector("#methodology #detail");
   await page.click("#dismiss");
   const desktop = page.viewportSize();
@@ -322,6 +323,10 @@ async (page) => {
     );
     await page.goto(origin + "/#case=" + id);
     await page.waitForSelector("#status strong");
+    await page.locator("#node-claim").hover();
+    await page.click("#citation-preview [data-pin]");
+    await page.waitForSelector(".pinned-card");
+    await page.click(".pinned-card .close");
   }
   check(
     (await page.innerText("#status")) === "Refuted",
@@ -349,7 +354,8 @@ async (page) => {
   const exported = page.waitForEvent("download");
   await page.click("#save");
   const caseFile = await (await exported).path();
-  await page.click("#library");
+  await page.click("#more");
+  await page.click("#menu-library");
   await page.waitForSelector("#guest-history");
   const download = page.waitForEvent("download");
   await page.click("#export-all");
@@ -360,11 +366,12 @@ async (page) => {
   );
   await page.click("#close-saved");
   await page.route("**/api/cases", (route) => route.abort(), { times: 1 });
+  await page.click("#more");
   await Promise.all([
     page.waitForEvent("requestfailed", (req) =>
       req.url().endsWith("/api/cases"),
     ),
-    page.click("#library"),
+    page.click("#menu-library"),
   ]);
   check(
     await page.isVisible("#saved #import-case"),

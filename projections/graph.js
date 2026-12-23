@@ -1,11 +1,13 @@
 import { partition } from "../domain/history.js";
-const kinds = {
+export const kinds = {
   claim: "Main claim",
   question: "Question",
   source: "Source",
   finding: "Finding",
   search: "Search",
   passage: "Evidence",
+  observation: "Evidence",
+  assertion: "Evidence",
   report: "Verdict",
 };
 const secondary = new Set(["note", "search", "lead", "instruction", "stop"]);
@@ -53,6 +55,14 @@ export function sourceLink(value, local = false) {
 }
 export function projectGraph(events, expanded, selected) {
   const { conversation, verdict } = partition(events);
+  const nested = new Set(
+    events
+      .filter(
+        (e) =>
+          e.type === "assertion" && !["outdated", "stopped"].includes(e.status),
+      )
+      .flatMap((e) => e.links ?? []),
+  );
   const followed = new Set(events.map((e) => e.parent));
   const branch = branches(events),
     nearest = new Map();
@@ -65,6 +75,10 @@ export function projectGraph(events, expanded, selected) {
       parent &&
       (conversation.has(e.id) ||
         (e.type === "report" && e !== verdict) ||
+        (e.type === "observation" &&
+          nested.has(e.id) &&
+          e.id !== selected &&
+          !expanded.has(branch.get(e.id))) ||
         e.type === "execution" ||
         (extractedLink(e) &&
           e.id !== selected &&

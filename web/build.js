@@ -49,21 +49,19 @@ trace.parentNode.childNodes = trace.parentNode.childNodes.filter(
   (n) => n !== trace,
 );
 remove("layout:Radial");
-for (const layout of ["Pyramid", "Constellation"])
-  lookup(page, "layout:" + layout).attrs.push({
-    name: "class",
-    value: "quiet",
-  });
+for(const layout of ["Pyramid","Constellation"]) lookup(page,"layout:"+layout).attrs.push({name:"class",value:"quiet"});
 insert(lookup(page, "#logo").parentNode, "motion-option", true);
-insert("#notes-toggle", "branch-toggle", true);
-insert("#more", "history-toggle");
+insert("#notes-toggle", "branch-toggle");
+insert("#more", "case-cost");
 insert("#methodology", "token-page");
-insert("#relations", "reader-dialog");
+lookup(page, "#citation-preview").attrs.find((a) => a.name === "role").value =
+  "group";
 insert("#example", "landing");
 insert("nav", "status-bar");
-insert(lookup(page, "#open-report").parentNode, "case-title-slot");
+insert(lookup(page, "#open-report").parentNode, "case-title-slot", true);
 remove("#download");
 insert("#new-case", "files-menu", true);
+insert("#appearance", "language-option");
 remove("#journal-tabs");
 remove("#node-index");
 const logPanel = lookup(page, "#log-panel");

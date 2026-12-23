@@ -9,6 +9,8 @@ export function snapshot(points, viewport) {
       .map((p) => [
         p.id,
         {
+          box: p.el.getBoundingClientRect(),
+          edge: p.edge,
           x: x + p.x * scale,
           y: y + p.y * scale,
           route: p.route.map((v, i) => v * scale + (i % 2 ? y : x)),
@@ -32,7 +34,10 @@ function tween(node, source, scale) {
       point.height = node.height * pop;
       point.el.style.transform = "translate(-50%, -50%) scale(" + pop + ")";
     };
-  const first = from.route;
+  const first = from.edge?.parent === node.parent ? from.route : [];
+  // Labels enlarge the collision box, not the button being animated.
+  const sx = from.box.width / (scale * node.boxWidth);
+  const sy = from.box.height / (scale * node.boxHeight);
   const count = Math.max(first.length, node.route.length);
   return (point, t) => {
     const mix = (a, b) => (a / scale) * (1 - t) + b * t;
@@ -48,17 +53,61 @@ function tween(node, source, scale) {
     );
     point.el.style.transform =
       "translate(-50%, -50%) scale(" +
-      point.width / node.width +
+      (sx * (1 - t) + t) +
       "," +
-      point.height / node.height +
+      (sy * (1 - t) + t) +
       ")";
   };
 }
 
 export function transitions(map, points, draw) {
   let frame;
+  let leaving = [],
+    entering = [];
+  function fadeEdges(source, scale) {
+    const current = new Map(points.map((p) => [p.id, p]));
+    const svg = map.querySelector("svg");
+    for (const [id, old] of source) {
+      const edge = old.edge;
+      if (!edge || current.get(id)?.edge?.parent === edge.parent) continue;
+      const parent = source.get(edge.parent);
+      if (!parent) continue;
+      const path = edge.el.cloneNode(false);
+      path.removeAttribute("data-target");
+      path.setAttribute("aria-hidden", "true");
+      path.dataset.leaving = "";
+      path.style.removeProperty("stroke");
+      svg.prepend(path);
+      const a = current.get(edge.parent),
+        b = current.get(id);
+      const route = old.route.map((v) => v / scale);
+      leaving.push((t) => {
+        path.style.opacity = String(1 - t);
+        path.setAttribute(
+          "d",
+          [
+            "M",
+            a?.x ?? parent.x / scale,
+            a?.y ?? parent.y / scale,
+            "L",
+            ...route,
+            b?.x ?? old.x / scale,
+            b?.y ?? old.y / scale,
+          ].join(" "),
+        );
+      });
+    }
+    entering = points
+      .filter((p) => p.edge && p.edge.parent !== source.get(p.id)?.edge?.parent)
+      .map((p) => p.edge.el);
+  }
   function cancel() {
     cancelAnimationFrame(frame);
+    for (const el of entering) el.style.removeProperty("opacity");
+    if (leaving.length)
+      map.querySelectorAll("[data-leaving]").forEach((el) => el.remove());
+    leaving = [];
+    entering = [];
     map.removeAttribute("data-moving");
   }
   function start(source, nodes, scale) {
@@ -72,6 +121,7 @@ export function transitions(map, points, draw) {
       draw();
     };
     if (!source?.size) return finish();
+    fadeEdges(source, scale);
     const moves = nodes.map((n) => tween(n, source, scale));
     const began = performance.now();
     function tick(now) {
@@ -80,6 +130,8 @@ export function transitions(map, points, draw) {
       const t = layoutEase(elapsed);
       const pop = easeBackOut(elapsed);
       moves.forEach((move, i) => move(points[i], t, pop));
+      for (const fade of leaving) fade(t);
+      for (const el of entering) el.style.opacity = String(t);
       draw();
       frame = requestAnimationFrame(tick);
     }

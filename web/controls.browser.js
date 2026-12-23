@@ -332,9 +332,6 @@ async (page) => {
       .evaluate((el) => getComputedStyle(el).letterSpacing)) !== "normal"
   )
     issues.push("Body title uses display spacing");
-  await page.click("#enlarge");
-  await page.locator("#reading:modal #detail-title").waitFor();
-  await page.keyboard.press("Escape");
   await page.click("#dismiss");
   await page.click("#dismiss-report");
   await page.click("#more");
@@ -373,7 +370,7 @@ async (page) => {
     if (!(await page.locator("#tokens " + selector).count()))
       throw Error("Missing example " + selector);
   }
-  for (const type of "claim question search source passage finding note lead report instruction correction message stop gap".split(
+  for (const type of "claim question search source passage observation assertion finding note lead report instruction correction message stop gap".split(
     " ",
   )) {
     const card = page
@@ -400,7 +397,7 @@ async (page) => {
     .boundingBox();
   if (chipHeight.height !== 18) throw Error("Timeline citation style mismatch");
   for (const layout of ["Constellation", "Pyramid"]) {
-    await page.click('#tokens [data-layout="' + layout + '"]');
+    await page.click(`#tokens [data-layout="${layout}"]`);
     if ((await page.getAttribute("#tokens .map", "data-view")) !== layout)
       throw Error("Gallery layout did not switch");
   }
@@ -415,7 +412,8 @@ async (page) => {
   await page.locator("#node-claim").waitFor();
   if (!(await page.locator("header h1 a[href='#start'] #symbol").count()))
     throw Error("Logo has no home link");
-  await page.click("#library");
+  await page.click("#more");
+  await page.click("#menu-library");
   await page.waitForSelector("#saved[open]");
   if (!(await page.isVisible("#saved #new-case")))
     throw Error("New investigation missing from drawer");

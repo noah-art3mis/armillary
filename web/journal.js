@@ -1,12 +1,19 @@
+import { openGaps } from "../domain/frames.js";
 import { displayTime } from "./time.js";
 import { failureText } from "./transport.js";
 import { english } from "./language.js";
 import { partition } from "../domain/history.js";
-import { classifications } from "../classifications.js";
+import { classifications } from "../domain/classifications.js";
 import { annotateAnswer } from "./answer-links.js";
 import { reportBody } from "./report-markdown.js";
 import { emptyTurn, sourceLink } from "../projections/graph.js";
-import { openLead, housekeeping, eventTitle, label } from "./events.js";
+import {
+  openLead,
+  isObservation,
+  housekeeping,
+  eventTitle,
+  label,
+} from "./events.js";
 
 export function journal(events, activity = false) {
   const entries = [],
@@ -55,6 +62,7 @@ export function assessment(events) {
   const { investigation, conversation, verdict } = partition(events);
   const active = investigation.filter((e) => !inactive(e));
   const findings = active.filter((e) => e.type === "finding");
+  const gaps = openGaps(investigation);
   const answered = new Set(
     findings
       .filter((e) => e.relation !== "insufficient" && e.relation !== "context")
@@ -68,7 +76,9 @@ export function assessment(events) {
     verdict,
     previous: investigation.filter((e) => e.type === "report" && e !== verdict),
     unresolved: active.filter(
-      (e) => e.type === "gap" || (e.type === "question" && !answered.has(e.id)),
+      (e) =>
+        (e.type === "gap" && gaps.has(e.id)) ||
+        (e.type === "question" && !answered.has(e.id)),
     ),
     leads: active.filter(openLead),
   };
@@ -222,7 +232,7 @@ function logEntry(
     if (e.status === "complete" || e.status === "failed")
       summary.append(el("p", e.detail));
     article.append(summary);
-  } else if (e.type === "passage") {
+  } else if (isObservation(e)) {
     article.append(el("blockquote", e.quote));
   } else if (
     !update &&
@@ -245,9 +255,14 @@ function logEntry(
   if (e.dateWarning) article.append(el("small", t(e.dateWarning)));
   const refs = new Set([...(e.links ?? []), ...sources.map((s) => s.id)]);
   if (
-    ["message", "correction", "instruction", "stop", "passage"].includes(
-      e.type,
-    ) &&
+    [
+      "message",
+      "correction",
+      "instruction",
+      "stop",
+      "passage",
+      "observation",
+    ].includes(e.type) &&
     e.parent
   )
     refs.add(e.parent);
@@ -425,10 +440,12 @@ function coverageRows(events, t) {
       ["Earlier cases consulted", cases.size],
     ]),
     row([
+      ["Assertions", active.filter((e) => e.type === "assertion").length],
+      ["Observations", active.filter((e) => e.type === "observation").length],
       ["Passages", active.filter((e) => e.type === "passage").length],
       ["Context findings", context],
       [context ? "Other findings" : "Findings", findings.length - context],
-      ["Gaps", active.filter((e) => e.type === "gap").length],
+      ["Gaps", openGaps(events).size],
     ]),
   ]
     .filter((group) => group.length)
@@ -532,10 +549,14 @@ export function renderReport(container, state, { chip, t = english, billing }) {
         );
     }
     const groups = new Map();
-    for (const id of e.links ?? []) {
+    const premises = new Set(e.links);
+    for (const id of premises) {
       const evidence = byId.get(id);
+      if (evidence?.type === "assertion")
+        for (const ref of evidence.links ?? [])
+          if (isObservation(byId.get(ref))) premises.add(ref);
       if (!evidence) continue;
-      if (evidence.type !== "passage") {
+      if (!isObservation(evidence)) {
         const line = el("div");
         line.className = "evidence-line";
         line.append(jump(id), el("span", eventTitle(evidence)));

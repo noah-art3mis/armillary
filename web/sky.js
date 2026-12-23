@@ -328,6 +328,7 @@ export function homeSky(canvas, motion) {
       layer.remove();
       return;
     }
+    if (returning) animation.effect.updateTiming({ fill: "forwards" });
     const field = stars;
     const paths = lines;
     const w = width,
@@ -342,11 +343,26 @@ export function homeSky(canvas, motion) {
       pen.clearRect(0, 0, w, h);
       project(field, w, h, t);
       paint(pen, field, paths);
-      requestAnimationFrame(fly);
+      if (animation.playState !== "finished") requestAnimationFrame(fly);
     }
     fly();
     return animation.finished.then(
-      () => layer.remove(),
+      () => {
+        if (!returning) return layer.remove();
+        fly();
+        return () => {
+          if (!layer.isConnected || !motion.matches) return layer.remove();
+          const fade = layer.animate([{ opacity: 1 }, { opacity: 0 }], {
+            duration: animation.effect.getTiming().duration,
+            easing: "ease-out",
+            fill: "forwards",
+          });
+          fade.finished.then(
+            () => layer.remove(),
+            () => layer.remove(),
+          );
+        };
+      },
       () => layer.remove(),
     );
   };

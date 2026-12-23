@@ -846,7 +846,7 @@ async (page) => {
       (await toggle.getAttribute("aria-label")) === "Expand all branches",
     "Global collapse failed",
   );
-  await page.locator("#node-cargo").click();
+  await page.locator("#node-cargo").press("Enter");
   await page.locator("#expand").click();
   await page.locator("#node-lookup").waitFor();
   if (!(await page.isVisible("#branches-toggle")))
@@ -862,7 +862,7 @@ async (page) => {
   await page.click("#expand");
   await page.locator("#node-lookup").waitFor();
   await page.locator("#dismiss").click();
-  await page.locator("#node-lookup").click();
+  await page.locator("#node-lookup").press("Enter");
   check(
     (await page.innerText("#inspector > small:first-child")) ===
       "#03 · Search · $0.007",
@@ -895,7 +895,7 @@ async (page) => {
     !(await page.isVisible("#citation-preview")),
     "Closing an inspector opened a preview under the stationary pointer",
   );
-  await page.locator("#node-passage").click();
+  await page.locator("#node-passage").press("Enter");
   check(
     await page.locator("#inspector mark").count(),
     "Missing evidence highlight",
@@ -905,14 +905,13 @@ async (page) => {
     "Unbounded passage",
   );
   await page.locator("#dismiss").click();
-  await page.locator("#node-source").click();
+  await page.locator("#node-source").press("Enter");
   check(
     await page.locator("#inspector").evaluate((el) => {
       const content = el.querySelector(".report-body");
       const links = [...el.querySelectorAll("a")];
       return (
         links.length === 2 &&
-        links[0].previousElementSibling?.id === "enlarge" &&
         links.every(
           (a) =>
             a.compareDocumentPosition(content) &
@@ -924,7 +923,7 @@ async (page) => {
   );
   await page.locator("#message").fill("Check the dispatch log");
   await page.locator("#dismiss").click();
-  await page.locator("#node-fact").click();
+  await page.locator("#node-fact").press("Enter");
   check(
     (await page.locator("#inspector").innerText()).includes("contradicts"),
     "Finding lacks relationship",
@@ -936,9 +935,8 @@ async (page) => {
     "Keep actor and assessment out of the finding header",
   );
   check(
-    (await page.innerText("#enlarge")) === "Expand" &&
-      !(await page.locator("#enlarge svg").count()),
-    "Card expansion needs a visible text label",
+    !(await page.locator("#enlarge, #reading").count()),
+    "Redundant expansion action",
   );
   check(
     (await page.locator("#inspector").innerText()).includes("Unsupported"),
@@ -953,7 +951,7 @@ async (page) => {
   ]);
   if (requests[1]?.target !== "source") throw Error("Draft target moved");
   await page.reload();
-  await page.locator("#node-source").click();
+  await page.locator("#node-source").press("Enter");
   await page.getByRole("link", { name: "Original ↗" }).waitFor();
   await page.locator("#dismiss").click();
   await page.locator("#notes-close").click();
@@ -1095,7 +1093,8 @@ async (page) => {
     await page.locator("#change-budget").click();
     await page.locator("#amount").fill("1.5");
     await page.getByRole("button", { name: "Apply" }).click();
-    await page.locator("#play").click();
+    await page.click("#more");
+    await page.click("#replay");
     await page.locator("#end").click();
     await Promise.all([
       page.locator("#run").click(),
@@ -1147,13 +1146,23 @@ async (page) => {
     throw Error("Outgoing case still accepts keyboard focus");
   await hold.evaluate((el) => el.remove());
   await page.locator("#home").waitFor();
+  check(
+    await page.evaluate(() =>
+      document
+        .querySelector(".star-flight.returning")
+        ?.getAnimations()
+        .some((a) => a.playState === "running"),
+    ),
+    "Home appears without a fade",
+  );
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.fill("#claim", claim);
   await page.click("#begin");
   await page.locator("#node-main").waitFor();
   await page.setViewportSize({ width: 1440, height: 900 });
   if (await page.isVisible("#message")) await page.click("#notes-close");
-  await page.click('[data-layout="Constellation"]');
+  await page.click("#example [data-layout=Constellation]");
+
   await page.waitForSelector(".map:not([data-moving])");
   const point = await page.locator("#node-cargo").elementHandle();
   const box = await point.boundingBox();

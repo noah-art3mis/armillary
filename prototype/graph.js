@@ -155,7 +155,7 @@ export function graph(
     let press,
       dragged = false;
     el.onclick = (event) => {
-      if (!dragged || event.detail === 0) onSelect(id);
+      if (!dragged || event.detail === 0) onSelect(id, event);
     };
     el.onpointerdown = (event) => {
       if (!event.isPrimary || event.button !== 0) return;
@@ -246,11 +246,12 @@ export function graph(
     if (assessment) svg.append(el);
     else svg.prepend(el);
 
+    target.edge = { parent: source.id, el };
     links.push({ source, target, el, gradient });
   }
   for (const p of points) {
     const { parent } = records[p.id];
-    if (parent) connect(byId.get(parent), p);
+    if (parent && !records[p.id].detached) connect(byId.get(parent), p);
   }
   decorateLinks?.(links, motion, lifecycle.signal);
   function draw() {
@@ -322,6 +323,8 @@ export function graph(
       const label = el.querySelector("small");
       return {
         id,
+        boxWidth: el.offsetWidth,
+        boxHeight: el.offsetHeight,
         width: Math.max(el.offsetWidth, label.offsetWidth),
         height: el.offsetHeight + (cards ? 0 : 2 * (label.offsetHeight + 6)),
       };
@@ -447,6 +450,7 @@ export function graph(
   }
   return {
     select,
+    layout,
     fill,
     get captured() {
       return captured;

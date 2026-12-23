@@ -1,4 +1,4 @@
-import { verify } from "../domain/evidence.js";
+import { capture, organize } from "../domain/observation.js";
 import { PublicError } from "../domain/rejection.js";
 import { followUp } from "../domain/history.js";
 import { validateReferences } from "../domain/premises.js";
@@ -72,36 +72,17 @@ export function actions(session, encode) {
         );
       const parent = validateReferences(state, args, inactive, name);
       if (name === "record") return finish(record(state, args));
-      if (name === "quote") {
-        const doc = state.documents[parent.id];
-        const exact = doc && verify(doc, args.quote);
-        if (!exact)
-          throw new PublicError(
-            parent.id +
-              " (" +
-              parent.type +
-              "): Use quote with a saved source ID and copy its text exactly.",
-          );
-        let url = doc.url;
-        if (url) {
-          const link = new URL(url);
-          link.hash =
-            link.hash.split(":~:")[0] +
-            ":~:text=" +
-            encodeURIComponent(args.quote).replaceAll("-", "%2D");
-          url = link.href;
-        }
-        return finish(
-          append(state, {
-            ...args,
-            ...exact,
-            type: "passage",
-            url,
-            original: parent.original,
-            detail: "",
-            actor: "reader",
-          }),
-        );
+      if (name === "quote") return finish(capture(session, parent, args));
+      if (name === "describe") {
+        const observations = [
+          ...new Set([args.parent, ...(args.links ?? [])]),
+        ].map((id) => node(state, id));
+        for (const item of observations)
+          if (item.type !== "observation" || inactive(state, item))
+            throw new PublicError(
+              item.id + " must be a current observation. Use quote first.",
+            );
+        return finish(organize(state, observations, args.assertions));
       }
       if (name === "prior") {
         const cases = await session.recall(args);
@@ -122,7 +103,7 @@ export function actions(session, encode) {
             "e" + state.events.length,
           );
           if (event.status === "stopped") source.status = "stopped";
-          return finish(source);
+          return finish({ ...source, regions: doc.regions });
         }
         return finish({ id: event.id, cases });
       }

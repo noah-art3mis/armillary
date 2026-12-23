@@ -336,24 +336,6 @@ body:has(#guest-options:not([hidden])) #guest-start {
 #empty {
   color: var(--muted);
 }
-#library svg {
-  flex: none;
-}
-#library span {
-  display: none;
-}
-#library:hover span,
-#library:focus-visible span {
-  display: block;
-  position: absolute;
-  top: 100%;
-  right: var(--space-3);
-  padding: var(--space-2);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  z-index: 50;
-}
 #workbench header {
   position: relative;
   z-index: 20;
@@ -885,4 +867,43 @@ button.dataset-tab[aria-selected="true"] {
 
 #benchmark-list {
   overflow-wrap: anywhere;
+}
+#citation-preview [data-pin] {
+  float: right;
+  margin-left: var(--space-2);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.pinned-card .pin-bar {
+  display: flex;
+  align-items: center;
+  position: sticky;
+  top: calc(-1 * var(--space-3));
+  margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) var(--space-2);
+  padding: var(--space-1);
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  z-index: 1;
+}
+#workbench .pin-bar [data-move] {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.pin-bar .close {
+  position: static;
+  flex: none;
+}
+.pin-bar [data-move]:active {
+  cursor: grabbing;
 }

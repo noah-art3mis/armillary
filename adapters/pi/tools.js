@@ -1,5 +1,6 @@
+import { descriptions, checksSchema, roleNames } from "../../domain/frames.js";
 import { actions } from "../../application/actions.js";
-import { classifications } from "../../classifications.js";
+import { classifications } from "../../domain/classifications.js";
 import { defineTool } from "@earendil-works/pi-durable";
 const text = { type: "string", minLength: 1 };
 const choice = (...values) => ({ type: "string", enum: values });
@@ -10,7 +11,7 @@ const operations = {
     { message: text, intent: choice("instruction", "question", "correction") },
   ],
   record: [
-    "Record a question, lead, gap, finding, correction, progress note or advisory report. Use claim as root. Findings require relation and links to premises, reports link findings or gaps. Corrections target their parent.",
+    "Root: claim. Question: scopes for submitted claims. Finding: relation, links to assertions or findings, optional checks or resolves. Gap: link question or assertion, role and material. Report: classification and links to findings or open gaps. Omit all fields for other types.",
     {
       parent: text,
       type: choice(
@@ -29,6 +30,19 @@ const operations = {
       links,
       classification: choice(...classifications),
       stance: text,
+      role: choice(...roleNames),
+      material: { type: "boolean" },
+      resolves: links,
+      scopes: {
+        ...descriptions,
+        description:
+          "Only on a question. Use verbatim role values from the submission. Use comparison for changes.",
+      },
+      checks: {
+        ...checksSchema,
+        description:
+          "Only on a finding. Target an assertion or question ID with that missing role.",
+      },
       relation: choice("supports", "contradicts", "context", "insufficient"),
     },
   ],
@@ -41,8 +55,14 @@ const operations = {
     { parent: text, purpose: text, url: text },
   ],
   quote: [
-    "Locate a verbatim passage in the saved source identified by parent.",
+    "Select exact saved text or a zero-based image region. Supply descriptive assertions together to avoid another turn. Omit unknown role values.",
     { parent: text, title: text, quote: text },
+    { assertions: descriptions, region: { type: "integer" } },
+  ],
+  describe: [
+    "Organize saved observations into assertions. Parent is an observation ID, links are additional observation IDs.",
+    { parent: text, assertions: descriptions },
+    { links },
   ],
   prior: [
     "Find relevant previous local cases. Supply caseId to inspect its index, and sourceId with caseId to copy a source for fresh quotation. Never reuse a verdict automatically.",

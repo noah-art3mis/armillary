@@ -25,7 +25,7 @@ test("airport connects an actual quoted passage to the report and reopens offlin
   );
   const { reportText } = await import("../web/journal.js");
   assert.doesNotMatch(reportText(result), /Uploads/);
-  const passage = result.events.find((e) => e.type === "passage");
+  const passage = result.events.find((e) => e.type === "observation");
   assert.match(passage.quote, /NB24/);
   const source = result.events.find((e) => e.id === passage.parent);
   assert.match(source.original, /original/);
@@ -34,7 +34,9 @@ test("airport connects an actual quoted passage to the report and reopens offlin
     /NB24/,
   );
   const finding = result.events.find((e) => e.type === "finding");
-  assert.deepEqual(finding.links, [passage.id]);
+  const assertion = result.events.find((e) => e.type === "assertion");
+  assert.deepEqual(assertion.links, [passage.id]);
+  assert.deepEqual(finding.links, [assertion.id]);
   assert.ok(
     result.events.find((e) => e.type === "report").links.includes(finding.id),
   );
@@ -136,6 +138,7 @@ test("a rejected finding and report give typed repair advice and leave a resumab
       type,
       links,
       title: "Cargo",
+      ...(type === "report" ? { classification: "Supported" } : {}),
       detail: "Check the log",
       parent: "claim",
       relation: "supports",
@@ -151,9 +154,25 @@ test("a rejected finding and report give typed repair advice and leave a resumab
     [record("finding", ["e2", "e1", "missing"])],
     [record("report", ["claim"])],
     ["Looks true."],
-    [["quote", { parent: "e1", title: "Flight", quote: "NB24 departed" }]],
-    [record("finding", ["e6"])],
-    [record("report", ["e7"])],
+    [
+      [
+        "quote",
+        {
+          parent: "e1",
+          title: "Flight",
+          quote: "NB24 departed",
+          assertions: [
+            {
+              title: "NB24 departed",
+              frame: "event",
+              roles: { subject: "NB24", predicate: "departed" },
+            },
+          ],
+        },
+      ],
+    ],
+    [record("finding", ["e7"])],
+    [record("report", ["e8"])],
     ["Done."],
   ];
   const { app } = await setup(
@@ -188,7 +207,7 @@ test("a rejected finding and report give typed repair advice and leave a resumab
   const done = await app.idle(id);
   assert.equal(done.status, "done");
   assert.equal(done.events.at(-1).type, "report");
-  assert.deepEqual(done.events.at(-1).links, ["e7"]);
+  assert.deepEqual(done.events.at(-1).links, ["e8"]);
   await assert.rejects(app.act(id, { action: "resume" }));
 });
 test("an unknown quote parent directs the investigator to a saved source", async (t) => {
@@ -244,7 +263,11 @@ test("reject invented quotations and evidence based only on a search hit", async
   );
   assert.equal(replies.length, 2);
   assert.ok(replies.every((r) => r.isError));
-  assert.ok(!events.some((e) => ["passage", "finding"].includes(e.type)));
+  assert.ok(
+    !events.some((e) =>
+      ["observation", "assertion", "finding"].includes(e.type),
+    ),
+  );
   assert.equal(events.filter((e) => e.type === "execution").length, 2);
   assert.ok(!events.some((e) => e.type === "gap"));
 });
@@ -361,11 +384,42 @@ test("a paused case reopens without work, then continues only on explicit resume
   );
 });
 test("image observations reach the text model and the saved image stays local", async (t) => {
-  let prompt;
+  let prompt, priorImage, reply;
   const { app } = await setup(
     t,
     fake(
       (messages) => {
+        if (priorImage) {
+          const last = messages.at(-1);
+          if (last.role !== "toolResult")
+            return [
+              [
+                "prior",
+                {
+                  parent: "claim",
+                  purpose: "Inspect the banner",
+                  query: "Flights",
+                  caseId: priorImage,
+                  sourceId: "e1",
+                },
+              ],
+            ];
+          if (reply) return ["Done."];
+          reply = JSON.parse(last.content[0].text);
+          if (reply.regions)
+            return [
+              [
+                "quote",
+                {
+                  parent: reply.id,
+                  region: 0,
+                  quote: reply.regions[0].text,
+                  title: "Banner",
+                },
+              ],
+            ];
+          return ["No regions."];
+        }
         prompt = JSON.stringify(messages);
         return ["Date unknown."];
       },
@@ -395,6 +449,7 @@ test("image observations reach the text model and the saved image stays local", 
   const { id } = await app.create({ ...input, files: [image] });
   const result = await app.idle(id);
   assert.match(prompt, /Flights cancelled/);
+  assert.match(prompt, /regions.*Banner/);
   assert.match(prompt, /obscured/);
   assert.ok(!prompt.includes(image.data));
   assert.equal(result.cost, 0.04);
@@ -404,6 +459,13 @@ test("image observations reach the text model and the saved image stays local", 
   assert.equal(
     (await app.original(id, "e1")).bytes.toString("base64"),
     image.data,
+  );
+  priorImage = id;
+  const copied = await app.idle((await app.create(input)).id);
+  assert.deepEqual(reply.regions, result.events[1].regions);
+  assert.equal(
+    copied.events.find((e) => e.type === "observation").quote,
+    "Flights cancelled",
   );
 });
 test("a budget pause lets the user raise the threshold and retry the investigation", async (t) => {
@@ -575,7 +637,7 @@ test("publisher links identify the checked passage, saved sources retain version
   const { app } = await setup(t);
   const { id } = await app.create({ provider: "airport" });
   const { events } = await app.idle(id);
-  assert.match(events.find((e) => e.type === "passage").url, /:~:text=/);
+  assert.match(events.find((e) => e.type === "observation").url, /:~:text=/);
   assert.ok(events.find((e) => e.type === "source").sha256);
 });
 test("unreadable documents are explicit gaps", async (t) => {
@@ -919,7 +981,9 @@ test("a follow-up question cannot run research or replace the report, even with 
       title,
       parent: "claim",
       detail: title,
-      ...(type === "report" ? { links: ["e1"] } : {}),
+      ...(type === "report"
+        ? { links: ["e1"], classification: "Not Enough Evidence" }
+        : {}),
     },
   ];
   let searches = 0;

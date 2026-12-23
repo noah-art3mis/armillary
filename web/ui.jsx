@@ -1,6 +1,6 @@
 // Adapted from shadcn/ui's New York Dialog, Sheet and Tabs (MIT).
 // Armillary supplies the styles and inline hosts. The native top layer
-// contains nested citation popovers and the full-screen reading dialog.
+// contains nested citation popovers.
 import React from "react";
 import { Dialog as DialogPrimitive, Tabs as TabsPrimitive } from "radix-ui";
 export function Dialog(props) {

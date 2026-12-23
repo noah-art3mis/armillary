@@ -84,10 +84,17 @@ export function restoreHistory(state) {
       inactive.add(e.id);
     } else if (
       inactive.has(e.parent) ||
+      e.checks?.some((c) => inactive.has(c.target)) ||
+      e.resolves?.some((id) => inactive.has(id)) ||
       e.links?.some((id) => inactive.has(id))
     ) {
       inactive.add(e.id);
-      if (e.type === "finding" || e.type === "report") e.status = "outdated";
+      if (
+        ["observation", "assertion", "gap", "finding", "report"].includes(
+          e.type,
+        )
+      )
+        e.status = "outdated";
     }
   }
   if (state.status === "done") state.status = completion(state.events);

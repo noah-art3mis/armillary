@@ -362,3 +362,48 @@ test("shared evidence edges combine all active finding relations in either order
     }
   }
 });
+
+test("an assertion rests on its source when the observation is folded", () => {
+  const items = [
+    { id: "claim", type: "claim" },
+    { id: "s", type: "source", parent: "claim" },
+    { id: "o", type: "observation", parent: "s" },
+    { id: "a", type: "assertion", parent: "o", links: ["o"] },
+    {
+      id: "f",
+      type: "finding",
+      parent: "claim",
+      links: ["a"],
+      relation: "supports",
+    },
+  ];
+  const folded = mapEvents(items, new Set());
+  assert.equal(folded.a.parent, "s");
+  assert.equal(folded.o, undefined);
+  assert.equal(folded.s.edgeStance, "supports");
+  assert.equal(mapEvents(items, new Set(), "o").a.parent, "o");
+  assert.equal(mapEvents(items, new Set(["claim"])).a.parent, "o");
+  assert.equal(mapEvents(items.slice(0, 3), new Set()).o.parent, "s");
+});
+
+test("correction impact and connections include scope checks and resolved gaps", () => {
+  const events = [
+    { id: "claim", type: "claim" },
+    { id: "q", type: "question", parent: "claim" },
+    { id: "gap", type: "gap", parent: "claim" },
+    {
+      id: "f",
+      type: "finding",
+      parent: "claim",
+      checks: [{ target: "q" }],
+      resolves: ["gap"],
+    },
+    { id: "r", type: "report", parent: "claim", links: ["f"] },
+  ];
+  for (const parent of ["q", "gap"]) {
+    const history = [...events, { id: "c", type: "correction", parent }];
+    assert.deepEqual(impact(history, "c"), ["f", "r"]);
+    assert.ok(connections(events, "f").some((r) => r.id === parent));
+    assert.ok(connections(events, parent).some((r) => r.id === "f"));
+  }
+});

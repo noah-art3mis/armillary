@@ -114,6 +114,12 @@ export function bindPopover(b, render, result) {
   b.onblur = b.onpointerleave = (e) => {
     if (!$("citation-preview").contains(e.relatedTarget)) hidePreview();
   };
-  b.addEventListener("pointerdown", hidePreview);
-  b.addEventListener("click", hidePreview);
+  if (card) {
+    b.addEventListener("pointermove", (event) => {
+      if (event.buttons) hidePreview();
+    });
+  } else {
+    b.addEventListener("pointerdown", hidePreview);
+    b.addEventListener("click", hidePreview);
+  }
 }

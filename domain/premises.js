@@ -27,7 +27,7 @@ export function validateReferences(state, args, inactive, operation) {
     report = args.type === "report";
   const guidance = report
     ? "Link accepted finding IDs or unresolved gap IDs. Record those before retrying the report."
-    : "Use quote on a saved source and link the returned passage ID or an accepted finding ID.";
+    : "Use quote with assertions on a saved source or describe an observation. Link the returned assertion ID or an accepted finding ID.";
   for (const id of args.links ?? []) {
     const item = items.get(id);
     if (!item) reject(id, "Use a returned ID. " + guidance);
@@ -38,7 +38,7 @@ export function validateReferences(state, args, inactive, operation) {
       reject(id, "Replace this inactive or unfinished item. " + guidance);
     else if (report && !["finding", "gap"].includes(item.type))
       reject(id, guidance);
-    else if (finding && !["finding", "passage"].includes(item.type)) {
+    else if (finding && !["finding", "assertion"].includes(item.type)) {
       if (item.type === "search") {
         const sources = state.events.filter(
           (e) =>
@@ -48,7 +48,7 @@ export function validateReferences(state, args, inactive, operation) {
         );
         reject(
           id,
-          "Read a result URL, then quote the saved source and link the passage ID." +
+          "Read a result URL, then quote the saved source and link the assertion ID." +
             (sources.length
               ? " Already saved for this search: " +
                 sources.map((s) => s.id).join(", ") +
@@ -60,7 +60,7 @@ export function validateReferences(state, args, inactive, operation) {
           id,
           "Call quote with parent " +
             id +
-            " and exact source text. Link the returned passage ID.",
+            " and exact source text plus assertions. Link the returned assertion ID.",
         );
       else reject(id, guidance);
     } else if (item.type === "execution")

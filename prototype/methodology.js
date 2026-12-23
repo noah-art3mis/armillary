@@ -237,10 +237,7 @@ function mountPanel() {
   map.parentNode.append(panel);
   connections.hidden = false;
   connections.onclick = showConnections;
-  dismiss.onclick = () => {
-    if ($("reading")?.open) $("reading").close();
-    else close();
-  };
+  dismiss.onclick = close;
   document.addEventListener("keydown", escape, true);
   return () => {
     document.removeEventListener("keydown", escape, true);
