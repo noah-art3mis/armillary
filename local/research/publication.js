@@ -24,7 +24,7 @@ export function verifyPublication(info, cutoff) {
 
 // Read publisher metadata during the existing HTML traversal. Ignore unrelated
 // timestamps in body text, article links and nested structured data.
-export function publicationMetadata(cutoff) {
+export function publicationMetadata(cutoff, pageUrl) {
   let info = publication(null, cutoff);
   function consider(raw) {
     const candidate = publication(raw, cutoff);
@@ -34,6 +34,31 @@ export function publicationMetadata(cutoff) {
         Date.parse(candidate.publishedDate) > Date.parse(info.publishedDate))
     )
       info = candidate;
+  }
+  function considerPage(item) {
+    if (!item?.datePublished) return;
+    const types = [item["@type"]].flat();
+    if (
+      !types.some(
+        (type) =>
+          typeof type === "string" &&
+          /(?:Article|WebPage|BlogPosting|Report|ClaimReview)$/.test(type),
+      )
+    )
+      return;
+    const url = item.url ?? item.mainEntityOfPage?.["@id"] ?? item["@id"];
+    if (typeof url === "string") {
+      const target = URL.parse(url, pageUrl);
+      const page = new URL(pageUrl);
+      if (
+        target &&
+        (target.hostname !== page.hostname ||
+          target.pathname.replace(/\/$/, "") !==
+            page.pathname.replace(/\/$/, ""))
+      )
+        return;
+    }
+    consider(item.datePublished);
   }
   function visit(node) {
     if (node.tagName !== "meta" && node.tagName !== "script") return;
@@ -52,9 +77,9 @@ export function publicationMetadata(cutoff) {
         return;
       }
       for (const item of [data].flat()) {
-        consider(item?.datePublished);
+        considerPage(item);
         if (Array.isArray(item?.["@graph"]))
-          for (const entry of item["@graph"]) consider(entry?.datePublished);
+          for (const entry of item["@graph"]) considerPage(entry);
       }
     }
   }

@@ -453,3 +453,21 @@ test("publication cutoff leaves undated results and reads available with a warni
   assert.equal(doc.text, "Departures");
   assert.equal((await api.read(url)).dateWarning, undefined);
 });
+
+test("a later embedded video or related article does not change the publication date of the page", async (t) => {
+  const api = createResearch({
+    dir: await scratch(t),
+    download: async () => ({
+      mime: "text/html",
+      body: Buffer.from(`<script type="application/ld+json">{"@graph":[
+{"@type":["Article","NewsArticle"],"datePublished":"2025-05-10","url":"https://example.org/flight"},
+{"@type":"VideoObject","datePublished":"2025-05-15"},
+{"@type":"NewsArticle","url":"https://example.org/other","datePublished":"2025-05-16"}
+]}</script><p>Flight schedule</p>`),
+    }),
+  });
+  const doc = await api.read("https://example.org/flight", {
+    endPublishedDate: "2025-05-13T00:00:00Z",
+  });
+  assert.equal(doc.publishedDate, "2025-05-10");
+});

@@ -90,7 +90,7 @@ export function createResearch({
       const { body, finalUrl } = document;
       const mime = document.mime.trim().toLowerCase();
       const metadata = endPublishedDate
-        ? publicationMetadata(endPublishedDate)
+        ? publicationMetadata(endPublishedDate, finalUrl)
         : undefined;
       const details = describe(body, mime, finalUrl, metadata?.visit);
       if (metadata) Object.assign(details, metadata.check());
