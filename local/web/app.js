@@ -877,9 +877,22 @@ function detail() {
 function renderInspector(body, e, code, parent, onCorrect) {
   const title = node("h3", eventTitle(e));
 
-  body.replaceChildren(node("small", description(e, code)), title);
-  if (body.id === "inspector") body.append(enlarge);
   const stance = e.stance !== e.title && e.stance !== e.detail && e.stance;
+  const result = e.type === "report" && e.classification;
+  const header = node("small", description(e, code));
+  if (
+    result &&
+    ![title.textContent, stance].some(
+      (text) =>
+        text &&
+        (text.toLowerCase() === result.toLowerCase() ||
+          text.toLowerCase().startsWith(result.toLowerCase() + ":")),
+    )
+  ) {
+    header.append(" · ", result);
+  }
+  body.replaceChildren(header, title);
+  if (body.id === "inspector") body.append(enlarge);
   if (stance) {
     const assessment = node("p", stance);
     assessment.className = "card-assessment";
@@ -915,14 +928,7 @@ function renderInspector(body, e, code, parent, onCorrect) {
     body.append(link);
   }
   if (e.locator && !media) body.append(node("small", e.locator));
-  const detail =
-    e.type === "report" &&
-    e.classification &&
-    (e.title === e.classification ||
-      (stance &&
-        stance.toLowerCase().startsWith(e.classification.toLowerCase() + ":")))
-      ? reportDetail(e)
-      : e.detail;
+  const detail = result ? reportDetail(e) : e.detail;
   if (!media && detail && detail !== e.title && !e.results?.length)
     body.append(
       e.type === "source" || e.actor === "investigator"

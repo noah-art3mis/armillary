@@ -78,9 +78,8 @@ async (page) => {
         "main",
         {
           classification: "Refuted",
-          stance: "Refuted: the departure was logged.",
           detail:
-            "CLASSIFICATION: Refuted.\n\n## Answer\nNorth Bay stayed open. Check: (1) **cargo** flights; (2) passenger records.\n\n<img src=x onerror=alert(1)>",
+            "## Answer\nNorth Bay stayed open. Check: (1) **cargo** flights; (2) passenger records.\n\n<img src=x onerror=alert(1)>",
           links: ["source", "fact"],
         },
       ),
@@ -353,7 +352,7 @@ async (page) => {
   await page.locator("#node-report").press("Enter");
   check(
     (await page.innerText("#inspector")).match(/refuted/gi)?.length === 1,
-    "Repeated classification inside verdict card",
+    "Verdict card needs its own classification even without a stance",
   );
   await page.click("#dismiss");
   await page.locator("#node-photo").press("Enter");
