@@ -21,6 +21,7 @@
     "@fontsource/ibm-plex-sans": "^5.3.1",
     "@modelcontextprotocol/ext-apps": "^1.7.5",
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "csv-parse": "^7.0.3",
     "d3-ease": "^3.0.2",
     "d3-force": "^3.0.1",
     "franc-min": "^6.2.0",

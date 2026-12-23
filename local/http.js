@@ -1,3 +1,4 @@
+import { benchmark } from "../bench/collections.js";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
@@ -132,6 +133,19 @@ export async function serve({ dir, collectionDir = dir, env = process.env }) {
         res.writeHead(200, { "Content-Type": mime + "; charset=utf-8" });
         res.end(bytes);
         return;
+      }
+      const dataset = path.match(
+        /^\/api\/(druid|multifc-(?:dev|test|train))(?:\/([\w-]+))?$/,
+      );
+      if (method === "GET" && dataset) {
+        try {
+          const result = benchmark(collectionDir, dataset[1], dataset[2]);
+          return result
+            ? reply(200, result)
+            : reply(404, { error: "Reference unavailable" });
+        } catch {
+          return reply(503, { error: "Dataset unavailable" });
+        }
       }
       const reference = path.match(/^\/api\/averitec\/(\d+)$/);
       if (method === "GET" && reference) {
