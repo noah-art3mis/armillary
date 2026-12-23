@@ -6,6 +6,11 @@ import { homedir } from "node:os";
 import { readFileSync, mkdirSync } from "node:fs";
 import { datedCase } from "./averitec.js";
 
+function optional(value) {
+  const text = value?.trim();
+  return text && text !== "-" && text !== "None" ? text : undefined;
+}
+
 function druid(rows) {
   const claims = new Map();
   for (const row of rows) {
@@ -13,6 +18,7 @@ function druid(rows) {
     const item = claims.get(id) ?? {
       claim: row.claim,
       date: row.claim_date,
+      metadata: { claimant: optional(row.claimant) },
       label: row.factcheck_verdict,
       fact_checking_article: row.claim_source,
       evidence: [],
@@ -39,6 +45,21 @@ function druid(rows) {
     });
     claims.set(id, item);
   }
+  for (const item of claims.values()) {
+    const dates = item.evidence
+      .map((e) => optional(e.date))
+      .filter(Boolean)
+      .sort();
+    item.metadata = {
+      ...item.metadata,
+      passages: item.evidence.length,
+      sources: new Set(
+        item.evidence.map((e) => optional(e.url)).filter(Boolean),
+      ).size,
+      earliest: dates[0],
+      latest: dates.at(-1),
+    };
+  }
   return claims;
 }
 
@@ -55,6 +76,14 @@ function multifc(rows, test) {
       claim: row.claim,
       date: date.success ? date.data : undefined,
       label: test ? null : row.label,
+      metadata: {
+        publisher:
+          URL.parse(row.claimURL)?.hostname.replace(/^www\./, "") || undefined,
+        speaker: optional(row.speaker),
+        checker: optional(row.checker),
+        categories: optional(row.categories),
+        published: optional(row["publish date"]),
+      },
       ...(!test && {
         justification: row.reason,
         fact_checking_article: row.claimURL,
@@ -92,10 +121,15 @@ export function install(from, to, name) {
     );
     db.prepare("DELETE FROM cases WHERE dataset=?").run(name);
     const save = db.prepare("INSERT INTO cases VALUES(?,?,?,?)");
-    for (const [id, ref] of claims) {
+    for (const [id, { metadata, ...ref }] of claims) {
       if (!id || !/^[\w-]+$/.test(id)) throw Error("Invalid case ID " + id);
       const item = datedCase(name + "-" + id, ref.claim, ref.date);
-      save.run(name, id, JSON.stringify(item), JSON.stringify(ref));
+      save.run(
+        name,
+        id,
+        JSON.stringify({ ...item, metadata }),
+        JSON.stringify(ref),
+      );
     }
     db.exec("COMMIT");
     return claims.size;
