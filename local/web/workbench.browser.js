@@ -566,6 +566,11 @@ async (page) => {
         .locator("#language")
         .evaluate(
           (select) =>
+            select.getBoundingClientRect().left >=
+              select
+                .closest("label")
+                .querySelector("span")
+                .getBoundingClientRect().right &&
             getComputedStyle(select).appearance === "none" &&
             getComputedStyle(select.parentElement, "::after").content !==
               "none",

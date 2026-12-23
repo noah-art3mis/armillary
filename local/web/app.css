@@ -712,19 +712,23 @@ mark {
   --glow-radius: 3px;
   --glow-strength: 50%;
 }
+#workbench #menu:has(#language-field) {
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--space-4));
+}
 #language-field {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto auto minmax(0, 1fr);
   align-items: center;
   gap: var(--space-1) 11px;
   padding: 10px 12px;
   font: 14px/1.4 var(--font-body);
 }
 #language-field .select-field {
-  grid-column: 2;
-}
-#language {
   min-width: 0;
+}
+#workbench #language {
+  padding-inline-end: 36px;
   width: 100%;
 }
 .graph-controls
