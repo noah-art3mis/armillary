@@ -137,7 +137,7 @@ export function createResearch({
         ...details,
         ...(await save(bytes, type)),
         origin: "upload",
-        title: name,
+        title: (type === "application/pdf" && details.title) || name,
         cost: 0,
       };
     },

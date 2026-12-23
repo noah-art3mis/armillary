@@ -112,6 +112,12 @@ test("PDF claims are located on their page without joining across page boundarie
     type: "application/pdf",
     data: bytes.toString("base64"),
   });
+  assert.equal(source.title, "Universidade da Mare - oferta provisoria 2027.1");
+  const direct = await createResearch({
+    dir: await scratch(t),
+    download: async () => ({ mime: "application/pdf", body: bytes }),
+  }).read("https://example.org/928763.pdf");
+  assert.equal(direct.title, source.title);
   assert.match(source.pages[0], /Universidade/);
   assert.equal(verify(source, "Consultar turmas").locator, "Page 1");
   assert.equal(
@@ -470,4 +476,40 @@ test("a later embedded video or related article does not change the publication 
     endPublishedDate: "2025-05-13T00:00:00Z",
   });
   assert.equal(doc.publishedDate, "2025-05-10");
+});
+test("saved PDF cards reuse the matching search title without changing the archive", async () => {
+  const { snapshot } = await import("../store.js");
+  const url = "https://example.org/987.pdf";
+  const state = {
+    documents: { doc: { mime: "application/pdf" } },
+    events: [
+      { type: "search", results: [{ title: "Airport closure notice", url }] },
+      { type: "source", title: url, url, id: "doc" },
+    ],
+  };
+  assert.equal(snapshot(state).events[1].title, "Airport closure notice");
+  assert.equal(state.events[1].title, url);
+});
+test("annual report covers identify the publisher and period even when metadata names a section", async () => {
+  const { snapshot } = await import("../store.js");
+  const url = "https://example.org/987.pdf";
+  for (const cover of [
+    "G.6 North Bay Airport 2008/09 annual report",
+    "North Bay Airport 2008/09 annual report Introduction",
+  ]) {
+    const state = {
+      documents: { doc: { mime: "application/pdf", pages: [cover] } },
+      events: [
+        {
+          type: "search",
+          results: [{ title: "Commissioner's overview", url }],
+        },
+        { type: "source", title: url, url, id: "doc" },
+      ],
+    };
+    assert.equal(
+      snapshot(state).events[1].title,
+      "North Bay Airport 2008/09 annual report",
+    );
+  }
 });
