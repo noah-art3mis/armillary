@@ -22,6 +22,34 @@ Build for fact-checking first. Keep storage and model access independent where t
 
 The [storage decision](adr/0003-investigation-and-media-storage.md) separates the history of a case from the bytes of submitted and retrieved material. The existing MCP server and live document reader still use SQLite and local files directly.
 
+### Recording evidence
+
+A question can express the claim under review in one or more semantic frames via `scopes`, helping the investigator plan what to check. From the sources it actually reads, the investigator builds the [evidence chain](research.md#from-observations-to-a-verdict) from source through observation, assertion and finding to verdict.
+
+- **Source and observation.** `quote` verifies exact text against a saved document, including text extracted from a PDF. For an image, it uses a zero-based region index to select a saved area, checks an excerpt of that region's transcription or description and preserves the reader's uncertainty. Each observation gets a stable ID anchored to its saved source, with a typed selector storing the exact quotation or saved region location. Audio and video intake are outside this workflow.
+- **Assertion.** Assertions can be created alongside the observation in `quote`, or linked later with `describe` to connect one or more saved observations to one or more assertions. Each assertion records a statement, a semantic frame and the role values given by the source, preserving attribution, modality and polarity. The harness lists omitted roles, rejects unknown role names and checks that numeric strings appear in the linked observations. The investigator checks semantic entailment – verifying meaning, qualifications and that any number is attributed to the right person, quantity, unit or period.
+- **Finding and verdict.** A finding cites assertions or earlier findings, explains how they support, contradict or contextualise the claim or why they are insufficient, and holds any calculations or interpretations. The report cites findings and open gaps and records the advisory verdict.
+
+### What happens when information is missing?
+
+The harness lists omitted frame roles for review without automatically turning them into evidence gaps. Each entry in a finding's `checks` records the current assertion or scoped question ID, the omitted role, a status (`contextualized`, `immaterial`, `inapplicable`, `ambiguous`, `disputed` or `unspecified`) and a reason. A `contextualized` check also requires a value.
+
+For an active `comparison` entry in a question's `scopes`, any verdict other than **Not Enough Evidence** requires a check for every missing role. Each check must target that question, appear on a finding in the report's premise chain and mark the role `contextualized`, `immaterial` or `inapplicable`.
+
+An evidence gap records a missing premise and flags whether the omission is material – whether it could change the verdict. A role-specific gap also links to the scoped question or assertion missing that role. A finding resolves a gap by naming it in `resolves`, matching the role when specified and citing premises that reach at least one observation absent from those linked to the gap. While any material gap remains open, the report must link each one and use **Not Enough Evidence**.
+
+Recording a material gap or resolving a gap marks an active report outdated. A correction preserves prior history and marks dependent entries outdated, including checks targeting the changed evidence. If that invalidates the only finding resolving a still-current gap, the gap reopens.
+
+### Views over the same evidence
+
+The stored records feed three single-case views.
+
+- **Investigation graph.** Follows the actions taken during the check.
+- **Evidence graph.** Follows the premises and gaps behind the verdict.
+- **Knowledge graph.** Projects mentions from active assertions on demand, grouped by role and spelling. Potential matches and conflicts prompt review, leaving entity identity and factual verification to the investigator.
+
+Across cases, `prior` searches only within the owner's saved investigations so the investigator can copy a source and quote it afresh. A previous verdict carries no authority in the current case.
+
 ## Reading images and documents
 
 At intake, a dedicated visual interpreter uses a multimodal model to transcribe visible text, describe visual details and record their locations and any uncertainty. The investigator receives these structured observations and identifies the claims to check. It can run on a text-only model. The investigator has no direct image input or tool for requesting another visual inspection. The fact-checker can open the saved original to review and correct the interpretation.

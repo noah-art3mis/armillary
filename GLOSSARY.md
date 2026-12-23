@@ -16,15 +16,25 @@
 
 **Question** – What the investigator needs to establish to check a claim. For example, “Did any flights leave on 12 May?” A search query is one way to look for an answer.
 
-**Passage** – The exact part of a document under review, with its location, version and retrieval time.
+**Observation** – A specific part of a saved source, such as a sentence in a bulletin or a region of a photograph. It stays anchored to that source even when several assertions draw on it.
 
-**Evidence** – A passage or observation assessed against a claim. A search hit alone shows only that a document was found.
+**Passage** – A text observation recording the exact words under review and their location in the source.
+
+**Assertion** – A self-contained statement of what one or more observations convey. It preserves who said it, what it affirms or denies and how certain or qualified it is.
+
+**Semantic frame** – The kind of situation an assertion describes and the roles worth checking. For example, a comparison calls for a measure, a baseline and a comparison period.
+
+**Role** – One detail within a semantic frame, such as the speaker in an attribution or the time of an event. A missing role marks something the statement leaves unspecified.
+
+**Evidence** – Material assessed against a claim. A search result alone shows only that a document was found.
+
+**Gap** – A missing premise the investigator still needs to resolve. A gap is material if resolving it could change the verdict.
 
 **Rumour trail** – The documented chain of quotations, citations and reposts. The earliest mention found may still be a repetition. Establishing an origin requires evidence of how the claim began.
 
 **Chip** – A link from a note or report to a specific graph item.
 
-**Finding** – What the investigator concludes from the evidence to answer a question. For example, the departure log shows a cargo flight left on 12 May.
+**Finding** – The investigator's interpretation of assertions or earlier findings in answer to a question, including any calculations. For example, a recorded cargo departure during a claimed closure contradicts the claim that all flights stopped.
 
 **Verdict** – The investigator’s assessment of the claim. The fact-checker can accept, correct or reject it.
 
@@ -47,6 +57,10 @@
 **Inference** – A proposed step from identified premises to a conclusion. The Fact-checker can inspect the passages, challenge the relationship or point out a missing premise.
 
 **Investigation graph** – The live view of an Investigation. Each tool result updates the graph, and selecting any node lets the Fact-checker inspect its history or give the agent an Instruction.
+
+**Evidence graph** – A view of how observations back assertions, how findings interpret them and which findings and open gaps bear on the verdict.
+
+**Knowledge graph** – A case-level view grouping people, places, times and other details mentioned across assertions by spelling and role. Matching names flag possible links or conflicts that still need checking.
 
 **Claim appearance** – A specific work where a claim occurs. Several appearances can share one source.
 
