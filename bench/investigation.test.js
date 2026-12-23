@@ -49,6 +49,14 @@ test("pursuing an origin lead measures new citations separately from a changed v
   const events = [
     ...first,
     {
+      id: "q",
+      type: "message",
+      intent: "question",
+      actor: "user",
+      title: "Why this port?",
+    },
+    { id: "a", type: "note", parent: "q", actor: "investigator" },
+    {
       id: "u",
       type: "instruction",
       actor: "user",

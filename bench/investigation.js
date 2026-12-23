@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { z } from "zod";
 import { claimDate } from "./averitec.js";
-import { restoreHistory } from "../local/history.js";
+import { partition, restoreHistory } from "../local/history.js";
 
 const annotation = z.strictObject({
   report: z.string(),
@@ -64,9 +64,7 @@ export function evaluate(run, gold, judgment) {
   );
   const claim = events.find((e) => e.type === "claim");
   if (claim.title !== gold.claim) throw Error("Wrong claim");
-  const report = events.findLast(
-    (e) => e.type === "report" && !["stopped", "outdated"].includes(e.status),
-  );
+  const { verdict: report, investigation } = partition(events);
   const result = {
     status,
     incompleteReason,
@@ -80,7 +78,7 @@ export function evaluate(run, gold, judgment) {
     coverage: null,
     supported: null,
     ignoredGaps: null,
-    followups: changes(events),
+    followups: changes(investigation),
     reviews: events
       .filter((e) => e.review)
       .map((e) => ({
