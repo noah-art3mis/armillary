@@ -49,6 +49,7 @@ trace.parentNode.childNodes = trace.parentNode.childNodes.filter(
   (n) => n !== trace,
 );
 remove("layout:Radial");
+insert(lookup(page, "#logo").parentNode, "motion-option", true);
 insert("#notes-toggle", "branch-toggle", true);
 insert("#more", "history-toggle");
 insert("#methodology", "token-page");

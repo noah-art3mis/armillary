@@ -84,6 +84,7 @@ export function graph(
   records = sample,
   previous,
   camera,
+  decorateLinks,
 ) {
   const arrange = camera ? (camera.arrange ??= createLayout()) : createLayout();
   const placements = camera ? (camera.positions ??= new Map()) : new Map();
@@ -251,6 +252,7 @@ export function graph(
     const { parent } = records[p.id];
     if (parent) connect(byId.get(parent), p);
   }
+  decorateLinks?.(links, motion, lifecycle.signal);
   function draw() {
     for (const p of points) {
       p.el.style.left = p.x + "px";
