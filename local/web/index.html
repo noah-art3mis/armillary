@@ -145,54 +145,20 @@
       class="close"
       aria-label="Close settings"
     ></button>
-    <div id="provider-field">
-      <button
-        type="button"
-        class="control"
-        id="provider"
-        aria-haspopup="dialog"
-        aria-controls="models"
-      >
-        <span></span>
-      </button>
-      <button type="button" class="control" id="budget" aria-haspopup="dialog">
-        <span>Budget</span>
-      </button>
-      <button
-        type="button"
-        id="search-provider"
-        class="control search-picker"
-        aria-haspopup="dialog"
-        aria-controls="search-providers"
-      >
-        <span></span>
-      </button>
-    </div>
-    <p id="access"></p>
-    <section id="hosted-settings" hidden>
-      <form id="email-form">
-        <label for="account-email">Sign in by email</label>
-        <p>Guest cases and keys stay separate from your account.</p>
-        <div>
-          <input
-            id="account-email"
-            type="email"
-            required
-            autocomplete="email"
-            placeholder="Email"
-            class="control compact"
-          /><button class="control compact primary" id="send-link">
-            Send link
-          </button>
-        </div>
-      </form>
-      <div id="signed-in" hidden>
-        <span id="account-name"></span
-        ><button class="control compact" id="sign-out">Sign out</button>
-      </div>
+    <div id="settings-fields">
       <section>
-        <strong>OpenRouter</strong>
-        <form id="openrouter-connect">
+        <strong>Model provider</strong
+        ><button
+          type="button"
+          class="control"
+          id="provider"
+          aria-haspopup="dialog"
+          aria-controls="models"
+        >
+          <span></span>
+        </button>
+        <p id="access"></p>
+        <form id="openrouter-connect" hidden>
           <div>
             <input
               id="openrouter-key"
@@ -217,8 +183,17 @@
         </div>
       </section>
       <section>
-        <strong>Exa</strong>
-        <form id="exa-connect">
+        <strong>Search provider</strong
+        ><button
+          type="button"
+          id="search-provider"
+          class="control search-picker"
+          aria-haspopup="dialog"
+          aria-controls="search-providers"
+        >
+          <span></span>
+        </button>
+        <form id="exa-connect" hidden>
           <div>
             <input
               id="exa-key"
@@ -237,8 +212,19 @@
           ><button class="control compact" id="forget-exa">Disconnect</button>
         </div>
       </section>
+      <section id="budget-field">
+        <label for="budget">Budget per investigation (USD)</label>
+        <input
+          class="control compact"
+          id="budget"
+          type="number"
+          min="0"
+          step="any"
+          placeholder="Optional"
+        />
+      </section>
       <p id="provider-message" role="status"></p>
-      <section>
+      <section id="hosted-settings" hidden>
         <strong>Guest credits</strong>
         <p id="guest-limits"></p>
         <p>People on the same network share the daily limit.</p>
@@ -247,7 +233,27 @@
           their original setting.
         </p>
       </section>
-    </section>
+      <form id="email-form" hidden>
+        <label for="account-email">Sign in by email</label>
+        <p>Guest cases and keys stay separate from your account.</p>
+        <div>
+          <input
+            id="account-email"
+            type="email"
+            required
+            autocomplete="email"
+            placeholder="Email"
+            class="control compact"
+          /><button class="control compact primary" id="send-link">
+            Send link
+          </button>
+        </div>
+      </form>
+      <div id="signed-in" hidden>
+        <span id="account-name"></span
+        ><button class="control compact" id="sign-out">Sign out</button>
+      </div>
+    </div>
     <p class="hint">
       Live checks send submitted material to the configured providers. The
       budget pauses work after costs are reported. A final call can take

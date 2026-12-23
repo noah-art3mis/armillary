@@ -5,6 +5,8 @@ body {
   --paper: #080a0f;
   --ink: #eceff5;
   --a: #3ad6e6;
+  --focus-ring: 2px solid var(--a);
+  --focus-gap: 2px;
   --muted: color-mix(in srgb, var(--ink) 70%, var(--paper));
   --panel: color-mix(in srgb, var(--paper) 96%, var(--ink));
   --line: color-mix(in srgb, var(--ink) 17%, var(--paper));
@@ -84,8 +86,8 @@ select:hover {
   border-color: var(--a);
 }
 :focus-visible {
-  outline: 2px solid var(--a);
-  outline-offset: 3px;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-gap);
 }
 #trace,
 #add-source {
@@ -195,7 +197,7 @@ time {
   color: var(--a);
 }
 :where(body:not(.case-panels)) .map .point.preview {
-  outline: 2px solid var(--a);
+  outline: var(--focus-ring);
   outline-offset: 4px;
   z-index: 1;
 }
@@ -224,7 +226,7 @@ time {
   outline-offset: 3px;
 }
 .map:not([data-view="Pyramid"]) .point.preview {
-  outline: 2px solid var(--a);
+  outline: var(--focus-ring);
 }
 .glyph {
   font: 600 25px Fraunces;
@@ -572,7 +574,7 @@ dialog h3 {
   cursor: pointer;
 }
 .attach:focus-within {
-  outline: 2px solid var(--a);
+  outline: var(--focus-ring);
 }
 #source-form summary {
   cursor: pointer;
@@ -1437,7 +1439,7 @@ header {
   color: var(--a);
 }
 #journal-tabs button:focus-visible {
-  outline: 2px solid var(--a);
+  outline: var(--focus-ring);
   outline-offset: 1px;
 }
 #log-panel:not([hidden]) {

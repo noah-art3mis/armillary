@@ -203,13 +203,11 @@ function encode(file) {
     reader.readAsDataURL(file);
   });
 }
-let draftBudget;
 for (const [id, type] of [
   ["begin", "instruction"],
   ["context-toggle", "time"],
   ["pick-time", "calendar"],
   ["attach", "attach"],
-  ["budget", "budget"],
   ["provider", "provider"],
   ["search-provider", "search"],
   ["language-field", "language"],
@@ -407,7 +405,13 @@ async function create() {
   const provider = $("provider").value;
   const modelId = $("provider").dataset.modelId;
   const searchProvider = $("search-provider").value;
-  const amount = draftBudget;
+  const limit = $("budget");
+  if (!limit.validity.valid) {
+    $("settings").showModal();
+    limit.reportValidity();
+    return;
+  }
+  const amount = limit.value ? limit.valueAsNumber : undefined;
   const draftTime = timeInput.value;
   const time = parseTime(draftTime),
     place = $("source-place").value.trim();
@@ -918,7 +922,6 @@ $("settings-toggle").onclick = async () => {
       return;
     }
   }
-  $("provider-field").hidden = !!current;
   $("settings").showModal();
 };
 $("open-privacy").onclick = () => $("privacy").showModal();
@@ -984,7 +987,6 @@ async function navigate(data) {
   message.value = "";
   sizeMessage();
 
-  $("provider-field").hidden = false;
   $("example").hidden = $("home").hidden = true;
   error("");
   try {
@@ -1679,32 +1681,18 @@ $("run").onclick = () =>
       ? { action: "pause" }
       : { action: "resume", budget: budget ?? null },
   );
-function editBudget(isDraft) {
+$("change-budget").onclick = () => {
   const sheet = $("budget-sheet");
   const owner = revision;
-  $("amount").value = (isDraft ? draftBudget : budget) ?? "";
-  $("resume-hint").hidden = isDraft;
+  $("amount").value = budget ?? "";
   sheet.returnValue = "";
   sheet.onclose = () => {
     if (sheet.returnValue !== "apply" || owner !== revision) return;
-    const value = $("amount").value ? Number($("amount").value) : undefined;
-    if (isDraft) {
-      draftBudget = value;
-      const label = value == null ? t("Budget") : money(value);
-      $("budget").querySelector("span").textContent = label;
-      $("budget").setAttribute(
-        "aria-label",
-        value == null ? label : t("Budget") + " " + label,
-      );
-    } else {
-      budget = value ?? null;
-      render(current);
-    }
+    budget = $("amount").value ? $("amount").valueAsNumber : null;
+    render(current);
   };
   sheet.showModal();
-}
-$("budget").onclick = () => editBudget(true);
-$("change-budget").onclick = () => editBudget(false);
+};
 
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;

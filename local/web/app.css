@@ -170,8 +170,8 @@ input[type="number"] {
 }
 #submit-case:has(textarea:focus),
 #compose:has(textarea:focus) {
-  border-color: var(--a);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--a) 15%, transparent);
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-gap);
 }
 :is(#claim, #message):focus {
   outline: none;
@@ -886,16 +886,16 @@ mark {
   margin-top: var(--space-3);
 }
 
-#hosted-settings {
+#settings-fields {
   margin-top: var(--space-4);
   font: 14px/1.4 var(--font-body);
 }
-#hosted-settings section {
+#settings-fields > :is(section, #email-form:not([hidden])) {
   margin-top: var(--space-4);
   padding-top: var(--space-3);
   border-top: 1px solid var(--line);
 }
-#hosted-settings div {
+#settings-fields div {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -903,17 +903,17 @@ mark {
   gap: var(--space-2);
   margin-top: var(--space-2);
 }
-#hosted-settings input.control {
+#settings-fields input.control {
   flex: 1 1 10em;
 }
-#hosted-settings label[for] {
+#settings-fields label[for] {
   font-weight: 600;
 }
-#hosted-settings p {
+#settings-fields p {
   color: var(--muted);
   margin-top: var(--space-1);
 }
-#hosted-settings #provider-message:not(:empty) {
+#settings-fields #provider-message:not(:empty) {
   color: var(--a);
   margin-top: var(--space-3);
 }

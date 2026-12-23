@@ -97,11 +97,36 @@ body button.control:hover:not(:disabled),
   padding: 0;
   border: 0;
 }
-#provider-field:not([hidden]) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-2);
-  margin-block: var(--space-4);
+
+body:has(#home[hidden])
+  #settings
+  :is(#provider, #search-provider, #budget-field),
+body:has(#home[hidden])
+  #settings-fields
+  section:has(> #search-provider):has(
+    #exa-connect[hidden] + #exa-saved[hidden]
+  ) {
+  display: none;
+}
+#settings-fields > section:first-child {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+#settings :is(#provider, #search-provider) {
+  width: 100%;
+  margin-top: var(--space-2);
+}
+
+#budget-field label {
+  display: block;
+  margin-bottom: var(--space-2);
+}
+#settings #budget {
+  width: 100%;
+}
+#settings :is(#provider, #search-provider) svg {
+  flex: none;
 }
 #settings #access {
   margin-inline: 0;
@@ -111,12 +136,6 @@ body button.control:hover:not(:disabled),
   margin-inline: 0;
   margin-top: var(--space-3);
   font-size: 13px;
-}
-#provider-field #provider {
-  grid-column: 1 / -1;
-}
-#provider-field svg {
-  flex: none;
 }
 #provider span {
   overflow: hidden;
@@ -149,10 +168,6 @@ body button.control:hover:not(:disabled),
 }
 #submit-case .row svg {
   flex: none;
-}
-#budget span {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 #budget-sheet {
   border: 1px solid var(--line);

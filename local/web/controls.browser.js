@@ -68,25 +68,26 @@ async (page) => {
   if (
     (await page.locator("#home input[type=number]").count()) ||
     (await page
-      .locator("#context-toggle svg,#attach svg,#provider-field svg,#begin svg")
-      .count()) !== 6
+      .locator(
+        "#context-toggle svg,#attach svg,#settings :is(#provider,#search-provider) svg,#begin svg",
+      )
+      .count()) !== 5
   )
-    throw Error("Expected six icon controls and no inline budget input");
+    throw Error("Expected five icon controls and no inline budget input");
   await page.click("#funding-button");
-  await page.click("#budget");
-  await page.fill("#amount", "0.5");
-  await page.click("#budget-sheet [value=apply]");
-  await page.locator("#budget").filter({ hasText: "$0.50" }).waitFor();
-  await page.click("#budget");
-  await page.fill("#amount", "1");
-  await page.keyboard.press("Escape");
-  await page.click("#budget");
-  if ((await page.inputValue("#amount")) !== "0.5")
-    throw Error("Cancelled budget was applied");
-  await page.fill("#amount", "");
-  await page.click("#budget-sheet [value=apply]");
-  await page.locator("#budget").filter({ hasText: "Budget" }).waitFor();
+  await page.fill("#budget", "0.5");
   await page.click("#close-settings");
+  await page.click("#funding-button");
+  if ((await page.inputValue("#budget")) !== "0.5")
+    throw Error("Inline budget lost");
+  await page.fill("#budget", "");
+  await page.click("#close-settings");
+  await page.click("#claim");
+  const ring = await page
+    .locator("#submit-case")
+    .evaluate((el) => getComputedStyle(el).outline);
+  if (!ring.includes("2px") || !ring.includes("solid"))
+    throw Error("Missing card focus outline");
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     const centered = await page
@@ -152,8 +153,20 @@ async (page) => {
   await page.waitForSelector("#saved[open]");
   if (!(await page.locator("#cases a svg circle").first().isVisible()))
     throw Error("Missing saved graph");
+  await page.evaluate(() => {
+    window.flights = 0;
+    new MutationObserver((records) => {
+      for (const { addedNodes } of records)
+        for (const node of addedNodes)
+          if (node.matches?.(".star-flight")) window.flights++;
+    }).observe(document.body, { childList: true });
+  });
   await page.locator("#cases a").first().click();
   await page.waitForSelector("#node-claim");
+  if ((await page.evaluate(() => window.flights)) !== 1)
+    throw Error("Missing flight into the workbench");
+  await page.locator(".star-flight").waitFor({ state: "detached" });
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const issues = [];
   await page.click("#open-report");
   const chip = page.locator("#report .citation").first();
@@ -282,5 +295,7 @@ async (page) => {
   await page.waitForSelector("#node-claim");
   await page.click("#symbol");
   await page.waitForSelector("#home");
+  if ((await page.evaluate(() => window.flights)) !== 1)
+    throw Error("Flight ignores reduced motion");
   return "Controls passed";
 };

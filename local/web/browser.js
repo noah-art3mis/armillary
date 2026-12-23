@@ -992,13 +992,7 @@ async (page) => {
   });
   async function setBudget(value) {
     await page.click("#funding-button");
-    await page.click("#budget");
-    await page.fill("#amount", value);
-    await page.click("#budget-sheet [value=apply]");
-    await page
-      .locator("#budget")
-      .filter({ hasText: "$" + Number(value).toFixed(2) })
-      .waitFor();
+    await page.fill("#budget", value);
     await page.click("#close-settings");
   }
   await setBudget("0.5");

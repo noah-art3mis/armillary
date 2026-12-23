@@ -65,6 +65,17 @@ async (page) => {
       .count()) === 3,
     "Missing settings controls",
   );
+  for (const [picker, key] of [
+    ["provider", "openrouter-key"],
+    ["search-provider", "exa-key"],
+  ]) {
+    check(
+      await page
+        .locator(`#settings section:has(> #${picker}) #${key}`)
+        .isVisible(),
+      "Provider missing its API key",
+    );
+  }
   const trigger = page.locator("#search-provider");
   check(
     await trigger.evaluate(
@@ -277,7 +288,9 @@ async (page) => {
   await page.click("#settings-toggle");
   await page.waitForSelector("#settings[open]");
   check(
-    await page.isHidden("#provider-field"),
+    (await page
+      .locator("#settings :is(#provider,#search-provider,#budget):visible")
+      .count()) === 0,
     "Draft settings on active case",
   );
   check(!(await page.isVisible("#account-email")), "Unexpected email input");
