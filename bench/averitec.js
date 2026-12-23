@@ -50,9 +50,12 @@ function references(dir) {
 }
 
 function comparison(row) {
-  const answers = (row.questions ?? []).flatMap((q) => q.answers ?? []);
+  const questions = Array.isArray(row.questions) ? row.questions : [];
+  const answers = questions.flatMap((q) =>
+    Array.isArray(q?.answers) ? q.answers : [],
+  );
   const distinct = (key) => [
-    ...new Set(answers.map((a) => a[key]).filter(Boolean)),
+    ...new Set(answers.map((a) => a?.[key]).filter(Boolean)),
   ];
   const metadata = {
     speaker: row.speaker,

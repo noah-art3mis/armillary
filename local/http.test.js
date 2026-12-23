@@ -113,11 +113,23 @@ test("case comparison joins matching metadata without exposing answers or verdic
   };
   await writeFile(
     join(dir, "averitec-dev.json"),
-    JSON.stringify([{ claim }, { claim: "Different" }, row]),
+    JSON.stringify([
+      { claim },
+      { claim: "Different" },
+      row,
+      { claim },
+      { claim },
+    ]),
   );
   await writeFile(
     join(dir, "averitec-reference.json"),
-    JSON.stringify([row, row]),
+    JSON.stringify([
+      row,
+      row,
+      null,
+      { claim, label: "Supported", questions: {} },
+      { claim, label: "Supported", questions: [null, { answers: [null] }] },
+    ]),
   );
   const list = await (await fetch(origin + "/api/averitec")).json();
   const metadata = {
@@ -134,6 +146,8 @@ test("case comparison joins matching metadata without exposing answers or verdic
     { claim, id: "averitec-0", metadata },
     { claim: "Different", id: "averitec-1" },
     { claim, id: "averitec-2", metadata },
+    { claim, id: "averitec-3" },
+    { claim, id: "averitec-4" },
   ]);
 });
 test("loopback browser can investigate, stream, download and delete, cross-site callers cannot", async (t) => {
