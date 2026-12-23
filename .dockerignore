@@ -10,6 +10,7 @@
 !hosted
 !prototype
 !local
+!web
 !live
 **/.env*
 **/*.sqlite*

@@ -1,18 +1,14 @@
-import { colourPaths } from "../../live/trail.js";
+import {
+  projectGraph,
+  sourceLink,
+  extractedLink,
+  emptyTurn,
+} from "../projections/graph.js";
+import { colourPaths } from "../live/trail.js";
 import { displayTime } from "./time.js";
-import { partition } from "../../domain/history.js";
-import { resolveReferences } from "../../domain/references.js";
+import { partition } from "../domain/history.js";
+import { resolveReferences } from "../domain/references.js";
 import { icon } from "./icons.js";
-const kinds = {
-  claim: "Main claim",
-  question: "Question",
-  source: "Source",
-  finding: "Finding",
-  search: "Search",
-  passage: "Evidence",
-  report: "Verdict",
-};
-const secondary = new Set(["note", "search", "lead", "instruction", "stop"]);
 export const label = (event) =>
   ({
     claim: "Claim",
@@ -23,30 +19,6 @@ export const label = (event) =>
     report: "Verdict",
     gap: "Open question",
   })[event.type] ?? event.type[0].toUpperCase() + event.type.slice(1);
-export const emptyTurn = (e) =>
-  e.type === "note" &&
-  e.actor === "investigator" &&
-  e.title === "Investigator" &&
-  !e.detail?.trim();
-export const visible = (e) =>
-  e.type !== "execution" &&
-  (!secondary.has(e.type) ||
-    (e.type === "lead" && !extractedLink(e)) ||
-    ["interrupted", "failed"].includes(e.status));
-
-function branches(events) {
-  const result = new Map();
-  for (const e of events)
-    result.set(
-      e.id,
-      e.type === "question" ? e.id : (result.get(e.parent) ?? events[0].id),
-    );
-  return result;
-}
-export function thread(events, id) {
-  return branches(events).get(id);
-}
-export const extractedLink = (e) => e?.type === "lead" && e.actor === "reader";
 // Match only whole administrative updates. Mixed or unfamiliar prose stays visible.
 export function housekeeping(e) {
   if (
@@ -113,42 +85,12 @@ export function eventTitle(event, t = (s) => s) {
 }
 
 export function mapEvents(events, expanded, selected, t = (s) => s) {
-  const { conversation, verdict } = partition(events);
-  const followed = new Set(events.map((e) => e.parent));
-  const branch = branches(events),
-    nearest = new Map();
-  const records = Object.create(null);
-  let ordinal = 0;
-  for (const e of events) {
-    ordinal++;
-    const parent =
-      nearest.get(e.parent) ?? (e === events[0] ? undefined : events[0].id);
-    if (
-      parent &&
-      (conversation.has(e.id) ||
-        (e.type === "report" && e !== verdict) ||
-        e.type === "execution" ||
-        (extractedLink(e) &&
-          e.id !== selected &&
-          !followed.has(e.id) &&
-          e.status !== "pursued") ||
-        emptyTurn(e) ||
-        (!visible(e) && !expanded.has(branch.get(e.id))))
-    ) {
-      nearest.set(e.id, parent);
-      continue;
-    }
-    nearest.set(e.id, e.id);
+  const { records, nearest } = projectGraph(events, expanded, selected);
+  for (const [i, e] of events.entries()) {
+    const card = records[e.id];
+    if (!card) continue;
     const group = e.type === "lead" && !extractedLink(e) ? "Leads" : label(e);
-    records[e.id] = {
-      parent:
-        e.type === "report"
-          ? events[0].id
-          : (e.type === "finding" && e.links?.find((id) => records[id])) ||
-            parent,
-      verdict: e.type === "report" ? e.classification : undefined,
-      stance: e.relation === "context" ? "contextualizes" : e.relation,
-      kind: kinds[e.type] ?? "Action",
+    Object.assign(card, {
       group,
       kindName: t(label(e)),
       groupName: t(group),
@@ -161,15 +103,12 @@ export function mapEvents(events, expanded, selected, t = (s) => s) {
             ? "contextualizes"
             : e.relation,
       ),
-      code: number(ordinal),
+      code: number(i + 1),
       icon: () => icon(e.type, e.relation),
       summary: eventTitle(e, t),
       place: e.place ?? "",
       date: t(e.status) ?? displayTime(e.time) ?? "",
-      inactive: ["outdated", "stopped"].includes(e.status)
-        ? e.status
-        : undefined,
-    };
+    });
   }
   const index = new Map(events.map((e) => [e.id, e]));
   colourPaths(records, events[0]?.id, (_, id) => {
@@ -181,24 +120,6 @@ export function mapEvents(events, expanded, selected, t = (s) => s) {
   return records;
 }
 
-export function sourceLink(value, local = false) {
-  if (typeof value !== "string") return null;
-  try {
-    if (local)
-      return value.startsWith("/") &&
-        new URL(value, "http://local").origin === "http://local"
-        ? value
-        : null;
-    const url = new URL(value);
-    return ["http:", "https:"].includes(url.protocol) &&
-      !url.username &&
-      !url.password
-      ? url.href
-      : null;
-  } catch {
-    return null;
-  }
-}
 export const openLead = (e) =>
   e.type === "lead" && e.status === "open" && !extractedLink(e);
 export function impact(events, id) {

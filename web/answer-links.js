@@ -1,4 +1,4 @@
-import { sourceLink } from "./events.js";
+import { sourceLink } from "../projections/graph.js";
 
 // A publisher mention is a navigation aid. It never creates an evidence link.
 // Only use unambiguous publisher domains, preferring a saved copy of the same URL.

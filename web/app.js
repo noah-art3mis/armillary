@@ -1,5 +1,5 @@
 import { transport, failureText, caseUrl } from "./transport.js";
-import { partition } from "../../domain/history.js";
+import { partition } from "../domain/history.js";
 import { hostedControls, appendReference } from "./hosted.js";
 import { bindLabels, english, languageFor, translate } from "./language.js";
 import { annotateAnswer } from "./answer-links.js";
@@ -10,23 +10,21 @@ import { costPopover, costSummary, showTooltip } from "./costs.js";
 import { markdownBody, reportBody } from "./report-markdown.js";
 import { installChoices } from "./models.js";
 import { pulse } from "./pulse.js";
-import { graph } from "../../prototype/graph.js";
+import { graph } from "../prototype/graph.js";
+import { extractedLink, sourceLink, thread } from "../projections/graph.js";
 import {
   replayStops,
   mapEvents,
   eventTitle,
-  extractedLink,
   number,
   references,
   label,
-  sourceLink,
-  thread,
   connections,
   impact,
 } from "./events.js";
-import "../../prototype/chrome.js";
+import "../prototype/chrome.js";
 import { reportDialog, investigationSheet } from "./panels.jsx";
-import { installDrawers } from "../../prototype/drawers.js";
+import { installDrawers } from "../prototype/drawers.js";
 
 import {
   outcome,
@@ -36,7 +34,7 @@ import {
   reportText,
 } from "./journal.js";
 import { renderMedia } from "./media.js";
-import { archive, openArchive, graphJSON } from "./portable.js";
+import { archive, openArchive, graphJSON } from "../projections/archive.js";
 import { renderTokens } from "./tokens.js";
 import { icon, nodeTypes } from "./icons.js";
 const $ = (id) => document.getElementById(id);

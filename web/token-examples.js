@@ -1,4 +1,4 @@
-import { graphCard } from "../../prototype/graph.js";
+import { graphCard } from "../prototype/graph.js";
 import { mapEvents, number } from "./events.js";
 import { icon } from "./icons.js";
 import { renderLog } from "./journal.js";

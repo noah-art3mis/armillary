@@ -33,15 +33,15 @@ export function openStore(dir) {
         throw new PublicError("Investigation not found.", "case_missing");
       return restoreHistory(JSON.parse(row.data));
     },
-    list: (project) =>
-      all.all(project ? 1 : 0).map(({ events, ...summary }) => {
+    list: ({ includeEvents = false } = {}) =>
+      all.all(includeEvents ? 1 : 0).map(({ events, ...summary }) => {
         if (events) {
           const state = restoreHistory({
             status: summary.status,
             events: JSON.parse(events),
           });
           summary.status = state.status;
-          if (project) summary.graph = project(state.events);
+          if (includeEvents) summary.events = state.events;
         }
         return summary;
       }),

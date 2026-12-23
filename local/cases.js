@@ -1,7 +1,7 @@
 import { PublicError } from "../domain/rejection.js";
 import { incident } from "../diagnostics.js";
 import { run } from "./run.js";
-import { mapEvents } from "./web/events.js";
+import { thumbnail } from "../projections/graph.js";
 
 import { defaultModel } from "./catalog.js";
 import { resolveReferences } from "../domain/references.js";
@@ -15,16 +15,6 @@ import { snapshot } from "../projections/snapshot.js";
 import { totalCost, canSpend } from "../domain/spending.js";
 import { airportModel, airportResearch, claim } from "./airport.js";
 import { createResearch } from "./research/index.js";
-
-function thumbnail(events) {
-  const cards = mapEvents(events, new Set());
-  const indexes = new Map(Object.keys(cards).map((id, i) => [id, i]));
-  return Object.values(cards).map((c) => [
-    indexes.get(c.parent) ?? -1,
-    c.kind,
-    c.inactive ? null : (c.verdict ?? c.stance ?? null),
-  ]);
-}
 
 export function openCases({
   dir,
@@ -316,11 +306,14 @@ export function openCases({
     busy: () => sessions.size > 0,
     idle: (id) => sessions.get(id)?.task ?? snapshot(current(id)),
     list: () =>
-      store.list(thumbnail).map((c) => ({
-        ...c,
-        status:
-          c.status === "running" && !sessions.has(c.id) ? "paused" : c.status,
-      })),
+      store
+        .list({ includeEvents: true })
+        .map(({ events, ...c }) => ({
+          graph: thumbnail(events),
+          ...c,
+          status:
+            c.status === "running" && !sessions.has(c.id) ? "paused" : c.status,
+        })),
     async original(id, eventId) {
       const state = current(id);
       const doc = state.documents[eventId];

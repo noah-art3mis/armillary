@@ -23,7 +23,7 @@ test("airport connects an actual quoted passage to the report and reopens offlin
     result.events.find((e) => e.type === "report").title,
     "North Bay Airport stayed open to cargo flights on 12 May",
   );
-  const { reportText } = await import("./web/journal.js");
+  const { reportText } = await import("../web/journal.js");
   assert.doesNotMatch(reportText(result), /Uploads/);
   const passage = result.events.find((e) => e.type === "passage");
   assert.match(passage.quote, /NB24/);
@@ -43,7 +43,7 @@ test("airport connects an actual quoted passage to the report and reopens offlin
   const viewer = openCases({ dir });
   assert.deepEqual(await viewer.get(initial.id), result);
   const [saved] = viewer.list();
-  const { mapEvents } = await import("./web/events.js");
+  const { mapEvents } = await import("../web/events.js");
   const cards = mapEvents(result.events, new Set());
   const ids = Object.keys(cards);
   assert.deepEqual(
@@ -962,7 +962,7 @@ test("a follow-up question cannot run research or replace the report, even with 
     ],
   );
   assert.equal(result.events.at(-1).detail, "The dates were missing.");
-  const { graphJSON } = await import("./web/portable.js");
+  const { graphJSON } = await import("../projections/archive.js");
   assert.equal(graphJSON(result), graphJSON(original));
   await app.act(id, { action: "message", text: "Revise the report." });
   assert.equal((await app.idle(id)).events.at(-1).title, "Revised");
@@ -993,7 +993,7 @@ test("the case publication cutoff travels to every Exa query and survives archiv
     (await app.create({ ...input, endPublishedDate })).id,
   );
   assert.deepEqual(seen, [endPublishedDate, endPublishedDate]);
-  const { openArchive, archive } = await import("./web/portable.js");
+  const { openArchive, archive } = await import("../projections/archive.js");
   assert.equal(openArchive(archive(result)).endPublishedDate, endPublishedDate);
 });
 
@@ -1160,7 +1160,7 @@ test("failed attempts survive resume without stale warnings or provider guesses"
 });
 
 test("malformed Exa responses stay out of the model, log and portable archive", async (t) => {
-  const { archive } = await import("./web/portable.js");
+  const { archive } = await import("../projections/archive.js");
   const log = t.mock.method(console, "error", () => {});
   let reply;
   const { app } = await setup(t, {

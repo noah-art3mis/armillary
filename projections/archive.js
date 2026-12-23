@@ -1,9 +1,9 @@
-import { classifications } from "../../classifications.js";
-import { partition, restoreHistory } from "../../domain/history.js";
-import { resolveReferences } from "../../domain/references.js";
+import { classifications } from "../classifications.js";
+import { partition, restoreHistory } from "../domain/history.js";
+import { resolveReferences } from "../domain/references.js";
 import { z } from "zod";
-import { investigation, ref } from "../../semantics.js";
-import { sourceLink } from "./events.js";
+import { investigation, ref } from "../semantics.js";
+import { sourceLink } from "./graph.js";
 
 // Both directions pass through the same allowlist. A file has no local case
 // identity, links to other cases, original-file routes or scheduling authority.

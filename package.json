@@ -10,7 +10,7 @@
     "test:bench": "node --test bench/*.test.js mcp/*.test.js live/*.test.js",
     "check:durable": "node --test checks/durable-airport.test.js",
     "start": "npm run build:local && node --env-file-if-exists=.env local/start.js",
-    "build:local": "npm run build && node local/web/build.js"
+    "build:local": "npm run build && node web/build.js"
   },
   "dependencies": {
     "@earendil-works/chord": "1.11.0",

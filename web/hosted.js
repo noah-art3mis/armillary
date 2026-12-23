@@ -1,4 +1,5 @@
-import { sourceLink } from "./events.js";
+import { sourceLink } from "../projections/graph.js";
+
 const $ = (id) => document.getElementById(id);
 export function hostedControls(api, t, refresh) {
   let config;

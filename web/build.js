@@ -4,7 +4,7 @@ import { parse, parseFragment, serialize } from "parse5";
 const read = (path) => readFileSync(path, "utf8");
 const viewer = read("dist/index.html");
 const page = parse(viewer);
-const parts = parseFragment(read("local/web/index.html"));
+const parts = parseFragment(read("web/index.html"));
 function lookup(root, selector) {
   if (
     root.tagName === selector ||
@@ -99,11 +99,11 @@ writeFileSync(
       "models",
       "tokens",
       "panels",
-    ].map((name) => read("local/web/" + name + ".css")),
+    ].map((name) => read("web/" + name + ".css")),
   ].join("\n"),
 );
 await build({
-  entryPoints: ["local/web/app.js"],
+  entryPoints: ["web/app.js"],
   bundle: true,
   outdir: out,
   loader: { ".svg": "text" },

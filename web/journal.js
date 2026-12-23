@@ -1,18 +1,12 @@
 import { displayTime } from "./time.js";
 import { failureText } from "./transport.js";
 import { english } from "./language.js";
-import { partition } from "../../domain/history.js";
-import { classifications } from "../../classifications.js";
+import { partition } from "../domain/history.js";
+import { classifications } from "../classifications.js";
 import { annotateAnswer } from "./answer-links.js";
 import { reportBody } from "./report-markdown.js";
-import {
-  openLead,
-  housekeeping,
-  emptyTurn,
-  eventTitle,
-  label,
-  sourceLink,
-} from "./events.js";
+import { emptyTurn, sourceLink } from "../projections/graph.js";
+import { openLead, housekeeping, eventTitle, label } from "./events.js";
 
 export function journal(events, activity = false) {
   const entries = [],

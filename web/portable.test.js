@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openCases } from "../cases.js";
-import { archive, openArchive, graphJSON } from "./portable.js";
+import { openCases } from "../local/cases.js";
+import { archive, openArchive, graphJSON } from "../projections/archive.js";
 
 async function airport(t) {
   const dir = await mkdtemp(join(tmpdir(), "portable-"));
