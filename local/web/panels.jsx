@@ -19,17 +19,14 @@ const fold = (value) =>
 
 // Keep the journal and composer mounted across sheet changes. Their renderers
 // own the live text, draft and selection, including while the sheet is closed.
-function slot(element, follow = false, initiallyHidden = true) {
-  let scroll;
+function slot(element, initiallyHidden = true) {
   const home = element.parentNode;
   const next = element.nextSibling;
   return (target) => {
     if (!target) return;
     element.hidden = false;
     target.append(element);
-    if (follow) element.scrollTop = scroll ?? element.scrollHeight;
     return () => {
-      if (follow) scroll = element.scrollTop;
       element.hidden = initiallyHidden;
       home.insertBefore(element, next?.parentNode === home ? next : null);
     };
@@ -262,11 +259,11 @@ export function investigationSheet(inspect) {
   const host = document.createElement("div");
   host.className = "investigation-sheet";
   log.before(host);
-  let conversation = slot(log, true);
+  const conversation = slot(log);
   const root = createRoot(host);
   const logControl = React.createRef();
   let state, t, cards, selected;
-  const reportAction = slot($("open-report"), false, false);
+  const reportAction = slot($("open-report"), false);
   function draw() {
     if (!state) return;
     flushSync(() =>
@@ -294,7 +291,6 @@ export function investigationSheet(inspect) {
     update(data, translate, index, selection) {
       cards = index;
       selected = selection;
-      if (data.id !== state?.id) conversation = slot(log, true);
       state = data;
       t = translate;
       draw();

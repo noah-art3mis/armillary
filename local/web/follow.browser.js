@@ -78,6 +78,10 @@ async (page) => {
   await log.evaluate((el) => (el.scrollTop = el.scrollHeight));
   await update();
   await checkLatest("after returning to the bottom");
+  await page.getByRole("tab", { name: "Nodes" }).click();
+  await update();
+  await page.getByRole("tab", { name: "Log" }).click();
+  await checkLatest("after an update on Nodes");
   await page.click("#notes-close");
   await update();
   await page.click("#notes-toggle");
