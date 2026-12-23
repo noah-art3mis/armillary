@@ -268,8 +268,7 @@ const newInvestigation = $("new-case").cloneNode(true);
 newInvestigation.id = "menu-new-case";
 newInvestigation.onclick = () => $("menu").hidePopover();
 $("new-case").before(newInvestigation);
-$("backup").before($("new-case"));
-$("new-case").classList.add("control", "primary");
+$("cases").before($("new-case"));
 $("open-report").classList.add("control", "compact", "primary", "report-link");
 $("new-case").onclick = $("close-saved").onclick = () => $("saved").close();
 $("saved").onclick = (e) => {

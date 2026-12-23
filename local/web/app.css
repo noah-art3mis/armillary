@@ -293,14 +293,10 @@ input[type="number"] {
 #status {
   font: 13px var(--font-mono);
 }
-#new-case {
-  text-decoration: none;
-  width: 100%;
-  margin-bottom: var(--space-3);
-}
 #new-case svg {
-  width: 18px;
-  height: 18px;
+  justify-self: center;
+  width: 24px;
+  height: 24px;
   stroke: currentColor;
   fill: none;
   stroke-width: 1.75;
@@ -963,7 +959,9 @@ input[type="checkbox"] {
 #backup:not([hidden]) {
   display: grid;
   gap: var(--space-3);
-  margin-block: var(--space-2) var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+  margin-top: var(--space-2);
 }
 .backup-actions {
   display: flex;
@@ -999,7 +997,7 @@ input[type="checkbox"] {
   border: 0;
   padding: 0;
   pointer-events: auto;
-  cursor: help;
+  cursor: pointer;
   border-radius: 50%;
 }
 #star-tip {

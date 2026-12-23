@@ -29,6 +29,8 @@ async (page) => {
   const rigel = page.getByRole("button", { name: "Rigel", exact: true });
   if (!(await rigel.isVisible())) throw Error("Missing Rigel");
   await rigel.hover();
+  if (await rigel.evaluate((el) => getComputedStyle(el).cursor !== "pointer"))
+    throw Error("Stars need the standard pointer");
   const info = page.locator("#star-tip");
   for (const text of ["Rigel", "Orion", "HIP 24436", "0.18"])
     if (!(await info.innerText()).includes(text))
@@ -83,6 +85,8 @@ async (page) => {
   await page.click("#tokens-back");
   await page.click("#library");
   await page.locator("#saved[open] #cases a").first().waitFor();
+  if (!(await page.locator("#new-case + #cases").count()))
+    throw Error("New investigation should lead the list");
   const drawer = await page.locator("#saved").boundingBox();
   const trigger = await page.locator("#library").boundingBox();
   const width = await page.evaluate(() => innerWidth);
