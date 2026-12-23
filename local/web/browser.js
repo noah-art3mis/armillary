@@ -108,13 +108,50 @@ async (page) => {
       cases = [];
       return route.fulfill({ status: 204 });
     }
-    if (req.url().endsWith("/averitec"))
+    if (req.url().endsWith("/averitec/17"))
       return route.fulfill({
         json: {
           claim,
-          id: "averitec-17",
-          endPublishedDate: "2025-05-13T00:00:00.000Z",
+          label: "Refuted",
+          justification: "Cargo flights continued.",
+          questions: [
+            {
+              question: "Any flights?",
+              answers: [
+                {
+                  answer: "Yes",
+                  source_url: "https://example.org/log",
+                  cached_source_url: "javascript:alert(1)",
+                },
+              ],
+            },
+          ],
         },
+      });
+    if (req.url().endsWith("/averitec"))
+      return route.fulfill({
+        json: [
+          {
+            claim: "Other fictional case",
+            id: "averitec-3",
+            metadata: { formats: [] },
+          },
+          {
+            claim,
+            id: "averitec-17",
+            metadata: {
+              speaker: "Pat",
+              location: "CA",
+              reportingSource: "Bay News",
+              types: ["Numerical Claim"],
+              strategies: ["Consultation"],
+              reannotation: false,
+              answerTypes: ["Boolean", "Extractive"],
+              formats: ["Video", "PDF"],
+            },
+            endPublishedDate: "2025-05-13T00:00:00.000Z",
+          },
+        ],
       });
     if (req.method() === "POST") {
       requests.push(req.postDataJSON());
@@ -153,12 +190,101 @@ async (page) => {
     "Activity missing from header",
   );
   await page.click("#more");
-  if (await page.isVisible("#random-averitec"))
+  if (await page.isVisible("#browse-averitec"))
     throw Error("AVeriTeC belongs in Advanced");
   await page.click("#advanced summary");
-  if (!(await page.isVisible("#advanced #random-averitec")))
+  if (!(await page.isVisible("#advanced #browse-averitec")))
     throw Error("Missing AVeriTeC menu item");
-  await page.click("#random-averitec");
+  await page.click("#browse-averitec");
+  if (!(await page.locator("#benchmark-list table").count()))
+    throw Error("Missing comparison table");
+  await page.locator("#benchmark-list tbody").nth(1).waitFor();
+  if (
+    (await page
+      .locator("#benchmark-list tbody")
+      .first()
+      .locator("td")
+      .nth(7)
+      .innerText()) !== "–"
+  )
+    throw Error("Missing empty format placeholder");
+  const cells = page
+    .locator("#benchmark-list tbody")
+    .nth(1)
+    .locator("tr:first-child td");
+  for (const value of [
+    "Pat",
+    "CA",
+    "Bay News",
+    "Numerical Claim",
+    "Consultation",
+    "No",
+    "Boolean",
+    "Extractive",
+    "Video",
+    "PDF",
+  ])
+    check(
+      (await cells.allInnerTexts()).some((text) => text.includes(value)),
+      "Missing metadata " + value,
+    );
+  await page.uncheck("#benchmark-details");
+  check(!(await cells.last().isVisible()), "Details still visible");
+  await page.check("#benchmark-details");
+  check(
+    !(await page.getByText("Cargo flights continued.").count()),
+    "Reference visible before reveal",
+  );
+  await page.fill("#benchmark-search", "averitec-17");
+  check(
+    (await page.locator("#benchmark-list tbody").count()) === 1,
+    "Search failed",
+  );
+  await page.click("#benchmark-list [aria-expanded]");
+  await page.getByText("Cargo flights continued.").waitFor();
+  await page.uncheck("#benchmark-details");
+  if (
+    !(await page
+      .locator("#benchmark-list table")
+      .evaluate(
+        (table) => table.querySelector("td").offsetWidth === table.offsetWidth,
+      ))
+  )
+    throw Error("Compact claim does not fill table with reference open");
+  await page.check("#benchmark-details");
+  await page.fill("#benchmark-search", "North Bay");
+  if (!(await page.getByText("Cargo flights continued.").isVisible()))
+    throw Error("Search collapsed the matching reference");
+  await page.fill("#benchmark-search", "No such case");
+  check(
+    await page.isDisabled("#random-averitec"),
+    "Random enabled without matches",
+  );
+  await page.fill("#benchmark-search", "averitec-3");
+  await page.route(
+    "**/api/averitec/3",
+    (route) => route.fulfill({ status: 404, json: {} }),
+    { times: 1 },
+  );
+  await page.click("#benchmark-list [aria-expanded]");
+  await page.getByText(/Reference unavailable/).waitFor();
+  await page.click("#benchmark-list [aria-expanded]");
+  await page.route("**/api/averitec/3", (route) =>
+    route.fulfill({
+      json: { claim: "Other fictional case", label: "Supported" },
+    }),
+  );
+  await page.click("#benchmark-list [aria-expanded]");
+  await page.waitForSelector("#benchmark-list strong");
+  await page.fill("#benchmark-search", "averitec-17");
+  check(
+    (await page
+      .locator('#benchmark-list a[href="https://example.org/log"]')
+      .count()) === 1 &&
+      !(await page.locator('#benchmark-list a[href^="javascript:"]').count()),
+    "Unsafe or missing source",
+  );
+  await page.click("#benchmark-list button");
   await page.waitForSelector("#sample-id");
   check(
     (await page.innerText("#sample-id")).includes("13/05/2025 00:00 UTC"),
@@ -166,7 +292,7 @@ async (page) => {
   );
   check(
     !requests.length && (await page.inputValue("#claim")) === claim,
-    "Random case did not stay a draft",
+    "Selected case did not stay a draft",
   );
   await page.fill("#claim", "My draft");
   await page.click("#context-toggle");
@@ -180,8 +306,9 @@ async (page) => {
   await page.evaluate(() => (window.confirm = () => false));
   await page.click("#more");
   await page.click("#advanced summary");
+  await page.click("#browse-averitec");
   await page.click("#random-averitec");
-  await page.locator("#random-averitec:enabled").waitFor({ state: "attached" });
+  await page.keyboard.press("Escape");
   check(
     (await page.inputValue("#claim")) === "My draft" &&
       !(await page.isVisible("#sample-id")),
@@ -190,13 +317,17 @@ async (page) => {
   await page.evaluate(() => (window.confirm = () => true));
   await page.click("#more");
   await page.click("#advanced summary");
+  await page.click("#browse-averitec");
+  await page.fill("#benchmark-search", "averitec-17");
   await page.click("#random-averitec");
   await page.waitForSelector("#sample-id");
   check(
-    !(await page.inputValue("#source-place")) &&
+    (await page.innerText("#sample-id")).startsWith("averitec-17") &&
+      (await page.inputValue("#claim")) === claim &&
+      !(await page.inputValue("#source-place")) &&
       !(await page.locator("#uploads button").count()) &&
       !requests.length,
-    "Random claim inherited draft context or submitted",
+    "Random case ignored filter, inherited draft context or submitted",
   );
   await page.click("#context-toggle");
   async function chooseModel(provider) {
@@ -315,15 +446,14 @@ async (page) => {
     { times: 1 },
   );
   await page.click("#advanced summary");
-  await page.click("#random-averitec");
-  await page.waitForSelector("#random-averitec:disabled", {
-    state: "attached",
-  });
+  await page.click("#browse-averitec");
+  await page.waitForSelector("#random-averitec:disabled");
+  await page.keyboard.press("Escape");
   await page.click("#more");
   await page.locator("#airport").click();
   await page.waitForSelector("#node-photo");
   release();
-  await page.waitForSelector("#random-averitec:enabled", { state: "attached" });
+  await page.waitForLoadState("networkidle");
   if (await page.isVisible("#error")) throw Error("Stale picker error");
   if (!(await page.isVisible('[data-event="report"] .report-link')))
     throw Error("Report link missing");
@@ -419,8 +549,9 @@ async (page) => {
   await page.evaluate(() => (window.confirm = () => false));
   await page.click("#more");
   await page.click("#advanced summary");
+  await page.click("#browse-averitec");
   await page.click("#random-averitec");
-  await page.waitForSelector("#random-averitec:enabled", { state: "attached" });
+  await page.keyboard.press("Escape");
   if ((await page.inputValue("#message")) !== "Keep my draft")
     throw Error("Picker lost message");
   await regions.last().click();
