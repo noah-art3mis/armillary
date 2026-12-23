@@ -490,7 +490,12 @@ test("expiry removes guest cases and saved keys but preserves refreshed guests",
     active = await browser();
   for (const client of [gone, active]) {
     await client("keys", { provider: "exa", key: "fixture" });
-    await client("cases", { provider: "airport" });
+    const { id } = await (
+      await client("cases", { provider: "airport" })
+    ).json();
+    // Busy libraries are deliberately deferred. Advance time only after the
+    // fictional investigation has finished and the stream has closed.
+    await (await client("cases/" + id + "/events")).text();
   }
   now += 86400000;
   await active("config");
