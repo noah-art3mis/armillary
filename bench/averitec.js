@@ -17,11 +17,24 @@ function collection(dir, name = "averitec-dev.json") {
 }
 
 function blindItem(row, index) {
-  const { claim, claim_date } = row;
+  return datedCase(
+    "averitec-" + index,
+    row.claim,
+    row.claim_date && claimDate(row.claim_date),
+  );
+}
+
+export async function investigateHistorical(app, row, options) {
+  const { claim, date, endPublishedDate } = blindItem(row, 0);
+  if (!date) throw Error("A historical run requires a dated claim");
+  return app.create({ ...options, text: claim, time: date, endPublishedDate });
+}
+
+export function datedCase(id, claim, date) {
   if (typeof claim !== "string" || !claim.trim()) throw Error("Invalid claim");
-  const item = { id: "averitec-" + index, claim };
-  if (claim_date) {
-    item.date = claimDate(claim_date);
+  const item = { id, claim };
+  if (date) {
+    item.date = z.iso.date().parse(date);
     const end = new Date(item.date);
     end.setUTCDate(end.getUTCDate() + 1);
     item.endPublishedDate = end.toISOString();
