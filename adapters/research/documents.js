@@ -1,5 +1,5 @@
-import { annualReportTitle } from "../projections/document-title.js";
-import { PublicError } from "../domain/rejection.js";
+import { annualReportTitle } from "../../projections/document-title.js";
+import { PublicError } from "../../domain/rejection.js";
 import { execFile } from "node:child_process";
 import { get } from "node:https";
 import { lookup } from "node:dns";

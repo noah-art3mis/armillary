@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { z } from "zod";
-import { submission } from "../bench/submission.js";
-import { reportSchema, url, needsRevision } from "./report.js";
+import { submission } from "./submission.js";
+import { reportSchema, url, needsRevision } from "../replay/report.js";
 const indices = z.array(z.number().int().nonnegative());
 const annotation = z
   .strictObject({

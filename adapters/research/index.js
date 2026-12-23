@@ -4,12 +4,7 @@ import { originals } from "./objects.js";
 import { publicationMetadata } from "./publication.js";
 import { exa } from "../exa.js";
 
-import {
-  extract,
-  address,
-  retrieve,
-  BlockedDocument,
-} from "../../live/documents.js";
+import { extract, address, retrieve, BlockedDocument } from "./documents.js";
 const images = new Map([
   ["image/png", (bytes) => bytes.toString("hex", 0, 8) === "89504e470d0a1a0a"],
   [

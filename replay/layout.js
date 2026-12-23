@@ -1,4 +1,5 @@
-import { reader, intention } from "./reader.js";
+import { reader } from "../prototype/reader.js";
+import { intention } from "./step-text.js";
 import { publisher, threadNames } from "./threads.js";
 import { url as safeUrl, findingStance } from "./report.js";
 import { trace, routes } from "./decisions.js";

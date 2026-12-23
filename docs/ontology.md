@@ -16,9 +16,7 @@ The authors’ [Java implementation](https://github.com/ssvivian/XTE) includes a
 
 ## Inspect and export the graph
 
-The browser and local exporter build the same kind of graph. Select a card and open Connections to see its sources, assessments and definitions. Choose Menu → Download graph to save the Springfield example as JSON-LD.
-
-To export an investigation, save the JSON returned by `read_session` to a private file outside the repository and run `node export-graph.js < session.json > investigation.jsonld`. The export contains the source, passages and reasoning. Keep it private.
+Select a card and open Connections to see its sources, assessments and definitions. Choose Menu → Download graph to save the Springfield example as JSON-LD.
 
 Schema.org links claims to the works where they appear. PROV-O records searches and the provenance of passages. Following AIF’s structure, each assessment connects a set of premises to one target. [Micropublications](https://github.com/timclark001/mp/blob/master/mp.owl) distinguishes support from challenges. Context and missing evidence stay separate. Armillary’s own properties retain the event identifiers, workflow and assessment details.
 

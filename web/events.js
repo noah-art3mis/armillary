@@ -4,7 +4,7 @@ import {
   extractedLink,
   emptyTurn,
 } from "../projections/graph.js";
-import { colourPaths } from "../live/trail.js";
+import { colourPaths } from "../prototype/colour-paths.js";
 import { displayTime } from "./time.js";
 import { partition } from "../domain/history.js";
 import { resolveReferences } from "../domain/references.js";

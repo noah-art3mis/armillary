@@ -6,7 +6,7 @@ import { graph } from "./graph.js";
 import { installSources } from "./source.js";
 import { records, returnSteps } from "./session.js";
 import { report } from "./workbench.js";
-import { installImport } from "../live/import.js";
+import { installImport } from "../replay/import.js";
 const $ = (id) => document.getElementById(id);
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
 const canvas = graph(document.querySelector(".map"), inspect, dismiss);
@@ -162,6 +162,6 @@ installImport(async (data) => {
   canvas.destroy();
   drawers.destroy();
   document.body.dataset.offline = "";
-  const { showArchive } = await import("../live/view.js");
+  const { showArchive } = await import("../replay/view.js");
   showArchive(data);
 });

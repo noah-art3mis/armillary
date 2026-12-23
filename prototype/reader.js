@@ -93,7 +93,6 @@ const pt = {
   "Web activity": "Atividade na web",
   Investigating: "Investigando",
   "Saved investigation": "Investigação salva",
-  "Waiting for Enter in the terminal": "Aguardando confirmação no terminal",
 };
 export function reader(report, preference, claim = "") {
   const language =
@@ -110,24 +109,4 @@ export function reader(report, preference, claim = "") {
     code,
     t: (key) => (Object.hasOwn(labels, key) ? labels[key] : key),
   };
-}
-export function intention(step, t) {
-  if (step.reason !== step.event) return step.reason;
-  return t(
-    {
-      draft: "Review findings",
-      ready: "Prepare the report",
-      finish: "Finish the investigation",
-    }[step.event] ?? step.reason,
-  );
-}
-export function scopeLines(scope, t) {
-  return [
-    scope.restatement,
-    [
-      scope.time ?? t("Time not stated"),
-      scope.place ?? t("Place not stated"),
-    ].join(" · "),
-    ...scope.claims.map((s, i) => i + 1 + ". " + s),
-  ];
 }

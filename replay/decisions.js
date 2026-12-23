@@ -18,7 +18,7 @@ export const routes = {
   finish: null,
 };
 const text = z.string().trim().min(1);
-export const decisionFields = {
+const decisionFields = {
   scope: z
     .object({
       restatement: text,
@@ -56,7 +56,7 @@ export const decisionFields = {
     ),
 };
 export const decisionSchema = z.object(decisionFields);
-export function transition(state, step) {
+function transition(state, step) {
   const { event, thread, decision, previous } = step;
   const { active, threads } = state;
   if (state.finished) throw new PublicError("Already finished");
@@ -112,7 +112,7 @@ export function transition(state, step) {
     leaving ? decision : state.finished ? "finished" : "active",
   );
 }
-export function initial() {
+function initial() {
   return {
     active: null,
     threads: new Map(),
@@ -120,7 +120,7 @@ export function initial() {
     finished: false,
   };
 }
-export function setThread(state, { thread, state: status }) {
+function setThread(state, { thread, state: status }) {
   if (status === "closed") {
     if (state.active?.thread === thread) state.active = null;
     if (state.threads.has(thread)) state.threads.set(thread, "abandon");
@@ -174,10 +174,4 @@ export function describe(step) {
   ]
     .filter(Boolean)
     .join(" · ");
-}
-export function requireScope(step) {
-  if ((step.event === "submitted") !== Boolean(step.scope))
-    throw new PublicError(
-      "Supply the claim scope only on submitted, before research",
-    );
 }

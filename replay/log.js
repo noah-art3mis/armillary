@@ -1,4 +1,4 @@
-import { scopeLines } from "./reader.js";
+import { scopeLines } from "./step-text.js";
 export function investigationLog(history, records, chip, t) {
   const entries = [],
     seen = new Set();

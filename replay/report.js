@@ -69,22 +69,6 @@ export const reportSchema = z.object({
   ),
 });
 
-// Archives may lack an assessment. A new investigation must make one explicitly.
-export const investigationDraft = reportSchema.omit({ summary: true }).extend({
-  initialVerdict: submission.label,
-  headline: text,
-  language,
-  labels: labels.nullable(),
-  facts: z.array(
-    reportSchema.shape.facts.element
-      .required()
-      .extend({ challenge: text, relevance: z.int().min(0).max(3) }),
-  ),
-});
-export const investigationReport = investigationDraft.transform((draft) => ({
-  ...draft,
-  facts: draft.facts.filter((f) => f.relevance > 0),
-}));
 export function findingStance(fact) {
   if (fact.status !== "checked" || !fact.citations.length)
     return "insufficient";

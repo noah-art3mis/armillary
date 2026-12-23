@@ -4,7 +4,7 @@ import { sourceRow } from "./submission.js";
 import { installShare } from "./share-view.js";
 import { readLink } from "./share.js";
 import { investigationLog } from "./log.js";
-import { reader } from "./reader.js";
+import { reader } from "../prototype/reader.js";
 import { showMethodology } from "../prototype/methodology.js";
 import { nodePreview } from "../prototype/preview.js";
 import { installImport } from "./import.js";
@@ -101,10 +101,6 @@ function closeDrawer() {
   returnChip = null;
 }
 report.addEventListener("close", closeDrawer);
-$("#open-report").addEventListener(
-  "click",
-  () => delete $("#open-report").dataset.ready,
-);
 report.addEventListener("cancel", (e) => {
   if (report.contains(detail)) {
     e.preventDefault();
@@ -233,7 +229,7 @@ function renderDetail(id, manual = false) {
   if (report.open) $("#dismiss").focus({ preventScroll: true });
   else if (manual) detail.scrollIntoView({ block: "nearest" });
 }
-let connected = true;
+
 let events = [];
 let following = true,
   selected = null;
@@ -245,16 +241,7 @@ follow.onclick = () => {
   selected = null;
   render();
 };
-const status = {
-  claim: "Waiting for Enter in the terminal",
-  start: "Investigating",
-  working: "Web activity",
-  web: "Investigating",
-  skill: "Investigating",
-  failed: "Investigation failed",
-};
 function render() {
-  // Keep collecting events while the methodology owns the inspector.
   if (!$("#methodology").hidden) return;
   const focus = document.activeElement;
   const region = focus.closest(".map, #conversation");
@@ -303,9 +290,9 @@ function render() {
     );
   } else
     state.textContent =
-      data && last.type !== "failed"
-        ? t("Saved investigation")
-        : t(status[last.type]);
+      last.type === "failed"
+        ? t("Investigation failed")
+        : t("Saved investigation");
   const model = graphData(history, result);
   const view = presentation(model, history, result, locale);
   records = view.records;
@@ -327,16 +314,7 @@ function render() {
   focusTarget = visible.focus;
   drawers.index(cards);
   drawGraph();
-  $("#node-claim").setAttribute(
-    "aria-busy",
-    String(
-      !offline &&
-        !data &&
-        connected &&
-        following &&
-        ["start", "working", "web", "skill"].includes(last.type),
-    ),
-  );
+
   if (selected && records[selected]) inspect(selected, false);
   else dismiss();
   const scroll = notes.scrollTop;
@@ -393,12 +371,11 @@ compact.addEventListener("change", () => {
   drawers.hideAll();
   if (events.length) render();
 });
-const offline = document.body.hasAttribute("data-offline");
+
 const reset = menuItem("Reset", "M4 10a8 8 0 1 1 1 7M4 4v6h6");
 reset.id = "reset";
 reset.onclick = () => {
   pause();
-  stream?.close();
   data = null;
   camera.held = false;
   events = [];
@@ -425,7 +402,6 @@ reset.onclick = () => {
   if (location.hash)
     history.replaceState(null, "", location.pathname + location.search);
 };
-let stream;
 const download = menuItem("Save JSON", "M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5");
 const play = menuItem("Replay", "M6 4l13 8-13 8z");
 let data = null,
@@ -499,58 +475,17 @@ $("#menu").prepend(play, follow, download, reset);
 installImport(showArchive);
 window.addEventListener("hashchange", readRoute);
 readRoute();
-export function receive(event) {
-  const reading =
-    !$("#methodology").hidden ||
-    selected ||
-    document.activeElement.closest("#conversation,#node-index") ||
-    document.querySelector(":modal");
-  if (event.archive) {
-    const previous = selected;
-    showArchive(loadArchive(event.archive));
-    if (!$("#methodology").hidden) selected = previous;
-    else if (previous && records[previous]) inspect(previous);
-  } else {
-    events.push(event);
-    if (following) render();
-  }
-  if (event.type === "report" && !event.restored && !report.open) {
-    const button = $("#open-report");
-    if (reading) button.dataset.ready = "";
-    else button.click();
-  }
-}
-if (document.body.hasAttribute("data-embedded")) {
-  reset.hidden = true;
-} else if (offline) {
-  reset.hidden = true;
-  $("#start").hidden = false;
-  $("#source-toggle").hidden = $("#show-example").hidden = true;
-  heading.hidden = $("#example").hidden = true;
-  const embedded = $("#recording");
-  if (location.hash.startsWith("#run="))
-    readLink(location.hash)
-      .then(showArchive)
-      .catch(
-        () =>
-          ($("#import-error").textContent =
-            "Couldn’t open this link. Ask for the full link or the JSON file."),
-      );
-  else if (embedded) showArchive(loadArchive(JSON.parse(embedded.textContent)));
-} else {
-  stream = new EventSource("events");
-  stream.onopen = () => {
-    connected = true;
-    if (following && events.length) render();
-  };
-  stream.onmessage = ({ data: raw }) => {
-    const event = JSON.parse(raw);
-    receive(event);
-    if (event.type === "report" || event.type === "failed") stream.close();
-  };
-  stream.onerror = () => {
-    connected = false;
-    $("#node-claim")?.setAttribute("aria-busy", "false");
-    $(".case [role=status]").textContent = "Reconnecting…";
-  };
-}
+reset.hidden = true;
+$("#start").hidden = false;
+$("#source-toggle").hidden = $("#show-example").hidden = true;
+heading.hidden = $("#example").hidden = true;
+const embedded = $("#recording");
+if (location.hash.startsWith("#run="))
+  readLink(location.hash)
+    .then(showArchive)
+    .catch(
+      () =>
+        ($("#import-error").textContent =
+          "Couldn’t open this link. Ask for the full link or the JSON file."),
+    );
+else if (embedded) showArchive(loadArchive(JSON.parse(embedded.textContent)));

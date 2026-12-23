@@ -1,4 +1,5 @@
-import { reader, intention } from "./reader.js";
+import { reader } from "../prototype/reader.js";
+import { intention } from "./step-text.js";
 // Prefer the recorded destination over the private name the agent gave a lead.
 const publishers = new Map([
   ["washingtonpost.com", "The Washington Post"],
