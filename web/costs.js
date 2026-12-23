@@ -1,4 +1,4 @@
-import { routerModel } from "../local/catalog.js";
+import { routerModel } from "../adapters/openrouter/catalog.js";
 import { displayTime } from "./time.js";
 export function costRows({ events, cost, modelCost }, t = (key) => key) {
   let searches = 0,

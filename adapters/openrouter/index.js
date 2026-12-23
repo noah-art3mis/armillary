@@ -1,5 +1,5 @@
 import { PublicError } from "../../domain/rejection.js";
-import { routerModel } from "../catalog.js";
+import { routerModel } from "./catalog.js";
 import { imageReader } from "./image.js";
 import { createModels } from "@earendil-works/pi-ai";
 import { openrouterProvider } from "@earendil-works/pi-ai/providers/openrouter";

@@ -18,6 +18,7 @@ const records = new Map([
 export function airportResearch(store) {
   return {
     ...store,
+    prices: { search: 0, read: 0 },
     async search() {
       return {
         cost: 0,

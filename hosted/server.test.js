@@ -4,7 +4,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { start } from "./server.js";
-import { defaultModel, routerModels } from "../local/catalog.js";
+import { defaultModel, routerModels } from "../adapters/openrouter/catalog.js";
 const env = {
   ARMILLARY_SECRET: "fictional",
   GUEST_ALLOWED_MODELS: defaultModel,

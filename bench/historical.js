@@ -4,7 +4,7 @@ import { localCredentials } from "../local/credentials.js";
 import { join } from "node:path";
 import { investigateHistorical } from "./averitec.js";
 import { openCases } from "../local/cases.js";
-import { createProviders } from "../local/providers/index.js";
+import { createProviders } from "../adapters/openrouter/index.js";
 
 export async function runHistorical(app, rows, index, options) {
   const { id } = await investigateHistorical(app, rows[index], options);

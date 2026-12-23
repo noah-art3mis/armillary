@@ -1,4 +1,4 @@
-import { readJson, requestFailed } from "../local/http-errors.js";
+import { readJson, requestFailed } from "../adapters/http/errors.js";
 import { networkId } from "./network.js";
 import { existsSync, statfsSync } from "node:fs";
 import { exportLibrary } from "./export.js";
@@ -12,8 +12,8 @@ import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { openCases } from "../local/cases.js";
-import { routerModel, routerModels } from "../local/catalog.js";
-import { caseRequest, pages } from "../local/routes.js";
+import { routerModel, routerModels } from "../adapters/openrouter/catalog.js";
+import { caseRequest, pages } from "../adapters/http/routes.js";
 import { access } from "./access.js";
 import { allowance } from "./allowance.js";
 import { notice } from "./notice.js";

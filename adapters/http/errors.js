@@ -1,5 +1,5 @@
-import { PublicError } from "../domain/rejection.js";
-import { incident } from "../diagnostics.js";
+import { PublicError } from "../../domain/rejection.js";
+import { incident } from "../../diagnostics.js";
 import { ZodError } from "zod";
 
 export async function readJson(read) {

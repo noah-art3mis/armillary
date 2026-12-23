@@ -1,5 +1,9 @@
-import { PublicError } from "../../domain/rejection.js";
-import { publication, tooLate, verifyPublication } from "./publication.js";
+import { PublicError } from "../domain/rejection.js";
+import {
+  publication,
+  tooLate,
+  verifyPublication,
+} from "./research/publication.js";
 // https://exa.ai/pricing – Auto with default results and Contents with text only.
 export const searchCost = 0.007,
   readCost = 0.001;
@@ -10,7 +14,8 @@ export function exa(apiKey, fetch, authorizeSearch) {
       const error = new PublicError(
         "Exa search is unavailable. Set ARMILLARY_EXA_API_KEY on the local server.",
       );
-      error.code = "EXA_UNCONFIGURED";
+      error.searchUnavailable =
+        "Do not retry search or Exa extraction until configured. You can still read public URLs directly and use supplied material. Record any remaining gaps.";
       throw error;
     }
     signal?.throwIfAborted();
@@ -47,6 +52,7 @@ export function exa(apiKey, fetch, authorizeSearch) {
     }
   }
   return {
+    prices: { search: searchCost, read: readCost },
     search(query, { signal, endPublishedDate } = {}) {
       return request(
         "search",

@@ -1,8 +1,9 @@
 import { PublicError } from "../../domain/rejection.js";
-import { localObjects, originals } from "./objects.js";
+import { localObjects } from "../filesystem/objects.js";
+import { originals } from "./objects.js";
 import { publicationMetadata } from "./publication.js";
-import { exa } from "./exa.js";
-export { searchCost, readCost } from "./exa.js";
+import { exa } from "../exa.js";
+
 import {
   extract,
   address,
@@ -69,7 +70,7 @@ export function createResearch({
 }) {
   const { save, original } = originals(objects);
 
-  const { search, contents } = exa(apiKey, fetch, authorizeSearch);
+  const { search, contents, prices } = exa(apiKey, fetch, authorizeSearch);
   async function read(
     value,
     { signal, allowFallback = false, beforeFallback, endPublishedDate } = {},
@@ -132,6 +133,7 @@ export function createResearch({
     );
   }
   return {
+    prices,
     verify,
     original,
     read,

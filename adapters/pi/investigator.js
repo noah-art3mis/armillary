@@ -10,10 +10,10 @@ import {
 } from "@earendil-works/pi-durable";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { tools } from "./tools.js";
-import { append } from "../domain/investigation.js";
-import { identity } from "./providers/index.js";
+import { append } from "../../domain/investigation.js";
+import { identity } from "../openrouter/index.js";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
-import { followUp } from "../domain/history.js";
+import { followUp } from "../../domain/history.js";
 import { instructions } from "./prompt.js";
 
 // Apply the threshold at dispatch, including retries. A provider only

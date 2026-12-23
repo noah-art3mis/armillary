@@ -1,10 +1,10 @@
-import { providerFailure } from "./providers/failure.js";
+import { providerFailure } from "../adapters/openrouter/failure.js";
 import { incident, safeMessage } from "../diagnostics.js";
 import { append, awaitingIntent } from "../domain/investigation.js";
 import { snapshot } from "../projections/snapshot.js";
-import { airportModel } from "./airport.js";
+import { airportModel } from "../fixtures/airport.js";
 
-import { runtime } from "./runtime.js";
+import { runtime } from "../adapters/pi/investigator.js";
 import { completion } from "../domain/history.js";
 
 async function interpretImages(session, connection) {
