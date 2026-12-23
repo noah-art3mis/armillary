@@ -15,10 +15,9 @@ import {
   defineTool,
 } from "@earendil-works/pi-durable";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
-import airport from "./fixtures/airport.json" with { type: "json" };
+import airport from "../fixtures/airport.json" with { type: "json" };
 
-const claim = airport.find(([name]) => name === "record_claim")[1].quote;
-const log = airport.find(([name]) => name === "record_passage")[1];
+const { claim, log } = airport;
 const requests = [
   {
     id: "bulletin",

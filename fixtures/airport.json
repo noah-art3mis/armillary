@@ -1,0 +1,8 @@
+{
+  "claim": "On 12 May, North Bay Airport closed to all flights.",
+  "log": {
+    "url": "https://example.org/airport/flight-log",
+    "quote": "Cargo flight NB24 departed at noon on 12 May."
+  },
+  "report": "North Bay Airport remained open to cargo flights on 12 May. The flight log does not establish whether passenger flights operated."
+}

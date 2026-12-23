@@ -1,0 +1,304 @@
+{
+  "format": "armillary",
+  "version": 1,
+  "plan": {
+    "model": "fixture",
+    "language": "en",
+    "strategy": "agent",
+    "evidence": "live-web"
+  },
+  "events": [
+    {
+      "at": "2026-12-19T02:00:00.000Z",
+      "type": "claim",
+      "text": "Airport closed"
+    },
+    {
+      "at": "2026-12-19T02:00:00.000Z",
+      "type": "start"
+    },
+    {
+      "event": "submitted",
+      "thread": "flights",
+      "decision": "open",
+      "trigger": "claim",
+      "reason": "Check",
+      "previous": null,
+      "type": "skill",
+      "at": "2026-12-19T02:00:00.000Z"
+    },
+    {
+      "at": "2026-12-19T02:00:00.000Z",
+      "type": "web",
+      "text": "airport",
+      "search": true
+    },
+    {
+      "event": "alternative",
+      "thread": "flights",
+      "decision": "continue",
+      "trigger": "claim",
+      "reason": "Check",
+      "previous": "Observed",
+      "type": "skill",
+      "at": "2026-12-19T02:00:00.000Z"
+    },
+    {
+      "event": "draft",
+      "thread": "flights",
+      "decision": "continue",
+      "trigger": "claim",
+      "reason": "Check",
+      "previous": "Observed",
+      "type": "skill",
+      "at": "2026-12-19T02:00:00.000Z"
+    },
+    {
+      "event": "ready",
+      "thread": "flights",
+      "decision": "continue",
+      "trigger": "claim",
+      "reason": "Check",
+      "previous": "Observed",
+      "type": "skill",
+      "at": "2026-12-19T02:00:00.000Z"
+    },
+    {
+      "event": "finish",
+      "thread": "flights",
+      "decision": "continue",
+      "trigger": "claim",
+      "reason": "Check",
+      "previous": "Observed",
+      "type": "skill",
+      "at": "2026-12-19T02:00:00.000Z"
+    },
+    {
+      "at": "2026-12-19T02:00:00.000Z",
+      "type": "report"
+    }
+  ],
+  "graph": {
+    "nodes": [
+      {
+        "id": "claim",
+        "type": "claim",
+        "text": "Airport closed",
+        "skills": ["decompose", "challenge", "audit", "report"]
+      },
+      {
+        "id": "web-0",
+        "type": "search",
+        "text": "airport",
+        "skills": ["decompose"]
+      },
+      {
+        "id": "thread-2",
+        "type": "thread",
+        "text": "flights",
+        "skills": ["decompose", "challenge", "audit", "report"]
+      },
+      {
+        "id": "decision-2",
+        "type": "skill",
+        "text": "open · flights · decompose · Check · claim",
+        "skills": ["decompose"]
+      },
+      {
+        "id": "decision-4",
+        "type": "skill",
+        "text": "continue · flights · challenge · Check · claim · Previous: Observed",
+        "skills": ["challenge"]
+      },
+      {
+        "id": "decision-5",
+        "type": "skill",
+        "text": "continue · flights · audit · Check · claim · Previous: Observed",
+        "skills": ["audit"]
+      },
+      {
+        "id": "decision-6",
+        "type": "skill",
+        "text": "continue · flights · report · Check · claim · Previous: Observed",
+        "skills": ["report"]
+      },
+      {
+        "id": "decision-7",
+        "type": "skill",
+        "text": "continue · flights · finish · Check · claim · Previous: Observed"
+      },
+      {
+        "id": "fact-0",
+        "type": "fact",
+        "text": "Flights continued",
+        "skills": ["report"]
+      },
+      {
+        "id": "citation-0-0",
+        "type": "citation",
+        "text": "Airport open",
+        "url": "https://example.org/log#page=3",
+        "skills": ["report"]
+      }
+    ],
+    "edges": [
+      {
+        "from": "claim",
+        "to": "web-0",
+        "type": "investigates"
+      },
+      {
+        "from": "claim",
+        "to": "thread-2",
+        "type": "investigates"
+      },
+      {
+        "from": "thread-2",
+        "to": "decision-2",
+        "type": "decision"
+      },
+      {
+        "from": "claim",
+        "to": "decision-2",
+        "type": "triggers"
+      },
+      {
+        "from": "decision-2",
+        "to": "web-0",
+        "type": "uses"
+      },
+      {
+        "from": "decision-2",
+        "to": "decision-4",
+        "type": "next"
+      },
+      {
+        "from": "thread-2",
+        "to": "decision-4",
+        "type": "decision"
+      },
+      {
+        "from": "claim",
+        "to": "decision-4",
+        "type": "triggers"
+      },
+      {
+        "from": "decision-4",
+        "to": "decision-5",
+        "type": "next"
+      },
+      {
+        "from": "thread-2",
+        "to": "decision-5",
+        "type": "decision"
+      },
+      {
+        "from": "claim",
+        "to": "decision-5",
+        "type": "triggers"
+      },
+      {
+        "from": "decision-5",
+        "to": "decision-6",
+        "type": "next"
+      },
+      {
+        "from": "thread-2",
+        "to": "decision-6",
+        "type": "decision"
+      },
+      {
+        "from": "claim",
+        "to": "decision-6",
+        "type": "triggers"
+      },
+      {
+        "from": "decision-6",
+        "to": "decision-7",
+        "type": "next"
+      },
+      {
+        "from": "thread-2",
+        "to": "decision-7",
+        "type": "decision"
+      },
+      {
+        "from": "claim",
+        "to": "decision-7",
+        "type": "triggers"
+      },
+      {
+        "from": "claim",
+        "to": "fact-0",
+        "type": "addresses"
+      },
+      {
+        "from": "fact-0",
+        "to": "citation-0-0",
+        "type": "cites"
+      }
+    ]
+  },
+  "report": {
+    "claim": "Airport closed",
+    "initialVerdict": "Supported",
+    "verdict": "Refuted",
+    "origin": null,
+    "facts": [
+      {
+        "text": "Flights continued",
+        "challenge": "Which day?",
+        "status": "checked",
+        "citations": [
+          {
+            "url": "https://example.org/log#page=3",
+            "quote": "Airport open"
+          }
+        ]
+      }
+    ]
+  },
+  "metrics": {
+    "status": "completed",
+    "needsRevision": false,
+    "toolCalls": 1,
+    "activations": [
+      {
+        "index": 2,
+        "skill": "decompose",
+        "thread": "flights",
+        "trigger": "claim",
+        "outcome": "Observed",
+        "webCalls": 1,
+        "elapsedMs": 0
+      },
+      {
+        "index": 4,
+        "skill": "challenge",
+        "thread": "flights",
+        "trigger": "claim",
+        "outcome": "Observed",
+        "webCalls": 0,
+        "elapsedMs": 0
+      },
+      {
+        "index": 5,
+        "skill": "audit",
+        "thread": "flights",
+        "trigger": "claim",
+        "outcome": "Observed",
+        "webCalls": 0,
+        "elapsedMs": 0
+      },
+      {
+        "index": 6,
+        "skill": "report",
+        "thread": "flights",
+        "trigger": "claim",
+        "outcome": "Observed",
+        "webCalls": 0,
+        "elapsedMs": 0
+      }
+    ]
+  }
+}

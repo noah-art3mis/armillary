@@ -7,7 +7,7 @@
     "build": "node build.js",
     "test": "node --test",
     "dev": "node build.js --serve",
-    "test:bench": "node --test bench/*.test.js mcp/*.test.js live/*.test.js",
+    "test:bench": "node --test bench/*.test.js replay/*.test.js adapters/research/documents.test.js adapters/research/pdf-env.test.js",
     "check:durable": "node --test checks/durable-airport.test.js",
     "start": "npm run build:local && node --env-file-if-exists=.env local/start.js",
     "build:local": "npm run build && node web/build.js"
@@ -19,8 +19,6 @@
     "@fontsource-variable/fraunces": "^5.3.2",
     "@fontsource/ibm-plex-mono": "^5.3.2",
     "@fontsource/ibm-plex-sans": "^5.3.1",
-    "@modelcontextprotocol/ext-apps": "^1.7.5",
-    "@modelcontextprotocol/sdk": "^1.32.3",
     "@paper-design/shaders": "^0.0.84",
     "csv-parse": "^7.0.3",
     "d3-ease": "^3.0.2",
@@ -35,6 +33,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@tailwindcss/postcss": "^4.3.5",
     "esbuild": "^0.28.2",
     "marked": "^18.4.2",

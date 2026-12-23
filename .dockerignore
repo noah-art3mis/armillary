@@ -11,13 +11,11 @@
 !prototype
 !local
 !web
-!live
+!replay
 **/.env*
 **/*.sqlite*
 !examples/veritrace.json
-!checks/fixtures/airport.json
 !bench/submission.js
-!mcp/guidance.js
 !domain
 !adapters
 !application

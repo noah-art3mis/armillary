@@ -8,7 +8,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { documents } from "../live/documents.js";
+import { documents } from "../adapters/research/documents.js";
 import { searchIndex } from "./search.js";
 import { frozen } from "./schedule/pages.js";
 
