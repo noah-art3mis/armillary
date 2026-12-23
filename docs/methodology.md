@@ -2,6 +2,10 @@
 
 When several posts repeat a claim, a fact-checker needs to know what each one adds. [Jing Yang’s doctoral research at Unicamp](https://ic.unicamp.br/evento/defesa-de-doutorado-de-jing-yang/) explored how to group similar posts and use questions to find where claims and evidence disagree. [Warren and colleagues](https://www.copenlu.com/publication/2025_chi_warren/) found that professional fact-checkers need to retrace decisions, inspect the evidence and see what remains unknown. Armillary maps those steps onto a graph so readers can challenge individual connections.
 
+## What is a harness?
+
+A harness is the software around a large language model that gives it tools and memory. In Armillary, the model chooses what to investigate next. The harness keeps the case history, checks each quoted passage against a saved source and requires every finding to link to a passage or an earlier finding. It also updates the investigation log as searches and document reads start and finish.
+
 ## What the example shows
 
 The [debate transcript](https://www.presidency.ucsb.edu/documents/presidential-debate-philadelphia-pennsylvania) records what the speaker said. [PolitiFact checked the reports in Springfield](https://politifact.com/factchecks/2024/sep/09/social-media/authorities-rebut-claims-that-haitian-immigrants-a/) and [placed the video in Canton](https://politifact.com/factchecks/2024/sep/12/instagram-posts/arrest-of-a-canton-ohio-woman-unrelated-to-baseles/). Selecting "Trace evidence" follows those checks back to the allegation and marks the path through the graph in colour.
