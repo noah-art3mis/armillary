@@ -19,7 +19,7 @@ function lookup(root, selector) {
   }
 }
 function insert(target, id, after = false) {
-  const anchor = lookup(page, target),
+  const anchor = typeof target === "string" ? lookup(page, target) : target,
     children = anchor.parentNode.childNodes;
   const nodes = lookup(parts, "#" + id).content.childNodes;
   for (const n of nodes) n.parentNode = anchor.parentNode;
@@ -50,6 +50,7 @@ insert("#more", "history-toggle");
 insert("#methodology", "token-page");
 insert("#example", "landing");
 insert("nav", "status-bar");
+insert(lookup(page, "#open-report").parentNode, "case-title-slot");
 insert("#download", "files-menu", true);
 insert("#order-path", "leads", true);
 insert("#node-index", "paths", true);
@@ -66,6 +67,11 @@ sheet.childNodes.splice(
   sheet.childNodes.indexOf(title) + 1,
   sheet.childNodes.indexOf(actions) - sheet.childNodes.indexOf(title) - 1,
   parseFragment('<div id="report-content"></div>').childNodes[0],
+);
+sheet.childNodes.splice(
+  sheet.childNodes.indexOf(title),
+  0,
+  parseFragment('<strong id="report-classification"></strong>').childNodes[0],
 );
 lookup(page, "head").childNodes.push(
   ...parseFragment(

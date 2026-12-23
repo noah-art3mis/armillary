@@ -1,89 +1,87 @@
-#conversation .journal-item.entry {
-  margin: 0 14px 0 31px;
-  padding: 0 0 22px 30px;
+:is(#conversation, .token-log) .journal-item.entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0 var(--space-4) 0 var(--space-6);
+  padding: 0 0 var(--space-6) var(--space-4);
   position: relative;
   border-left: 1px solid var(--line);
 }
-#conversation .journal-item.entry:first-child {
-  margin-top: 18px;
+:is(#conversation, .token-log) .journal-item.entry:first-child {
+  margin-top: var(--space-4);
 }
-#conversation .journal-item.entry:last-child {
+:is(#conversation, .token-log) .journal-item.entry:last-child {
   border-color: transparent;
 }
-#conversation .journal-item > :last-child {
+:is(#conversation, .token-log) .journal-item > :last-child {
   margin-bottom: 0;
 }
-#conversation .journal-item > small strong {
+:is(#conversation, .token-log) .journal-item > small > svg {
   position: absolute;
-  right: 100%;
-  transform: translateX(50%);
-  top: 0;
-  display: grid;
-  place-items: center;
+  left: -1px;
+  transform: translateX(-50%);
   color: var(--a);
-  background: var(--paper);
-  border: 1px solid var(--line);
-  min-width: 39px;
-  height: 24px;
-  border-radius: var(--radius-control);
-  font: 500 12px/1 var(--font-mono);
+  background: var(--panel);
+  border-radius: 50%;
+  box-shadow: 0 0 0 var(--space-1) var(--panel);
 }
-#conversation .journal-item > small {
+:is(#conversation, .token-log) .journal-item > small {
   display: flex;
   align-items: center;
-  min-height: 24px;
-  margin-bottom: var(--space-1);
-}
-#workbench #conversation .journal-item.entry > .chip > svg {
-  flex: none;
-  margin: calc((1.42em - 16px) / 2) 0 0;
+  min-height: var(--space-6);
 }
 .journal-report small {
   display: block;
   margin-bottom: 5px;
 }
-#conversation .journal-item > small,
+:is(#conversation, .token-log) .journal-item > small,
 .journal-report small {
-  font:
-    13px/1.45 Mono,
-    monospace;
+  font: 13px/1.45 var(--font-mono);
   color: var(--muted);
 }
-#conversation .journal-item.entry > .chip {
+:is(#conversation, .token-log) .journal-item.entry > .chip {
   display: flex;
   align-items: flex-start;
+  justify-content: flex-start;
   gap: var(--space-1);
   overflow-wrap: anywhere;
   padding: 0;
   border: 0;
   color: var(--ink);
-  font:
-    600 15px/1.42 Plex,
-    sans-serif;
+  font: 400 15px/1.42 var(--font-body);
 }
-#conversation
+:is(#conversation, .token-log)
   .journal-item.entry
   > .chip:is(:hover, :focus-visible, [aria-pressed="true"]) {
   color: var(--a);
   background: none;
+}
+:is(#conversation, .token-log) .journal-item.entry.progress-note > .chip {
+  font-size: 14px;
+}
+:is(#conversation, .token-log)
+  .journal-item.entry.progress-note
+  > .chip:not(:hover, :focus-visible, [aria-pressed="true"]) {
+  color: var(--muted);
 }
 .journal-item :is(p, blockquote, code) {
   white-space: pre-wrap;
 }
 .journal-item blockquote {
   border-inline-start: 2px solid var(--line);
-  padding-left: 10px;
-  margin-block: 6px;
+  padding-left: var(--space-3);
+  margin-block: 0;
 }
 .journal-item > span {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 7px;
+  gap: var(--space-2);
 }
-.journal-item details,
+.journal-item details[open] summary {
+  margin-bottom: var(--space-2);
+}
 .journal-report details {
-  margin-block: 10px;
+  margin-block: var(--space-3);
 }
 :is(.journal-report, .journal-item) summary {
   cursor: pointer;
@@ -108,10 +106,47 @@
   color: var(--a);
   text-decoration: underline;
 }
-#conversation .report-link {
-  color: var(--a);
+:is(#conversation, .token-log) .journal-item > .control {
+  align-self: flex-start;
+}
+:is(#inspector, .token-inspector) > .report-body {
+  flex: 0 0 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:is(#inspector, .token-inspector) .report-body > * + * {
+  margin-top: var(--space-3);
+}
+.report-body table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.report-body :is(th, td, caption) {
+  text-align: left;
+  vertical-align: top;
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--line);
+}
+.report-body :is(th, caption) {
   font-weight: 600;
-  padding: var(--space-1) 0;
+}
+.report-body caption {
+  font-size: 15px;
+  padding-top: 0;
+}
+.report-body th[scope="row"] {
+  width: 32%;
+}
+.report-body td[colspan] {
+  color: var(--muted);
+}
+.report-body sup {
+  vertical-align: super;
+  font-size: smaller;
+  line-height: 0;
 }
 .report-body :is(ol, ul) {
   padding-inline-start: 1.5em;
@@ -132,4 +167,69 @@
 }
 .report-body pre {
   white-space: pre-wrap;
+}
+#report-classification {
+  display: block;
+  overflow-wrap: anywhere;
+}
+:is(#conversation, .token-log) .journal-item.entry[data-verdict] > .chip {
+  font: 600 18px/1.3 var(--font-display);
+}
+:is(#conversation, .token-log) .journal-item.entry[data-verdict] > small {
+  color: var(--verdict, var(--muted));
+}
+#report .report-body .citation {
+  margin: 0;
+}
+#report-classification {
+  color: var(--verdict, var(--muted));
+  font: 600 32px/1.1 var(--font-display);
+  text-align: center;
+  margin: 0 var(--space-6) var(--space-3);
+}
+#report #report-title {
+  padding: 0;
+  font-size: clamp(21px, 3vw, 28px);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+#report .report-summary {
+  border-block: 1px solid var(--line);
+  padding-block: var(--space-3);
+  margin-block: var(--space-4);
+}
+#report .report-entry + .report-entry {
+  border-top: 1px solid var(--line);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+}
+.evidence-source {
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+}
+.evidence-line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  margin-top: var(--space-2);
+  font: 14px/1.45 var(--font-body);
+}
+.evidence-source > .evidence-line {
+  margin-top: 0;
+}
+.evidence-source a {
+  grid-column: 2;
+  justify-self: start;
+}
+.evidence-source ul {
+  padding: 0;
+  list-style: none;
+}
+.evidence-source li {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
 }

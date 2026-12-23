@@ -1,3 +1,4 @@
+import { highlightedPassage } from "./excerpt.js";
 function element(tag, text) {
   const item = document.createElement(tag);
   item.textContent = text;
@@ -32,13 +33,8 @@ export function renderMedia(container, event, onCorrect) {
   const section = element("section", "");
   section.className = "media-inspector";
   if (event.pageText && event.quote) {
-    const at = event.pageText.indexOf(event.quote);
-    if (at < 0) return false;
-    const page = element("p", event.pageText.slice(0, at));
-    page.append(
-      element("mark", event.quote),
-      event.pageText.slice(at + event.quote.length),
-    );
+    const page = highlightedPassage(event.pageText, event.quote);
+    if (!page) return false;
     section.append(element("strong", event.locator), page);
   } else if (event.mime === "application/pdf" && event.pages?.length) {
     event.pages.forEach((text, i) => {
@@ -51,14 +47,16 @@ export function renderMedia(container, event, onCorrect) {
     });
   } else if (
     /^image\/(png|jpeg|webp|gif)$/.test(event.mime) &&
-    /^\/api\/cases\/[a-f0-9-]+\/original\/[\w-]+$/.test(event.original)
+    (event.regions?.length || event.original)
   ) {
-    const image = element("img", "");
-    image.alt = event.title || "Saved image";
-    image.onerror = () =>
-      image.replaceWith(element("p", "Saved image unavailable."));
-    image.src = event.original;
-    section.append(image);
+    if (/^\/api\/cases\/[a-f0-9-]+\/original\/[\w-]+$/.test(event.original)) {
+      const image = element("img", "");
+      image.alt = event.title || "Saved image";
+      image.onerror = () =>
+        image.replaceWith(element("p", "Saved image unavailable."));
+      image.src = event.original;
+      section.append(image);
+    }
     for (const region of event.regions ?? [])
       section.append(regionCard(region, onCorrect));
     if (!event.regions?.length && event.detail)

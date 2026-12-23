@@ -1,11 +1,25 @@
+import { classifications } from "../../classifications.js";
+import { annotateAnswer } from "./answer-links.js";
 import { reportBody } from "./report-markdown.js";
-import { emptyTurn, label, sourceLink } from "./events.js";
+import {
+  openLead,
+  housekeeping,
+  emptyTurn,
+  eventTitle,
+  label,
+  sourceLink,
+} from "./events.js";
 
 export function journal(events, activity = false) {
   const entries = [],
     byId = new Map();
+  const errors = activity ? [] : events.filter((e) => e.type === "execution");
   for (const event of events) {
-    if (emptyTurn(event)) continue;
+    if (!activity && event.type === "execution") {
+      if (event === errors.at(-1)) entries.push({ event, errors });
+      continue;
+    }
+    if (emptyTurn(event) || (!activity && housekeeping(event))) continue;
     const parent = byId.get(event.parent);
     if (
       !activity &&
@@ -47,13 +61,15 @@ export function assessment(events) {
     unresolved: active.filter(
       (e) => e.type === "gap" || (e.type === "question" && !answered.has(e.id)),
     ),
-    leads: active.filter((e) => e.type === "lead" && e.status === "open"),
+    leads: active.filter(openLead),
   };
 }
 
 export function outcome({ status, events }) {
+  if (status === "incomplete") return "Incomplete investigation";
   if (status !== "done") return status;
-  return assessment(events).verdict?.title || "Provisional assessment";
+  const { verdict } = assessment(events);
+  return verdict ? classification(verdict) : "Provisional assessment";
 }
 
 function el(tag, text) {
@@ -68,7 +84,7 @@ function disclosure(title) {
 }
 
 function finalNote(state) {
-  if (state.status !== "done") return;
+  if (!["done", "incomplete"].includes(state.status)) return;
   const last = state.events.findLast((e) => !emptyTurn(e));
   if (
     last?.type !== "note" ||
@@ -82,30 +98,79 @@ function finalNote(state) {
   return last;
 }
 
+export function logText(event) {
+  const { type, title, actor, intent } = event;
+  if (type === "claim" || type === "question") {
+    const prefix = /^Claim to check:\s*(?=\S)/iu;
+    const text = title.replace(prefix, "");
+    if (text !== title) return { role: "Claim to check", text };
+  }
+  const role =
+    actor === "user"
+      ? "You" + (intent || type === "claim" ? " · " + label(event) : "")
+      : label(event);
+  return { role, text: eventTitle(event) };
+}
+
 function logEntry(
-  { event: e, sources, leads },
-  { chip, citation, openReport, answer, verdict },
+  { event: e, sources, leads, errors },
+  { chip, citation, openReport, openActivity, answer, verdict },
 ) {
   const article = el("article");
   article.className = "entry journal-item";
   article.dataset.event = e.id;
-  const title = chip(e.id);
-  const role =
-    e.actor === "user" ? "You" + (e.intent ? " · " + label(e) : "") : label(e);
-  const status = e.status === "pending" ? "In progress" : e.status;
+  if (e === verdict) article.dataset.verdict = classification(verdict);
+  const { role, text } = logText(e);
+  const update =
+    e.type === "note" &&
+    e.actor === "investigator" &&
+    text === "Investigator" &&
+    e.detail;
+  const title = chip(e.id, update || text);
+  if (update) article.classList.add("progress-note");
+  const status =
+    e.status === "complete"
+      ? null
+      : e.status === "pending"
+        ? "In progress"
+        : e.status;
   const meta = el("small");
   meta.append(
-    el("strong", "#" + title.dataset.number),
-    [role, status].filter(Boolean).join(" · "),
+    title.querySelector("svg"),
+    [
+      "#" + title.dataset.number,
+      errors ? "Update" : e.type === "execution" ? "Tool error" : role,
+      status,
+    ]
+      .filter(Boolean)
+      .join(" · "),
   );
   article.append(meta);
+  if (errors) {
+    const button = el("button", "View errors");
+    button.className = "control compact";
+    button.type = "button";
+    button.onclick = () => openActivity(e.id);
+    article.append(
+      el(
+        "p",
+        "Some actions failed. The investigator kept the evidence collected so far.",
+      ),
+      button,
+    );
+    return article;
+  }
+  if (e.type === "execution") {
+    article.append(el("p", text), el("p", e.detail));
+    return article;
+  }
   if (e !== answer) article.append(title);
   if (e === answer || e === verdict) {
     const link = el(
       "button",
       verdict ? "Open report" : "Open provisional report",
     );
-    link.className = "report-link";
+    link.className = "report-link control compact primary";
     link.type = "button";
     link.onclick = openReport;
     article.append(link);
@@ -120,6 +185,7 @@ function logEntry(
   } else if (e.type === "passage") {
     article.append(el("blockquote", e.quote));
   } else if (
+    !update &&
     e.type !== "source" &&
     e.detail !== e.title &&
     e.detail !== e.url
@@ -165,12 +231,13 @@ function logEntry(
 export function renderLog(
   container,
   state,
-  { chip, citation, openReport, activity = false },
+  { chip, citation, openReport, openActivity, activity = false },
 ) {
   const handlers = {
     chip,
     citation,
     openReport,
+    openActivity,
     answer: finalNote(state),
     verdict: assessment(state.events).verdict,
   };
@@ -199,6 +266,53 @@ export function renderLog(
   container.scrollTop = follow ? container.scrollHeight : top;
 }
 
+function classification(verdict) {
+  return (
+    verdict?.classification ??
+    (classifications.includes(verdict?.title) ? verdict.title : "Unclassified")
+  );
+}
+function reportSummary(verdict, claim) {
+  const title = eventTitle(verdict);
+  return title === classification(verdict) || title === claim ? "" : title;
+}
+export function reportDetail(verdict) {
+  const text = verdict.detail;
+  if (!text || text === verdict.title) return "";
+  const prefix =
+    /^(?:classification|verdict):[ \t]*(.+?)\.?[ \t]*(?:\r?\n|$)/iu.exec(text);
+  return prefix?.[1].toLowerCase() === classification(verdict).toLowerCase()
+    ? text.slice(prefix[0].length).trimStart()
+    : text;
+}
+function reportHeading(state, verdict) {
+  if (state.status === "incomplete") return "Incomplete investigation";
+  return verdict && state.status === "done"
+    ? "Proposed verdict"
+    : "Provisional assessment";
+}
+
+function searchCoverage(events) {
+  const searches = events.filter((e) => e.type === "search");
+  if (!searches.length) return "";
+  const results = searches.flatMap((e) => e.results ?? []);
+  // The reader saves a document once, independent of page fragments.
+  const documentUrl = (item) => sourceLink(item.url)?.split("#", 1)[0];
+  const urls = new Set(results.map(documentUrl).filter(Boolean));
+  const opened = new Set(
+    events
+      .filter((e) => e.type === "source")
+      .map(documentUrl)
+      .filter((url) => urls.has(url)),
+  );
+  return [
+    "Searches " + searches.length,
+    "Results " + results.length,
+    "Unique URLs " + urls.size,
+    "Opened " + (urls.size ? opened.size + " of " + urls.size : "0"),
+  ].join(" · ");
+}
+
 export function renderReport(container, state, { chip }) {
   const { verdict, findings, unresolved, leads, previous } = assessment(
     state.events,
@@ -206,50 +320,90 @@ export function renderReport(container, state, { chip }) {
   const byId = new Map(state.events.map((e) => [e.id, e]));
   const report = el("div");
   report.className = "journal-report";
-  const jump = (id) => {
-    const button = chip(id);
-    button.addEventListener(
-      "click",
-      () => container.closest("dialog")?.close(),
-      { capture: true },
-    );
-    return button;
-  };
+  const dialog = container.closest("dialog");
+  const headline = dialog.querySelector("#report-title");
+  const result = classification(verdict);
+  dialog.dataset.verdict = result;
+  dialog.querySelector("#report-classification").textContent = result;
+  const jump = chip;
+  function answerBody(text) {
+    const body = reportBody(text);
+    annotateAnswer(body, state.events, jump);
+    return body;
+  }
+  headline.replaceChildren(el("q", state.title));
   function addEvidence(parent, e) {
-    const line = el("p");
-    line.append(el("strong", e.title), " ", jump(e.id));
-    parent.append(line);
-    if (e.detail && e.detail !== e.title)
-      parent.append(
-        e.actor === "user" ? el("p", e.detail) : reportBody(e.detail),
-      );
+    const entry = el("div");
+    entry.className = "report-entry";
+    parent.append(entry);
+    if (e !== verdict) {
+      const line = el("p");
+      line.append(el("strong", e.title), " ", jump(e.id));
+      entry.append(line);
+    }
+    if (e.detail && e.detail !== e.title) {
+      const text = e === verdict ? reportDetail(e) : e.detail;
+      if (text)
+        entry.append(
+          e.actor === "user"
+            ? el("p", text)
+            : e === verdict || e.type === "finding"
+              ? answerBody(text)
+              : reportBody(text),
+        );
+    }
+    const groups = new Map();
     for (const id of e.links ?? []) {
       const evidence = byId.get(id);
       if (!evidence) continue;
-      parent.append(el("span", evidence.title), " ", jump(id));
-      if (evidence.type === "passage") {
-        const source = byId.get(evidence.parent);
+      if (evidence.type !== "passage") {
+        const line = el("div");
+        line.className = "evidence-line";
+        line.append(jump(id), el("span", eventTitle(evidence)));
+        entry.append(line);
+        continue;
+      }
+      const source = byId.get(evidence.parent);
+      const key = source?.id ?? id;
+      if (!groups.has(key)) {
+        const group = el("div"),
+          head = el("div"),
+          list = el("ul");
+        group.className = "evidence-source";
+        head.className = "evidence-line";
         if (source)
-          parent.append(" ", el("span", source.title), " ", jump(source.id));
-        const url = sourceLink(evidence.url);
+          head.append(jump(source.id), el("strong", eventTitle(source)));
+        const url = sourceLink(source?.url) ?? sourceLink(evidence.url);
         if (url) {
-          const a = el("a", "Open publisher");
+          const a = el("a", "Original ↗");
           a.href = url;
           a.target = "_blank";
           a.rel = "noopener noreferrer";
-          parent.append(a);
+          head.append(a);
         }
+        group.append(head, list);
+        entry.append(group);
+        groups.set(key, list);
       }
+      const row = el("li");
+      row.className = "evidence-line";
+      row.append(jump(id), el("span", eventTitle(evidence)));
+      groups.get(key).append(row);
     }
   }
-  report.append(
-    el(
-      "small",
-      verdict && state.status === "done"
-        ? "Proposed verdict"
-        : "Provisional assessment",
-    ),
-  );
+  if (verdict) {
+    const title = reportSummary(verdict, state.title);
+    if (title) {
+      const summary = el("p", title);
+      summary.className = "report-summary";
+      summary.append(" ", jump(verdict.id));
+      report.append(summary);
+    } else headline.append(" ", jump(verdict.id));
+  }
+  const coverage = searchCoverage(state.events);
+  if (coverage) report.append(el("small", coverage));
+  if (!verdict || state.status !== "done")
+    report.append(el("small", reportHeading(state, verdict)));
   if (verdict) addEvidence(report, verdict);
   else
     report.append(
@@ -257,12 +411,14 @@ export function renderReport(container, state, { chip }) {
         "p",
         previous.length
           ? "The earlier assessment needs review."
-          : "No verdict has been proposed yet.",
+          : state.status === "incomplete"
+            ? "No report was accepted for this investigation."
+            : "No verdict has been proposed yet.",
       ),
     );
   const answer = finalNote(state);
   if (answer)
-    report.append(el("h4", "Investigator response"), reportBody(answer.detail));
+    report.append(el("h4", "Investigator response"), answerBody(answer.detail));
   const corrections = state.events.filter(
     (e) => e.type === "correction" && !inactive(e),
   );
@@ -270,7 +426,7 @@ export function renderReport(container, state, { chip }) {
     ["Corrections", corrections],
     ["Findings and evidence", findings],
     ["Open questions", unresolved],
-    ["Possible next steps", leads.filter((e) => e.actor !== "reader")],
+    ["Possible next steps", leads],
   ]) {
     if (!entries.length) continue;
     const group = el("section");
@@ -292,16 +448,20 @@ export function reportText(state) {
   const { findings, verdict, unresolved, leads } = assessment(state.events);
   const byId = new Map(state.events.map((e) => [e.id, e]));
   const sections = [
+    classification(verdict),
     state.title,
-    verdict && state.status === "done"
-      ? "Proposed verdict"
-      : "Provisional assessment",
+    reportHeading(state, verdict),
   ];
+  const coverage = searchCoverage(state.events);
+  if (coverage) sections.push(coverage);
   function line(event) {
-    const body = [event.title, event.detail !== event.title && event.detail];
+    const body =
+      event === verdict
+        ? [reportSummary(event, state.title), reportDetail(event)]
+        : [event.title, event.detail !== event.title && event.detail];
     for (const id of event.links ?? []) {
       const item = byId.get(id);
-      if (item) body.push(item.quote ?? item.title, sourceLink(item.url));
+      if (item) body.push(item.quote ?? eventTitle(item), sourceLink(item.url));
     }
     return body.filter(Boolean).join("\n");
   }
@@ -315,7 +475,7 @@ export function reportText(state) {
     ],
     ["Findings and evidence", findings],
     ["Open questions", unresolved],
-    ["Possible next steps", leads.filter((e) => e.actor !== "reader")],
+    ["Possible next steps", leads],
   ])
     if (entries.length)
       sections.push([heading, ...entries.map(line)].join("\n"));

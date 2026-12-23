@@ -1,12 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mapEvents } from "./events.js";
-import { journal, assessment, outcome } from "./journal.js";
+import { journal, assessment, outcome, logText } from "./journal.js";
 
 test("only a completed investigation with an active report shows a proposed verdict", () => {
-  const report = { type: "report", title: "Cargo flights continued" };
+  const report = {
+    type: "report",
+    title: "Cargo flights continued",
+    classification: "Refuted",
+  };
   const state = { status: "done", events: [report] };
-  assert.equal(outcome(state), report.title);
+  assert.equal(outcome(state), "Refuted");
   for (const status of ["running", "paused", "failed"])
     assert.equal(outcome({ ...state, status }), status);
   for (const status of ["outdated", "stopped"])
@@ -17,6 +21,26 @@ test("only a completed investigation with an active report shows a proposed verd
   assert.equal(outcome({ ...state, events: [] }), "Provisional assessment");
 });
 
+test("routine recordkeeping stays in activity while interpretations stay in the main log", () => {
+  const updates = [
+    "Now filing the advisory report linked to the findings.",
+    "I have the core record. Let me record findings.",
+    "Let me fix the citations by quoting the exact passages from the saved sources.",
+    "Let me check the alternative reading – whether the closure applied only to passengers – and record it as a note.",
+    "Let me record findings. Cargo departed at noon.",
+  ].map((detail, i) => ({
+    id: String(i),
+    type: "note",
+    actor: "investigator",
+    title: "Investigator",
+    detail,
+  }));
+  assert.deepEqual(
+    journal(updates).map((row) => row.event),
+    updates.slice(3),
+  );
+  assert.equal(journal(updates, true).length, updates.length);
+});
 const question = { type: "question", id: "q", title: "Did flights leave?" };
 const read = {
   type: "note",
@@ -77,7 +101,7 @@ test("keep earlier verdicts separate from current evidence, unanswered questions
   assert.deepEqual(pending.previous, [old]);
   assert.deepEqual(pending.unresolved, [question, gap]);
   assert.deepEqual(pending.findings, [finding]);
-  assert.deepEqual(pending.leads, [lead]);
+  assert.deepEqual(pending.leads, []);
   assert.equal(assessment([...events, current]).verdict, current);
 });
 import { reportText } from "./journal.js";
@@ -125,6 +149,78 @@ test("a previous question does not hide a later provisional answer to a correcti
   assert.doesNotMatch(reportText(state), /Cargo continued/);
   state.events.push(correction, reply);
   assert.match(reportText(state), /Cargo continued/);
+});
+test("report and timeline keep the explanation while removing only matching verdict labels", () => {
+  const event = Object.freeze({
+    type: "report",
+    classification: "Refuted",
+    title: "Verdict: claim refuted – cargo flights continued",
+    detail: "CLASSIFICATION: Refuted.\n\nA cargo flight departed.",
+  });
+  assert.equal(logText(event).text, "Cargo flights continued");
+  const copy = reportText({
+    status: "done",
+    title: "Airport closed",
+    events: [event],
+  });
+  assert.match(copy, /Cargo flights continued\nA cargo flight departed/);
+  assert.equal(copy.match(/Refuted/gi).length, 1);
+  const mismatch = { ...event, classification: "Supported" };
+  assert.equal(logText(mismatch).text, event.title);
+  assert.match(
+    reportText({ status: "done", title: "Airport", events: [mismatch] }),
+    /CLASSIFICATION: Refuted/,
+  );
+});
+
+test("report coverage counts repeated hits but only distinct result URLs opened", () => {
+  const a = { url: "https://example.org/a" },
+    b = { url: "https://example.org/b" };
+  const state = {
+    status: "done",
+    title: "Airport",
+    events: [
+      { type: "search", results: [a, b] },
+      { type: "search", results: [a] },
+      { type: "source", ...a },
+      { type: "source", ...a },
+      { type: "source", url: "https://example.org/other" },
+    ],
+  };
+  assert.match(
+    reportText(state),
+    /Searches 2 · Results 3 · Unique URLs 2 · Opened 1 of 2/,
+  );
+  assert.doesNotMatch(reportText({ ...state, events: [] }), /Searches/);
+});
+test("coverage matches saved documents across page fragments and keeps queries distinct", () => {
+  const text = reportText({
+    title: "Airport",
+    status: "done",
+    events: [
+      {
+        type: "search",
+        results: ["?day=1#page=4", "?day=1#page=5", "?day=2"].map((suffix) => ({
+          url: "https://example.org/log.pdf" + suffix,
+        })),
+      },
+      { type: "source", url: "https://example.org/log.pdf?day=1" },
+    ],
+  });
+  assert.match(text, /Results 3 · Unique URLs 2 · Opened 1 of 2/);
+});
+test("the report starts with its recorded classification and never guesses from a finding or free text", () => {
+  const verdict = {
+    id: "v",
+    type: "report",
+    classification: "Refuted",
+    title: "Cargo flights continued",
+    detail: "The terminal closed.",
+  };
+  const state = { title: "Airport", status: "done", events: [verdict] };
+  assert.ok(reportText(state).startsWith("Refuted\n\nAirport"));
+  verdict.status = "outdated";
+  assert.ok(reportText(state).startsWith("Unclassified"));
 });
 test("reports distinguish investigator proposals from links scraped from a source", () => {
   const proposed = {
@@ -174,4 +270,64 @@ test("a copied provisional assessment excludes an outdated verdict and retains e
   assert.match(copy, /Provisional assessment/);
   assert.match(copy, /Findings and evidence/);
   assert.match(copy, /https:\/\/example.org\/log/);
+});
+
+test("execution failures keep IDs in activity but share one update and never appear as evidence", () => {
+  const root = { id: "claim", type: "claim", title: "Closed?" };
+  const bad = {
+    type: "execution",
+    actor: "reader",
+    title: "Rejected record",
+    detail: "Read the source",
+    parent: "claim",
+  };
+  const events = [
+    root,
+    { ...bad, id: "e1" },
+    { ...bad, id: "e2" },
+    { ...question, parent: "claim" },
+  ];
+  const grouped = journal(events);
+  assert.equal(grouped.length, 3);
+  assert.equal(grouped[1].errors.length, 2);
+  assert.deepEqual(
+    journal(events, true).map((r) => r.event.id),
+    events.map((e) => e.id),
+  );
+  assert.deepEqual(Object.keys(mapEvents(events, new Set(["claim"]))), [
+    "claim",
+    "q",
+  ]);
+  assert.deepEqual(assessment(events).unresolved, [events.at(-1)]);
+  assert.doesNotMatch(
+    reportText({ status: "incomplete", events }),
+    /Rejected record/,
+  );
+  assert.match(reportText({ status: "incomplete", events }), /Incomplete/i);
+});
+test("claim prefixes move into metadata only in the log, including on questions", () => {
+  const text = "Cargo flights continued.";
+  for (const type of ["claim", "question"]) {
+    const event = Object.freeze({ type, title: "Claim to check: " + text });
+    assert.deepEqual(logText(event), { role: "Claim to check", text });
+    assert.equal(
+      logText({ ...event, title: "Claim to check:" }).text,
+      "Claim to check:",
+    );
+  }
+  assert.deepEqual(logText(read), { role: "Read source", text: read.title });
+  assert.deepEqual(logText(question), {
+    role: "Question",
+    text: question.title,
+  });
+  const message = {
+    type: "message",
+    actor: "user",
+    intent: "question",
+    title: "Claim to check: what does that mean?",
+  };
+  assert.deepEqual(logText(message), {
+    role: "You · Question",
+    text: message.title,
+  });
 });

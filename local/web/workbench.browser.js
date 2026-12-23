@@ -12,11 +12,66 @@ async (page) => {
     "Missing Armillary layouts",
   );
   check(
-    (await page.innerText("#status")).includes(
-      "The airport stayed open to cargo flights",
-    ),
+    (await page.innerText("#status")).includes("Refuted"),
     "Completed case must show its proposed verdict",
   );
+  for (const [width, height] of [
+    [390, 844],
+    [1024, 768],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => document.fonts.ready);
+    const verdict = await page.locator("#status strong").boundingBox();
+    check(
+      Math.round(verdict.x + verdict.width / 2) === width / 2,
+      "Verdict is off center at " + width,
+    );
+    check(
+      await page.isVisible("#example #case-title"),
+      "Claim should sit with the graph",
+    );
+    const aligned = await page.locator("#open-report").evaluate((button) => {
+      const rows = [
+        ...button.parentElement.querySelectorAll(".control-row"),
+      ].map((row) => row.getBoundingClientRect());
+      const rect = button.getBoundingClientRect();
+      return (
+        rect.left === Math.min(...rows.map((r) => r.left)) &&
+        rect.right === Math.max(...rows.map((r) => r.right)) &&
+        rect.top >= Math.max(...rows.map((r) => r.bottom))
+      );
+    });
+    check(aligned, "Workbench report action should match controls at " + width);
+    if (await page.isHidden("#notes"))
+      await page.locator("#notes-toggle").press("Enter");
+    await page.locator("#conversation .report-link").first().waitFor();
+    const full = await page
+      .locator("#conversation .report-link")
+      .first()
+      .evaluate((button) => {
+        const entry = button.parentElement;
+        const css = getComputedStyle(entry);
+        return (
+          getComputedStyle(button).fontFamily.includes("Fraunces") &&
+          button.offsetWidth ===
+            entry.clientWidth -
+              parseFloat(css.paddingLeft) -
+              parseFloat(css.paddingRight)
+        );
+      });
+    check(full, "Log report action should fill its line at " + width);
+    if (width < 960) await page.locator("#notes-close").press("Enter");
+    if (width >= 960) {
+      if (await page.isHidden("#notes")) await page.click("#notes-toggle");
+      const report = await page.locator("#open-report").boundingBox();
+      const log = await page.locator("#notes").boundingBox();
+      check(
+        report.x + report.width <= log.x,
+        "Report button under investigation log",
+      );
+    }
+  }
   check(
     (await page.isVisible("#case-title")) &&
       (await page.innerText("#case-title")).includes(
@@ -30,10 +85,51 @@ async (page) => {
   );
   check(
     (await page
-      .locator("#conversation .journal-item > small strong")
+      .locator("#conversation .journal-item > small")
+      .filter({ hasText: /^#\d+ · \S/ })
       .count()) === (await page.locator("#conversation .journal-item").count()),
     "Timeline IDs missing",
   );
+  check(
+    !(await page
+      .locator("#conversation small")
+      .filter({ hasText: /· complete$/ })
+      .count()),
+    "Redundant completion label",
+  );
+  const sourceCard = page.locator('.point[data-kind="Source"]').first();
+  await sourceCard.hover();
+  check(await page.isVisible("#citation-preview h3"), "Graph hover is delayed");
+  const pop = page.locator("#citation-preview");
+  const rect = await pop.boundingBox();
+  await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2, {
+    steps: 12,
+  });
+  check(
+    (await pop.isVisible()) && (await pop.evaluate((p) => p.matches(":hover"))),
+    "Moving into preview dismissed it",
+  );
+  await page.mouse.move(0, 0);
+  check(!(await pop.isVisible()), "Hover stuck");
+  for (const name of [
+    "Did any flights leave on 12 May?",
+    "Look for an actual departure.",
+  ]) {
+    const entry = page
+      .locator("#conversation")
+      .getByRole("button", { name, exact: true });
+    check(
+      (await entry.locator("..").locator(":scope > small > svg").count()) ===
+        1 && (await entry.locator("svg").count()) === 0,
+      "Missing log icon for " + name,
+    );
+    await entry.press("Enter");
+    check(
+      (await page.innerText("#detail-title")) === name,
+      "Wrong inspector for " + name,
+    );
+    await page.click("#dismiss");
+  }
   check(
     (await page
       .locator(
@@ -43,7 +139,7 @@ async (page) => {
     "Finding icon missing",
   );
   const finding = page.locator(
-    '.journal-item > .chip svg[data-relation="contradicts"]',
+    '.journal-item > small > svg[data-relation="contradicts"]',
   );
   check(
     (await finding.count()) === 1,
@@ -59,6 +155,50 @@ async (page) => {
   for (const view of ["Radial", "Constellation", "Pyramid"]) {
     await page.click('[data-layout="' + view + '"]');
     check((await page.getAttribute(".map", "data-view")) === view, view);
+    const target = page.locator("#node-e1");
+    const box = await target.boundingBox();
+    const x = box.x + box.width / 2,
+      y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 3, y + 2, { steps: 3 });
+    await page.mouse.move(x + 6, y);
+    await page.mouse.up();
+    check(
+      (await page.isVisible("#detail-title")) &&
+        (await page.innerText("#detail-title")) ===
+          "Did any flights leave on 12 May?",
+      view + " small pointer movement swallowed selection",
+    );
+    await page.click("#dismiss");
+    const next = await target.boundingBox();
+    const cx = next.x + next.width / 2,
+      cy = next.y + next.height / 2;
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.move(cx + 7, cy);
+    if (view === "Constellation") {
+      const claim = await page.locator("#node-claim").boundingBox();
+      await page.mouse.move(
+        claim.x + claim.width / 2,
+        claim.y + claim.height / 2,
+        { steps: 5 },
+      );
+      const moved = await target.boundingBox();
+      check(
+        moved.x + moved.width <= claim.x ||
+          moved.x >= claim.x + claim.width ||
+          moved.y + moved.height <= claim.y ||
+          moved.y >= claim.y + claim.height,
+        "Dragged node covered the claim",
+      );
+    }
+    await page.mouse.move(cx, cy);
+    await page.mouse.up();
+    check(
+      !(await page.isVisible("#detail-title")),
+      view + " dragging back selected the node",
+    );
   }
   await page.click("#more");
   await page.click("#appearance summary");
@@ -88,7 +228,34 @@ async (page) => {
   await page.locator("#report[open] .chip").first().click();
   await page.locator("#detail-title").waitFor();
   await page.click("#dismiss");
+  check(await page.isVisible("#report[open]"), "Report lost its place");
+  await page.click("#dismiss-report");
   await page.click("#play");
+  await page.click("#node-claim");
+  await page.click("#enlarge");
+  check(
+    (await page.getAttribute("#play", "aria-label")) === "Play" &&
+      (await page.isVisible("#reading:modal #detail-title")),
+    "Replay did not pause for reading",
+  );
+  await page.keyboard.press("Escape");
+  await page.click("#dismiss");
+  await page.click("#play");
+  await page.selectOption("#speed", "16");
+  await page.waitForFunction(
+    () => Number(document.querySelector("#position").value) > 0,
+  );
+  await page.locator("#position").press("Home");
+  await page.selectOption("#speed", "2");
+  check(
+    (await page.inputValue("#position")) === "0" &&
+      (await page.getAttribute("#play", "aria-label")) === "Play",
+    "Speed change resumed paused replay",
+  );
+  check(
+    (await page.locator('#conversation [aria-current="step"]').count()) === 1,
+    "Missing replay highlight",
+  );
   check(await page.isHidden("#compose"), "Replay must be read-only");
   await page.click("#end");
   check(await page.isVisible("#compose"), "End replay");
@@ -115,5 +282,104 @@ async (page) => {
   await page.click("#activity");
   await page.click("#activity");
   check((await details.count()) === 1, "Keep manually opened details");
+  await page.reload();
+  await page.waitForSelector("#node-e1");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.click("[data-layout=Constellation]");
+  await page.waitForSelector(".map:not([data-moving])");
+  const start = await page.locator("#node-e1").boundingBox();
+  const x = start.x + start.width / 2,
+    y = start.y + start.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 70, y + 42);
+  await page.mouse.up();
+  const settled = await page
+    .locator(".map")
+    .evaluate((m) => m.hasAttribute("data-moving"));
+  await page.waitForSelector(".map:not([data-moving])");
+  await page.click("#node-e1");
+  const frames = await page.evaluate(async () => {
+    document.getElementById("expand").click();
+    const point = document.getElementById("node-e2");
+    const frames = [];
+    do {
+      const style = getComputedStyle(point);
+      frames.push([
+        point.offsetLeft,
+        point.offsetTop,
+        new DOMMatrix(style.transform).a,
+      ]);
+      await new Promise(requestAnimationFrame);
+    } while (point.closest(".map").hasAttribute("data-moving"));
+    frames.push([point.offsetLeft, point.offsetTop, 1]);
+    return frames;
+  });
+  check(settled, "Constellation snapped after release");
+  check(
+    frames.some(([, , scale]) => scale > 1) &&
+      frames.every(
+        ([x, y]) => x === frames.at(-1)[0] && y === frames.at(-1)[1],
+      ),
+    "New node should pop in place",
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForSelector(".map:not([data-moving])");
+  check(
+    await page.evaluate(
+      () =>
+        document.querySelector(".map").getBoundingClientRect().bottom <=
+        document.querySelector(".zoom-tools").getBoundingClientRect().top,
+    ),
+    "Zoom controls cover the mobile graph",
+  );
+  const usable = await page.evaluate(async () => {
+    const claim = document.querySelector("#case-title");
+    claim.textContent = claim.textContent.repeat(80);
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
+    return (
+      !claim.closest(".graph-controls") &&
+      document.querySelector(".map").clientHeight > 0
+    );
+  });
+  check(usable, "Long claim collapsed the mobile constellation");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = "/api/cases/" + page.url().split("#case=")[1];
+  await page.addInitScript(() => {
+    window.EventSource = class {
+      constructor() {
+        window.testStream = this;
+      }
+      close() {}
+    };
+  });
+  let fixture;
+  await page.route("**" + api, async (route) => {
+    const response = await route.fetch();
+    fixture = await response.json();
+    await route.fulfill({ json: { ...fixture, status: "running" } });
+  });
+  await page.reload();
+  await page.waitForSelector("#node-claim");
+  const busy = () =>
+    page
+      .locator("#node-claim")
+      .evaluate((el) =>
+        [el.ariaBusy, getComputedStyle(el, "::after").animationName].join("/"),
+      );
+  check((await busy()) === "true/source-sweep", "Loading gradient missing");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  check(
+    (await busy()) === "true/none",
+    "Loading gradient ignores motion preference",
+  );
+  await page.evaluate(
+    (x) => window.testStream.onmessage({ data: JSON.stringify(x) }),
+    fixture,
+  );
+  check((await busy()) === "false/none", "Loading gradient stuck");
+  await page.unrouteAll();
   return "Workbench passed";
 };

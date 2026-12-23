@@ -1,0 +1,47 @@
+import { arrange } from "../../prototype/layout.js";
+
+// The saved discovery tree in Constellation layout, with uniform dots
+// in place of measured cards. Only parent indexes and kinds leave the store.
+export function thumbnail(graph) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 100 80");
+  svg.setAttribute("aria-hidden", "true");
+  const records = graph.map(([index, kind]) => ({
+    kind,
+    parent: index < 0 ? undefined : String(index),
+  }));
+  const sizes = Object.keys(records).map((id) => ({
+    id,
+    width: 72,
+    height: 44,
+  }));
+  const { nodes, scale } = arrange(records, "Constellation", sizes, 100, 80);
+  function shape(tag, attrs) {
+    const el = document.createElementNS(svg.namespaceURI, tag);
+    for (const [key, value] of Object.entries(attrs))
+      el.setAttribute(key, value);
+    svg.append(el);
+  }
+  for (const n of nodes) {
+    if (!n.parent) continue;
+    const source = nodes[n.parent];
+    shape("path", {
+      d:
+        "M" +
+        [source.x, source.y, ...n.route, n.x, n.y]
+          .map((v) => v * scale)
+          .join(" "),
+      stroke: "currentColor",
+      opacity: 0.55,
+      fill: "none",
+    });
+  }
+  for (const n of nodes)
+    shape("circle", {
+      cx: n.x * scale,
+      cy: n.y * scale,
+      r: n.parent ? 2.5 : 4,
+      fill: n.parent ? "currentColor" : "var(--ink)",
+    });
+  return svg;
+}

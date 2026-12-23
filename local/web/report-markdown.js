@@ -29,9 +29,59 @@ const tags = new Map(
   }),
 );
 
+function table({ header, rows }) {
+  const node = document.createElement("table");
+  // Two-column infoboxes put the title and introductory text in the first cell.
+  const infobox = header.length === 2 && header[0].text && !header[1].text;
+  if (infobox) render(node.createCaption(), header[0].tokens);
+  else {
+    const row = node.createTHead().insertRow();
+    for (const cell of header) {
+      const th = document.createElement("th");
+      th.scope = "col";
+      render(th, cell.tokens);
+      row.append(th);
+    }
+  }
+  const body = node.createTBody();
+  for (const cells of rows) {
+    const row = body.insertRow();
+    if (infobox && !cells[1].text) {
+      const cell = row.insertCell();
+      cell.colSpan = 2;
+      render(cell, cells[0].tokens);
+      continue;
+    }
+    for (const [index, cell] of cells.entries()) {
+      const td = document.createElement(infobox && index === 0 ? "th" : "td");
+      if (td.tagName === "TH") td.scope = "row";
+      render(td, cell.tokens);
+      row.append(td);
+    }
+  }
+  return node;
+}
+
 // Untrusted Markdown is never inserted as HTML. Images stay inert.
 function render(parent, tokens) {
-  for (const token of tokens) {
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    if (token.type === "table") {
+      parent.append(table(token));
+      continue;
+    }
+    if (
+      token.type === "html" &&
+      token.raw === "<sup>" &&
+      tokens[i + 1]?.type === "text" &&
+      tokens[i + 2]?.raw === "</sup>"
+    ) {
+      const sup = document.createElement("sup");
+      sup.textContent = tokens[i + 1].raw;
+      parent.append(sup);
+      i += 2;
+      continue;
+    }
     if (token.type === "space") continue;
     const tag =
       token.type === "list"
@@ -62,8 +112,11 @@ function render(parent, tokens) {
   }
 }
 export function reportBody(text) {
+  return markdownBody(lists(text));
+}
+export function markdownBody(text) {
   const body = document.createElement("div");
   body.className = "report-body";
-  render(body, marked.lexer(lists(text)));
+  render(body, marked.lexer(text));
   return body;
 }

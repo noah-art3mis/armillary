@@ -17,9 +17,7 @@
   color: var(--a);
 }
 .media-inspector dt {
-  font:
-    0.8125rem Mono,
-    monospace;
+  font: 0.8125rem var(--font-mono);
   color: var(--muted);
   margin-top: 0.7rem;
 }

@@ -861,7 +861,7 @@ button.quiet:is(:hover, :focus-visible, [aria-expanded="true"]) {
 #show-example:hover {
   color: var(--ink);
 }
-#more {
+:is(#more, .token-more) {
   padding: 9px;
   display: grid;
   place-items: center;
@@ -872,7 +872,7 @@ button.quiet:is(:hover, :focus-visible, [aria-expanded="true"]) {
   max-height: calc(100dvh - 80px);
   overflow: auto;
 }
-#menu svg {
+:is(#menu, .token-menu) svg {
   width: 17px;
   height: 17px;
   flex: none;
@@ -883,10 +883,10 @@ button.quiet:is(:hover, :focus-visible, [aria-expanded="true"]) {
   stroke-linejoin: round;
   color: var(--muted);
 }
-#menu :is(a, button, summary):is(:hover, :focus-visible) svg {
+:is(#menu, .token-menu) :is(a, button, summary):is(:hover, :focus-visible) svg {
   color: var(--a);
 }
-#menu :is(button, a, summary):not([hidden]) {
+:is(#menu, .token-menu) :is(button, a, summary):not([hidden]) {
   display: flex;
   align-items: center;
   gap: 11px;
@@ -1035,7 +1035,7 @@ details[open] > summary::after {
 }
 #more:is(:hover, :focus-visible),
 header:has(#menu:popover-open) #more,
-#menu :is(button, a, summary):is(:hover, :focus-visible),
+:is(#menu, .token-menu) :is(button, a, summary):is(:hover, :focus-visible),
 button:is(:hover, :focus-visible):not(.point, :disabled),
 .attach:hover,
 select:hover {
@@ -1216,7 +1216,7 @@ header {
   z-index: 4;
   pointer-events: none;
 }
-.minimap-slot button {
+:is(.minimap-slot, .token-zoom) button {
   pointer-events: auto;
   font: 12px Mono;
   padding: 5px 8px;

@@ -37,6 +37,7 @@ function describe(bytes, mime, url) {
     bytes,
     mime === "text/markdown" ? "text/plain" : mime,
     url,
+    { skipNavigation: true },
   );
   return { ...details, text: details.text ?? "" };
 }

@@ -1,8 +1,15 @@
+import { thumbnail } from "./thumbnail.js";
+import { highlightedPassage } from "./excerpt.js";
+import { costPopover } from "./costs.js";
+import { markdownBody, reportBody } from "./report-markdown.js";
 import { installChoices } from "./models.js";
 import { routerModel } from "../catalog.js";
 import { graph } from "../../prototype/graph.js";
 import {
+  replayStops,
   mapEvents,
+  eventTitle,
+  extractedLink,
   number,
   references,
   label,
@@ -10,12 +17,19 @@ import {
   thread,
   connections,
   frontier,
+  openLead,
   impact,
 } from "./events.js";
 import { report } from "../../prototype/workbench.js";
 import { installDrawers } from "../../prototype/drawers.js";
-import { nodePreview } from "../../prototype/preview.js";
-import { outcome, renderLog, renderReport, reportText } from "./journal.js";
+
+import {
+  outcome,
+  reportDetail,
+  renderLog,
+  renderReport,
+  reportText,
+} from "./journal.js";
 import { renderMedia } from "./media.js";
 import { archive, openArchive, graphJSON } from "./portable.js";
 import { renderTokens } from "./tokens.js";
@@ -23,11 +37,12 @@ import { icon, nodeTypes } from "./icons.js";
 const $ = (id) => document.getElementById(id);
 const compact = matchMedia("(max-width: 959px)");
 const drawers = installDrawers(chip, {}, []);
-const preview = nodePreview($("detail"), (id) => inspect(byId(id)));
+
 let cards = {},
   showLeads = false,
   imported,
   replaying,
+  stops = [],
   timer,
   step = 0;
 const node = (tag, text) => {
@@ -48,6 +63,7 @@ const money = (n) =>
     currency: "USD",
     maximumFractionDigits: 6,
   });
+const costs = costPopover($("spent"), $("cost-details"), money);
 const caseUrl = (id) => "/api/cases/" + encodeURIComponent(id);
 const caseHash = (id) => "#case=" + encodeURIComponent(id);
 let current,
@@ -155,13 +171,14 @@ for (const [id, type] of [
   ["save", "save"],
   ["open-json", "open"],
   ["copy-link", "connect"],
+  ["copy-report", "copy"],
 ])
   $(id).insertAdjacentHTML("afterbegin", icon(type));
 let submitting = false;
 let caseTitles = new Map(),
   numbers = new Map();
 for (const field of document.querySelectorAll(
-  "#home button,#home input:not([type=file]),#home select,#filter,#budget-sheet input,#budget-sheet button,#report .report-actions button",
+  "#home button,#home input:not([type=file]),#home select,#budget-sheet input,#budget-sheet button,#report .report-actions button",
 ))
   field.classList.add("control");
 for (const control of document.querySelectorAll(
@@ -175,9 +192,10 @@ $("context-toggle").onclick = () => {
 const header = document.querySelector("#workbench header");
 const brand = header.querySelector("h1");
 $("home-brand").append(header.querySelector(".byline"));
-$("filter").before($("new-case"));
+$("cases").before($("new-case"));
 $("new-case").hidden = false;
-$("new-case").classList.add("control");
+$("new-case").classList.add("control", "primary");
+$("open-report").classList.add("control", "compact", "primary", "report-link");
 $("new-case").onclick = $("close-saved").onclick = () => $("saved").close();
 $("saved").onclick = (e) => {
   if (
@@ -193,13 +211,10 @@ $("library").onclick = async () => {
     error(e.message);
     return;
   }
-  $("filter").value = "";
-  $("filter").oninput();
   $("saved").showModal();
-  $("filter").focus();
 };
 function tokens() {
-  renderTokens($("tokens"));
+  renderTokens($("tokens"), renderInspector);
   const list = node("section", "");
   list.className = "type-icons";
   list.append(node("h3", "Node icons"));
@@ -219,14 +234,32 @@ $("token-theme").onclick = () => {
 };
 $("show-tokens").onclick = () =>
   ($("tokens-back").hash = location.hash || "#start");
-$("filter").oninput = () => {
-  for (const row of $("cases").children)
-    row.hidden = !row
-      .querySelector("a")
-      .textContent.toLowerCase()
-      .includes($("filter").value.trim().toLowerCase());
-  $("empty").hidden = !!$("cases").querySelector("div:not([hidden])");
-};
+const deletion = $("delete-case");
+function confirmDeletion(trigger, id) {
+  const confirm = $("confirm-delete");
+  confirm.onclick = () =>
+    operation(confirm, async () => {
+      deletion.hidePopover();
+      await api(caseUrl(id), undefined, "DELETE");
+      if (current?.id === id) location.hash = "";
+      else await home();
+    });
+  deletion.onbeforetoggle = (event) =>
+    trigger.setAttribute("aria-expanded", event.newState === "open");
+  deletion.showPopover({ source: trigger });
+  const box = trigger.getBoundingClientRect();
+  const gap = parseFloat(
+    getComputedStyle(deletion).getPropertyValue("--space-2"),
+  );
+  deletion.style.left = Math.max(gap, box.right - deletion.offsetWidth) + "px";
+  const above = box.top - gap - deletion.offsetHeight;
+  deletion.style.top =
+    (box.bottom + gap + deletion.offsetHeight <= innerHeight
+      ? box.bottom + gap
+      : Math.max(gap, above)) + "px";
+}
+$("saved").addEventListener("scroll", () => deletion.hidePopover());
+window.addEventListener("resize", () => deletion.hidePopover());
 function providerSettings(provider, login) {
   $("access").textContent = provider?.reason ?? "";
   $("login").hidden = !(
@@ -260,32 +293,26 @@ async function home() {
   $("cases").replaceChildren(
     ...cases.map((c) => {
       const row = node("div", "");
-      const link = node("a", c.title);
+      const link = node("a");
+      const title = node("span", c.title);
+      link.append(thumbnail(c.graph), title);
       link.href = caseHash(c.id);
       link.onclick = () => $("saved").close();
-      link.append(
-        node(
-          "small",
-          c.status + " · " + new Date(c.updatedAt).toLocaleString(),
-        ),
+      const timestamp = node(
+        "small",
+        c.status + " · " + new Date(c.updatedAt).toLocaleString(),
       );
-      const remove = button("Delete", () => {
-        if (confirm("Delete this local investigation?"))
-          operation(remove, async () => {
-            await api(caseUrl(c.id), undefined, "DELETE");
-            if (current?.id === c.id) {
-              location.hash = "";
-              return;
-            }
-            await home();
-          });
-      });
-      row.append(link, remove);
+      const remove = button("", () => confirmDeletion(remove, c.id));
+      remove.classList.add("delete-case");
+      remove.setAttribute("aria-label", "Delete investigation");
+      remove.setAttribute("aria-expanded", "false");
+      remove.setAttribute("aria-controls", deletion.id);
+      remove.innerHTML = icon("delete");
+      row.append(link, timestamp, remove);
       return row;
     }),
   );
-  $("filter").oninput();
-  $("saved-title").textContent = "Saved investigations";
+  $("empty").hidden = cases.length > 0;
   $("home").hidden = !!current;
   $("airport").hidden = !!current;
 }
@@ -418,6 +445,7 @@ async function navigate(data) {
   $("models").close();
   $("budget-sheet").close("cancel");
   hidePreview();
+  costs.hide();
   $("token-page").hidden = location.hash !== "#tokens";
   if (!$("token-page").hidden) {
     disconnect();
@@ -430,12 +458,14 @@ async function navigate(data) {
     window.scrollTo(0, 0);
     return;
   }
+  $("tokens").replaceChildren();
   $("workbench").inert = false;
   disconnect();
   replaying = null;
   pauseReplay();
-  preview.clear();
+  hidePreview();
   drawers.hideAll();
+  reading.close();
   report.close();
   $("relations").close();
   $("menu").hidePopover();
@@ -488,7 +518,7 @@ window.addEventListener("pageshow", (e) => {
   if (e.persisted) navigate();
 });
 function render(data) {
-  const resumable = data.status === "paused" || data.status === "failed";
+  const resumable = ["paused", "failed", "incomplete"].includes(data.status);
   if (data !== current && !replaying && current?.status !== "replaying")
     budget = data.budget;
   current = data;
@@ -499,7 +529,8 @@ function render(data) {
   $("download").hidden = $("save").hidden = !!replaying;
   $("play").hidden = data.status === "running";
   $("end").hidden = !replaying;
-  $("position").hidden = !replaying;
+  $("case-status").toggleAttribute("data-replaying", !!replaying);
+  $("speed-field").hidden = $("position").hidden = !replaying;
   const provider =
     data.provider === "airport"
       ? "Fictional airport"
@@ -507,12 +538,15 @@ function render(data) {
         ? (routerModel(data.modelId)?.label ?? "OpenRouter")
         : "ChatGPT";
   const state = replaying
-    ? "Replay " + (step + 1) + " / " + replaying.events.length
+    ? "Replay " + (step + 1) + " / " + stops.length
     : outcome(data);
   $("status").replaceChildren(
-    node("small", provider + (data.readOnly ? " · Read-only archive" : "")),
-    node("span", state),
+    node(data.status === "done" ? "strong" : "span", state),
+    ...(data.readOnly && !replaying
+      ? [node("small", "Read-only archive")]
+      : []),
   );
+  costs.render(replaying ?? data, provider, budget);
   $("spent").textContent =
     money(data.cost ?? 0) +
     (budget != null ? " / " + money(budget) : "") +
@@ -530,9 +564,10 @@ function render(data) {
   )
     ? "Open report"
     : "Provisional report";
-  $("compose").hidden = !!data.readOnly || resumable;
+  $("compose").hidden =
+    !!data.readOnly || (resumable && data.status !== "incomplete");
   $("case-title").textContent = $("case-title").title = data.title;
-  $("report-title").textContent = data.title;
+  $("status").dataset.verdict = data.status === "done" ? state : "";
   renderReport($("report-content"), data, { chip: citation });
   draw();
   notes();
@@ -551,106 +586,198 @@ function render(data) {
     stream.onerror = () => {
       if (stream !== connection) return;
       disconnect();
+      $("node-claim")?.setAttribute("aria-busy", "false");
       error("Connection lost. Reload to check the saved investigation.");
     };
   }
 }
 function draw() {
-  preview.clear();
+  if (canvas?.captured) {
+    canvas.captured.addEventListener("lostpointercapture", refreshAfterDrag, {
+      once: true,
+    });
+    return;
+  }
+  hidePreview();
   const focus = document.activeElement.closest(".point")?.id;
   const prior = canvas?.snapshot();
   canvas?.destroy();
-  cards = mapEvents(current.events, expanded);
+  cards = mapEvents(current.events, expanded, selected);
   drawers.index(cards);
   canvas = graph(
-    document.querySelector(".map"),
+    $("workbench").querySelector(".map"),
     select,
     () => select(null),
     cards,
     prior,
     camera,
   );
-  preview.bind(cards);
+  $("node-claim")?.setAttribute(
+    "aria-busy",
+    String(current.status === "running" && !current.readOnly),
+  );
+  for (const id of Object.keys(cards)) bindPreview($("node-" + id), id);
   canvas.select(selected);
   if (focus) $(focus)?.focus({ preventScroll: true });
   updateFrontier();
 }
+function refreshAfterDrag(event) {
+  // Let the browser dispatch the click before replacing its target.
+  requestAnimationFrame(() => {
+    if (event.target.isConnected) draw();
+  });
+}
 function select(id) {
-  preview.clear();
+  if (id && timer) pauseReplay();
+  hidePreview();
+  const leavingLink = selected !== id && extractedLink(byId(selected));
   selected = id;
-  if (id && !cards[id]) {
-    expanded.add(thread(current.events, id));
-    draw();
-  }
+  const reveal = id && !cards[id];
+  if (reveal) expanded.add(thread(current.events, id));
+  if (reveal || leavingLink) draw();
   canvas?.select(id);
   drawers.select(id);
   detail();
   if (id) $("inspector").focus({ preventScroll: true });
 }
 function chip(id) {
-  const b = button(byId(id)?.title || "Unavailable", () => {
+  return eventButton(id);
+}
+function eventButton(id, text) {
+  const event = byId(id);
+  if (event) text ??= eventTitle(event);
+  const b = button(text || "Unavailable", () => {
     if (!byId(id)) return;
-    if (report.open) report.close();
     $("relations").close();
-    drawers.reveal(id);
+    if (report.open && !$("reading").open) {
+      if (report.contains(b)) returnChip = b;
+      const panel = $("detail");
+      if (!report.contains(panel)) {
+        panel.popover = "manual";
+        report.append(panel);
+      }
+      panel.hidden = false;
+      if (!panel.matches(":popover-open")) panel.showPopover();
+    } else if (!$("reading").open) drawers.reveal(id);
     select(id);
   });
   b.className = "chip";
   b.dataset.node = id;
   b.dataset.number = numbers.get(id);
-  if (byId(id))
-    b.insertAdjacentHTML("afterbegin", icon(byId(id).type, byId(id).relation));
+  if (event)
+    b.insertAdjacentHTML("afterbegin", icon(event.type, event.relation));
   return b;
 }
 function hidePreview() {
   $("citation-preview").hidePopover();
 }
-function citation(id) {
+function citation(id, result) {
   const b = chip(id),
     item = byId(id);
   b.classList.add("citation");
-  b.setAttribute("aria-label", "#" + numbers.get(id) + " " + item.title);
+  const label = result ? "Search result · " + result.title : eventTitle(item);
+  b.setAttribute("aria-label", "#" + numbers.get(id) + " " + label);
+  if (result)
+    b.addEventListener("click", () => {
+      const target = Array.from(
+        $("inspector").querySelectorAll(":scope > a"),
+      ).find((a) => a.href === result.url);
+      target?.focus();
+      target?.scrollIntoView({ block: "nearest" });
+    });
   b.replaceChildren();
   b.innerHTML = icon(item.type, item.relation);
   b.append(numbers.get(id));
+  bindPreview(b, id, result);
+  return b;
+}
+function bindPreview(b, id, result) {
+  const card = b.classList.contains("point");
   const show = () => {
+    if (
+      card &&
+      (!panel.hidden ||
+        document.querySelector(":modal") ||
+        canvas.captured ||
+        timer)
+    )
+      return;
+    const item = byId(id);
+    if (!item) return;
     const pop = $("citation-preview");
-    pop.replaceChildren(
-      node("strong", "#" + numbers.get(id) + " · " + item.title),
-    );
-    if (item.quote || item.detail)
-      pop.append(node("p", item.quote || item.detail));
-    pop.showPopover();
+    if ($("reading").open || report.contains($("detail"))) return;
+    const host = report.open ? report : $("workbench");
+    if (pop.parentNode !== host) host.append(pop);
+    const body = node("div");
+    body.className = "token-inspector";
+    renderInspector(body, item, numbers.get(id), byId(item.parent));
+    pop.replaceChildren(body);
     const r = b.getBoundingClientRect();
+    const topEdge = card
+      ? Math.max(
+          header.getBoundingClientRect().bottom,
+          b
+            .closest(".canvas")
+            .querySelector(".graph-controls")
+            .getBoundingClientRect().bottom,
+        )
+      : 0;
+    const bottomEdge = card
+      ? Math.min(
+          innerHeight,
+          b
+            .closest(".canvas")
+            .querySelector(".minimap-slot")
+            .getBoundingClientRect().top,
+        )
+      : innerHeight;
+    const above = r.top - topEdge > bottomEdge - r.bottom;
+    pop.style.maxHeight =
+      "min(480px,53dvh," +
+      Math.max(0, (above ? r.top - topEdge : bottomEdge - r.bottom) - 16) +
+      "px)";
+    pop.showPopover();
+    pop.scrollTop = 0;
+    if (result)
+      Array.from(body.querySelectorAll(":scope > a"))
+        .find((a) => a.href === result.url)
+        ?.scrollIntoView({ block: "nearest" });
     pop.style.left =
-      Math.max(8, Math.min(r.left, innerWidth - pop.offsetWidth - 8)) + "px";
+      Math.max(
+        8,
+        Math.min(
+          r.left + r.width / 2 - pop.offsetWidth / 2,
+          innerWidth - pop.offsetWidth - 8,
+        ),
+      ) + "px";
     pop.style.top =
       Math.max(
         8,
-        r.top > pop.offsetHeight + 8
-          ? r.top - pop.offsetHeight - 6
-          : r.bottom + 6,
+        above ? Math.ceil(r.top) - pop.offsetHeight : Math.floor(r.bottom),
       ) + "px";
+    pop.onpointerleave = (e) => {
+      if (!b.contains(e.relatedTarget)) hidePreview();
+    };
   };
   b.onpointerenter = (e) => {
-    if (e.pointerType !== "touch") show();
+    if (!e.buttons && e.pointerType !== "touch") show();
   };
-  b.onfocus = show;
-  b.onblur = b.onpointerleave = hidePreview;
+  if (!card) b.onfocus = show;
+  b.onblur = b.onpointerleave = (e) => {
+    if (!$("citation-preview").contains(e.relatedTarget)) hidePreview();
+  };
+  b.addEventListener("pointerdown", hidePreview);
   b.addEventListener("click", hidePreview);
-  return b;
 }
 function jump(event) {
   return chip(event.id);
 }
-function description(e) {
+function description(e, code) {
   return [
+    "#" + code,
     label(e),
-    e.status,
-    e.actor,
+    e.status === "complete" ? null : e.status,
     e.relation,
-    e.stance,
-    "#" + numbers.get(e.id),
     e.cost != null && money(e.cost),
   ]
     .filter(Boolean)
@@ -658,11 +785,26 @@ function description(e) {
 }
 function notes() {
   renderLog($("conversation"), current, {
-    chip,
+    chip: eventButton,
     activity,
+    openActivity(id) {
+      $("activity").click();
+      const row = $("conversation").querySelector(
+        '[data-event="' + CSS.escape(id) + '"]',
+      );
+      row.tabIndex = -1;
+      row.focus({ preventScroll: true });
+      row.scrollIntoView({ block: "center" });
+    },
     openReport: () => $("open-report").click(),
     citation,
   });
+  if (replaying) {
+    const row = $("conversation").lastElementChild;
+    row?.setAttribute("aria-current", "step");
+    if (row)
+      $("node-" + row.dataset.event)?.setAttribute("aria-current", "step");
+  }
   drawers.select(selected);
 }
 function prepareCorrection(id, text) {
@@ -691,14 +833,12 @@ function syncTarget() {
   $("target").textContent = pinned
     ? ids.length > 1
       ? ids.map((id) => "#" + numbers.get(id)).join(" · ")
-      : "#" + numbers.get(pinned.id) + " · " + pinned.title
+      : "#" + numbers.get(pinned.id) + " · " + eventTitle(pinned)
     : "";
 }
 function updateFrontier() {
   const groups = frontier(current.events);
-  const count = current.events.filter(
-    (e) => e.type === "lead" && e.status === "open",
-  ).length;
+  const count = current.events.filter(openLead).length;
   $("open-leads").textContent = "Leads (" + count + ")";
   $("open-leads").setAttribute("aria-pressed", showLeads);
   $("node-index").hidden = showLeads;
@@ -735,43 +875,53 @@ function detail() {
   $("detail").hidden = !e;
   if (e) inspect(e);
 }
-function inspect(e) {
-  const branch = thread(current.events, e.id);
-  $("expand").textContent = expanded.has(branch)
-    ? "Collapse branch"
-    : "Expand branch";
-  const body = $("inspector");
-  body.tabIndex = -1;
-  const title = node("h3", e.title);
-  title.id = "detail-title";
-  body.replaceChildren(node("small", description(e)), title);
-  $("detail").hidden = false;
-  const media = renderMedia(
-    body,
-    e,
-    $("compose").hidden ? undefined : (text) => prepareCorrection(e.id, text),
-  );
+function renderInspector(body, e, code, parent, onCorrect) {
+  const title = node("h3", eventTitle(e));
+
+  const stance = e.stance !== e.title && e.stance !== e.detail && e.stance;
+  const result = e.type === "report" && e.classification;
+  const header = node("small", description(e, code));
+  if (
+    result &&
+    ![title.textContent, stance].some(
+      (text) =>
+        text &&
+        (text.toLowerCase() === result.toLowerCase() ||
+          text.toLowerCase().startsWith(result.toLowerCase() + ":")),
+    )
+  ) {
+    header.append(" · ", result);
+  }
+  body.replaceChildren(header, title);
+  if (body.id === "inspector") body.append(enlarge);
+  if (stance) {
+    const assessment = node("p", stance);
+    assessment.className = "card-assessment";
+    body.append(assessment);
+  }
+
+  for (const [title, url] of [
+    ["Original ↗", sourceLink(e.url)],
+    ["Archived ↗", sourceLink(e.original, true)],
+  ]) {
+    if (!url) continue;
+    body.append(externalLink(title, url));
+  }
+  const media = renderMedia(body, e, onCorrect);
   if (e.time || e.place)
     body.append(node("small", [e.time, e.place].filter(Boolean).join(" · ")));
   if (e.query) body.append(node("code", e.query));
   if (!media && e.quote) {
-    const context = byId(e.parent)?.detail;
-    const index = context?.indexOf(e.quote) ?? -1;
-    if (index < 0) body.append(node("blockquote", e.quote));
-    else {
-      const passage = node("p", context.slice(0, index));
-      passage.append(
-        node("mark", e.quote),
-        context.slice(index + e.quote.length),
-      );
-      body.append(passage);
-    }
+    body.append(
+      highlightedPassage(parent?.detail ?? "", e.quote) ??
+        node("blockquote", e.quote),
+    );
   }
   for (const result of e.results ?? []) {
     const url = sourceLink(result.url);
     if (url) body.append(externalLink(result.title || url, url));
     else body.append(node("strong", result.title || result.url));
-    if (result.text) body.append(node("p", result.text));
+    if (result.text) body.append(markdownBody(result.text));
   }
   for (const id of e.cases ?? []) {
     const link = node("a", caseTitles.get(id) ?? "Earlier case " + id);
@@ -779,15 +929,34 @@ function inspect(e) {
     body.append(link);
   }
   if (e.locator && !media) body.append(node("small", e.locator));
-  if (!media && e.detail && e.detail !== e.title && !e.results?.length)
-    body.append(node("p", e.detail));
-  for (const [title, url] of [
-    ["Open publisher", sourceLink(e.url)],
-    ["Open saved original", sourceLink(e.original, true)],
-  ]) {
-    if (!url) continue;
-    body.append(externalLink(title, url));
-  }
+  const detail = result ? reportDetail(e) : e.detail;
+  if (!media && detail && detail !== e.title && !e.results?.length)
+    body.append(
+      e.type === "report"
+        ? reportBody(detail)
+        : e.type === "source" || e.actor === "investigator"
+          ? markdownBody(detail)
+          : node("p", detail),
+    );
+  return title;
+}
+function inspect(e) {
+  const branch = thread(current.events, e.id);
+  $("expand").textContent = expanded.has(branch)
+    ? "Collapse branch"
+    : "Expand branch";
+  const body = $("inspector");
+  if (body.dataset.event !== e.id) $("detail").scrollTop = 0;
+  body.dataset.event = e.id;
+  body.tabIndex = -1;
+  $("detail").hidden = false;
+  renderInspector(
+    body,
+    e,
+    numbers.get(e.id),
+    byId(e.parent),
+    $("compose").hidden ? undefined : (text) => prepareCorrection(e.id, text),
+  ).id = "detail-title";
   if (
     !$("compose").hidden &&
     e.type === "question" &&
@@ -810,7 +979,7 @@ function inspect(e) {
     body.append(node("small", item.label), chip(item.id));
 }
 $("connections").onclick = () => {
-  $("relations-title").textContent = byId(selected).title;
+  $("relations-title").textContent = eventTitle(byId(selected));
   $("relationships").replaceChildren(
     ...connections(current.events, selected).flatMap((r) => [
       node("small", r.label),
@@ -833,7 +1002,49 @@ $("activity").onclick = () => {
   $("activity").setAttribute("aria-pressed", activity);
   notes();
 };
+const panel = $("detail"),
+  panelHome = panel.parentNode,
+  reading = $("reading");
+const enlarge = $("enlarge");
+let returnChip;
+function closeReference() {
+  if (!report.contains(panel)) return;
+  panel.removeAttribute("popover");
+  panelHome.append(panel);
+  select(null);
+  if (report.open) returnChip?.focus({ preventScroll: true });
+  hidePreview();
+  returnChip = undefined;
+}
+report.addEventListener("close", () => {
+  hidePreview();
+  closeReference();
+});
+report.addEventListener("cancel", (event) => {
+  if (!report.contains(panel)) return;
+  event.preventDefault();
+  closeReference();
+});
+enlarge.onclick = () => {
+  const scroll = panel.scrollTop;
+  panel.removeAttribute("popover");
+  reading.append(panel);
+  reading.showModal();
+  panel.scrollTop = scroll;
+};
+reading.onclose = () => {
+  const scroll = panel.scrollTop;
+  if (report.open) {
+    panel.popover = "manual";
+    report.append(panel);
+    panel.showPopover();
+  } else panelHome.append(panel);
+  panel.scrollTop = scroll;
+  enlarge.focus({ preventScroll: true });
+};
 $("dismiss").onclick = () => {
+  if (reading.open) return reading.close();
+  if (report.contains(panel)) return closeReference();
   const id = selected;
   select(null);
   $("node-" + id)?.focus({ preventScroll: true });
@@ -914,8 +1125,13 @@ $("budget").onclick = () => editBudget(true);
 $("change-budget").onclick = () => editBudget(false);
 
 document.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape" || document.querySelector(":modal,:popover-open"))
+  if (event.key !== "Escape") return;
+  if ($("citation-preview").matches(":popover-open")) {
+    event.preventDefault();
+    hidePreview();
     return;
+  }
+  if (document.querySelector(":modal,:popover-open")) return;
   if (!drawers.escape($("detail").hidden) && selected) $("dismiss").click();
 });
 document.querySelector(".method-link").onclick = () => {
@@ -978,8 +1194,24 @@ $("menu").addEventListener("toggle", () => {
 function pauseReplay() {
   clearInterval(timer);
   timer = null;
-  $("play").textContent = replaying ? "Play" : "Replay";
+  setPlayback(false);
 }
+$("end").innerHTML = icon("end");
+function setPlayback(playing) {
+  const play = $("play");
+  play.title = playing ? "Pause" : replaying ? "Play" : "Replay";
+  play.setAttribute("aria-label", play.title);
+  if (replaying) play.innerHTML = icon(playing ? "pause" : "play");
+  else play.textContent = play.title;
+}
+function startPlayback() {
+  clearInterval(timer);
+  setPlayback(true);
+  timer = setInterval(() => showStep(step + 1), 850 / Number($("speed").value));
+}
+$("speed").onchange = () => {
+  if (timer) startPlayback();
+};
 function showStep(i) {
   selected = undefined;
   step = i;
@@ -988,9 +1220,9 @@ function showStep(i) {
     ...replaying,
     readOnly: true,
     status: "replaying",
-    events: replaying.events.slice(0, step + 1),
+    events: replaying.events.slice(0, stops[step]),
   });
-  if (step === replaying.events.length - 1) pauseReplay();
+  if (step === stops.length - 1) pauseReplay();
 }
 $("position").oninput = () => {
   pauseReplay();
@@ -998,14 +1230,14 @@ $("position").oninput = () => {
 };
 $("play").onclick = () => {
   if (timer) return pauseReplay();
-  if (!replaying || step === replaying.events.length - 1) {
+  if (!replaying || step === stops.length - 1) {
     replaying = current.readOnly && replaying ? replaying : current;
-    $("position").max = replaying.events.length - 1;
+    stops = replayStops(replaying.events);
+    $("position").max = stops.length - 1;
     showStep(0);
   }
-  if (step < replaying.events.length - 1) {
-    $("play").textContent = "Pause replay";
-    timer = setInterval(() => showStep(step + 1), 850);
+  if (step < stops.length - 1) {
+    startPlayback();
   }
 };
 $("end").onclick = () => {

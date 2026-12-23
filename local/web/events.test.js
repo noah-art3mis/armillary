@@ -1,7 +1,33 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mapEvents, thread, sourceLink } from "./events.js";
+import { replayStops, mapEvents, thread, sourceLink } from "./events.js";
 
+test("source cards use a decoded filename and host when the saved title is a URL", () => {
+  function card(url, title = url) {
+    const source = Object.freeze({ id: "notice", type: "source", title, url });
+    return mapEvents([source], new Set()).notice.summary;
+  }
+  const url =
+    "https://files.example.org/archives/Notice%2C%20May.pdf?download=true#page=1";
+  assert.equal(card(url), "Notice, May.pdf · files.example.org");
+  assert.equal(card(url, "Airport schedule"), "Airport schedule");
+  assert.equal(card("https://example.org/"), "example.org");
+  assert.equal(card("https://example.org/%FF"), "example.org");
+});
+test("replay folds extracted links into their source without renumbering subsequent events", () => {
+  const link = { type: "lead", actor: "reader" };
+  assert.deepEqual(
+    replayStops([
+      { type: "claim" },
+      { type: "source" },
+      link,
+      link,
+      { type: "lead", actor: "investigator" },
+      { type: "finding" },
+    ]),
+    [1, 4, 5, 6],
+  );
+});
 const history = [
   { id: "claim", type: "claim", title: "All flights stopped" },
   {
@@ -36,6 +62,27 @@ test("collapse keeps sources and unresolved questions visible and expands only t
   assert.equal(expanded.log.parent, "lookup");
   assert.equal(expanded.more.summary, "Check the archives");
   assert.equal(expanded.extra, undefined);
+});
+test("expanding a source keeps extracted links off the map until selected or followed", () => {
+  const links = ["a", "b", "c"].map((id) => ({
+    id,
+    parent: "log",
+    type: "lead",
+    actor: "reader",
+    status: "open",
+  }));
+  const events = [
+    ...history,
+    ...links,
+    { type: "note", id: "read", parent: "c" },
+  ];
+  const open = new Set(["cargo"]);
+  const result = mapEvents(events, open, "a");
+  assert.equal(result.a.parent, "log");
+  assert.equal(result.b, undefined);
+  assert.equal(result.read.parent, "c");
+  assert.equal(mapEvents(events, open).a, undefined);
+  assert.equal(result.more.parent, "log");
 });
 test("only web addresses and local saved originals can be opened", () => {
   assert.equal(sourceLink("javascript:alert(1)"), null);
@@ -85,6 +132,7 @@ test("open leads separate new paths from ongoing and blocked work", () => {
           ? { ...e, status: "pursued" }
           : { ...e, status: "open" },
     ),
+    { type: "lead", actor: "reader", id: "menu", status: "open" },
     { type: "gap", id: "gap", parent: "passenger" },
   ]);
   assert.deepEqual(
@@ -124,6 +172,7 @@ test("provenance distinguishes an actual linked reference from a search route", 
     { id: "e3", type: "note", parent: "e2", url: link.url },
     { id: "e4", type: "source", parent: "e3", url: link.url },
   ];
+  assert.ok(!connections(path, "e1").some((r) => r.id === link.id));
   assert.ok(
     connections(path, "e1").some((r) => r.id === "e4" && r.label === "Cites"),
   );

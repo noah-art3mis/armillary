@@ -1,3 +1,5 @@
+import { easeBackOut } from "d3-ease";
+
 // Keep geometry in screen coordinates across zoom changes and interrupted transitions.
 export function snapshot(points, viewport) {
   const { x, y, scale } = viewport.transform();
@@ -20,19 +22,27 @@ export function snapshot(points, viewport) {
 // Pad the shorter polyline with repeated endpoints, preserving every bend at rest.
 function tween(node, source, scale) {
   const from = source.get(node.id);
-  const start = from ??
-    source.get(node.parent) ?? { x: node.x * scale, y: node.y * scale };
-  const first = from?.route ?? [];
+  // New nodes grow at their destination. Only size may overshoot.
+  if (!from)
+    return (point, t, pop) => {
+      point.x = node.x;
+      point.y = node.y;
+      point.route = node.route;
+      point.width = node.width * pop;
+      point.height = node.height * pop;
+      point.el.style.transform = "translate(-50%, -50%) scale(" + pop + ")";
+    };
+  const first = from.route;
   const count = Math.max(first.length, node.route.length);
   return (point, t) => {
     const mix = (a, b) => (a / scale) * (1 - t) + b * t;
-    point.x = mix(start.x, node.x);
-    point.y = mix(start.y, node.y);
-    point.width = mix(from?.width ?? 0, node.width);
-    point.height = mix(from?.height ?? 0, node.height);
+    point.x = mix(from.x, node.x);
+    point.y = mix(from.y, node.y);
+    point.width = mix(from.width, node.width);
+    point.height = mix(from.height, node.height);
     point.route = Array.from({ length: count }, (_, i) =>
       mix(
-        first[i] ?? (i % 2 ? start.y : start.x),
+        first[i] ?? (i % 2 ? from.y : from.x),
         node.route[i] ?? (i % 2 ? node.y : node.x),
       ),
     );
@@ -68,7 +78,8 @@ export function transitions(map, points, draw) {
       const elapsed = Math.max(0, now - began) / 360;
       if (elapsed >= 1) return finish();
       const t = layoutEase(elapsed);
-      moves.forEach((move, i) => move(points[i], t));
+      const pop = easeBackOut(elapsed);
+      moves.forEach((move, i) => move(points[i], t, pop));
       draw();
       frame = requestAnimationFrame(tick);
     }

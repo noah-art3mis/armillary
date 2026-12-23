@@ -11,6 +11,12 @@ async (page) => {
     throw Error("Main screen needs centered branding");
   if (await page.locator("#saved").isVisible())
     throw Error("Saved cases still inline");
+  await page.click("#more");
+  await page.click("#show-tokens");
+  await page.locator(".token-audit").waitFor();
+  if (await page.locator(".token-audit li,.token-audit details").count())
+    throw Error(await page.innerText(".token-audit"));
+  await page.click("#tokens-back");
   await page.click("#library");
   await page.locator("#saved[open] #cases a").first().waitFor();
   const drawer = await page.locator("#saved").boundingBox();
@@ -99,20 +105,110 @@ async (page) => {
       throw Error("Horizontal overflow");
   }
   await page.click("#library");
+  await page.waitForSelector("#saved[open]");
+  if (!(await page.locator("#cases a svg circle").first().isVisible()))
+    throw Error("Missing saved graph");
   await page.locator("#cases a").first().click();
   await page.waitForSelector("#node-claim");
+  const issues = [];
   await page.click("#open-report");
   const chip = page.locator("#report .citation").first();
   if ((await chip.boundingBox())?.height !== 18)
     throw Error("Oversized citation");
   await chip.focus();
-  await page.locator("#citation-preview").waitFor();
+  if (!(await page.isVisible("#citation-preview h3")))
+    throw Error("Missing full citation card");
+  await page.keyboard.press("Escape");
+  if (
+    (await page.isVisible("#citation-preview")) ||
+    !(await page.isVisible("#report[open]"))
+  )
+    throw Error("Escape should close only the citation preview");
   await chip.press("Enter");
   await page.locator("#detail-title").waitFor();
+  if (!(await page.isVisible("#report[open]")))
+    throw Error("Report disappeared");
+  if (
+    (await page
+      .locator("#detail-title")
+      .evaluate((el) => getComputedStyle(el).letterSpacing)) !== "normal"
+  )
+    issues.push("Body title uses display spacing");
+  await page.click("#enlarge");
+  await page.locator("#reading:modal #detail-title").waitFor();
+  await page.keyboard.press("Escape");
   await page.click("#dismiss");
+  await page.click("#dismiss-report");
   await page.click("#more");
   await page.click("#show-tokens");
   await page.locator("#tokens").waitFor();
+  const audit = page.locator(".token-audit");
+  if (await audit.locator("li,details").count())
+    issues.push(await audit.innerText());
+  await page
+    .locator("#spent")
+    .evaluate((button) => (button.style.fontFamily = "serif"));
+  await audit.locator("button").click();
+  if (!(await audit.innerText()).includes("#spent"))
+    issues.push("Cost font drift missed");
+  await page
+    .locator("#spent")
+    .evaluate((button) => button.style.removeProperty("font-family"));
+  await audit.locator("button").click();
+  if (issues.length) throw Error(issues.join(", "));
+  for (const selector of [
+    ".control.compact.primary",
+    ".control.cost",
+    ".control.danger",
+    ".control.icon-select",
+    ".text-action",
+    ".control.report-link",
+    "button.quiet",
+    "button.close",
+    ".graph-controls button",
+    ".token-menu button",
+    ".zoom-tools button",
+    ".citation svg",
+    ".token-log .journal-item",
+    "select.control",
+  ]) {
+    if (!(await page.locator("#tokens " + selector).count()))
+      throw Error("Missing example " + selector);
+  }
+  for (const type of "claim question search source passage finding note lead report instruction correction message stop gap".split(
+    " ",
+  )) {
+    const card = page
+      .locator('#tokens .point[data-type="' + type + '"]')
+      .first();
+    await card.click();
+    if (!(await page.isVisible("#tokens dialog[open] h3")))
+      throw Error("No inspector for " + type);
+    if (type === "source" && !(await page.isVisible("#tokens dialog table")))
+      throw Error("Missing example table");
+    await page.keyboard.press("Escape");
+  }
+  await page
+    .locator("#tokens .point")
+    .filter({ hasText: "Passenger notice" })
+    .first()
+    .click();
+  if (!(await page.isVisible("#tokens dialog[open] .media-inspector summary")))
+    throw Error("Missing notice transcription");
+  await page.keyboard.press("Escape");
+  const chipHeight = await page
+    .locator("#tokens .token-log .citation")
+    .first()
+    .boundingBox();
+  if (chipHeight.height !== 18) throw Error("Timeline citation style mismatch");
+  for (const layout of ["Radial", "Constellation", "Pyramid"]) {
+    await page.click('#tokens [data-layout="' + layout + '"]');
+    if ((await page.getAttribute("#tokens .map", "data-view")) !== layout)
+      throw Error("Gallery layout did not switch");
+  }
+  await page.click("#token-theme");
+  if (!(await page.isVisible("#tokens .point[data-type=claim]")))
+    throw Error("Theme lost examples");
   if (
     await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
   )

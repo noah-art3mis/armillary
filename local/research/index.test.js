@@ -74,6 +74,33 @@ test("image intake retains bytes without inventing a transcript and refuses forg
   assert.equal(html.links[0].url, "https://example.org/a");
 });
 
+test("navigation stays out of research while citations and non-navigation pages survive", async (t) => {
+  const reader = createResearch({ dir: await scratch(t) });
+  const upload = (body) =>
+    reader.upload({
+      name: "Notice",
+      type: "text/html",
+      data: Buffer.from(body).toString("base64"),
+    });
+  const link = '<a href="https://example.org/log">Log</a>';
+  const doc = await upload(
+    '<nav><a href="https://example.org/policy">All Policy</a></nav><div role="navigation">' +
+      link +
+      "</div><article><p>Departures</p>" +
+      link +
+      "</article>",
+  );
+  assert.deepEqual(doc.links, [
+    { url: "https://example.org/log", label: "Log" },
+  ]);
+  assert.equal(doc.text, "Departures Log");
+  assert.equal((await upload("<nav>" + link + "</nav>")).text, "Log");
+  const index = await upload(
+    "<title>Airport index</title><nav>" + link + "</nav>",
+  );
+  assert.deepEqual(index.links, doc.links);
+  assert.match(index.text, /Log/);
+});
 test("PDF claims are located on their page without joining across page boundaries", async (t) => {
   if (spawnSync("pdftotext", ["-v"]).error) return t.skip("no pdftotext");
   const reader = createResearch({ dir: await scratch(t) });

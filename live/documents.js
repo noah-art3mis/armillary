@@ -89,7 +89,7 @@ function fetchPage(url, signal) {
   });
 }
 const clean = (s) => s.replace(/\s+/gu, " ").trim();
-export function extract(body, mime, url) {
+export function extract(body, mime, url, { skipNavigation = false } = {}) {
   if (mime === "application/pdf") {
     const result = spawnSync("pdftotext", ["-", "-"], {
       input: body,
@@ -110,6 +110,7 @@ export function extract(body, mime, url) {
   if (mime === "text/plain") return { text: body.toString(), links: [] };
   if (mime !== "text/html") return { text: null, links: [] };
   let title,
+    hasBodyText = false,
     base = url;
   function visit(node) {
     if (node.nodeName === "#text") return node.value;
@@ -117,6 +118,14 @@ export function extract(body, mime, url) {
       ["script", "style", "noscript", "template", "svg"].includes(node.tagName)
     )
       return "";
+    if (
+      skipNavigation &&
+      (node.tagName === "nav" ||
+        node.attrs?.some(
+          (a) => a.name === "role" && a.value.toLowerCase() === "navigation",
+        ))
+    )
+      return " ";
     const href = node.attrs?.find((a) => a.name === "href")?.value;
     if (node.tagName === "base" && href)
       try {
@@ -124,6 +133,7 @@ export function extract(body, mime, url) {
       } catch {}
     const value = (node.childNodes ?? []).map(visit).join("");
     if (node.tagName === "title") title = clean(value);
+    if (node.tagName === "body") hasBodyText = /\S/u.test(value);
     if (node.tagName === "a" && href) {
       try {
         const target = address(new URL(href, base));
@@ -178,7 +188,12 @@ export function extract(body, mime, url) {
       ? " " + value + " "
       : value;
   }
-  const text = clean(visit(parse(body.toString())));
+  const tree = parse(body.toString());
+  let text = clean(visit(tree));
+  if (skipNavigation && !hasBodyText) {
+    skipNavigation = false;
+    text = clean(visit(tree));
+  }
   return { title, text, links: [...links.values()] };
 }
 export async function retrieve(value, download = fetchPage, cancel) {

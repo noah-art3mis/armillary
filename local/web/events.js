@@ -14,7 +14,7 @@ export const label = (event) =>
   ({
     claim: "Claim",
     message: event.intent === "question" ? "Question" : "Your message",
-    note: "Update",
+    note: event.actor === "reader" ? "Read source" : "Update",
     lead: "Possible next step",
     report: "Proposed verdict",
     gap: "Open question",
@@ -25,7 +25,8 @@ export const emptyTurn = (e) =>
   e.title === "Investigator" &&
   !e.detail?.trim();
 export const visible = (e) =>
-  !secondary.has(e.type) || ["interrupted", "failed"].includes(e.status);
+  e.type !== "execution" &&
+  (!secondary.has(e.type) || ["interrupted", "failed"].includes(e.status));
 
 function branches(events) {
   const result = new Map();
@@ -39,7 +40,61 @@ function branches(events) {
 export function thread(events, id) {
   return branches(events).get(id);
 }
-export function mapEvents(events, expanded) {
+export const extractedLink = (e) => e?.type === "lead" && e.actor === "reader";
+// Match only whole administrative updates. Mixed or unfamiliar prose stays visible.
+export function housekeeping(e) {
+  if (
+    e.type !== "note" ||
+    e.actor !== "investigator" ||
+    e.title !== "Investigator"
+  )
+    return false;
+  const task =
+    /^(?:(?:let me|i(?:'|’)ll|i will|now i can) )?(?:record (?:the |my )?findings|(?:fix|correct) (?:the )?citations(?: by quoting (?:the )?exact passages from (?:the )?saved sources)?|now filing the (?:advisory )?report(?: linked to the findings)?|i have the core record)$/i;
+  return (
+    !!e.detail?.trim() &&
+    e.detail
+      .trim()
+      .replace(/[.!]$/, "")
+      .split(/[.!]\s+/)
+      .every((sentence) => task.test(sentence))
+  );
+}
+// Prefix lengths keep the archived IDs intact when stepping over reader metadata.
+export function replayStops(events) {
+  const stops = [];
+  for (const [i, e] of events.entries()) {
+    if (i && (extractedLink(e) || emptyTurn(e) || housekeeping(e)))
+      stops[stops.length - 1] = i + 1;
+    else stops.push(i + 1);
+  }
+  return stops;
+}
+export function eventTitle(event) {
+  if (event.type === "source") {
+    const url = sourceLink(event.title);
+    if (!url) return event.title;
+    const { hostname, pathname } = new URL(url);
+    try {
+      const name = decodeURIComponent(
+        pathname.split("/").filter(Boolean).at(-1) ?? "",
+      ).trim();
+      return name ? name + " · " + hostname : hostname;
+    } catch {
+      return hostname;
+    }
+  }
+  if (event.type !== "report" || !event.classification) return event.title;
+  const match = /^verdict:\s*(?:claim\s+)?(.+?)\s*[-–—:]\s*(\S.*)$/iu.exec(
+    event.title,
+  );
+  if (match?.[1].toLowerCase() !== event.classification.toLowerCase())
+    return event.title;
+  return match[2].replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
+}
+
+export function mapEvents(events, expanded, selected) {
+  const followed = new Set(events.map((e) => e.parent));
   const branch = branches(events),
     nearest = new Map();
   const records = Object.create(null);
@@ -50,7 +105,13 @@ export function mapEvents(events, expanded) {
       nearest.get(e.parent) ?? (e === events[0] ? undefined : events[0].id);
     if (
       parent &&
-      (emptyTurn(e) || (!visible(e) && !expanded.has(branch.get(e.id))))
+      (e.type === "execution" ||
+        (extractedLink(e) &&
+          e.id !== selected &&
+          !followed.has(e.id) &&
+          e.status !== "pursued") ||
+        emptyTurn(e) ||
+        (!visible(e) && !expanded.has(branch.get(e.id))))
     ) {
       nearest.set(e.id, parent);
       continue;
@@ -67,7 +128,7 @@ export function mapEvents(events, expanded) {
       label: label(e),
       code: number(ordinal),
       icon: () => icon(e.type, e.relation),
-      summary: e.title,
+      summary: eventTitle(e),
       place: e.place ?? "",
       date: e.status ?? e.time ?? "",
       inactive: ["outdated", "stopped"].includes(e.status)
@@ -97,10 +158,12 @@ export function sourceLink(value, local = false) {
   }
 }
 const inactive = (e) => ["stopped", "outdated"].includes(e.status);
+export const openLead = (e) =>
+  e.type === "lead" && e.status === "open" && !extractedLink(e);
 export function frontier(events) {
   return [
     ["In progress", (e) => e.status === "pending"],
-    ["Open leads", (e) => e.type === "lead" && e.status === "open"],
+    ["Open leads", openLead],
     ["Unresolved", (e) => e.type === "gap" && !inactive(e)],
     [
       "Needs reassessment",
@@ -151,6 +214,7 @@ export function connections(events, id) {
     if (source.id === id) related.push({ id: citing.id, label: "Cited by" });
   }
   for (const e of events) {
+    if (e.type === "execution" || extractedLink(e)) continue;
     if (event.links?.includes(e.id))
       related.push({ id: e.id, label: "Evidence" });
     else if (e.links?.includes(id))

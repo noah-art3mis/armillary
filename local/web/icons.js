@@ -13,11 +13,16 @@ const paths = {
   stop: "M8 3h8l5 5v8l-5 5H8l-5-5V8z M9 9h6v6H9z",
   lead: "M5 22V3m0 1c5-4 9 4 15 0v10c-6 4-10-4-15 0",
   gap: "M9 3H3v18h6 M15 3h6v18h-6 M8 12h.1m4 0h.1m4 0h.1",
-  passage: "M6 4h12v17l-6-4-6 4z M9 9h6m-6 4h4",
+  passage: "M6 4h12v17l-6-4-6 4z",
   note: "M4 3h16v12l-6 6H4z M14 21v-6h6 M8 8h8m-8 4h4",
 };
 export const nodeTypes = Object.keys(paths);
 const actions = {
+  delete: "M3 6h18 M9 6V3h6v3 M5 6l1 15h12l1-15 M10 10v7 M14 10v7",
+  play: "M6 4l13 8-13 8z",
+  pause: "M8 5v14M16 5v14",
+  end: "M5 5h14v14H5z",
+  copy: "M9 9h12v12H9z M15 6V3H3v12h3",
   shuffle:
     "M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3c2 0 3-2 4-3m4-6c1-2 2-3 4-3h3m-3-3 3 3-3 3",
   tokens: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",

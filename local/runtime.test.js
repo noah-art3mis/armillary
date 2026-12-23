@@ -36,6 +36,14 @@ test("airport connects an actual quoted passage to the report and reopens offlin
   await app.close();
   const viewer = library({ dir });
   assert.deepEqual(await viewer.get(initial.id), result);
+  const [saved] = viewer.list();
+  const { mapEvents } = await import("./web/events.js");
+  const cards = mapEvents(result.events, new Set());
+  const ids = Object.keys(cards);
+  assert.deepEqual(
+    saved.graph,
+    ids.map((id) => [ids.indexOf(cards[id].parent), cards[id].kind]),
+  );
   assert.equal((await viewer.list()).length, 1);
   await viewer.remove(initial.id);
   assert.deepEqual(await viewer.list(), []);
@@ -76,7 +84,7 @@ test("blank tool chatter is skipped and missing Exa configuration is not retried
     }),
   );
   const result = await app.idle((await app.create(input)).id);
-  assert.equal(result.status, "done");
+  assert.equal(result.status, "incomplete");
   assert.deepEqual(
     result.events.filter((e) => e.type === "note").map((e) => e.detail),
     ["Check public records."],
@@ -91,6 +99,104 @@ test("blank tool chatter is skipped and missing Exa configuration is not retried
     assert.match(problem.error, /EXA_API_KEY/);
     assert.match(problem.action, /direct/i);
   }
+});
+test("classifying a claim identifies its type and explains there is no pending message", async (t) => {
+  let feedback;
+  const { app } = await setup(
+    t,
+    fake((ms) => {
+      if (ms.at(-1).isError) {
+        feedback = JSON.parse(ms.at(-1).content[0].text);
+        return ["Stop"];
+      }
+      return [["classify", { message: "claim", intent: "question" }]];
+    }),
+  );
+  await app.idle((await app.create(input)).id);
+  assert.match(feedback.error, /claim \(claim\).*no pending/i);
+});
+test("a rejected finding and report give typed repair advice and leave a resumable incomplete case", async (t) => {
+  const feedback = [];
+  const record = (type, links) => [
+    "record",
+    {
+      type,
+      links,
+      title: "Cargo",
+      detail: "Check the log",
+      parent: "claim",
+      relation: "supports",
+    },
+  ];
+  const steps = [
+    [
+      [
+        "search",
+        { parent: "claim", query: "airport", purpose: "Find the source" },
+      ],
+    ],
+    [record("finding", ["e2", "e1", "missing"])],
+    [record("report", ["claim"])],
+    ["Looks true."],
+    [["quote", { parent: "e1", title: "Flight", quote: "NB24 departed" }]],
+    [record("finding", ["e6"])],
+    [record("report", ["e7"])],
+    ["Done."],
+  ];
+  const { app } = await setup(
+    t,
+    fake(
+      (ms) => {
+        const last = ms.at(-1);
+        if (last.isError) feedback.push(JSON.parse(last.content[0].text));
+        return steps.shift() ?? ["Stop"];
+      },
+      { search: async () => ({ results: [], cost: 0 }) },
+    ),
+  );
+  const { id } = await app.create({ ...input, files: [document] });
+  const state = await app.idle(id);
+  assert.equal(state.status, "incomplete");
+  assert.equal(state.events.filter((e) => e.type === "execution").length, 2);
+  assert.ok(!state.events.some((e) => e.type === "gap"));
+  assert.deepEqual(
+    feedback[0].invalid.map((i) => [i.id, i.type]),
+    [
+      ["e2", "search"],
+      ["e1", "source"],
+      ["missing", "unknown"],
+    ],
+  );
+  assert.match(feedback[0].invalid[0].action, /read.*quote/i);
+  assert.match(feedback[0].invalid[1].action, /quote/i);
+  assert.match(feedback[1].invalid[0].action, /finding.*gap/i);
+  assert.equal(app.list()[0].status, "incomplete");
+  await app.act(id, { action: "resume" });
+  const done = await app.idle(id);
+  assert.equal(done.status, "done");
+  assert.equal(done.events.at(-1).type, "report");
+  assert.deepEqual(done.events.at(-1).links, ["e7"]);
+  await assert.rejects(app.act(id, { action: "resume" }));
+});
+test("an unknown quote parent directs the investigator to a saved source", async (t) => {
+  let feedback;
+  const { app } = await setup(
+    t,
+    fake((ms) => {
+      if (ms.at(-1).isError) {
+        feedback = JSON.parse(ms.at(-1).content[0].text);
+        return ["Stop"];
+      }
+      return [
+        [
+          "quote",
+          { parent: "missing", title: "Quoted", quote: "No flight left" },
+        ],
+      ];
+    }),
+  );
+  await app.idle((await app.create(input)).id);
+  assert.match(feedback.invalid[0].action, /saved source/i);
 });
 test("reject invented quotations and evidence based only on a search hit", async (t) => {
   const replies = [];
@@ -126,7 +232,8 @@ test("reject invented quotations and evidence based only on a search hit", async
   assert.equal(replies.length, 2);
   assert.ok(replies.every((r) => r.isError));
   assert.ok(!events.some((e) => ["passage", "finding"].includes(e.type)));
-  assert.ok(events.some((e) => e.type === "gap"));
+  assert.equal(events.filter((e) => e.type === "execution").length, 2);
+  assert.ok(!events.some((e) => e.type === "gap"));
 });
 test("stop and correct before a late return, and keep a changed conclusion open", async (t) => {
   const started = Promise.withResolvers(),
@@ -231,10 +338,14 @@ test("a paused case reopens without work, then continues only on explicit resume
   assert.equal(turns, 1);
   await viewer.act(id, { action: "resume" });
   const final = await viewer.idle(id);
-  assert.equal(final.status, "done");
+  assert.equal(final.status, "incomplete");
   assert.equal(turns, 2);
   assert.equal(reads, 1);
-  assert.ok(final.events.some((e) => e.type === "gap"));
+  assert.ok(
+    final.events.some(
+      (e) => e.status === "failed" || e.status === "interrupted",
+    ),
+  );
 });
 test("image observations reach the text model and the saved image stays local", async (t) => {
   let prompt;
@@ -312,7 +423,7 @@ test("a budget pause lets the user raise the threshold and retry the investigati
   assert.equal(turns, 1);
   assert.equal(searches, 0);
   await app.act(id, { action: "resume", budget: 1 });
-  assert.equal((await app.idle(id)).status, "done");
+  assert.equal((await app.idle(id)).status, "incomplete");
   assert.equal(turns, 2);
 });
 test("pursuing a saved lead after completion preserves the earlier history and target", async (t) => {
@@ -347,7 +458,7 @@ test("pursuing a saved lead after completion preserves the earlier history and t
     "e1",
   );
 });
-test("late controls never start another turn and an immediate pause retains the submission", async (t) => {
+test("late pause never starts another turn and an immediate pause retains the submission", async (t) => {
   let messages;
   const { app } = await setup(
     t,
@@ -362,8 +473,7 @@ test("late controls never start another turn and an immediate pause retains the 
   const done = await app.idle(id);
   assert.match(JSON.stringify(messages) || "", /cargo/);
   assert.ok(done.revision > revision);
-  assert.equal((await app.act(id, { action: "pause" })).status, "done");
-  await assert.rejects(app.act(id, { action: "resume" }));
+  assert.equal((await app.act(id, { action: "pause" })).status, "incomplete");
 });
 test("correction while reading preserves an outdated capture and exposes citation leads on fresh reads", async (t) => {
   const started = Promise.withResolvers(),
@@ -738,6 +848,7 @@ test("the investigator classifies messages against their original targets and pr
     });
     assert.equal(sent.events.at(-1).type, "message");
     const done = await app.idle(id);
+    if (intent === "correction") assert.equal(done.status, "incomplete");
     const e = done.events.find((event) => event.title === text);
     assert.equal(e.intent, intent);
     assert.equal(e.parent, "claim");

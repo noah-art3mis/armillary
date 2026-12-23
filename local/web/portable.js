@@ -1,3 +1,5 @@
+import { classifications } from "../../classifications.js";
+import { restoreHistory } from "../history.js";
 import { resolveReferences } from "../references.js";
 import { z } from "zod";
 import { investigation, ref } from "../../semantics.js";
@@ -27,6 +29,7 @@ const event = z.object({
     "stop",
     "report",
     "gap",
+    "execution",
   ]),
   title: z.string(),
   detail: text,
@@ -42,6 +45,7 @@ const event = z.object({
   url,
   results: z.array(z.object({ title: text, text, url })).optional(),
   stance: text,
+  classification: z.enum(classifications).optional(),
   relation: z
     .enum(["supports", "contradicts", "context", "insufficient"])
     .optional(),
@@ -74,10 +78,12 @@ const file = z.object({
   modelId: z.string().optional(),
   searchProvider: z.literal("exa").optional(),
   status: z
-    .enum(["running", "paused", "done", "failed"])
+    .enum(["running", "paused", "done", "failed", "incomplete"])
     .transform((status) => (status === "running" ? "paused" : status)),
   updatedAt: z.iso.datetime(),
   cost: z.number().nonnegative(),
+  modelCost: z.number().nonnegative().optional(),
+  tokens: z.number().int().nonnegative().optional(),
   budget: z.number().nonnegative().nullish(),
   uncertain: z.boolean().optional(),
   events: z.array(event).nonempty(),
@@ -141,7 +147,7 @@ function snapshot(input) {
       throw Error("Invalid report references");
     seen.set(e.id, e);
   }
-  return data;
+  return restoreHistory(data);
 }
 
 export function archive(state) {
@@ -158,6 +164,11 @@ export function graphJSON(state) {
   const records = new Map();
   for (const e of data.events) {
     const parent = records.get(e.parent);
+    if (e.type === "execution") {
+      // Preserve the thread for replies to historical errors without exporting the error.
+      records.set(e.id, parent);
+      continue;
+    }
     const links = (e.links ?? []).map((id) => records.get(id));
     function project() {
       switch (e.type) {

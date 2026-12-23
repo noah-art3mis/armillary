@@ -15,7 +15,10 @@ async (page) => {
     provider: "airport",
     title: claim,
     status: "done",
-    cost: 0,
+    cost: 0.031,
+    modelCost: 0.024,
+    tokens: 500,
+    searchProvider: "exa",
     revision: 1,
     events: [
       item("main", "claim", claim),
@@ -25,18 +28,25 @@ async (page) => {
       }),
       item("lookup", "search", "Look up 12 May departures", "cargo", {
         query: "North Bay departures",
+        actor: "reader",
+        status: "complete",
+        cost: 0.007,
         results: [
           {
             title: "Departures by flight",
             url: "https://example.org/list",
-            text: "Departure table",
+            text: "| Departure table | |\n| --- | --- |\n| All times local | |\n| Gate | **B**<sup>[1]</sup> |\n\n<img src=x onerror=alert(1)> [unsafe](javascript:alert(1))\n\n| Flight | Time |\n|---|---|\n| NB24 | Noon |",
           },
         ],
         cases: ["prior"],
       }),
       item("source", "source", "Airport departure log", "lookup", {
-        detail: "Before Cargo flight NB24 departed at noon on 12 May. After",
+        detail:
+          "Before ".repeat(100) +
+          "Cargo flight NB24 departed at noon on 12 May." +
+          " After".repeat(100),
         url: "https://example.org/airport/flight-log",
+        original: "/api/cases/abc/original/e2",
         quote: "Cargo flight NB24 departed at noon on 12 May.",
         locator: "12 May",
       }),
@@ -45,8 +55,13 @@ async (page) => {
       }),
       item("fact", "finding", "A cargo flight took off at noon", "source", {
         relation: "contradicts",
+        actor: "investigator",
         stance: "Unsupported",
-        detail: "The departure rules out a closure to all flights.",
+        links: ["passage", "second"],
+        detail: "The departure rules out a closure to all flights [passage].",
+      }),
+      item("second", "passage", "Departure time", "source", {
+        quote: "at noon",
       }),
       item("dispatch", "lead", "Check the dispatch log", "cargo", {
         status: "open",
@@ -56,21 +71,49 @@ async (page) => {
         original: "/api/cases/abc/original/e1",
         regions: [{ location: "Top" }, { location: "Bottom" }],
       }),
-      item("report", "report", "Refuted", "main", {
-        detail:
-          "## Answer\nNorth Bay stayed open. Check: (1) **cargo** flights; (2) passenger records.\n\n<img src=x onerror=alert(1)>",
-        links: ["source", "fact"],
-      }),
+      item(
+        "report",
+        "report",
+        "Verdict: claim refuted – cargo flights continued",
+        "main",
+        {
+          classification: "Refuted",
+          detail:
+            "## Answer\nNorth Bay stayed open. Check: (1) **cargo** flights; (2) passenger records.\n\n<img src=x onerror=alert(1)>",
+          links: ["source", "fact"],
+        },
+      ),
     ],
   };
   const requests = [];
+  const deletions = [];
+  const saved = {
+    id: "old",
+    title: "Old case",
+    graph: [
+      [-1, "Main claim"],
+      [0, "Question"],
+      [0, "Source"],
+    ],
+    status: "done",
+    updatedAt: data.events[0].at,
+  };
+  let cases = [saved];
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/api/**", async (route) => {
     const req = route.request();
+    if (req.method() === "DELETE") {
+      deletions.push(req.url());
+      cases = [];
+      return route.fulfill({ status: 204 });
+    }
     if (req.url().endsWith("/averitec"))
       return route.fulfill({ json: { claim, id: "averitec-17" } });
-    if (req.method() === "POST") requests.push(req.postDataJSON());
+    if (req.method() === "POST") {
+      requests.push(req.postDataJSON());
+      cases = [{ ...saved, id: data.id, title: data.title }];
+    }
     await route.fulfill({
       json: req.url().endsWith("/config")
         ? {
@@ -86,14 +129,7 @@ async (page) => {
               },
               { id: "airport", available: true, label: "Airport" },
             ],
-            cases: [
-              {
-                id: "old",
-                title: "Old case",
-                status: "done",
-                updatedAt: data.events[0].at,
-              },
-            ],
+            cases,
           }
         : data,
     });
@@ -190,12 +226,45 @@ async (page) => {
   if (await page.innerText("#access"))
     throw Error("Provider settings show stale requirements");
   await page.click("#close-settings");
-  await page.evaluate(() => (window.confirm = () => true));
   await page.click("#library");
+  await page.waitForSelector("#saved[open]");
+  const thumbnail = page.locator("#cases svg");
+  const dots = await thumbnail
+    .locator("circle")
+    .evaluateAll((els) =>
+      els.map((el) => [el.cx.baseVal.value, el.cy.baseVal.value]),
+    );
+  if (
+    dots.length !== 3 ||
+    dots[0][0] === dots[1][0] ||
+    dots[1][1] === dots[2][1]
+  )
+    throw Error("Expected a branching constellation thumbnail");
+  if (await page.isVisible("#saved input[type=search]"))
+    throw Error("Saved search still visible");
+  if ((await page.innerText("#cases a")) !== "Old case")
+    throw Error("Saved link includes metadata");
+  const bin = page.getByRole("button", { name: "Delete investigation" });
+  const panel = page.locator("#delete-case");
+  await bin.click();
+  await panel.getByText("External copies are not affected.").waitFor();
+  if ((await bin.getAttribute("aria-expanded")) !== "true")
+    throw Error("Delete control does not indicate the pending investigation");
+  await panel.getByText("Cancel").click();
+  if (
+    deletions.length ||
+    (await panel.isVisible()) ||
+    (await bin.getAttribute("aria-expanded")) !== "false"
+  )
+    throw Error("Cancel must dismiss without deleting");
+  await bin.click();
   await Promise.all([
-    page.locator("#cases button").click(),
     page.waitForResponse((r) => r.url().endsWith("/config")),
+    panel.getByRole("button", { name: "Delete" }).click(),
   ]);
+  await page.getByText("No saved investigations").waitFor();
+  if (deletions.length !== 1 || !deletions[0].endsWith("/api/cases/old"))
+    throw Error("Expected only the confirmed investigation to be deleted");
   await page.click("#close-saved");
   check(
     (await page.locator("#provider").evaluate((e) => e.value)) === "chatgpt",
@@ -236,7 +305,49 @@ async (page) => {
     throw Error("Report link missing");
   if (await page.isVisible('[data-event="cargo"] details p'))
     throw Error("Question details expanded");
+  await page.hover("#spent");
+  const costs = page.locator("#cost-details");
+  check(
+    (await costs.isVisible()) &&
+      (await costs.innerText()).includes("$0.024") &&
+      (await costs.innerText()).includes("$0.007") &&
+      (await costs.innerText()).includes("Exa"),
+    "Missing cost breakdown",
+  );
+  await page.mouse.move(0, 0);
   await page.click('[data-event="report"] .report-link');
+  check(
+    (await page.isVisible("#report-title q")) &&
+      (await page.innerText("#report-title")) === claim &&
+      (await page.isVisible('#report .report-summary [data-node="report"]')) &&
+      (await page.innerText("#report .report-summary")).includes(
+        "Cargo flights continued",
+      ) &&
+      !/classification: refuted|verdict: claim refuted/i.test(
+        await page.innerText("#report"),
+      ),
+    "Show the claim and a linked explanation without repeated verdict labels",
+  );
+  check(
+    (await page.innerText("#report")).includes(
+      "Searches 1 · Results 1 · Unique URLs 1 · Opened 0 of 1",
+    ),
+    "Missing search coverage",
+  );
+  check(
+    (await page.locator(".evidence-source").count()) === 1 &&
+      (await page.locator(".evidence-source li").count()) === 2 &&
+      (await page.locator(".evidence-source a").count()) === 1,
+    "Passages not grouped by source",
+  );
+  check(
+    await page.isVisible('.report-entry .report-body [data-node="passage"]'),
+    "Finding paragraph lacks its citation",
+  );
+  check(
+    await page.isVisible('[data-event="report"][data-verdict="Refuted"]'),
+    "Verdict missing from timeline",
+  );
   check(
     (await page.locator("#report[open] ol li").count()) === 2 &&
       (await page.isVisible("#report strong")) &&
@@ -244,6 +355,19 @@ async (page) => {
     "Unsafe or missing list rendering",
   );
   await page.keyboard.press("Escape");
+  await page.locator("#node-report").press("Enter");
+  check(
+    (await page.innerText("#inspector")).match(/refuted/gi)?.length === 1,
+    "Verdict card needs its own classification even without a stance",
+  );
+  check(
+    (await page.isVisible("#inspector h5")) &&
+      (await page.locator("#inspector ol li").count()) === 2 &&
+      (await page.isVisible("#inspector ol strong")) &&
+      !(await page.locator("#inspector img").count()),
+    "Report cards must render safe Markdown even without actor metadata",
+  );
+  await page.click("#dismiss");
   await page.locator("#node-photo").press("Enter");
   const regions = page.locator("#inspector").getByText("Correct this reading");
   await regions.first().click();
@@ -269,8 +393,27 @@ async (page) => {
   await page.locator("#dismiss").click();
   await page.locator("#node-lookup").click();
   check(
+    (await page.innerText("#inspector > small:first-child")) ===
+      "#03 · Search · $0.007",
+    "Expected numbered search and cost without the internal actor",
+  );
+  check(
     await page.locator('#inspector a[href="https://example.org/list"]').count(),
     "Missing search links",
+  );
+  check(
+    (await page.locator("#inspector table").count()) === 2 &&
+      (await page.locator("#inspector caption").innerText()) ===
+        "Departure table" &&
+      (await page.locator('#inspector td[colspan="2"]').innerText()) ===
+        "All times local" &&
+      (await page.locator("#inspector td strong").innerText()) === "B" &&
+      (await page.locator("#inspector sup").innerText()) === "[1]" &&
+      (await page.locator("#inspector thead th").count()) === 2 &&
+      !(await page
+        .locator('#inspector img,#inspector a[href^="javascript:"]')
+        .count()),
+    "Search card lost safe Markdown tables",
   );
   check(
     await page.locator('#inspector a[href="#case=prior"]').count(),
@@ -282,14 +425,45 @@ async (page) => {
     await page.locator("#inspector mark").count(),
     "Missing evidence highlight",
   );
+  check(
+    (await page.innerText("#inspector p")).length === 480,
+    "Unbounded passage",
+  );
   await page.locator("#dismiss").click();
   await page.locator("#node-source").click();
+  check(
+    await page.locator("#inspector").evaluate((el) => {
+      const content = el.querySelector(".report-body");
+      const links = [...el.querySelectorAll("a")];
+      return (
+        links.length === 2 &&
+        links[0].previousElementSibling?.id === "enlarge" &&
+        links.every(
+          (a) =>
+            a.compareDocumentPosition(content) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        )
+      );
+    }),
+    "Source actions must precede the saved text",
+  );
   await page.locator("#message").fill("Check the dispatch log");
   await page.locator("#dismiss").click();
   await page.locator("#node-fact").click();
   check(
     (await page.locator("#inspector").innerText()).includes("contradicts"),
     "Finding lacks relationship",
+  );
+  check(
+    (await page.innerText("#inspector > small:first-child")).endsWith(
+      " · Finding · contradicts",
+    ),
+    "Keep actor and assessment out of the finding header",
+  );
+  check(
+    (await page.innerText("#enlarge")) === "Expand" &&
+      !(await page.locator("#enlarge svg").count()),
+    "Card expansion needs a visible text label",
   );
   check(
     (await page.locator("#inspector").innerText()).includes("Unsupported"),
@@ -305,7 +479,7 @@ async (page) => {
   if (requests[1]?.target !== "source") throw Error("Draft target moved");
   await page.reload();
   await page.locator("#node-source").click();
-  await page.getByRole("link", { name: "Open publisher" }).waitFor();
+  await page.getByRole("link", { name: "Original ↗" }).waitFor();
   await page.locator("#dismiss").click();
   await page.locator("#notes-close").click();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -426,6 +600,22 @@ async (page) => {
       "/api/cases/north/events?start=ticket%3F",
     "Missing start ticket",
   );
+  await page.setViewportSize({ width: 1440, height: 900 });
+  if (await page.isVisible("#message")) await page.click("#notes-close");
+  await page.click('[data-layout="Constellation"]');
+  await page.waitForSelector(".map:not([data-moving])");
+  const point = await page.locator("#node-cargo").elementHandle();
+  const box = await point.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 30, box.y + box.height / 2);
+  await page.evaluate(
+    (next) => window.stream.onmessage({ data: JSON.stringify(next) }),
+    data,
+  );
+  await page.mouse.move(box.x + box.width / 2 + 55, box.y + box.height / 2);
+  check(await point.evaluate((p) => p.isConnected), "Stream interrupted drag");
+  await page.mouse.up();
   await page.locator("#notes-toggle").click();
   await page.locator("#message").fill("Check bulletin");
   await page.route("**/api/cases/north", async (route) => {
@@ -440,6 +630,125 @@ async (page) => {
   check(
     (await page.locator("#status").innerText()).includes("Refuted"),
     "Stale POST rolled back terminal snapshot",
+  );
+  await page.route("**/api/cases/north", (route) =>
+    route.fulfill({
+      json: {
+        ...data,
+        status: "incomplete",
+        events: [
+          item("publisher", "search", "Look for the schedule", "main", {
+            results: [
+              {
+                url: "https://time.example/",
+                title: "News",
+                text: "[Earlier](https://skywire.example/schedule)",
+              },
+              { url: "https://new.example/", title: "Short name" },
+              { url: "https://newbay.example/", title: "Airport" },
+              { url: "https://skywire.example/schedule", title: "Schedule" },
+            ],
+          }),
+          ...data.events.map((e) =>
+            e.type === "report" ? { ...e, status: "outdated" } : e,
+          ),
+          item("progress", "note", "Investigator", "main", {
+            actor: "investigator",
+            detail: "Checking the date of the departure.",
+          }),
+          ...["r1", "r2"].map((id) =>
+            item(id, "execution", "Rejected record", "main", {
+              actor: "reader",
+              detail: "source (source): Quote this passage first.",
+            }),
+          ),
+          item("end", "note", "Investigator", "main", {
+            actor: "investigator",
+            detail:
+              "SkyWire [source]. Time will tell. Unknown [e999].\n\nSee SkyWire and New Bay.",
+          }),
+        ],
+      },
+    }),
+  );
+  await page.reload();
+  await page.waitForSelector("#node-main");
+  if (!(await page.isVisible("#activity"))) await page.click("#notes-toggle");
+  const progress = page.locator('[data-event="progress"]');
+  check(
+    (await progress.locator("button").first().innerText()) ===
+      "Checking the date of the departure." &&
+      !(await progress.innerText()).includes("Investigator"),
+    "Show the update once without the generic actor title",
+  );
+  const update = progress.locator("button").first();
+  const size = () => update.evaluate((el) => getComputedStyle(el).fontSize);
+  await page.mouse.move(0, 0);
+  const normalSize = await size();
+  await update.hover();
+  check((await size()) === normalSize, "Hover resized the update");
+  check(
+    (await page.isVisible("#run")) &&
+      (await page.innerText("#status")).includes("Incomplete"),
+    "Missing resume or incomplete status",
+  );
+  check(
+    !(await page.locator('#node-r1, #node-r2, [data-event="r1"]').count()),
+    "Rejections leaked into map or log",
+  );
+  await page.getByRole("button", { name: "View errors" }).click();
+  check(
+    (await page.isVisible('[data-event="r1"]')) &&
+      (await page.innerText('[data-event="r2"]')).includes("source (source)"),
+    "Missing rejected actions",
+  );
+  await page.click("#conversation .report-link.primary");
+  check(
+    (await page.innerText("#report")).includes("Incomplete investigation"),
+    "Missing incomplete heading",
+  );
+  check(
+    (await page.innerText("#report")).includes(
+      "The earlier assessment needs review.",
+    ),
+    "Missing outdated assessment explanation",
+  );
+  check(
+    (await page.isVisible("#copy-report svg")) &&
+      (await page.innerText("#report-classification")) === "Unclassified",
+    "Missing copy icon or report classification",
+  );
+  const answer = page.locator("#report .report-body").first();
+  check(
+    (await answer.locator('button[data-node="source"]').count()) === 1 &&
+      (await answer.innerText()).includes("[e999]"),
+    "Missing inline reference",
+  );
+  const matches = answer.locator('button[data-node="publisher"]');
+  check(
+    (await matches.count()) === 2 &&
+      (await matches.last().getAttribute("aria-label")).endsWith("Airport"),
+    "Ambiguous or repeated publisher match",
+  );
+  await matches.last().click();
+  check(
+    await page.evaluate(() => document.activeElement.textContent === "Airport"),
+    "Wrong publisher",
+  );
+  await page.click("#dismiss");
+  check(await page.isVisible("#report[open]"), "Citation closed report");
+  await matches.first().click();
+  check(
+    await page.evaluate(
+      () => document.activeElement.textContent === "Schedule",
+    ),
+    "Focused a snippet instead of the result",
+  );
+  check(
+    await page.isVisible(
+      '#inspector a[href="https://skywire.example/schedule"]',
+    ),
+    "Search match did not open",
   );
   if (problems.length) throw Error(problems.join(", "));
   if (errors.length) throw Error(errors.join("\n"));

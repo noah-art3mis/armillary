@@ -183,6 +183,57 @@ test("streamed discoveries keep previous node coordinates relative to the claim"
     }
   }
 });
+test("sibling evidence runs down one source column with separate incoming and outgoing routes", () => {
+  const graph = {
+    s: { kind: "Source" },
+    a: { parent: "s", kind: "Evidence" },
+    b: { parent: "s", kind: "Evidence" },
+    f: { parent: "a", kind: "Finding" },
+  };
+  const {
+    nodes: [s, a, b, f],
+  } = arrange(
+    graph,
+    "Pyramid",
+    Object.keys(graph).map((id) => ({ id, width: 88, height: 60 })),
+    800,
+    600,
+  );
+  assert.equal(a.x, b.x);
+  assert.ok(b.y > a.y + a.height);
+  assert.ok(f.y > b.y + b.height);
+  assert.equal(b.parent, s.id);
+  assert.ok(b.route.some((x, i) => i % 2 === 0 && x < a.x - a.width / 2));
+  assert.ok(f.route.some((x, i) => i % 2 === 0 && x > b.x + b.width / 2));
+});
+test("adjacent Pyramid passage stacks leave room for both connector lines", () => {
+  const graph = {
+    root: {},
+    left: { parent: "root", kind: "Source" },
+    right: { parent: "root", kind: "Source" },
+    a: { parent: "left", kind: "Evidence" },
+    b: { parent: "left", kind: "Evidence" },
+    c: { parent: "right", kind: "Evidence" },
+    d: { parent: "right", kind: "Evidence" },
+    finding: { parent: "a", kind: "Finding" },
+  };
+  const {
+    nodes: [, left, , a, b, c, , finding],
+  } = arrange(
+    graph,
+    "Pyramid",
+    Object.keys(graph).map((id) => ({ id, width: 88, height: 60 })),
+    800,
+    600,
+  );
+  const outgoing = finding.route[0];
+  const incoming = c.route.at(-2);
+  assert.ok(outgoing - (a.x + a.width / 2) >= 12);
+  assert.ok(incoming - outgoing >= 12);
+  assert.ok(c.x - c.width / 2 - incoming >= 12);
+  assert.ok(a.y - left.y - left.height >= 36);
+  assert.ok(b.y - a.y - a.height >= 28);
+});
 test("Pyramid card widths stay inside their leaf lanes", () => {
   const trail = {
     ...records,
@@ -236,6 +287,60 @@ test("siblings and a third lead have separate positions even when the middle bra
   }
 });
 
+test("Constellation routes crowded branches around other sources and passages", () => {
+  const graph = {
+    claim: { kind: "Main claim" },
+    question: { kind: "Question", parent: "claim" },
+  };
+  for (let i = 0; i < 8; i++) {
+    const parent = "source" + i;
+    graph[parent] = { kind: "Source", parent: "question" };
+    graph["departure" + i] = { kind: "Evidence", parent };
+    graph["arrival" + i] = { kind: "Evidence", parent };
+  }
+  const sizes = Object.entries(graph).map(([id, { kind }]) => {
+    const [width, height] = {
+      "Main claim": [58, 108],
+      Question: [64, 98],
+      Source: [72, 122],
+      Evidence: [56, 98],
+    }[kind];
+    return { id, width, height };
+  });
+  for (const [width, height] of [
+    [1440, 700],
+    [390, 600],
+  ]) {
+    const { nodes } = arrange(graph, "Constellation", sizes, width, height);
+    const index = new Map(nodes.map((n) => [n.id, n]));
+    for (const n of nodes.slice(1)) {
+      const parent = index.get(n.parent);
+      let a = parent;
+      const path = [...n.route, n.x, n.y];
+      for (let i = 0; i < path.length; i += 2) {
+        const dx = path[i] - a.x,
+          dy = path[i + 1] - a.y;
+        for (const p of nodes) {
+          if (p === parent || p === n) continue;
+          const t = Math.max(
+            0,
+            Math.min(
+              1,
+              ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy),
+            ),
+          );
+          assert.ok(
+            Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy) >=
+              Math.min(p.width, p.height) / 2,
+            n.id + " cuts through " + p.id,
+          );
+        }
+        a = { x: path[i], y: path[i + 1] };
+      }
+    }
+    assert.deepEqual(crossings(nodes), []);
+  }
+});
 test("a full investigation keeps every measured label and route in bounds", () => {
   const graph = { claim: {} };
   for (let i = 1; i <= 46; i++)

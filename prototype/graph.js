@@ -4,6 +4,7 @@ import { forceSimulation, forceX, forceY, forceCollide } from "d3-force";
 import { records as sample } from "./session.js";
 
 import { createLayout } from "./layout.js";
+const dragTolerance = 6; // CSS pixels from pointer-down, independent of map zoom.
 const glyphs = {
   Action: "↗",
   Finding: "◆",
@@ -19,6 +20,63 @@ const glyphs = {
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M13 21H4V3h10l5 5v2M14 3v5h5M8 8h2M8 12h3"/><circle cx="16" cy="16" r="4"/><path d="m19 19 3 3"/></svg>',
 };
 
+export function graphCard(item) {
+  const el = document.createElement("button");
+  el.className = "point";
+
+  el.dataset.kind = item.kind;
+  if (item.inactive) {
+    el.dataset.inactive = "";
+    el.setAttribute("aria-description", item.inactive);
+  }
+  const assessment = item.verdict ?? item.stance;
+  if (assessment) el.dataset.assessment = assessment;
+  const kind = item.kindName ?? item.kind;
+  const heading = kind === item.label ? kind : kind + " · " + item.label;
+  el.innerHTML =
+    '<span class="glyph" aria-hidden="true"></span><span class="metadata"><b></b></span><span class="summary"></span><small></small><time></time>';
+  el.querySelector(".glyph").innerHTML =
+    typeof item.icon === "function" ? item.icon() : glyphs[item.kind];
+  el.querySelector("b").textContent = item.code;
+  el.querySelector(".metadata").append(" " + kind);
+  el.querySelector(".summary").textContent = item.summary ?? item.detail;
+  el.querySelector("small").textContent =
+    (item.code && !/^\d+$/.test(item.code) ? item.code + " · " : "") +
+    (["Search", "Source"].includes(item.kind) ? kind : item.label);
+  if (assessment) {
+    const tag = document.createElement("span");
+    tag.className = "assessment";
+    tag.textContent = item.assessment ?? assessment;
+    el.append(tag);
+    el.querySelector("small").append(" · " + tag.textContent);
+  }
+  el.querySelector("time").textContent = [item.date, item.place]
+    .filter(Boolean)
+    .join(" · ");
+  if (item.skills?.length) {
+    const tag = document.createElement("span");
+    tag.className = "skill-tag";
+    tag.textContent = item.skills.join(" · ");
+    el.append(tag);
+    el.title = tag.textContent;
+  }
+
+  el.setAttribute(
+    "aria-label",
+    item.code +
+      " " +
+      heading +
+      ". " +
+      (item.summary ?? item.detail) +
+      " " +
+      item.date +
+      " " +
+      item.place +
+      (assessment ? " · " + assessment : ""),
+  );
+  return el;
+}
+
 export function graph(
   map,
   onSelect,
@@ -29,9 +87,28 @@ export function graph(
 ) {
   const arrange = camera ? (camera.arrange ??= createLayout()) : createLayout();
   const placements = camera ? (camera.positions ??= new Map()) : new Map();
-  let origin;
+  let origin, captured;
+  // Project an obstructed drag onto the edge of the neighbouring label.
+  // Keep the last clear position if the projection hits another neighbour.
+  function clearDrag(point, x, y) {
+    const others = points.filter((other) => other !== point);
+    const hit = (p) =>
+      Math.abs(x - p.x) < (p.width + point.width) / 2 &&
+      Math.abs(y - p.y) < (p.height + point.height) / 2;
+    const obstacle = others.find(hit);
+    if (!obstacle) return { x, y };
+    const dx = x - obstacle.x,
+      dy = y - obstacle.y;
+    const width = (obstacle.width + point.width) / 2,
+      height = (obstacle.height + point.height) / 2;
+    if (width - Math.abs(dx) < height - Math.abs(dy))
+      x = obstacle.x + Math.sign(dx || point.x - obstacle.x || 1) * width;
+    else y = obstacle.y + Math.sign(dy || point.y - obstacle.y || 1) * height;
+    return others.some(hit) ? point : { x, y };
+  }
   function movePoint(point) {
     const view = map.dataset.view;
+    previous = snapshot(points, viewport);
     const pinned = placements.get(view) ?? new Map();
     pinned.set(point.id, { x: point.x - origin.x, y: point.y - origin.y });
     placements.set(view, pinned);
@@ -44,59 +121,8 @@ export function graph(
   const svg = map.querySelector("svg");
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const points = Object.entries(records).map(([id, item]) => {
-    const el = document.createElement("button");
-    el.className = "point";
+    const el = graphCard(item);
     el.id = "node-" + id;
-    el.dataset.kind = item.kind;
-    if (item.inactive) {
-      el.dataset.inactive = "";
-      el.setAttribute("aria-description", item.inactive);
-    }
-    const assessment = item.verdict ?? item.stance;
-    if (assessment) el.dataset.assessment = assessment;
-    const kind = item.kindName ?? item.kind;
-    const heading = kind === item.label ? kind : kind + " · " + item.label;
-    el.innerHTML =
-      '<span class="glyph" aria-hidden="true"></span><span class="metadata"><b></b></span><span class="summary"></span><small></small><time></time>';
-    el.querySelector(".glyph").innerHTML =
-      typeof item.icon === "function" ? item.icon() : glyphs[item.kind];
-    el.querySelector("b").textContent = item.code;
-    el.querySelector(".metadata").append(" " + kind);
-    el.querySelector(".summary").textContent = item.summary ?? item.detail;
-    el.querySelector("small").textContent =
-      (item.code && !/^\d+$/.test(item.code) ? item.code + " · " : "") +
-      (["Search", "Source"].includes(item.kind) ? kind : item.label);
-    if (assessment) {
-      const tag = document.createElement("span");
-      tag.className = "assessment";
-      tag.textContent = item.assessment ?? assessment;
-      el.append(tag);
-      el.querySelector("small").append(" · " + tag.textContent);
-    }
-    el.querySelector("time").textContent = [item.date, item.place]
-      .filter(Boolean)
-      .join(" · ");
-    if (item.skills?.length) {
-      const tag = document.createElement("span");
-      tag.className = "skill-tag";
-      tag.textContent = item.skills.join(" · ");
-      el.append(tag);
-      el.title = tag.textContent;
-    }
-
-    el.setAttribute(
-      "aria-label",
-      item.code +
-        " " +
-        heading +
-        ". " +
-        (item.summary ?? item.detail) +
-        " " +
-        item.date +
-        " " +
-        item.place +
-        (assessment ? " · " + assessment : ""),
-    );
     plane.append(el);
     const p = { id, el };
     function focusCard() {
@@ -125,38 +151,58 @@ export function graph(
         focusCard();
       }
     };
-    let dragged = false;
+    let press,
+      dragged = false;
     el.onclick = (event) => {
       if (!dragged || event.detail === 0) onSelect(id);
     };
     el.onpointerdown = (event) => {
+      if (!event.isPrimary || event.button !== 0) return;
       dragged = false;
       if (
         map.hasAttribute("data-moving") ||
         (map.dataset.view === "Pyramid"
           ? event.pointerType === "touch"
-          : !item.parent) ||
-        !event.isPrimary ||
-        event.button !== 0
+          : !item.parent)
       )
         return;
+      press = { id: event.pointerId, x: event.clientX, y: event.clientY };
       el.setPointerCapture(event.pointerId);
+      captured = el;
     };
     el.onpointermove = (event) => {
-      if (!el.hasPointerCapture(event.pointerId)) return;
+      if (
+        press?.id !== event.pointerId ||
+        !el.hasPointerCapture(event.pointerId)
+      )
+        return;
+      if (
+        !dragged &&
+        Math.hypot(event.clientX - press.x, event.clientY - press.y) <=
+          dragTolerance
+      )
+        return;
       dragged = true;
       const r = plane.getBoundingClientRect();
       const x = el.offsetWidth / 2,
         y = el.offsetHeight / 2;
       p.fx = Math.max(x, (event.clientX - r.left) / viewport.scale());
       p.fy = Math.max(y, (event.clientY - r.top) / viewport.scale());
+      if (map.dataset.view === "Constellation") {
+        const clear = clearDrag(p, p.fx, p.fy);
+        p.fx = clear.x;
+        p.fy = clear.y;
+      }
       if (motion.matches || map.dataset.view !== "Pyramid") {
         p.x = p.fx;
         p.y = p.fy;
         draw();
       } else sim.alphaTarget(0.35).restart();
     };
-    el.onlostpointercapture = () => {
+    el.onlostpointercapture = (event) => {
+      if (press?.id !== event.pointerId) return;
+      captured = undefined;
+      press = undefined;
       p.fx = p.fy = null;
       if (!dragged) return;
       if (map.dataset.view !== "Pyramid") return movePoint(p);
@@ -399,6 +445,9 @@ export function graph(
   return {
     select,
     fill,
+    get captured() {
+      return captured;
+    },
     recenter: viewport.reset,
     snapshot: () => snapshot(points, viewport),
     destroy() {

@@ -1,3 +1,5 @@
+import { mapEvents } from "./web/events.js";
+import { completion } from "./history.js";
 import { defaultModel } from "./catalog.js";
 import { resolveReferences } from "./references.js";
 import { randomUUID } from "node:crypto";
@@ -8,6 +10,12 @@ import { airportModel, airportResearch, claim } from "./airport.js";
 import { createResearch } from "./research/index.js";
 import { revise, awaitingIntent } from "./tools.js";
 import { runtime } from "./runtime.js";
+
+function thumbnail(events) {
+  const cards = mapEvents(events, new Set());
+  const indexes = new Map(Object.keys(cards).map((id, i) => [id, i]));
+  return Object.values(cards).map((c) => [indexes.get(c.parent) ?? -1, c.kind]);
+}
 
 async function interpretImages(session, connection) {
   const { state, research, signal, save } = session;
@@ -205,7 +213,7 @@ export function library({
           state.status = "failed";
           state.error =
             "The investigator did not classify your message. Resume to try again.";
-        } else state.status = "done";
+        } else state.status = completion(state.events);
       } catch {
         state.status = "failed";
         state.error =
@@ -332,7 +340,7 @@ export function library({
     get: (id) => snapshot(current(id)),
     idle: (id) => sessions.get(id)?.task ?? snapshot(current(id)),
     list: () =>
-      store.list().map((c) => ({
+      store.list(thumbnail).map((c) => ({
         ...c,
         status:
           c.status === "running" && !sessions.has(c.id) ? "paused" : c.status,
@@ -357,12 +365,14 @@ export function library({
         if (budget !== undefined) state.budget = budget;
         const again =
           !state.pendingInput &&
-          (state.budgetStop || state.status === "failed");
+          (state.budgetStop ||
+            state.status === "failed" ||
+            state.status === "incomplete");
         delete state.budgetStop;
         return launch(
           state,
           again
-            ? "Continue from the recorded evidence. Review unresolved gaps."
+            ? "Continue from the saved evidence. Repair rejected references using the tool feedback. Read and quote sources before recording findings. Link a report to accepted findings or genuine gaps. If you cannot finish, explain what is missing."
             : undefined,
         );
       }
