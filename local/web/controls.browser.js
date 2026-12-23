@@ -303,6 +303,12 @@ async (page) => {
   await page.waitForSelector("#saved[open]");
   if (!(await page.isVisible("#saved #new-case")))
     throw Error("New investigation missing from drawer");
+  await page.evaluate(() => {
+    window.returns = 0;
+    document
+      .querySelector("canvas.sky")
+      .addEventListener("animationstart", () => window.returns++);
+  });
   await page.click("#new-case");
   await page.waitForSelector("#home");
   await page.click("#library");
@@ -318,9 +324,15 @@ async (page) => {
   await page.click("#library");
   await page.locator("#cases a").first().click();
   await page.waitForSelector("#node-claim");
+  if (await page.evaluate(() => window.returns))
+    throw Error("Return ignores reduced motion");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.click("#symbol");
   await page.waitForSelector("#home");
   if ((await page.evaluate(() => window.flights)) !== 1)
     throw Error("Flight ignores reduced motion");
+  await frames();
+  if ((await page.evaluate(() => window.returns)) !== 1)
+    throw Error("Missing return to home animation");
   return "Controls passed";
 };

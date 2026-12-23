@@ -932,6 +932,7 @@ function disconnect() {
   connection = null;
 }
 async function navigate(data) {
+  const fromCase = !!current && !$("example").hidden && !$("workbench").hidden;
   navigateSky?.(
     $("home").getClientRects().length > 0 &&
       (location.hash.startsWith("#case=") ||
@@ -997,6 +998,7 @@ async function navigate(data) {
     ) {
       setLanguage(null);
       $("home-brand").prepend(brand);
+      $("home").classList.toggle("returning", fromCase && allowMotion.matches);
       await home();
       return;
     }

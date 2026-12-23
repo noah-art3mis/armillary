@@ -58,6 +58,27 @@ input[type="number"] {
 .sky {
   mask-image: radial-gradient(ellipse at 50% 45%, transparent 12%, black 64%);
 }
+@media (prefers-reduced-motion: no-preference) {
+  #workbench:has(> #home.returning:not([hidden])) {
+    overflow: clip;
+  }
+  #home.returning {
+    animation: reveal-home 420ms ease-out;
+  }
+  #home.returning :is(.sky, #star-targets) {
+    animation: settle-stars 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes reveal-home {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes settle-stars {
+    from {
+      scale: 1.08;
+    }
+  }
+}
 #home:not([hidden]) {
   display: flex;
   flex-direction: column;
