@@ -79,7 +79,7 @@ async (page) => {
         {
           classification: "Refuted",
           detail:
-            "## Answer\nNorth Bay stayed open. Check: (1) **cargo** flights; (2) passenger records.\n\n<img src=x onerror=alert(1)>",
+            "## Answer\nNorth Bay stayed open [passage, finding fact]. See [second][source] and [e999]. Check: (1) **cargo** flights; (2) passenger records.\n\n<img src=x onerror=alert(1)>",
           links: ["source", "fact"],
         },
       ),
@@ -322,6 +322,7 @@ async (page) => {
   );
   await page.mouse.move(0, 0);
   await page.click('[data-event="report"] .report-link');
+  const grouped = page.locator("#report .report-body").first(); check((await grouped.locator("button[data-node]").count())===4 && (await grouped.innerText()).includes("[e999]"), "Missing grouped citations");
   check(
     (await page.isVisible("#report-title q")) &&
       (await page.innerText("#report-title")) === claim &&

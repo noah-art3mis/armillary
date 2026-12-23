@@ -39,7 +39,9 @@ export function annotateAnswer(body, events, chip) {
   const names = publishers(active);
   const targets = new Map(
     active
-      .filter((e) => ["source", "passage", "finding"].includes(e.type))
+      .filter((e) =>
+        ["source", "passage", "finding", "gap", "lead"].includes(e.type),
+      )
       .map((e) => [e.id, e]),
   );
   const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
@@ -48,11 +50,23 @@ export function annotateAnswer(body, events, chip) {
     const text = walker.currentNode;
     if (!text.parentElement.closest("a,pre,code")) nodes.push(text);
   }
+  const citations =
+    /\[([^\[\]\n]+)\]|(?<![\w/#-])((?:source-)?e\d+)(?![\w/-])|\b[A-Z][a-zA-Z]*\b/g;
+  function references([, group, bare]) {
+    if (bare) return [bare];
+    if (!group) return [];
+    const ids = group
+      .split(/[,;]/)
+      .map((value) =>
+        value.trim().replace(/^(?:finding|source|passage|gap|lead)\s+/i, ""),
+      );
+    return ids.every((id) => /^[\w-]+$/.test(id)) ? ids : [];
+  }
   const explicit = new Set(
     nodes
       .filter((text) =>
-        Array.from(text.data.matchAll(/\[([\w-]+)\]/g)).some((m) =>
-          targets.has(m[1]),
+        Array.from(text.data.matchAll(citations)).some((match) =>
+          references(match).some((id) => targets.has(id)),
         ),
       )
       .map((text) => text.parentElement.closest("p,li") ?? text.parentElement),
@@ -60,15 +74,16 @@ export function annotateAnswer(body, events, chip) {
   for (const text of nodes) {
     const parts = [];
     let start = 0;
-    for (const match of text.data.matchAll(
-      /\[([\w-]+)\]|\b[A-Z][a-zA-Z]*\b/g,
-    )) {
-      const [word, id] = match;
+    for (const match of text.data.matchAll(citations)) {
+      const [word, group, bare] = match;
       if (match.index < start) continue;
       let end = match.index + word.length;
-      if (id) {
-        if (!targets.has(id)) continue;
-        parts.push(text.data.slice(start, match.index), chip(id));
+      if (group || bare) {
+        const ids = references(match);
+        if (!ids.some((id) => targets.has(id))) continue;
+        parts.push(text.data.slice(start, match.index));
+        for (const id of ids)
+          parts.push(targets.has(id) ? chip(id) : "[" + id + "]");
       } else {
         if (
           explicit.has(text.parentElement.closest("p,li") ?? text.parentElement)

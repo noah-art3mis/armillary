@@ -1,3 +1,4 @@
+import { annotateAnswer } from "./answer-links.js";
 import { thumbnail } from "./thumbnail.js";
 import { highlightedPassage } from "./excerpt.js";
 import { costPopover } from "./costs.js";
@@ -940,14 +941,21 @@ function renderInspector(body, e, code, parent, onCorrect) {
   }
   if (e.locator && !media) body.append(node("small", e.locator));
   const detail = result ? reportDetail(e) : e.detail;
-  if (!media && detail && detail !== e.title && !e.results?.length)
-    body.append(
+  if (!media && detail && detail !== e.title && !e.results?.length) {
+    const content =
       e.type === "report"
         ? reportBody(detail)
         : e.type === "source" || e.actor === "investigator"
           ? markdownBody(detail)
-          : node("p", detail),
-    );
+          : node("p", detail);
+    if (
+      e.type === "report" ||
+      e.type === "finding" ||
+      (e.type === "note" && e.actor === "investigator")
+    )
+      annotateAnswer(content, current.events, citation);
+    body.append(content);
+  }
   return title;
 }
 function inspect(e) {
