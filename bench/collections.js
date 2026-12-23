@@ -77,7 +77,7 @@ function multifc(rows, test) {
       date: date.success ? date.data : undefined,
       label: test ? null : row.label,
       metadata: {
-        publisher:
+        linkHost:
           URL.parse(row.claimURL)?.hostname.replace(/^www\./, "") || undefined,
         speaker: optional(row.speaker),
         checker: optional(row.checker),

@@ -503,7 +503,7 @@ const datasets = [
     id: "multifc-dev",
     name: "MultiFC",
     columns: [
-      ["publisher", "Publisher"],
+      ["linkHost", "Link host"],
       ["speaker", "Speaker"],
       ["checker", "Fact-checker"],
       ["categories", "Categories"],

@@ -108,7 +108,7 @@ If you indexed these datasets before the comparison tables were added, rerun the
 
 DRUID groups passages by claim. Relevance marks whether a passage bears on the claim and stance marks how, unlike the investigator’s split between context and central evidence. BorderLines puts reference answers in the verdict field, while other claims use True, False or Half True. DRUID dates may be fact-check publication dates.
 
-MultiFC keeps each publisher’s labels, and test cases have no reference verdict. The importer skips blank claims and uses only unambiguous ISO dates in the claim date field (`climate` in this release), never substituting the fact-check publication date.
+MultiFC’s **Link host** shows the domain in the fact-check URL, which may belong to an archive. Relative URLs have no domain and show a dash. MultiFC keeps each publisher’s labels, and test cases have no reference verdict. The importer skips blank claims and uses only unambiguous ISO dates in the claim date field (`climate` in this release), never substituting the fact-check publication date.
 
 ## Score a saved investigation
 

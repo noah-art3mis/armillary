@@ -55,7 +55,7 @@ test("MultiFC preserves publisher labels and quoted CSV, withholds test answers 
   for (const split of ["dev", "test", "train"]) {
     await writeFile(
       join(dir, split + ".csv"),
-      'claimID,claim,label,claimURL,reason,publish date,climate,speaker,checker,categories\nbay-1,"North, Bay",mostly true,https://example.org,"A\nB",2024-04-03,None,Robin,Lee,Travel\nbay-2,South,0,,,2025-01-02,2024-12-31,None,None,None\nbay-3,,none,,,,,,,\n',
+      'claimID,claim,label,claimURL,reason,publish date,climate,speaker,checker,categories\nbay-1,"North, Bay",mostly true,https://archive.example.org/https://news.example.com/story,"A\nB",2024-04-03,None,Robin,Lee,Travel\nbay-2,South,0,/story,,2025-01-02,2024-12-31,None,None,None\nbay-3,,none,,,,,,,\n',
     );
     const name = "multifc-" + split;
     assert.equal(install(dir, dir, name), 2);
@@ -64,13 +64,14 @@ test("MultiFC preserves publisher labels and quoted CSV, withholds test answers 
       claim: "North, Bay",
       id: name + "-bay-1",
       metadata: {
-        publisher: "example.org",
+        linkHost: "archive.example.org",
         speaker: "Robin",
         checker: "Lee",
         categories: "Travel",
         published: "2024-04-03",
       },
     });
+    assert.equal(blind[1].metadata.linkHost, undefined);
     assert.equal(blind[1].endPublishedDate, "2025-01-01T00:00:00.000Z");
     const ref = benchmark(dir, name, "bay-1");
     assert.equal(ref.label, split === "test" ? null : "mostly true");
