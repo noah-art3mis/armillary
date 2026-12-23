@@ -1,4 +1,4 @@
-import { PublicError } from "../../failure.js";
+import { PublicError } from "../../domain/rejection.js";
 import { publication, tooLate, verifyPublication } from "./publication.js";
 // https://exa.ai/pricing – Auto with default results and Contents with text only.
 export const searchCost = 0.007,

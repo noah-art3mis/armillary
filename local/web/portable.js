@@ -1,6 +1,6 @@
 import { classifications } from "../../classifications.js";
-import { partition, restoreHistory } from "../history.js";
-import { resolveReferences } from "../references.js";
+import { partition, restoreHistory } from "../../domain/history.js";
+import { resolveReferences } from "../../domain/references.js";
 import { z } from "zod";
 import { investigation, ref } from "../../semantics.js";
 import { sourceLink } from "./events.js";

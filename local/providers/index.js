@@ -1,4 +1,4 @@
-import { PublicError } from "../../failure.js";
+import { PublicError } from "../../domain/rejection.js";
 import { routerModel } from "../catalog.js";
 import { imageReader } from "./image.js";
 import { createModels } from "@earendil-works/pi-ai";

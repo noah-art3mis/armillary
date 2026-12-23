@@ -1,4 +1,4 @@
-import { PublicError } from "../failure.js";
+import { PublicError } from "./rejection.js";
 // Tool feedback is data, not an evidence node. Only send the IDs, kinds
 // and corrective actions needed to retry, never a dump of the case.
 export function validateReferences(state, args, inactive, operation) {

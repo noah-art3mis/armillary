@@ -1,5 +1,5 @@
 import { transport, failureText, caseUrl } from "./transport.js";
-import { partition } from "../history.js";
+import { partition } from "../../domain/history.js";
 import { hostedControls, appendReference } from "./hosted.js";
 import { bindLabels, english, languageFor, translate } from "./language.js";
 import { annotateAnswer } from "./answer-links.js";

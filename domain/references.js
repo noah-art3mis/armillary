@@ -1,4 +1,4 @@
-import { PublicError } from "../failure.js";
+import { PublicError } from "./rejection.js";
 export function resolveReferences(events, text) {
   const ids = new Map();
   for (const [, n] of text.matchAll(/(?:^|[\s(,])#(\d+)\b/gu)) {

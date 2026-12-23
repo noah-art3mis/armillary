@@ -1,4 +1,4 @@
-import { partition } from "../history.js";
+import { partition } from "../../domain/history.js";
 import { franc } from "franc-min";
 import { reader } from "../../live/reader.js";
 import pt from "./pt-BR.json" with { type: "json" };

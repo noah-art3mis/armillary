@@ -1,5 +1,5 @@
 import { protect } from "./tool.js";
-import { PublicError } from "../failure.js";
+import { PublicError } from "../domain/rejection.js";
 import {
   getUiCapability,
   registerAppResource,

@@ -1,10 +1,11 @@
-import { providerFailure } from "../failure.js";
+import { providerFailure } from "./providers/failure.js";
 import { incident, safeMessage } from "../diagnostics.js";
-import { append, snapshot } from "./store.js";
+import { append, awaitingIntent } from "../domain/investigation.js";
+import { snapshot } from "../projections/snapshot.js";
 import { airportModel } from "./airport.js";
-import { awaitingIntent } from "./tools.js";
+
 import { runtime } from "./runtime.js";
-import { completion } from "./history.js";
+import { completion } from "../domain/history.js";
 
 async function interpretImages(session, connection) {
   const { state, research, signal, save } = session;

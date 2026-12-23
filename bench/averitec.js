@@ -1,4 +1,4 @@
-import { PublicError } from "../failure.js";
+import { PublicError } from "../domain/rejection.js";
 import { z } from "zod";
 import { randomInt } from "node:crypto";
 import { readFileSync } from "node:fs";

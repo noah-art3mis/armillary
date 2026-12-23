@@ -1,4 +1,5 @@
-import { PublicError } from "../failure.js";
+import {annualReportTitle} from "../projections/document-title.js"
+import { PublicError } from "../domain/rejection.js";
 import { execFile } from "node:child_process";
 import { get } from "node:https";
 import { lookup } from "node:dns";
@@ -90,19 +91,6 @@ function fetchPage(url, signal) {
   });
 }
 const clean = (s) => s.replace(/\s+/gu, " ").trim();
-export function annualReportTitle(cover) {
-  if (!cover) return;
-  const heading = cover.replace(/^[A-Z]\.\d+\s+/u, "");
-  const period = String.raw`\d{4}(?:[\/–-]\d{2,4})?`;
-  return new RegExp(
-    "^[\\p{L} .’'&-]+? (?:" +
-      period +
-      " annual report|annual report " +
-      period +
-      ")\\b",
-    "iu",
-  ).exec(heading)?.[0];
-}
 function pdfContent(html) {
   const root = parse(html).childNodes.find((n) => n.tagName === "html");
   function read(section, tag) {

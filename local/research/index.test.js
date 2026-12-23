@@ -478,7 +478,7 @@ test("a later embedded video or related article does not change the publication 
   assert.equal(doc.publishedDate, "2025-05-10");
 });
 test("saved PDF cards reuse the matching search title without changing the archive", async () => {
-  const { snapshot } = await import("../store.js");
+  const { snapshot } = await import("../../projections/snapshot.js");
   const url = "https://example.org/987.pdf";
   const state = {
     documents: { doc: { mime: "application/pdf" } },
@@ -491,7 +491,7 @@ test("saved PDF cards reuse the matching search title without changing the archi
   assert.equal(state.events[1].title, url);
 });
 test("annual report covers identify the publisher and period even when metadata names a section", async () => {
-  const { snapshot } = await import("../store.js");
+  const { snapshot } = await import("../../projections/snapshot.js");
   const url = "https://example.org/987.pdf";
   for (const cover of [
     "G.6 North Bay Airport 2008/09 annual report",

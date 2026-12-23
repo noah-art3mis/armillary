@@ -1,4 +1,4 @@
-import { PublicError } from "../failure.js";
+import { PublicError } from "../domain/rejection.js";
 import { incident } from "../diagnostics.js";
 import { ZodError } from "zod";
 
@@ -22,5 +22,5 @@ export function requestFailed(error, res, reply) {
         error: "The server couldn't complete the request. Try again.",
       };
   if (res.headersSent || res.destroyed) return res.destroy();
-  reply(known ? error.status : 500, failure);
+  reply(known ? (error.code === "case_missing" ? 404 : 400) : 500, failure);
 }

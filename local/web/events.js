@@ -1,7 +1,7 @@
 import { colourPaths } from "../../live/trail.js";
 import { displayTime } from "./time.js";
-import { partition } from "../history.js";
-import { resolveReferences } from "../references.js";
+import { partition } from "../../domain/history.js";
+import { resolveReferences } from "../../domain/references.js";
 import { icon } from "./icons.js";
 const kinds = {
   claim: "Main claim",

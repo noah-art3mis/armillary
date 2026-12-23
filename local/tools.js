@@ -1,52 +1,23 @@
 import { safeMessage, incident } from "../diagnostics.js";
-import { PublicError } from "../failure.js";
-import { followUp } from "./history.js";
+import { PublicError } from "../domain/rejection.js";
+import { followUp } from "../domain/history.js";
 import { classifications } from "../classifications.js";
-import { validateReferences } from "./premises.js";
+import { validateReferences } from "../domain/premises.js";
 import { defineTool } from "@earendil-works/pi-durable";
-import { append, node, register } from "./store.js";
+import {
+  append,
+  node,
+  record,
+  inactive,
+  classify,
+  awaitingIntent,
+} from "../domain/investigation.js";
+import { registerSource } from "../application/sources.js";
 import { searchCost, readCost } from "./research/index.js";
 
 const text = { type: "string", minLength: 1 };
 const choice = (...values) => ({ type: "string", enum: values });
 const links = { type: "array", items: text };
-export function awaitingIntent(state) {
-  return state.events.find(
-    (e) => e.type === "message" && e.actor === "user" && !e.intent,
-  );
-}
-function classify(state, args) {
-  const event = awaitingIntent(state);
-  if (!event || event.id !== args.message) {
-    const kind =
-      state.events.find((e) => e.id === args.message)?.type ?? "unknown";
-    throw new PublicError(
-      args.message +
-        " (" +
-        kind +
-        "): " +
-        (event
-          ? "Classify pending message " + event.id + " first."
-          : "There is no pending message. Continue without classifying."),
-    );
-  }
-  event.intent = args.intent;
-  if (args.intent !== "question") event.type = args.intent;
-  if (args.intent === "correction") {
-    revise(state, event.parent, "outdated");
-    // A read may have finished while its user's message waited for steering.
-    const related = affected(state, event.parent);
-    for (const e of state.events.slice(state.events.indexOf(event) + 1)) {
-      if (
-        related.has(e.id) &&
-        ["source", "lead", "passage"].includes(e.type) &&
-        e.status !== "stopped"
-      )
-        e.status = "outdated";
-    }
-  }
-  return event;
-}
 const operations = {
   classify: [
     "Classify a pending user message by its id before acting. A correction revises the original target.",
@@ -94,37 +65,6 @@ const operations = {
   ],
 };
 
-export function affected(state, id) {
-  const ids = new Set([id]);
-  for (const event of state.events) {
-    if (ids.has(event.parent) || event.links?.some((ref) => ids.has(ref)))
-      ids.add(event.id);
-  }
-  return ids;
-}
-export function revise(state, target, status) {
-  for (const id of affected(state, target)) {
-    const event = node(state, id);
-    if (status === "outdated" && event.status === "pending")
-      event.status = "outdated";
-    if (
-      event.status !== "stopped" &&
-      (status === "stopped" || ["finding", "report"].includes(event.type))
-    )
-      event.status = status;
-  }
-}
-function inactive(state, item) {
-  for (let e = item; e; e = e.parent && node(state, e.parent)) {
-    if (["stopped", "outdated"].includes(e.status)) return e.status;
-  }
-}
-function record(state, args) {
-  if (args.type === "correction") revise(state, args.parent, "outdated");
-  const event = append(state, args);
-  if (event.type === "lead") event.status = "open";
-  return event;
-}
 function toolReply(value, isError = false) {
   return { isError, output: [{ type: "text", text: JSON.stringify(value) }] };
 }
@@ -239,7 +179,7 @@ export function tools(session) {
               });
               if (args.sourceId && args.caseId) {
                 const doc = await session.copy(args.caseId, args.sourceId);
-                const source = register(
+                const source = registerSource(
                   state,
                   event.id,
                   doc,
@@ -318,7 +258,7 @@ export function tools(session) {
               },
             });
             pending.cost = 0;
-            const source = register(
+            const source = registerSource(
               state,
               pending.id,
               doc,

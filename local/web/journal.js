@@ -1,7 +1,7 @@
 import { displayTime } from "./time.js";
 import { failureText } from "./transport.js";
 import { english } from "./language.js";
-import { partition } from "../history.js";
+import { partition } from "../../domain/history.js";
 import { classifications } from "../../classifications.js";
 import { annotateAnswer } from "./answer-links.js";
 import { reportBody } from "./report-markdown.js";

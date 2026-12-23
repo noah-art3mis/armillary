@@ -1,17 +1,20 @@
-import { PublicError } from "../failure.js";
+import { PublicError } from "../domain/rejection.js";
 import { incident } from "../diagnostics.js";
 import { run } from "./run.js";
 import { mapEvents } from "./web/events.js";
 
 import { defaultModel } from "./catalog.js";
-import { resolveReferences } from "./references.js";
+import { resolveReferences } from "../domain/references.js";
 import { randomUUID } from "node:crypto";
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { openStore, append, snapshot, node, register } from "./store.js";
+import { openStore } from "../adapters/sqlite/investigations.js";
+import { append, node, revise } from "../domain/investigation.js";
+import { registerSource } from "../application/sources.js";
+import { snapshot } from "../projections/snapshot.js";
+import { totalCost, canSpend } from "../domain/spending.js";
 import { airportModel, airportResearch, claim } from "./airport.js";
 import { createResearch } from "./research/index.js";
-import { revise } from "./tools.js";
 
 function thumbnail(events) {
   const cards = mapEvents(events, new Set());
@@ -144,9 +147,7 @@ export function openCases({
       },
       save() {
         state.revision = (state.revision ?? 0) + 1;
-        state.cost =
-          state.modelCost +
-          state.events.reduce((sum, e) => sum + (e.cost ?? 0), 0);
+        state.cost = totalCost(state);
         state.updatedAt = new Date().toISOString();
         store.save(state);
         if (session.watchers.size) session.notify(snapshot(state));
@@ -162,10 +163,7 @@ export function openCases({
         }
       },
       canSpend(amount) {
-        return (
-          state.budget == null ||
-          (state.cost < state.budget && state.cost + amount <= state.budget)
-        );
+        return canSpend(state, amount);
       },
     };
     state.status = "running";
@@ -256,7 +254,7 @@ export function openCases({
         for (const file of files) {
           signal.throwIfAborted();
           const source = await reader.upload(file, signal);
-          const event = register(
+          const event = registerSource(
             state,
             "claim",
             source,

@@ -1,4 +1,4 @@
-import { PublicError } from "../../failure.js";
+import { PublicError } from "../../domain/rejection.js";
 import { z } from "zod";
 const iso = z.union([z.iso.date(), z.iso.datetime({ offset: true })]);
 
