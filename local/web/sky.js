@@ -263,25 +263,25 @@ export function homeSky(canvas, motion) {
     pen.translate(w / 2, h / 2);
     pen.lineCap = "round";
     function fly(now) {
-      const t = (now - start) / 720;
+      const t = (now - start) / 570;
       if (!layer.isConnected || t >= 1 || !motion.matches) {
         layer.remove();
         return;
       }
-      layer.style.opacity = 1 - t * t * (3 - 2 * t);
+      layer.style.opacity = 1 - t * (1 + t - t * t);
       pen.clearRect(-w / 2, -h / 2, w, h);
-      const zoom = 1 + 0.16 * t + 0.35 * t ** 3;
+      const zoom = 1 + 0.12 * t;
       pen.save();
       pen.scale(zoom, zoom);
       pen.translate(-w / 2, -h / 2);
       paint(pen, field, paths, now * 0.000045);
       pen.restore();
-      pen.globalAlpha = 0.65 * t;
+      pen.globalAlpha = 0.25 * t;
       for (const star of field) {
         if (star.button) continue;
         const dx = star.x - w / 2,
           dy = star.y - h / 2;
-        const front = zoom + 0.35 * star.phase * t ** 3;
+        const front = zoom + 0.08 * star.phase * t ** 3;
         pen.strokeStyle = "#d8eaff";
         pen.lineWidth = star.radius * (1 + t);
         pen.beginPath();
