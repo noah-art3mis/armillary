@@ -475,7 +475,7 @@ body button.citation,
   }
 }
 :is(#conversation, .token-log) .entry blockquote {
-  font: 15px/1.5 var(--font-body);
+  font: 13px/1.4 var(--font-body);
   letter-spacing: normal;
 }
 #workbench header {
