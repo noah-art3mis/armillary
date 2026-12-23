@@ -260,13 +260,16 @@ async (page) => {
   await page.click("#more");
   await page.click("#advanced summary");
   await page.click("#browse-averitec");
+  await page.fill("#benchmark-search", "averitec-17");
   await page.click("#random-averitec");
   await page.waitForSelector("#sample-id");
   check(
-    !(await page.inputValue("#source-place")) &&
+    (await page.innerText("#sample-id")).startsWith("averitec-17") &&
+      (await page.inputValue("#claim")) === claim &&
+      !(await page.inputValue("#source-place")) &&
       !(await page.locator("#uploads button").count()) &&
       !requests.length,
-    "Random claim inherited draft context or submitted",
+    "Random case ignored filter, inherited draft context or submitted",
   );
   await page.click("#context-toggle");
   async function chooseModel(provider) {
