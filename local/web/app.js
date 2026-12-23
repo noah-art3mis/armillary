@@ -568,7 +568,7 @@ async function navigate(data) {
   $("relations").close();
   $("menu").hidePopover();
   $("detail").hidden = true;
-  for (const id of ["save", "advanced", "copy-link", "case-status"])
+  for (const id of ["save", "download", "copy-link", "case-status"])
     $(id).hidden = true;
   $("workbench").hidden = location.hash === "#methodology";
   $("methodology").hidden = !$("workbench").hidden;
@@ -635,7 +635,7 @@ function render(data) {
   numbers = new Map(data.events.map((e, i) => [e.id, number(i + 1)]));
   $("example").hidden = $("case-status").hidden = false;
   $("copy-link").hidden = !!data.readOnly;
-  $("advanced").hidden = $("save").hidden = !!replaying;
+  $("download").hidden = $("save").hidden = !!replaying;
   $("play").hidden = data.status === "running";
   $("end").hidden = !replaying;
   $("case-status").toggleAttribute("data-replaying", !!replaying);

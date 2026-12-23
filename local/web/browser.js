@@ -153,7 +153,10 @@ async (page) => {
     "Activity missing from header",
   );
   await page.click("#more");
-  if (!(await page.isVisible("#random-averitec")))
+  if (await page.isVisible("#random-averitec"))
+    throw Error("AVeriTeC belongs in Advanced");
+  await page.click("#advanced summary");
+  if (!(await page.isVisible("#advanced #random-averitec")))
     throw Error("Missing AVeriTeC menu item");
   await page.click("#random-averitec");
   await page.waitForSelector("#sample-id");
@@ -176,6 +179,7 @@ async (page) => {
 
   await page.evaluate(() => (window.confirm = () => false));
   await page.click("#more");
+  await page.click("#advanced summary");
   await page.click("#random-averitec");
   await page.locator("#random-averitec:enabled").waitFor({ state: "attached" });
   check(
@@ -185,6 +189,7 @@ async (page) => {
   );
   await page.evaluate(() => (window.confirm = () => true));
   await page.click("#more");
+  await page.click("#advanced summary");
   await page.click("#random-averitec");
   await page.waitForSelector("#sample-id");
   check(
@@ -309,6 +314,7 @@ async (page) => {
     },
     { times: 1 },
   );
+  await page.click("#advanced summary");
   await page.click("#random-averitec");
   await page.waitForSelector("#random-averitec:disabled", {
     state: "attached",
@@ -412,6 +418,7 @@ async (page) => {
   await page.locator("#message").fill("Keep my draft");
   await page.evaluate(() => (window.confirm = () => false));
   await page.click("#more");
+  await page.click("#advanced summary");
   await page.click("#random-averitec");
   await page.waitForSelector("#random-averitec:enabled", { state: "attached" });
   if ((await page.inputValue("#message")) !== "Keep my draft")

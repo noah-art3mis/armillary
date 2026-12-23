@@ -719,7 +719,7 @@ mark {
 #advanced-label::after {
   margin-inline-start: auto;
 }
-#menu #advanced #download {
+#menu #advanced button:not([hidden]) {
   padding-inline-start: 40px;
   overflow-wrap: anywhere;
 }
