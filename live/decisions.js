@@ -1,3 +1,4 @@
+import { PublicError } from "../failure.js";
 import { z } from "zod";
 import { url } from "./report.js";
 
@@ -58,25 +59,29 @@ export const decisionSchema = z.object(decisionFields);
 export function transition(state, step) {
   const { event, thread, decision, previous } = step;
   const { active, threads } = state;
-  if (state.finished) throw Error("Already finished");
+  if (state.finished) throw new PublicError("Already finished");
   if (!threads.size && event !== "submitted")
-    throw Error("Begin with submitted");
+    throw new PublicError("Begin with submitted");
   if (threads.size && event === "submitted")
-    throw Error("Source already submitted");
+    throw new PublicError("Source already submitted");
   if (Boolean(active) !== Boolean(previous))
-    throw Error(active ? "Record previous outcome" : "Use null for previous");
+    throw new PublicError(
+      active ? "Record previous outcome" : "Use null for previous",
+    );
   if (event === "fact_check" && step.trigger === "claim")
-    throw Error("Identify the check URL");
+    throw new PublicError("Identify the check URL");
   if (
     step.citedBy &&
     (!state.documents.has(step.citedBy) ||
       step.trigger === "claim" ||
       step.citedBy === step.trigger)
   )
-    throw Error("Use an earlier citing document and a distinct target URL");
+    throw new PublicError(
+      "Use an earlier citing document and a distinct target URL",
+    );
   const leaving = decision === "defer" || decision === "abandon";
   if (leaving !== (event === "leave"))
-    throw Error("Use leave only with defer or abandon");
+    throw new PublicError("Use leave only with defer or abandon");
   if (
     decision === "open"
       ? threads.has(thread)
@@ -86,18 +91,18 @@ export function transition(state, step) {
           ? !["defer", "abandon"].includes(threads.get(thread))
           : thread !== active?.thread
   )
-    throw Error(
+    throw new PublicError(
       "Invalid thread decision. " + JSON.stringify(Object.fromEntries(threads)),
     );
   if (event === "draft" && active?.event !== "alternative")
-    throw Error("Challenge the current findings before audit");
+    throw new PublicError("Challenge the current findings before audit");
   if (event === "ready" && active?.event !== "draft")
-    throw Error("Audit the challenged findings before reporting");
+    throw new PublicError("Audit the challenged findings before reporting");
   if (
     event === "finish" &&
     (active?.event !== "ready" || decision !== "continue")
   )
-    throw Error("Finish the active report");
+    throw new PublicError("Finish the active report");
   if (step.trigger !== "claim") state.documents.add(step.trigger);
   if (active) threads.set(active.thread, "available");
   state.finished = event === "finish";
@@ -172,5 +177,7 @@ export function describe(step) {
 }
 export function requireScope(step) {
   if ((step.event === "submitted") !== Boolean(step.scope))
-    throw Error("Supply the claim scope only on submitted, before research");
+    throw new PublicError(
+      "Supply the claim scope only on submitted, before research",
+    );
 }

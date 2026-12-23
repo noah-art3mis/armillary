@@ -1,3 +1,4 @@
+import { PublicError } from "../failure.js";
 import { z } from "zod";
 import { randomInt } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -12,7 +13,8 @@ export function claimDate(value) {
 
 function collection(dir, name = "averitec-dev.json") {
   const rows = JSON.parse(readFileSync(join(dir, name), "utf8"));
-  if (!Array.isArray(rows) || !rows.length) throw Error("Invalid collection");
+  if (!Array.isArray(rows) || !rows.length)
+    throw new PublicError("Invalid collection");
   return rows;
 }
 
@@ -26,12 +28,13 @@ function datedItem(row, index) {
 
 export async function investigateHistorical(app, row, options) {
   const { claim, date, endPublishedDate } = datedItem(row, 0);
-  if (!date) throw Error("A historical run requires a dated claim");
+  if (!date) throw new PublicError("A historical run requires a dated claim");
   return app.create({ ...options, text: claim, time: date, endPublishedDate });
 }
 
 export function datedCase(id, claim, date) {
-  if (typeof claim !== "string" || !claim.trim()) throw Error("Invalid claim");
+  if (typeof claim !== "string" || !claim.trim())
+    throw new PublicError("Invalid claim");
   const item = { id, claim };
   if (date) {
     item.date = z.iso.date().parse(date);
@@ -108,7 +111,7 @@ export function randomAVeriTeCItem(dir) {
     const rows = collection(dir);
     return blindItem(rows);
   } catch {
-    throw Error("AVeriTeC collection unavailable");
+    throw new PublicError("AVeriTeC collection unavailable");
   }
 }
 export function blindItem(rows) {
@@ -117,6 +120,6 @@ export function blindItem(rows) {
     const { id, claim, endPublishedDate } = datedItem(rows[index], index);
     return { id, claim, ...(endPublishedDate && { endPublishedDate }) };
   } catch {
-    throw Error("AVeriTeC collection unavailable");
+    throw new PublicError("AVeriTeC collection unavailable");
   }
 }

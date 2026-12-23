@@ -1,3 +1,4 @@
+import { incident } from "../diagnostics.js";
 import { submittedSource } from "./submission.js";
 import { documents } from "./documents.js";
 import { franc } from "franc-min";
@@ -137,7 +138,7 @@ const child = spawn(
   ],
   {
     cwd: mkdtempSync(tmpdir() + "/armillary-"),
-    stdio: ["pipe", "pipe", "inherit"],
+    stdio: ["pipe", "pipe", "ignore"],
   },
 );
 const done = new Promise((ok, fail) => {
@@ -149,10 +150,9 @@ const searches = [];
 const tokens = {};
 async function collect() {
   for await (const line of createInterface({ input: child.stdout })) {
-    const { type, item, usage, message, error } = JSON.parse(line);
+    const { type, item, usage } = JSON.parse(line);
 
-    if (type === "error" || type === "turn.failed")
-      console.error(message ?? error?.message);
+    if (type === "error" || type === "turn.failed") incident("live_run");
     if (type === "item.started" && item.type === "web_search")
       record({ type: "working" });
     if (type === "item.completed" && item.type === "web_search") {
@@ -172,11 +172,7 @@ async function collect() {
       ) {
         const step = decisionSchema.parse(item.arguments);
         record({ type: "skill", ...step });
-      } else
-        console.error(
-          "Skill transition rejected",
-          item.error?.message ?? item.result?.content?.[0]?.text,
-        );
+      } else incident("live_transition");
     }
     if (
       type === "item.completed" &&
@@ -240,6 +236,9 @@ try {
         : null,
     ...score(report),
   };
+} catch (error) {
+  incident("live_result", error);
+  process.exitCode = 1;
 } finally {
   save("searches.json", searches);
   const queries = searches

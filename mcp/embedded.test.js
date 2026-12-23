@@ -107,3 +107,24 @@ test("a capable local host stays inside chat and has a text fallback on reopen",
   assert.match(reopen.content[0].text, /Airport closed/);
   assert.equal(reopen.structuredContent.restored, true);
 });
+test("corrupt records cannot expose stored data in MCP tool errors", async (t) => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const dir = mkdtempSync(tmpdir() + "/inline-");
+  const client = await connect(t, dir);
+  const db = new DatabaseSync(dir + "/sessions.sqlite");
+  const session = crypto.randomUUID();
+  db.prepare("INSERT INTO cases VALUES(?,?)").run(session, "PRIVATE_MARKER");
+  db.close();
+  for (const [name, args] of [
+    ["read_session", {}],
+    ["read_graph", { after: 0 }],
+    ["open_graph", {}],
+  ]) {
+    const reply = await client.callTool({
+      name,
+      arguments: { session, ...args },
+    });
+    assert.equal(reply.isError, true);
+    assert.doesNotMatch(JSON.stringify(reply), /PRIVATE_MARKER/);
+  }
+});

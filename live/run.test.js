@@ -49,7 +49,7 @@ test("one live conversation sees only the selected instructions and records web 
  for(const query of ["Airport open"," airport  OPEN "])console.log(JSON.stringify({type:"item.completed",item:{type:"web_search",query,action:{type:"search",query}}}))
  for(const event of ["alternative","draft","ready","finish"])advance(event)
  console.log(JSON.stringify({type:"turn.completed",usage:{input_tokens:42,cached_input_tokens:4,output_tokens:9}}))
- if(process.env.FAIL_TEST){console.log(JSON.stringify({type:"turn.completed",usage:{output_tokens:1}}));process.exitCode=1}
+ if(process.env.FAIL_TEST){console.error('PRIVATE_MARKER');console.log(JSON.stringify({type:'turn.failed',error:{message:'PRIVATE_MARKER'}}));console.log(JSON.stringify({type:"turn.completed",usage:{output_tokens:1}}));process.exitCode=1}
 `,
     { mode: 0o700 },
   );
@@ -154,19 +154,25 @@ test("one live conversation sees only the selected instructions and records web 
     to: "citation-0-0",
     type: "cites",
   });
-  assert.throws(() =>
-    execFileSync(
-      process.execPath,
-      ["live/run.js", root + "/plan", root + "/claim", root + "/failed"],
-      {
-        stdio: "ignore",
-        env: {
-          ...process.env,
-          FAIL_TEST: "1",
-          PATH: root + ":" + process.env.PATH,
+  assert.throws(
+    () =>
+      execFileSync(
+        process.execPath,
+        ["live/run.js", root + "/plan", root + "/claim", root + "/failed"],
+        {
+          stdio: "pipe",
+          env: {
+            ...process.env,
+            FAIL_TEST: "1",
+            PATH: root + ":" + process.env.PATH,
+          },
         },
-      },
-    ),
+      ),
+    (error) => {
+      assert.doesNotMatch(String(error.stderr), /PRIVATE_MARKER/);
+      assert.match(String(error.stderr), /live_run/);
+      return true;
+    },
   );
   const failed = JSON.parse(readFileSync(root + "/failed/metrics.json"));
   assert.equal(failed.status, "failed");

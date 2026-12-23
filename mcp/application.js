@@ -1,3 +1,5 @@
+import { protect } from "./tool.js";
+import { PublicError } from "../failure.js";
 import { embed } from "./embedded.js";
 import { graphs, finishedReport } from "./graph.js";
 import { randomAVeriTeCItem } from "../bench/averitec.js";
@@ -46,13 +48,17 @@ export function createArmillary({ dir, remote = false }) {
   const text = z.string().refine((s) => !!s.trim());
   const session = z.uuidv4();
   function tool(name, description, inputSchema, handle) {
-    server.registerTool(name, { description, inputSchema }, async (args) => ({
-      content: [{ type: "text", text: JSON.stringify(await handle(args)) }],
-    }));
+    server.registerTool(
+      name,
+      { description, inputSchema },
+      protect(async (args) => ({
+        content: [{ type: "text", text: JSON.stringify(await handle(args)) }],
+      })),
+    );
   }
   function load(id) {
     const row = read.get(id);
-    if (!row) throw Error("Unknown investigation");
+    if (!row) throw new PublicError("Unknown investigation");
     return JSON.parse(row.data);
   }
   tool(
@@ -108,7 +114,7 @@ export function createArmillary({ dir, remote = false }) {
     },
     async ({ session: id, view, source, sourceUrl, randomAVeriTeC }) => {
       if (randomAVeriTeC ? source || sourceUrl : !source)
-        throw Error("Provide a source or request a random case");
+        throw new PublicError("Provide a source or request a random case");
       let state = read.get(id);
       if (!state) {
         let caseId;
@@ -138,7 +144,7 @@ export function createArmillary({ dir, remote = false }) {
           : state.caseId || state.source !== source) ||
         state.sourceUrl !== sourceUrl
       )
-        throw Error("Session already exists with different source");
+        throw new PublicError("Session already exists with different source");
       return {
         ...(ui.enabled()
           ? { session: id, embedded: true }
