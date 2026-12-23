@@ -640,6 +640,9 @@ button.text-action {
   width: calc(2 * var(--compact-height) + var(--space-6));
   text-align: center;
 }
+#benchmark-list tbody {
+  cursor: pointer;
+}
 #benchmark-list tbody:hover {
   background: var(--hover);
 }

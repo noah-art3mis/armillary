@@ -747,6 +747,18 @@ function caseRow(item, dataset, columns) {
   );
   full.setAttribute("aria-haspopup", "dialog");
   options.append(use, full);
+  row.onclick = (event) => {
+    if (event.target.closest("button")) return;
+    const selection = window.getSelection();
+    if (
+      selection &&
+      !selection.isCollapsed &&
+      selection.containsNode(row, true)
+    )
+      return;
+    full.focus({ preventScroll: true });
+    full.click();
+  };
   return group;
 }
 

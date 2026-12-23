@@ -354,7 +354,20 @@ async (page) => {
       (await page.getByRole("cell", { name: "3", exact: true }).isVisible()),
     "DRUID comparison missing",
   );
-  await full.click();
+  const claimText = page.locator("#benchmark-list tbody p").first();
+  const claimBox = await claimText.boundingBox();
+  await page.mouse.move(claimBox.x + 2, claimBox.y + claimBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(claimBox.x + 50, claimBox.y + claimBox.height / 2);
+  await page.mouse.up();
+  check(
+    (await page.evaluate(() => !!getSelection().toString())) &&
+      !(await page.isVisible("#benchmark-reference")),
+    "Selecting claim text opened a reference",
+  );
+  await claimText.click();
+  if (!(await page.isVisible("#benchmark-reference")))
+    throw Error("Clicking the claim did not open the reference");
   await page.getByText("Cargo only", { exact: true }).waitFor();
   check(
     (await page.innerText("#benchmark-reference")).includes(
@@ -379,7 +392,7 @@ async (page) => {
     (await page.innerText("#benchmark-count")) === "1 / 1",
     "Expected only MultiFC development cases",
   );
-  await full.click();
+  await page.getByRole("cell", { name: "Lee" }).click();
   await page.getByText("Mostly true", { exact: true }).waitFor();
   await page.click("#close-reference");
   check(
@@ -402,7 +415,7 @@ async (page) => {
     (await page.locator("#benchmark-list tbody").count()) === 1,
     "Search failed",
   );
-  await full.click();
+  await full.press("Enter");
   await page.getByText("Cargo flights continued.").waitFor();
   check(
     await page.locator("#benchmark-reference:modal").isVisible(),
@@ -446,6 +459,10 @@ async (page) => {
   await page.keyboard.press("Escape");
   await page.fill("#benchmark-search", "averitec-17");
   await example.click();
+  check(
+    !(await page.isVisible("#benchmark-reference")),
+    "Use as example also opened a reference",
+  );
   await page.waitForSelector("#sample-id");
   check(
     (await page.innerText("#sample-id")).includes("13/05/2025 00:00 UTC"),
