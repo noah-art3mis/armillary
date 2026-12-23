@@ -15,8 +15,9 @@ const examplePrice = new Intl.NumberFormat("en-US", {
 export function modelRows(providers) {
   return providers.flatMap((provider) =>
     provider.id === "openrouter"
-      ? routerModels.map(
-          ({ id, label, intelligence, input, output, cacheRead }) => ({
+      ? routerModels
+          .filter((m) => !provider.models || provider.models.includes(m.id))
+          .map(({ id, label, intelligence, input, output, cacheRead }) => ({
             provider,
             modelId: id,
             intelligence,
@@ -27,8 +28,7 @@ export function modelRows(providers) {
             example: examplePrice.format(
               (input * 100_000 + output * 10_000) / 1_000_000,
             ),
-          }),
-        )
+          }))
       : [{ provider, label: provider.label }],
   );
 }
@@ -61,7 +61,7 @@ export function installChoices(providers, searchProviders, t = (key) => key) {
   );
   search.title = searchProviders.find((p) => p.id === search.value)?.available
     ? t("Search provider")
-    : t("Set EXA_API_KEY on the local server to enable web search.");
+    : t("Set ARMILLARY_EXA_API_KEY on the local server to enable web search.");
   button.onclick = () => {
     body.replaceChildren();
     for (const row of rows) {
@@ -102,8 +102,8 @@ export function installChoices(providers, searchProviders, t = (key) => key) {
         const cell = tr.insertCell();
         cell.colSpan = 5;
         cell.textContent = row.provider.available
-          ? t("Connected plan")
-          : t("Sign in");
+          ? row.label
+          : t("Unavailable");
       }
     }
     dialog.showModal();

@@ -1,0 +1,252 @@
+// Run in a fresh browser against the isolated hosted preview.
+async (page) => {
+  const check = (ok, message) => {
+    if (!ok) throw Error(message);
+  };
+  await page.goto(new URL("/", page.url()).href);
+  await page.waitForSelector("#begin");
+  check(
+    await page.locator("#browse-averitec").evaluate((el) => el.hidden),
+    "Hosted app exposed the local benchmark browser",
+  );
+  await page.route("**/api/config", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.hosted.benchmark = true;
+    await route.fulfill({ response, json });
+  });
+  await page.route("**/api/averitec", (route) =>
+    route.fulfill({
+      json: {
+        id: "averitec-17",
+        claim: "North Bay Airport closed.",
+        endPublishedDate: "2025-05-13T00:00:00.000Z",
+      },
+    }),
+  );
+  await page.reload();
+  await page.waitForSelector("#funding-button");
+  await page.click("#more");
+  await page.click("#advanced summary");
+  await page.click("#hosted-sample");
+  await page.waitForSelector("#sample-id");
+  check(
+    (await page.inputValue("#claim")) === "North Bay Airport closed." &&
+      (await page.getAttribute("#sample-id", "data-id")) === "averitec-17",
+    "Lost hosted sample identity",
+  );
+  await page.unroute("**/api/config");
+  await page.unroute("**/api/averitec");
+  await page.reload();
+  await page.waitForSelector("#funding-button");
+  check(
+    await page.isVisible("#funding-button"),
+    "Missing guest credit information",
+  );
+  check(
+    !(await page.isVisible("#account-action")),
+    "Unexpected sign in button",
+  );
+  check(
+    (await page.innerText("#allowance")).includes("3"),
+    "Missing remaining credits",
+  );
+  check(
+    (await page.isVisible("#home-brand .beta-label")) &&
+      (await page.isVisible("footer#home-footer #allowance")),
+    "Missing Beta chip or usage footer",
+  );
+  check(
+    (await page.isVisible('#home-footer a[href="https://simulacro.tech"]')) &&
+      (await page.isVisible(
+        '#home-footer a[href="https://github.com/noah-art3mis/armillary"]',
+      )),
+    "Missing project links",
+  );
+  check(
+    !(await page.locator("#airport,#feedback,#try-airport").count()),
+    "Obsolete menu actions",
+  );
+  check(
+    (await page.isVisible("#open-privacy")) &&
+      (await page.locator("#openrouter-key[type=password]").count()) === 1,
+    "Missing Privacy dialog trigger or OpenRouter key input",
+  );
+  await page.click("#open-privacy");
+  check(
+    (await page.innerText("dialog#privacy[open]")).includes("IP address"),
+    "Missing data disclosure",
+  );
+  await page.click("#close-privacy");
+  await page.locator("#privacy").waitFor({ state: "hidden" });
+  await page.click("#open-privacy");
+  await page.keyboard.press("Escape");
+  await page.click("#provider");
+  check(
+    (await page.locator("#models tbody tr").count()) === 1,
+    "Unfunded premium models shown",
+  );
+  await page.keyboard.press("Escape");
+  await page.click("#funding-button");
+  await page.fill("#openrouter-key", "discard-me");
+  await page.keyboard.press("Escape");
+  await page.click("#funding-button");
+  check(!(await page.inputValue("#openrouter-key")), "Retained unsaved key");
+  await page.fill("#openrouter-key", "placeholder-router");
+  await page.click("#save-openrouter");
+  await page.waitForSelector("#forget-openrouter");
+  await page.reload();
+  await page.waitForSelector("#funding-button");
+  check(
+    (await page.innerText("#funding-button")).includes(
+      "OpenRouter · My credits",
+    ),
+    "Lost OpenRouter key",
+  );
+  await page.click("#funding-button");
+  check(!(await page.inputValue("#openrouter-key")), "Credential exposed");
+  await page.click("#forget-openrouter");
+  await page.waitForSelector("#save-openrouter");
+  await page.fill("#exa-key", "placeholder-exa");
+  await page.click("#save-exa");
+  await page.waitForSelector("#forget-exa");
+  await page.reload();
+  await page.waitForSelector("#funding-button");
+  check(
+    (await page.innerText("#funding-button")).includes("Exa · My credits"),
+    "Lost personal search funding",
+  );
+  await page.click("#funding-button");
+  check(
+    !(await page.inputValue("#exa-key")),
+    "Credential returned to the browser",
+  );
+  await page.keyboard.press("Escape");
+  let submitted;
+  await page.route(
+    "**/api/cases",
+    async (route) => {
+      submitted = route.request().postDataJSON().funding;
+      await route.fulfill({ status: 400, json: { error: "Fixture" } });
+    },
+    { times: 1 },
+  );
+  await page.fill("#claim", "North Bay Airport closed.");
+  await page.click("#begin");
+  await page.locator("#error").waitFor();
+  check(
+    submitted?.exa === "personal" && submitted?.openrouter === "guest",
+    "Unexpected mixed funding",
+  );
+  await page.click("#funding-button");
+  await page.click("#forget-exa");
+  await page.waitForSelector("#save-exa");
+  await page.keyboard.press("Escape");
+  await page.click("#more");
+  check(!(await page.isVisible("#show-tokens")), "Hosted debug menu visible");
+  await page.keyboard.press("Escape");
+  {
+    const origin = new URL(page.url()).origin;
+    const result = await page.request.post(origin + "/api/cases", {
+      headers: { origin },
+      data: { provider: "airport" },
+    });
+    if (!result.ok()) throw Error("Airport setup failed");
+    const { id, start } = await result.json();
+    await page.request.get(
+      origin +
+        "/api/cases/" +
+        id +
+        "/events" +
+        (start ? "?start=" + start : ""),
+    );
+    await page.goto(origin + "/#case=" + id);
+    await page.waitForSelector("#status strong");
+  }
+  check(
+    (await page.innerText("#status")) === "Refuted",
+    "Airport fixture failed",
+  );
+  await page.click("#more");
+  check(
+    (await page.innerText("#copy-link")).includes("private case link"),
+    "Wrong hosted case link label",
+  );
+
+  await page.click("#settings-toggle");
+  await page.waitForSelector("#settings[open]");
+  check(!(await page.isVisible("#account-email")), "Unexpected email input");
+  await page.keyboard.press("Escape");
+  await page.click("#library");
+  await page.waitForSelector("#guest-history");
+  const download = page.waitForEvent("download");
+  await page.click("#export-all");
+  const result = await download;
+  check(
+    result.suggestedFilename() === "armillary.zip" && !(await result.failure()),
+    "Download failed",
+  );
+  await page.goto(new URL("/", page.url()).href);
+  await page.fill("#claim", "Keep this draft");
+  const another = await page.context().newPage();
+  await another.goto(page.url());
+  await page.route("**/api/config", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.hosted.usage.remaining = 0;
+    json.hosted.usage.sponsored = false;
+    await route.fulfill({ response, json });
+  });
+  const response = page.waitForResponse((resp) =>
+    resp.url().endsWith("/api/config"),
+  );
+  await page.bringToFront();
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await response;
+  await another.close();
+  await page.waitForSelector("#guest-options");
+  check(
+    (await page.inputValue("#claim")) === "Keep this draft",
+    "Focus reset the draft",
+  );
+  check(
+    (await page.innerText("#use-keys")).includes("Use my keys"),
+    "Missing personal credits option",
+  );
+  await page.click("#use-keys");
+  await page.waitForSelector("#settings[open]");
+  await page.keyboard.press("Escape");
+  check(
+    !(await page.innerText("#guest-options")).includes("example"),
+    "Unavailable demo offered",
+  );
+  await page.unroute("**/api/config");
+  await page.route("**/api/config", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.hosted.accounts = true;
+    await route.fulfill({ response, json });
+  });
+  await page.reload();
+  await page.waitForSelector("#account-action");
+  let release;
+  const pending = new Promise((resolve) => (release = resolve));
+  await page.route("**/api/config", async (route) => {
+    await pending;
+    await route.continue();
+  });
+  const request = page.waitForRequest("**/api/config");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await request;
+  try {
+    await page.click("#account-action");
+    check(
+      await page.isVisible("#account-email"),
+      "Sign in blocked during focus refresh",
+    );
+  } finally {
+    release();
+  }
+  await page.unrouteAll({ behavior: "wait" });
+  return "Hosted passed";
+};

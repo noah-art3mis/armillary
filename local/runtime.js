@@ -75,8 +75,7 @@ export async function runtime(session, connection, dir) {
             if (session.state?.modelPending && message.stopReason === "aborted")
               state.uncertain = true;
             delete state.modelPending;
-            const cost =
-              state.provider === "chatgpt" ? 0 : message.usage.cost.total;
+            const cost = message.usage.cost.total;
             if (
               state.provider === "openrouter" &&
               !message.usage.cost.totalFromProvider &&

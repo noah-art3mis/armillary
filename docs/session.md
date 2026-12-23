@@ -4,7 +4,7 @@ Proposed acceptance criteria for Armillary
 
 ## Set up local access
 
-The fact-checker chooses OpenRouter or ChatGPT. The local server reads API keys from environment variables, which a local `.env` file can supply. The browser has no API key form. OpenRouter uses its API key and ChatGPT uses official OAuth sign-in. Both options require a separate Exa key for web searches.
+The fact-checker chooses a model on OpenRouter. The local server reads API keys from environment variables, which a local `.env` file can supply. The browser has no API key form. Web searches require a separate Exa key.
 
 Armillary selects the investigator model, visual interpreter, search provider, document reader and investigation method. The first version has no advanced settings or named configurations. The fact-checker can still set a spending budget and redirect an investigation as it runs.
 

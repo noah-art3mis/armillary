@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { get } from "node:https";
 import { lookup } from "node:dns";
 import { isIP } from "node:net";
@@ -134,21 +134,25 @@ function pdfContent(html) {
     links: [],
   };
 }
-export function extract(
+export async function extract(
   body,
   mime,
   url,
-  { skipNavigation = false, inspectElement } = {},
+  { skipNavigation = false, inspectElement, signal } = {},
 ) {
   if (mime === "application/pdf") {
-    const result = spawnSync("pdftotext", ["-htmlmeta", "-", "-"], {
-      input: body,
-      encoding: "utf8",
-      timeout: 30000,
-      maxBuffer: limit,
+    const output = await new Promise((resolve) => {
+      const child = execFile(
+        "pdftotext",
+        ["-htmlmeta", "-", "-"],
+        { encoding: "utf8", timeout: 30000, maxBuffer: limit, signal },
+        (err, text) => resolve(err ? null : text),
+      );
+      child.stdin.on("error", () => resolve(null));
+      child.stdin.end(body);
     });
-    return result.status === 0
-      ? pdfContent(result.stdout)
+    return output !== null
+      ? pdfContent(output)
       : { text: null, pages: [], links: [] };
   }
   const links = new Map();
@@ -286,7 +290,7 @@ export function documents(dir, download = fetchPage) {
       sha256,
       mime,
       finalUrl,
-      ...extract(body, mime, finalUrl),
+      ...(await extract(body, mime, finalUrl)),
     };
     writeFileSync(join(dir, file), body, { mode: 0o600 });
     writeFileSync(path(url), JSON.stringify(result), { mode: 0o600 });

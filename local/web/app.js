@@ -1,4 +1,5 @@
 import { partition } from "../history.js";
+import { hostedControls, appendReference } from "./hosted.js";
 import { bindLabels, english, languageFor, translate } from "./language.js";
 import { annotateAnswer } from "./answer-links.js";
 import { displayTime, parseTime } from "./time.js";
@@ -113,14 +114,29 @@ function error(message) {
   $("error").textContent = message;
   $("error").hidden = !message;
 }
+let sessionMarker;
 async function api(url, body, method = body ? "POST" : "GET") {
   const response = await fetch(url, {
     method,
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(sessionMarker ? { "X-Armillary-Session": sessionMarker } : {}),
+    },
     body: body ? JSON.stringify(body) : undefined,
   });
+  if (response.status === 403 && sessionMarker) {
+    location.replace("/");
+    throw Error("Access denied.");
+  }
+  if (url === "/api/config")
+    sessionMarker = response.headers.get("X-Armillary-Session");
+  if (response.ok && url === "/api/cases/export") return response.blob();
   const data = response.status === 204 ? null : await response.json();
-  if (!response.ok) throw Error(data?.error ?? response.statusText);
+  if (!response.ok)
+    throw Object.assign(Error(t(data?.error ?? response.statusText)), {
+      reason: data?.error,
+      status: response.status,
+    });
   return data;
 }
 async function operation(control, task) {
@@ -193,11 +209,13 @@ for (const [id, type] of [
   ["search-field", "search"],
   ["language-field", "language"],
   ["show-tokens", "tokens"],
+  ["hosted-sample", "shuffle"],
   ["browse-averitec", "advanced"],
   ["random-averitec", "shuffle"],
   ["settings-toggle", "settings"],
-  ["airport", "plane"],
   ["save", "save"],
+  ["export-all", "download"],
+  ["use-keys", "settings"],
   ["advanced-label", "advanced"],
   ["download", "download"],
   ["open-json", "open"],
@@ -209,7 +227,7 @@ let submitting = false;
 let caseTitles = new Map(),
   numbers = new Map();
 for (const field of document.querySelectorAll(
-  "#home button,#home input:not([type=file]),#home select,#budget-sheet input,#budget-sheet button,#report .report-actions button",
+  "#home button:not(.text-action),#home input:not([type=file]),#home select,#budget-sheet input,#budget-sheet button,#report .report-actions button",
 ))
   field.classList.add("control");
 for (const control of document.querySelectorAll(
@@ -236,13 +254,16 @@ $("context-toggle").onclick = () => {
 };
 const header = document.querySelector("#workbench header");
 const brand = header.querySelector("h1");
-$("home-brand").append(header.querySelector(".byline"));
+brand.append(document.querySelector(".beta-label"));
+document
+  .querySelector("#home-footer nav")
+  .prepend(header.querySelector(".byline"));
 $("new-case").hidden = false;
 const newInvestigation = $("new-case").cloneNode(true);
 newInvestigation.id = "menu-new-case";
 newInvestigation.onclick = () => $("menu").hidePopover();
 $("new-case").before(newInvestigation);
-$("cases").before($("new-case"));
+$("backup").before($("new-case"));
 $("new-case").classList.add("control", "primary");
 $("open-report").classList.add("control", "compact", "primary", "report-link");
 $("new-case").onclick = $("close-saved").onclick = () => $("saved").close();
@@ -309,27 +330,22 @@ function confirmDeletion(trigger, id) {
 }
 $("saved").addEventListener("scroll", () => deletion.hidePopover());
 window.addEventListener("resize", () => deletion.hidePopover());
-function providerSettings(provider, login) {
+function providerSettings(provider) {
   $("access").textContent = t(provider?.reason) ?? "";
-  $("login").hidden = !(
-    provider?.id === "chatgpt" &&
-    login &&
-    !provider.available
-  );
-  if (login) $("login").href = login;
 }
 async function home() {
   const n = revision;
-  const { providers, cases, login, searchProviders } = await api("/api/config");
+  const { providers, cases, searchProviders, hosted } =
+    await api("/api/config");
   if (n !== revision) return;
+  account.update(hosted);
   caseTitles = new Map(cases.map((c) => [c.id, c.title]));
   const live = providers.filter((p) => p.id !== "airport");
   const select = $("provider");
-  installChoices(live, searchProviders, t);
+  installChoices(account.models(live), searchProviders, t);
   const update = () => {
     const p = live.find((p) => p.id === select.value);
-    providerSettings(p, login);
-    $("airport").disabled = submitting;
+    providerSettings(p);
     $("begin").disabled = submitting;
     $("begin").dataset.available = String(!!p?.available);
     return p;
@@ -373,35 +389,36 @@ async function home() {
     }),
   );
   $("empty").hidden = cases.length > 0;
+  $("backup").hidden = !hosted || !cases.length;
+  $("guest-history").hidden = !!hosted?.email;
+  $("export-error").textContent = "";
   $("home").hidden = !!current;
-  $("airport").hidden = !!current;
 }
-async function create(sample) {
-  if (submitting || (!sample && $("begin").disabled)) return;
+async function create() {
+  if (submitting || $("begin").disabled) return;
   const n = revision;
   const input = $("claim").value;
-  const text = sample ? "" : input.trim();
-  const provider = sample ? "airport" : $("provider").value;
-  const modelId = sample ? undefined : $("provider").dataset.modelId;
-  const searchProvider = sample ? undefined : $("search-provider").value;
+  const text = input.trim();
+  const provider = $("provider").value;
+  const modelId = $("provider").dataset.modelId;
+  const searchProvider = $("search-provider").value;
   const amount = draftBudget;
   const draftTime = timeInput.value;
   const time = parseTime(draftTime),
     place = $("source-place").value.trim();
-  if (!sample && draftTime.trim() && !time) {
+  if (draftTime.trim() && !time) {
     if ($("context").hidden) $("context-toggle").click();
     timeInput.focus();
     return error(t("Enter a valid local date and time (DD/MM/YYYY HH:mm)."));
   }
-  const endPublishedDate = sample
-    ? undefined
-    : (!$("sample-id").hidden && $("sample-id").dataset.cutoff) ||
-      (time ? new Date(time).toISOString() : undefined);
-  const uploads = sample ? [] : [...files];
-  if (!sample && !text && !uploads.length)
+  const endPublishedDate =
+    (!$("sample-id").hidden && $("sample-id").dataset.cutoff) ||
+    (time ? new Date(time).toISOString() : undefined);
+  const uploads = [...files];
+  if (!text && !uploads.length)
     return error(t("Enter a claim or attach a file."));
   submitting = true;
-  $("begin").disabled = $("airport").disabled = true;
+  $("begin").disabled = true;
   error("");
   try {
     const encoded = await Promise.all(uploads.map(encode));
@@ -412,34 +429,41 @@ async function create(sample) {
       searchProvider,
       text,
       files: encoded,
+      funding: account.funding(),
+      sampleId:
+        account.enabled && !$("sample-id").hidden
+          ? $("sample-id").dataset.id
+          : undefined,
       endPublishedDate,
-      time: sample
-        ? undefined
-        : time ||
-          (!$("sample-id").hidden && $("sample-id").dataset.date) ||
-          undefined,
-      place: sample ? undefined : place || undefined,
-      budget: sample ? undefined : amount,
+      time:
+        time ||
+        (!$("sample-id").hidden && $("sample-id").dataset.date) ||
+        undefined,
+      place: place || undefined,
+      budget: amount,
     });
     if (n !== revision) return;
-    if (!sample) {
-      files = files.filter((f) => !uploads.includes(f));
-      attachments();
-      if (timeInput.value === draftTime) timeInput.value = "";
-      if ($("source-place").value.trim() === place)
-        $("source-place").value = "";
-      if ($("claim").value === input) {
-        $("claim").value = "";
-        $("sample-id").hidden = true;
-      }
+    files = files.filter((f) => !uploads.includes(f));
+    attachments();
+    if (timeInput.value === draftTime) timeInput.value = "";
+    if ($("source-place").value.trim() === place) $("source-place").value = "";
+    if ($("claim").value === input) {
+      $("claim").value = "";
+      $("sample-id").hidden = true;
     }
     history.pushState(null, "", caseHash(data.id));
     navigate(data);
   } catch (e) {
+    if (
+      n === revision &&
+      account.enabled &&
+      (e.reason === "Guest limit reached." || e.status === 507)
+    )
+      await home().catch(() => {});
     if (n === revision) error(e.message);
   } finally {
     submitting = false;
-    $("begin").disabled = $("airport").disabled = false;
+    $("begin").disabled = false;
   }
 }
 for (const [field, submit] of [
@@ -461,7 +485,7 @@ for (const [field, submit] of [
 $("submit-case").onsubmit = (e) => {
   e.preventDefault();
   if ($("begin").dataset.available === "false") $("settings").showModal();
-  else create(false);
+  else create();
 };
 $("claim").oninput = () => ($("sample-id").hidden = true);
 
@@ -481,7 +505,16 @@ const resizeCases = new ResizeObserver(() => {
 });
 benchmark.onclose = () => resizeCases.disconnect();
 $("close-benchmark").onclick = () => benchmark.close();
-$("browse-averitec").onclick = async () => {
+$("hosted-sample").onclick = () => {
+  $("menu").hidePopover();
+  if (submitting) return;
+  const owner = revision;
+  operation($("hosted-sample"), async () => {
+    const item = await api("/api/averitec");
+    if (owner === revision) await openSample(item);
+  });
+};
+$("browse-averitec").onclick = () => {
   $("menu").hidePopover();
   if (submitting) return;
   $("benchmark-dataset").onchange = loadCases;
@@ -714,6 +747,7 @@ async function openSample(item) {
   attachments();
   time.value = place.value = "";
   claim.value = item.claim;
+  $("sample-id").dataset.id = item.id;
   $("sample-id").dataset.date = item.date ?? "";
   $("sample-id").dataset.cutoff = item.endPublishedDate ?? "";
   $("sample-id").textContent =
@@ -731,21 +765,16 @@ async function openSample(item) {
   }
   if (!$("home").hidden) claim.focus();
 }
-$("airport").onclick = () => {
-  $("menu").hidePopover();
-  create(true);
-};
+
 $("settings-toggle").onclick = async () => {
   $("menu").hidePopover();
   if (current) {
     const owner = revision;
     try {
-      const { providers, login } = await api("/api/config");
+      const { providers, hosted } = await api("/api/config");
       if (owner !== revision) return;
-      providerSettings(
-        providers.find((p) => p.id === current.provider),
-        login,
-      );
+      account.update(hosted);
+      providerSettings(providers.find((p) => p.id === current.provider));
     } catch (e) {
       error(e.message);
       return;
@@ -753,6 +782,8 @@ $("settings-toggle").onclick = async () => {
   }
   $("settings").showModal();
 };
+$("open-privacy").onclick = () => $("privacy").showModal();
+$("close-privacy").onclick = () => $("privacy").close();
 $("close-settings").onclick = () => $("settings").close();
 function disconnect() {
   connection?.close();
@@ -763,11 +794,12 @@ async function navigate(data) {
   $("benchmark").close();
   $("saved").close();
   $("settings").close();
+  $("privacy").close();
   $("models").close();
   $("budget-sheet").close("cancel");
   hidePreview();
   costs.hide();
-  $("token-page").hidden = location.hash !== "#tokens";
+  $("token-page").hidden = account.enabled || location.hash !== "#tokens";
   if (!$("token-page").hidden) {
     disconnect();
     pauseReplay();
@@ -818,7 +850,6 @@ async function navigate(data) {
       return;
     }
     header.prepend(brand);
-    $("airport").hidden = true;
     const snapshot =
       location.hash === "#archive"
         ? imported
@@ -835,7 +866,8 @@ async function navigate(data) {
     if (n === revision) error(e.message);
   }
 }
-window.onhashchange = () => navigate();
+window.onhashchange = () =>
+  location.hash.startsWith("#sign-in=") ? location.reload() : navigate();
 window.addEventListener("pagehide", disconnect);
 window.addEventListener("pageshow", (e) => {
   if (e.persisted) navigate();
@@ -868,7 +900,7 @@ function render(data) {
       ? t("Fictional airport")
       : data.provider === "openrouter"
         ? (routerModel(data.modelId)?.label ?? "OpenRouter")
-        : "ChatGPT";
+        : data.provider;
   const state = replaying
     ? t("Replay") + " " + (step + 1) + " / " + stops.length
     : outcome(data);
@@ -883,7 +915,6 @@ function render(data) {
   $("spent").textContent =
     money(data.cost ?? 0) +
     (budget != null ? " / " + money(budget) : "") +
-    (data.provider === "chatgpt" ? " " + t("excluding plan usage") : "") +
     (data.uncertain ? " · " + t("charge unconfirmed") : "");
   error(interruption ? "" : t(data.error));
   const running = data.status === "running";
@@ -902,6 +933,7 @@ function render(data) {
   $("case-title").textContent = $("case-title").title = data.title;
   $("status").dataset.verdict = data.status === "done" ? state : "";
   renderReport($("report-content"), data, { chip: citation, t });
+  appendReference($("report-content"), data, api, t);
   draw();
   notes();
   detail();
@@ -1563,6 +1595,22 @@ function download(contents, name, type) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href));
 }
+$("export-all").onclick = async () => {
+  const button = $("export-all");
+  button.disabled = true;
+  $("export-error").textContent = "";
+  try {
+    download(
+      await api("/api/cases/export"),
+      "armillary.zip",
+      "application/zip",
+    );
+  } catch {
+    $("export-error").textContent = t("Export failed. Try again.");
+  } finally {
+    button.disabled = false;
+  }
+};
 $("save").onclick = () => {
   $("menu").hidePopover();
   download(archive(current), "case.json", "application/json");
@@ -1575,15 +1623,23 @@ $("copy-link").onclick = async () => {
   try {
     await navigator.clipboard.writeText(location.href);
     $("copy-link").querySelector("span").textContent = t(
-      "Copied · opens on this device",
+      account.enabled ? "Copied" : "Copied · opens on this device",
     );
   } catch {
-    error(t("Copy this local address from your browser."));
+    error(
+      t(
+        account.enabled
+          ? "Copy the address from your browser."
+          : "Copy this local address from your browser.",
+      ),
+    );
   }
 };
 $("menu").addEventListener("toggle", (event) => {
   if (event.newState === "closed") $("advanced").open = false;
-  $("copy-link").querySelector("span").textContent = t("Copy local case link");
+  $("copy-link").querySelector("span").textContent = t(
+    account.enabled ? "Copy private case link" : "Copy local case link",
+  );
 });
 function pauseReplay() {
   clearInterval(timer);
@@ -1669,5 +1725,17 @@ language.onchange = () => {
     home().catch((e) => error(e.message));
   }
 };
+const account = hostedControls(api, (key) => t(key), home);
 setLanguage(null);
-navigate();
+async function boot() {
+  try {
+    await account.boot();
+    if (location.hash.startsWith("#case=") || location.hash === "#tokens")
+      account.update((await api("/api/config")).hosted);
+    await navigate();
+  } catch (e) {
+    await navigate();
+    error(t(e.message));
+  }
+}
+boot();

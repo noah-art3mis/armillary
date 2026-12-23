@@ -22,6 +22,11 @@ export function openStore(dir) {
         FROM investigations ORDER BY updatedAt DESC`,
   );
   return {
+    ids: () =>
+      db
+        .prepare("SELECT id FROM investigations ORDER BY id")
+        .all()
+        .map((row) => row.id),
     load(id) {
       const row = select.get(id);
       if (!row) throw Error("Unknown investigation");
@@ -53,6 +58,7 @@ export function snapshot({
   ...data
 }) {
   const result = JSON.parse(JSON.stringify(data));
+  if (result.provider === "chatgpt") result.readOnly = true;
   // Keep page breaks and visual annotations out of the investigator's raw transcript.
   const resultTitles = new Map();
   for (const event of result.events) {
