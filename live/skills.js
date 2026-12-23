@@ -1,5 +1,5 @@
 import { protect } from "../mcp/tool.js";
-import { PublicError } from "../failure.js";
+import { PublicError } from "../domain/rejection.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import {

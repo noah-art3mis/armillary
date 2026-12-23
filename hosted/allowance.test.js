@@ -1,9 +1,10 @@
+import * as diagnostics from "../diagnostics.js";
 import { tmpdir } from "node:os";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { allowance } from "./allowance.js";
-import { defaultModel } from "../local/catalog.js";
+import { defaultModel } from "../adapters/openrouter/catalog.js";
 const guest = {
   modelId: defaultModel,
   funding: { openrouter: "guest", exa: "guest" },
@@ -179,7 +180,7 @@ test("midnight changes the admission day but keeps in-flight network locks", asy
 });
 test("search charges distinguish denial, receipt and replay without another request", async (t) => {
   const { fundingPolicy } = await import("./providers.js");
-  const { tools } = await import("../local/tools.js");
+  const { tools } = await import("../adapters/pi/tools.js");
   const { policy } = setup(t, { caseUsd: 0.008 });
   const state = {
     ...guest,
@@ -207,6 +208,7 @@ test("search charges distinguish denial, receipt and replay without another requ
   ).begin(state);
   const session = {
     state,
+    diagnostics,
     research: account.research(tmpdir()),
     save() {},
     canSpend: () => true,

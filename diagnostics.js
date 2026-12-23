@@ -1,4 +1,4 @@
-import { PublicError } from "./failure.js";
+import { PublicError } from "./domain/rejection.js";
 import { constants } from "node:os";
 import { randomUUID } from "node:crypto";
 

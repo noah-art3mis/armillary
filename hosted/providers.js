@@ -1,7 +1,7 @@
 import { incident } from "../diagnostics.js";
-import { createProviders } from "../local/providers/index.js";
-import { createResearch } from "../local/research/index.js";
-import { routerModel } from "../local/catalog.js";
+import { createProviders } from "../adapters/openrouter/index.js";
+import { createResearch } from "../adapters/research/index.js";
+import { routerModel } from "../adapters/openrouter/catalog.js";
 import { notice, Notice } from "./notice.js";
 
 export function fundingPolicy(

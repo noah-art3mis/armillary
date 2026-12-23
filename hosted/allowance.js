@@ -1,5 +1,5 @@
 import { dailyNetwork } from "./network.js";
-import { routerModel } from "../local/catalog.js";
+import { routerModel } from "../adapters/openrouter/catalog.js";
 import { notice } from "./notice.js";
 
 // One Render process owns the disk. No awaits between checking and reserving.

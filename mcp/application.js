@@ -1,5 +1,5 @@
 import { protect } from "./tool.js";
-import { PublicError } from "../failure.js";
+import { PublicError } from "../domain/rejection.js";
 import { embed } from "./embedded.js";
 import { graphs, finishedReport } from "./graph.js";
 import { randomAVeriTeCItem } from "../bench/averitec.js";

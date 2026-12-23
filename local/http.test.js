@@ -290,8 +290,8 @@ test("case intake saves the chosen model and exposes only Exa availability", asy
   assert.equal(sample.modelId, "deepseek/deepseek-v4.1-flash-1214");
 });
 test("saved plan investigations are read-only after removing the provider", async (t) => {
-  const { openStore } = await import("./store.js");
-  const { openCases } = await import("./cases.js");
+  const { openStore } = await import("../adapters/sqlite/investigations.js");
+  const { openCases } = await import("../adapters/workspace.js");
   const dir = await mkdtemp(join(tmpdir(), "old-provider-"));
   const db = openStore(dir);
   db.save({
