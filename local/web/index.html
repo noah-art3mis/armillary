@@ -124,6 +124,34 @@
       spending over budget.
     </p>
   </dialog>
+  <dialog id="benchmark" aria-labelledby="benchmark-title">
+    <button id="close-benchmark" class="close" aria-label="Close"></button>
+    <h3 id="benchmark-title">AVeriTeC cases</h3>
+    <p>
+      AVeriTeC tests how well fact-checking systems verify real claims using
+      evidence from the web.
+    </p>
+    <div class="benchmark-tools">
+      <input
+        class="control"
+        id="benchmark-search"
+        type="search"
+        aria-label="Search claims or case IDs"
+        placeholder="Search claims or case IDs"
+      />
+      <button class="control" id="random-averitec">Random case</button>
+    </div>
+    <div class="benchmark-meta">
+      <span role="status" id="benchmark-count"></span>
+      <a
+        target="_blank"
+        rel="noreferrer"
+        href="https://fever.ai/dataset/averitec.html"
+        >Original benchmark</a
+      >
+    </div>
+    <div id="benchmark-list"></div>
+  </dialog>
   <dialog id="saved" aria-labelledby="saved-title">
     <div>
       <h3 id="saved-title">Saved investigations</h3>
@@ -259,7 +287,7 @@
   ><button id="airport">Try the airport example</button>
   <details id="advanced">
     <summary id="advanced-label">Advanced</summary>
-    <button id="random-averitec">Random AVeriTeC item</button>
+    <button id="browse-averitec" aria-haspopup="dialog">AVeriTeC cases</button>
     <button id="download">Export knowledge graph</button>
   </details>
 </template>

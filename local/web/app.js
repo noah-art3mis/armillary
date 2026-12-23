@@ -193,6 +193,7 @@ for (const [id, type] of [
   ["search-field", "search"],
   ["language-field", "language"],
   ["show-tokens", "tokens"],
+  ["browse-averitec", "advanced"],
   ["random-averitec", "shuffle"],
   ["settings-toggle", "settings"],
   ["airport", "plane"],
@@ -459,56 +460,158 @@ $("submit-case").onsubmit = (e) => {
   else create(false);
 };
 $("claim").oninput = () => ($("sample-id").hidden = true);
-$("random-averitec").onclick = () => {
+
+const benchmark = $("benchmark");
+$("close-benchmark").onclick = () => benchmark.close();
+$("browse-averitec").onclick = async () => {
   $("menu").hidePopover();
   if (submitting) return;
-  const n = revision;
-  operation($("random-averitec"), async () => {
-    const item = await api("/api/averitec");
-    if (n !== revision || submitting) return;
-    if (
-      $("message").value &&
-      !confirm(
-        t("Discard your unsent message and open a random AVeriTeC claim?"),
-      )
-    )
-      return;
-    const claim = $("claim"),
-      time = $("source-date"),
-      place = $("source-place");
-    if (
-      ((claim.value && $("sample-id").hidden) ||
-        files.length ||
-        time.value ||
-        place.value) &&
-      !confirm(
-        t(
-          "Replace this draft, including files, time and place, with a random AVeriTeC claim?",
-        ),
-      )
-    )
-      return;
-    files = [];
-    attachments();
-    time.value = place.value = "";
-    claim.value = item.claim;
-    $("sample-id").dataset.cutoff = item.endPublishedDate ?? "";
-    $("sample-id").textContent =
-      item.id +
-      (item.endPublishedDate
-        ? " · Exa · " +
-          t("Published before") +
-          " " +
-          displayTime(item.endPublishedDate)
-        : "");
-    $("sample-id").hidden = false;
-    if ($("home").hidden) {
-      history.pushState(null, "", "#start");
-      await navigate();
-    }
-    if (!$("home").hidden) claim.focus();
-  });
+  const list = $("benchmark-list"),
+    search = $("benchmark-search"),
+    random = $("random-averitec"),
+    count = $("benchmark-count");
+  list.replaceChildren();
+  search.value = "";
+  search.oninput = random.onclick = null;
+  random.disabled = true;
+  count.textContent = t("Loading…");
+  benchmark.showModal();
+  const active = () => benchmark.open && search.oninput === filter;
+  let cases;
+  const rows = new Map();
+  function filter() {
+    const query = search.value.trim().toLowerCase();
+    const matches = cases.filter((item) =>
+      (item.id + " " + item.claim).toLowerCase().includes(query),
+    );
+    count.textContent = matches.length
+      ? matches.length + " / " + cases.length
+      : t("No matching cases");
+    random.disabled = !matches.length;
+    random.onclick = () =>
+      openSample(matches[Math.floor(Math.random() * matches.length)]);
+    list.replaceChildren(...matches.map((item) => rows.get(item)));
+    list.scrollTop = 0;
+  }
+  search.oninput = filter;
+  search.disabled = true;
+  try {
+    cases = await api("/api/averitec");
+    if (!active()) return;
+    search.disabled = false;
+    for (const item of cases) rows.set(item, caseRow(item));
+    filter();
+  } catch (e) {
+    if (!active()) return;
+    list.textContent = t(e.message);
+    count.textContent = "";
+  }
 };
+
+function caseRow(item) {
+  const row = node("article"),
+    details = node("details"),
+    reference = node("div");
+  details.append(node("summary", t("Reference")), reference);
+  let pending = false;
+  details.ontoggle = async () => {
+    if (!details.open || pending) return;
+    pending = true;
+    reference.textContent = t("Loading…");
+    try {
+      const data = await api("/api/averitec/" + item.id.split("-")[1]);
+      if (data.claim !== item.claim) throw Error();
+      renderReference(reference, data);
+      details.ontoggle = null;
+    } catch {
+      pending = false;
+      reference.textContent = t(
+        "Reference unavailable. Save the full development set as ~/.armillary/averitec-reference.json.",
+      );
+    }
+  };
+  row.append(
+    node("small", [item.id, item.date].filter(Boolean).join(" · ")),
+    node("p", item.claim),
+    button(t("Open as draft"), () => openSample(item)),
+    details,
+  );
+  return row;
+}
+
+function renderReference(root, data) {
+  function link(label, value) {
+    const href = sourceLink(value);
+    if (!href) return;
+    const anchor = node("a", t(label));
+    anchor.href = href;
+    anchor.target = "_blank";
+    anchor.rel = "noreferrer";
+    root.append(anchor);
+  }
+  root.replaceChildren(node("strong", data.label));
+  if (data.justification) root.append(node("p", data.justification));
+  link("Original claim", data.original_claim_url);
+  link("Archive", data.cached_original_claim_url);
+  link("Fact-check", data.fact_checking_article);
+  for (const q of data.questions ?? []) {
+    root.append(node("h4", q.question));
+    for (const answer of q.answers ?? []) {
+      root.append(
+        node(
+          "p",
+          [answer.answer, answer.boolean_explanation].filter(Boolean).join(" "),
+        ),
+      );
+      link("Source", answer.source_url);
+      link("Archive", answer.cached_source_url);
+    }
+  }
+}
+
+async function openSample(item) {
+  if (submitting) return;
+  if (
+    $("message").value &&
+    !confirm(t("Discard your unsent message and open this AVeriTeC claim?"))
+  )
+    return;
+  const claim = $("claim"),
+    time = $("source-date"),
+    place = $("source-place");
+  if (
+    ((claim.value && $("sample-id").hidden) ||
+      files.length ||
+      time.value ||
+      place.value) &&
+    !confirm(
+      t(
+        "Replace this draft, including files, time and place, with this AVeriTeC claim?",
+      ),
+    )
+  )
+    return;
+  benchmark.close();
+  files = [];
+  attachments();
+  time.value = place.value = "";
+  claim.value = item.claim;
+  $("sample-id").dataset.cutoff = item.endPublishedDate ?? "";
+  $("sample-id").textContent =
+    item.id +
+    (item.endPublishedDate
+      ? " · Exa · " +
+        t("Published before") +
+        " " +
+        displayTime(item.endPublishedDate)
+      : "");
+  $("sample-id").hidden = false;
+  if ($("home").hidden) {
+    history.pushState(null, "", "#start");
+    await navigate();
+  }
+  if (!$("home").hidden) claim.focus();
+}
 $("airport").onclick = () => {
   $("menu").hidePopover();
   create(true);
@@ -538,6 +641,7 @@ function disconnect() {
 }
 async function navigate(data) {
   const n = ++revision;
+  $("benchmark").close();
   $("saved").close();
   $("settings").close();
   $("models").close();

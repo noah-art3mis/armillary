@@ -16,7 +16,7 @@ test("restarting the preview on a selected loopback port keeps saved links usabl
   t.after(next.close);
   assert.equal(next.origin, first.origin);
 });
-test("random AVeriTeC returns only a blind claim and never starts a case", async (t) => {
+test("AVeriTeC lists blind claims and reveals only a matching reference on request and never starts a case", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "picker-"));
   const { origin, close } = await serve({
     dir: join(dir, "local"),
@@ -37,7 +37,7 @@ test("random AVeriTeC returns only a blind claim and never starts a case", async
     path,
     JSON.stringify([{ claim, label: "Supported", questions: ["hidden"] }]),
   );
-  assert.deepEqual(await (await pick()).json(), { claim, id: "averitec-0" });
+  assert.deepEqual(await (await pick()).json(), [{ claim, id: "averitec-0" }]);
   await writeFile(
     path,
     JSON.stringify([
@@ -49,11 +49,32 @@ test("random AVeriTeC returns only a blind claim and never starts a case", async
       },
     ]),
   );
-  assert.deepEqual(await (await pick()).json(), {
+  assert.deepEqual(await (await pick()).json(), [
+    {
+      claim,
+      date: "2024-12-31",
+      id: "averitec-0",
+      endPublishedDate: "2025-01-01T00:00:00.000Z",
+    },
+  ]);
+  const reference = () => fetch(origin + "/api/averitec/0");
+  assert.equal((await (await reference()).json()).label, "Supported");
+  const rows = [{ claim }, { claim: "A different claim" }];
+  await writeFile(path, JSON.stringify(rows));
+  const file = join(dir, "averitec-reference.json");
+  await writeFile(file, JSON.stringify([{ claim: "Wrong", label: "Refuted" }]));
+  assert.equal((await reference()).status, 404);
+  const annotated = {
     claim,
-    id: "averitec-0",
-    endPublishedDate: "2025-01-01T00:00:00.000Z",
-  });
+    label: "Refuted",
+    questions: [{ question: "When?", answers: [{ answer: "Yesterday" }] }],
+  };
+  await writeFile(file, JSON.stringify([annotated]));
+  assert.deepEqual(await (await reference()).json(), annotated);
+  assert.deepEqual(
+    await (await pick()).json(),
+    rows.map(({ claim }, i) => ({ claim, id: "averitec-" + i })),
+  );
   assert.deepEqual(
     (await (await fetch(origin + "/api/config")).json()).cases,
     [],

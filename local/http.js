@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { json } from "node:stream/consumers";
 import { z } from "zod";
 import { createProviders } from "./providers/index.js";
-import { randomAVeriTeCItem } from "../bench/averitec.js";
+import { averitecCases, averitecReference } from "../bench/averitec.js";
 import { library } from "./library.js";
 
 const nonempty = z.string().trim().min(1);
@@ -133,9 +133,19 @@ export async function serve({ dir, collectionDir = dir, env = process.env }) {
         res.end(bytes);
         return;
       }
+      const reference = path.match(/^\/api\/averitec\/(\d+)$/);
+      if (method === "GET" && reference) {
+        try {
+          const row = averitecReference(collectionDir, Number(reference[1]));
+          if (row) return reply(200, row);
+        } catch {
+          // The local file may contain only blind claims.
+        }
+        return reply(404, { error: "Reference unavailable" });
+      }
       if (method === "GET" && path === "/api/averitec") {
         try {
-          return reply(200, randomAVeriTeCItem(collectionDir));
+          return reply(200, averitecCases(collectionDir));
         } catch {
           return reply(503, {
             error:

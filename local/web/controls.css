@@ -534,3 +534,126 @@ button.text-action {
   transform: translateY(-70%) rotate(45deg);
   pointer-events: none;
 }
+
+#benchmark {
+  width: min(740px, 94vw);
+  max-width: none;
+  height: min(800px, 92dvh);
+  max-height: none;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: var(--space-6);
+  background: var(--panel);
+  color: var(--ink);
+  font: 400 15px/1.45 var(--font-body);
+  overflow-wrap: anywhere;
+}
+#benchmark[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+#benchmark :is(h3, p) {
+  margin: 0;
+}
+#benchmark h3 {
+  font: 500 26px/1.2 var(--font-display);
+  padding-right: var(--compact-height);
+}
+#benchmark > p,
+#benchmark small,
+.benchmark-meta {
+  color: var(--muted);
+}
+#benchmark small,
+#benchmark-count {
+  font: 12px/1.5 var(--font-mono);
+}
+.benchmark-tools,
+.benchmark-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.benchmark-meta {
+  font-size: 13px;
+}
+#benchmark-search {
+  flex: 1;
+  text-align: left;
+}
+#benchmark a,
+#benchmark summary {
+  color: var(--a);
+  cursor: pointer;
+}
+#benchmark a {
+  display: inline-block;
+  margin-right: var(--space-3);
+}
+#benchmark-list {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#benchmark-list article {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--line);
+  padding: var(--space-4) var(--space-2);
+}
+#benchmark-list button {
+  grid-area: 1/2/3/3;
+}
+#benchmark details {
+  grid-column: 1/-1;
+}
+#benchmark summary {
+  font-size: 14px;
+  width: fit-content;
+}
+#benchmark summary:hover {
+  text-decoration: underline;
+}
+#benchmark details div {
+  margin-top: var(--space-3);
+  padding: var(--space-4);
+  background: var(--paper);
+  border-radius: var(--radius-control);
+}
+#benchmark details p {
+  margin-block: var(--space-2);
+}
+#benchmark h4 {
+  font-weight: 600;
+  margin: var(--space-4) 0 0;
+}
+@media (max-width: 600px) {
+  #benchmark {
+    padding: var(--space-4);
+  }
+  .benchmark-tools {
+    flex-wrap: wrap;
+  }
+  #benchmark-search {
+    flex: auto;
+    width: 100%;
+  }
+  #benchmark-list article {
+    grid-template-columns: 1fr;
+    padding-inline: 0;
+  }
+  #benchmark-list button {
+    grid-area: auto;
+    justify-self: start;
+  }
+}
+@media (pointer: coarse) {
+  #benchmark-list :is(summary, button, a) {
+    min-height: var(--control-height);
+    display: inline-flex;
+    align-items: center;
+  }
+}
