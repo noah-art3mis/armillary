@@ -207,6 +207,8 @@ function logEntry(
       e.type === "search" ? "Search details" : "Lookup details",
     );
     summary.append(el("code", e.query));
+    if (e.excludedByDate)
+      summary.append(el("p", "Excluded by date · " + e.excludedByDate));
     if (e.status === "complete" || e.status === "failed")
       summary.append(el("p", e.detail));
     article.append(summary);
@@ -230,6 +232,7 @@ function logEntry(
       article.append(more);
     } else if (e.detail) article.append(el("p", e.detail));
   }
+  if (e.dateWarning) article.append(el("small", e.dateWarning));
   const refs = new Set([...(e.links ?? []), ...sources.map((s) => s.id)]);
   if (
     ["message", "correction", "instruction", "stop", "passage"].includes(

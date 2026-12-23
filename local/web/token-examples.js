@@ -223,7 +223,7 @@ export function buttonExamples(controls, sample, samples) {
     copy.type = "button";
     return copy;
   }
-  const quiet = example("nodes-toggle");
+  const quiet = example("notes-toggle");
   quiet.setAttribute("aria-expanded", "false");
   const expanded = example("notes-toggle");
   expanded.setAttribute("aria-expanded", "true");
@@ -233,7 +233,7 @@ export function buttonExamples(controls, sample, samples) {
         "aria-expanded",
         String(b.getAttribute("aria-expanded") !== "true"),
       );
-  row("Quiet", quiet, expanded, example("collapse-all"));
+  row("Quiet", quiet, expanded, example("branches-toggle"));
   const close = sample("button", "", "close");
   close.setAttribute("aria-label", "Close");
   const library = sample("button", "", "control compact");

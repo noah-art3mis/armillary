@@ -1,4 +1,5 @@
 import { colourPaths } from "../../live/trail.js";
+import { displayTime } from "./time.js";
 import { partition } from "../history.js";
 import { resolveReferences } from "../references.js";
 import { icon } from "./icons.js";
@@ -142,7 +143,7 @@ export function mapEvents(events, expanded, selected) {
       icon: () => icon(e.type, e.relation),
       summary: eventTitle(e),
       place: e.place ?? "",
-      date: e.status ?? e.time ?? "",
+      date: e.status ?? displayTime(e.time) ?? "",
       inactive: ["outdated", "stopped"].includes(e.status)
         ? e.status
         : undefined,

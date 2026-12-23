@@ -148,13 +148,17 @@ async (page) => {
   const check = (ok, message) => {
     if (!ok) problems.push(message);
   };
+  check(
+    await page.locator("#notes-title + #activity").count(),
+    "Activity missing from header",
+  );
   await page.click("#more");
   if (!(await page.isVisible("#random-averitec")))
     throw Error("Missing AVeriTeC menu item");
   await page.click("#random-averitec");
   await page.waitForSelector("#sample-id");
   check(
-    (await page.innerText("#sample-id")).includes("2025-05-13"),
+    (await page.innerText("#sample-id")).includes("13/05/2025 00:00 UTC"),
     "Missing Exa date",
   );
   check(
@@ -421,16 +425,30 @@ async (page) => {
   await page.locator("#dismiss").click();
   if (await page.locator("#intent").count())
     throw Error("Manual classification");
+  const toggle = page.locator("#branches-toggle");
+  if (!(await toggle.isVisible())) throw Error("Missing global toggle");
+  await toggle.click();
+  check(
+    (await page.isVisible("#node-lookup")) &&
+      (await toggle.getAttribute("aria-label")) === "Collapse all branches",
+    "Global expansion failed",
+  );
+  await toggle.click();
+  check(
+    !(await page.isVisible("#node-lookup")) &&
+      (await toggle.getAttribute("aria-label")) === "Expand all branches",
+    "Global collapse failed",
+  );
   await page.locator("#node-cargo").click();
   await page.locator("#expand").click();
   await page.locator("#node-lookup").waitFor();
-  if (!(await page.isVisible("#collapse-all")))
+  if (!(await page.isVisible("#branches-toggle")))
     throw Error("Missing collapse all");
   await page.locator("#node-lookup").press("Enter");
-  await page.click("#collapse-all");
+  await page.click("#branches-toggle");
   check(
     !(await page.isVisible("#node-lookup")) &&
-      (await page.isDisabled("#collapse-all")) &&
+      (await page.isEnabled("#branches-toggle")) &&
       (await page.innerText("#detail-title")) === "Did cargo flights depart?",
     "Collapse all lost the active question",
   );
@@ -550,7 +568,13 @@ async (page) => {
   await page.locator("#symbol").click();
   await page.locator("#claim").fill(claim);
   if (await page.isHidden("#source-date")) await page.click("#context-toggle");
-  await page.fill("#source-date", "2025-05-12T10:15");
+  await page.fill("#source-date", "31/02/2025 22:15");
+  await page.click("#begin");
+  check(
+    (await page.innerText("#error")).includes("DD/MM/YYYY"),
+    "Missing invalid time message",
+  );
+  await page.fill("#source-date", "12/05/2025 22:15");
   await page.click("#context-toggle");
   await page.locator("#files").setInputFiles({
     name: "note.txt",
@@ -571,6 +595,8 @@ async (page) => {
   Object.assign(data, {
     provider: "openrouter",
     status: "failed",
+    error:
+      "Investigation interrupted. Check access to the selected provider and resume.",
     budget: 0.5,
     uncertain: true,
   });
@@ -596,9 +622,14 @@ async (page) => {
   await page.evaluate(() => window.finishRead());
 
   await page.locator("#node-main").waitFor();
+  check(
+    (await page.innerText("#status")).includes("Investigation interrupted") &&
+      !(await page.isVisible("#error")),
+    "Interruption should use the status row",
+  );
   if (
     requests[3].endPublishedDate !==
-      (await page.evaluate(() => new Date("2025-05-12T10:15").toISOString())) ||
+      (await page.evaluate(() => new Date("2025-05-12T22:15").toISOString())) ||
     requests[3].provider !== "openrouter" ||
     requests[3].modelId !== "deepseek/deepseek-v4.1-flash-1214" ||
     requests[3].searchProvider !== "exa" ||

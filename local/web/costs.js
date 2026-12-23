@@ -1,3 +1,4 @@
+import { displayTime } from "./time.js";
 export function costRows({ events, cost, modelCost }) {
   let searches = 0,
     search = 0,
@@ -89,11 +90,7 @@ export function costPopover(trigger, panel, money) {
     if (data.provider === "openrouter") row(config, "Provider", "OpenRouter");
     if (data.searchProvider === "exa") row(config, "Search", "Exa");
     if (data.endPublishedDate)
-      row(
-        config,
-        "Published before",
-        data.endPublishedDate.replace("T", " ").replace(":00.000Z", " UTC"),
-      );
+      row(config, "Published before", displayTime(data.endPublishedDate));
     if (data.tokens != null)
       row(config, "Tokens", data.tokens.toLocaleString("en-US"));
     if (budget != null) row(config, "Budget", money(budget));

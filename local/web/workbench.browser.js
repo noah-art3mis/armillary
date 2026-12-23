@@ -23,6 +23,12 @@ async (page) => {
   ]) {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => document.fonts.ready);
+    await page.waitForFunction(
+      () =>
+        Math.round(
+          document.querySelector(".map").getBoundingClientRect().bottom,
+        ) <= innerHeight,
+    );
     const verdict = await page.locator("#status strong").boundingBox();
     check(
       Math.round(verdict.x + verdict.width / 2) === width / 2,
@@ -206,6 +212,11 @@ async (page) => {
   await page.selectOption("#theme", "Antares");
   await page.selectOption("#logo", "Original");
   await page.keyboard.press("Escape");
+  check(
+    !(await page.locator(".graph-controls #nodes-toggle").count()),
+    "Nodes still in graph toolbar",
+  );
+  await page.click("#more");
   await page.click("#nodes-toggle");
   await page.click("#open-leads");
   await page

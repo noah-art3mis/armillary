@@ -281,10 +281,15 @@ header:has(.toolbar:not([hidden])) nav:first-of-type {
   flex: 1;
   min-height: 0;
 }
-#activity {
-  align-self: start;
-  margin: 0 var(--space-4) var(--space-3);
+#notes > div:has(#notes-title) {
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  justify-content: flex-start;
 }
+#notes-title {
+  margin: 0;
+}
+
 #compose {
   margin: var(--space-3);
   flex-shrink: 0;
@@ -609,14 +614,23 @@ mark {
 .map .point:is([data-kind="Main claim"], [data-kind="Fact-check"]) .summary {
   font: 600 16px/1.25 var(--font-display);
 }
+#example .canvas .map {
+  height: calc(
+    100dvh - var(--header-height) - var(--tools-height) -
+      var(--claim-height, 0px)
+  );
+}
 @media (max-width: 959px) {
   .left:has(.map[data-view="Constellation"]) {
     display: grid;
     grid-template-rows: minmax(0, 1fr) auto;
-    height: calc(100dvh - var(--header-height) - var(--tools-height));
+    height: calc(
+      100dvh - var(--header-height) - var(--tools-height) -
+        var(--claim-height, 0px)
+    );
+    min-height: min-content;
   }
-  .left .map[data-view="Constellation"] {
-    min-height: 0;
+  #example .left .map[data-view="Constellation"] {
     height: 100%;
   }
   .left:has(.map[data-view="Constellation"]) .minimap-slot {

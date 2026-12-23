@@ -49,7 +49,7 @@ trace.parentNode.childNodes = trace.parentNode.childNodes.filter(
   (n) => n !== trace,
 );
 remove("layout:Radial");
-insert("#notes-toggle", "collapse-branches", true);
+insert("#notes-toggle", "branch-toggle", true);
 insert("#more", "history-toggle");
 insert("#methodology", "token-page");
 insert("#example", "landing");
@@ -58,7 +58,7 @@ insert(lookup(page, "#open-report").parentNode, "case-title-slot");
 insert("#download", "files-menu", true);
 insert("#order-path", "leads", true);
 insert("#node-index", "paths", true);
-insert("#conversation", "log-options");
+insert("#notes-title", "log-options", true);
 insert("#conversation", "composer", true);
 insert("#connections", "inspect", true);
 const sheet = lookup(page, "#report-title").parentNode;

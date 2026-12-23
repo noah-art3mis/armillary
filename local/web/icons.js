@@ -18,6 +18,7 @@ const paths = {
 };
 export const nodeTypes = Object.keys(paths);
 const actions = {
+  calendar: "M3 5h18v16H3z M3 10h18 M8 3v4 M16 3v4",
   delete: "M3 6h18 M9 6V3h6v3 M5 6l1 15h12l1-15 M10 10v7 M14 10v7",
   play: "M6 4l13 8-13 8z",
   pause: "M8 5v14M16 5v14",

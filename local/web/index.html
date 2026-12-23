@@ -33,8 +33,24 @@
         </button>
         <button type="button" id="attach">Add files</button>
         <div id="context" hidden>
-          <label>Time <input type="datetime-local" id="source-date" /></label
-          ><label>Place <input id="source-place" /></label>
+          <div class="time-field">
+            <label for="source-date">Time</label
+            ><input
+              id="source-date"
+              placeholder="DD/MM/YYYY HH:mm"
+              autocomplete="off"
+            /><input
+              id="date-picker"
+              type="datetime-local"
+              aria-label="Choose date and time"
+              tabindex="-1"
+            /><button
+              type="button"
+              id="pick-time"
+              aria-label="Choose date and time"
+            ></button>
+          </div>
+          <label>Place <input id="source-place" /></label>
         </div>
         <button type="button" id="budget" aria-haspopup="dialog">
           <span>Budget</span>
@@ -244,13 +260,12 @@
   ><button id="expand">Expand branch</button></template
 >
 
-<template id="collapse-branches"
+<template id="branch-toggle"
   ><button
-    id="collapse-all"
+    id="branches-toggle"
     class="quiet"
-    disabled
-    aria-label="Collapse all branches"
-    title="Collapse all branches"
+    aria-label="Expand all branches"
+    title="Expand all branches"
   >
     <svg
       aria-hidden="true"
@@ -261,7 +276,7 @@
       stroke-linecap="round"
       stroke-linejoin="round"
     >
-      <path d="M6 4l6 6 6-6M6 20l6-6 6 6" />
+      <path d="M6 9l6-6 6 6M6 15l6 6 6-6" />
     </svg></button
 ></template>
 <template id="history-toggle"

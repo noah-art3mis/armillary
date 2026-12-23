@@ -1,4 +1,5 @@
 import { annotateAnswer } from "./answer-links.js";
+import { displayTime, parseTime } from "./time.js";
 import { thumbnail } from "./thumbnail.js";
 import { highlightedPassage } from "./excerpt.js";
 import { costPopover } from "./costs.js";
@@ -37,7 +38,18 @@ import { renderTokens } from "./tokens.js";
 import { icon, nodeTypes } from "./icons.js";
 const $ = (id) => document.getElementById(id);
 const compact = matchMedia("(max-width: 959px)");
+const nodesToggle = $("nodes-toggle");
+$("download").before(nodesToggle);
+nodesToggle.classList.remove("quiet");
+nodesToggle.addEventListener("click", () => $("menu").hidePopover());
 const drawers = installDrawers(chip, {}, []);
+$("nodes-close").addEventListener("click", () => $("more").focus());
+new ResizeObserver(([entry]) => {
+  $("example").style.setProperty(
+    "--claim-height",
+    entry.target.getBoundingClientRect().height + "px",
+  );
+}).observe($("case-title"));
 
 let cards = {},
   showLeads = false,
@@ -77,6 +89,7 @@ let current,
   files = [],
   revision = 0;
 const expanded = new Set();
+let allBranches = false;
 const byId = (id) => current.events.find((e) => e.id === id);
 const camera = {
   held: false,
@@ -161,6 +174,7 @@ let draftBudget;
 for (const [id, type] of [
   ["begin", "instruction"],
   ["context-toggle", "time"],
+  ["pick-time", "calendar"],
   ["attach", "attach"],
   ["budget", "budget"],
   ["provider", "provider"],
@@ -186,6 +200,20 @@ for (const control of document.querySelectorAll(
   ".toolbar button,#compose button,#activity,#connections,#expand",
 ))
   control.classList.add("control", "compact");
+const timeInput = $("source-date"),
+  picker = $("date-picker");
+$("pick-time").onclick = () => {
+  picker.value = parseTime(timeInput.value) ?? "";
+  if (picker.showPicker) picker.showPicker();
+  else picker.click();
+};
+picker.oninput = () => {
+  timeInput.value = displayTime(picker.value);
+};
+timeInput.onchange = () => {
+  const time = parseTime(timeInput.value);
+  if (time) timeInput.value = displayTime(time);
+};
 $("context-toggle").onclick = () => {
   $("context").hidden = !$("context").hidden;
   $("context-toggle").setAttribute("aria-expanded", !$("context").hidden);
@@ -305,7 +333,13 @@ async function home() {
       link.onclick = () => $("saved").close();
       const timestamp = node(
         "small",
-        c.status + " · " + new Date(c.updatedAt).toLocaleString(),
+        c.status +
+          " · " +
+          new Date(c.updatedAt).toLocaleString("en-GB", {
+            dateStyle: "short",
+            timeStyle: "short",
+            hourCycle: "h23",
+          }),
       );
       const remove = button("", () => confirmDeletion(remove, c.id));
       remove.classList.add("delete-case");
@@ -330,8 +364,14 @@ async function create(sample) {
   const modelId = sample ? undefined : $("provider").dataset.modelId;
   const searchProvider = sample ? undefined : $("search-provider").value;
   const amount = draftBudget;
-  const time = $("source-date").value,
+  const draftTime = timeInput.value;
+  const time = parseTime(draftTime),
     place = $("source-place").value.trim();
+  if (!sample && draftTime.trim() && !time) {
+    if ($("context").hidden) $("context-toggle").click();
+    timeInput.focus();
+    return error("Enter a valid local date and time (DD/MM/YYYY HH:mm).");
+  }
   const endPublishedDate = sample
     ? undefined
     : (!$("sample-id").hidden && $("sample-id").dataset.cutoff) ||
@@ -360,7 +400,7 @@ async function create(sample) {
     if (!sample) {
       files = files.filter((f) => !uploads.includes(f));
       attachments();
-      if ($("source-date").value === time) $("source-date").value = "";
+      if (timeInput.value === draftTime) timeInput.value = "";
       if ($("source-place").value.trim() === place)
         $("source-place").value = "";
       if ($("claim").value === input) {
@@ -432,9 +472,7 @@ $("random-averitec").onclick = () => {
     $("sample-id").textContent =
       item.id +
       (item.endPublishedDate
-        ? " · Exa · Published before " +
-          item.endPublishedDate.split("T")[0] +
-          " UTC"
+        ? " · Exa · Published before " + displayTime(item.endPublishedDate)
         : "");
     $("sample-id").hidden = false;
     if ($("home").hidden) {
@@ -503,7 +541,13 @@ async function navigate(data) {
   $("relations").close();
   $("menu").hidePopover();
   $("detail").hidden = true;
-  for (const id of ["save", "download", "copy-link", "case-status"])
+  for (const id of [
+    "save",
+    "download",
+    "copy-link",
+    "case-status",
+    "nodes-toggle",
+  ])
     $(id).hidden = true;
   $("workbench").hidden = location.hash === "#methodology";
   $("methodology").hidden = !$("workbench").hidden;
@@ -513,6 +557,7 @@ async function navigate(data) {
   camera.positions?.clear();
   selected = target = current = budget = undefined;
   expanded.clear();
+  allBranches = false;
   $("message").value = "";
 
   $("example").hidden = $("home").hidden = true;
@@ -557,7 +602,7 @@ function render(data) {
   current = data;
   hidePreview();
   numbers = new Map(data.events.map((e, i) => [e.id, number(i + 1)]));
-  $("example").hidden = $("case-status").hidden = false;
+  $("example").hidden = $("case-status").hidden = nodesToggle.hidden = false;
   $("copy-link").hidden = !!data.readOnly;
   $("download").hidden = $("save").hidden = !!replaying;
   $("play").hidden = data.status === "running";
@@ -573,8 +618,9 @@ function render(data) {
   const state = replaying
     ? "Replay " + (step + 1) + " / " + stops.length
     : outcome(data);
+  const interruption = data.status === "failed" && data.error;
   $("status").replaceChildren(
-    node(data.status === "done" ? "strong" : "span", state),
+    node(data.status === "done" ? "strong" : "span", interruption || state),
     ...(data.readOnly && !replaying
       ? [node("small", "Read-only archive")]
       : []),
@@ -585,7 +631,7 @@ function render(data) {
     (budget != null ? " / " + money(budget) : "") +
     (data.provider === "chatgpt" ? " excluding plan usage" : "") +
     (data.uncertain ? " · charge unconfirmed" : "");
-  error(data.error);
+  error(interruption ? "" : data.error);
   const running = data.status === "running";
   $("run").hidden = data.readOnly || (!running && !resumable);
   $("run").textContent = running ? "Pause" : "Resume";
@@ -635,8 +681,21 @@ function draw() {
   const focus = document.activeElement.closest(".point")?.id;
   const prior = canvas?.snapshot();
   canvas?.destroy();
+  if (allBranches)
+    for (const e of current.events)
+      if (e.type === "claim" || e.type === "question") expanded.add(e.id);
   cards = mapEvents(current.events, expanded, selected);
-  $("collapse-all").disabled = !expanded.size;
+  const toggle = $("branches-toggle");
+  toggle.title = expanded.size
+    ? "Collapse all branches"
+    : "Expand all branches";
+  toggle.setAttribute("aria-label", toggle.title);
+  toggle
+    .querySelector("path")
+    .setAttribute(
+      "d",
+      expanded.size ? "M6 4l6 6 6-6M6 20l6-6 6 6" : "M6 9l6-6 6 6M6 15l6 6 6-6",
+    );
   drawers.index(cards);
   canvas = graph(
     $("workbench").querySelector(".map"),
@@ -943,8 +1002,14 @@ function renderInspector(body, e, code, parent, onCorrect) {
   }
   const media = renderMedia(body, e, onCorrect);
   if (e.time || e.place)
-    body.append(node("small", [e.time, e.place].filter(Boolean).join(" · ")));
+    body.append(
+      node("small", [displayTime(e.time), e.place].filter(Boolean).join(" · ")),
+    );
   if (e.query) body.append(node("code", e.query));
+  if (e.excludedByDate)
+    body.append(node("small", "Excluded by date · " + e.excludedByDate));
+  if (e.dateWarning || e.publishedDate)
+    body.append(node("small", e.dateWarning || displayTime(e.publishedDate)));
   if (!media && e.quote) {
     body.append(
       highlightedPassage(parent?.detail ?? "", e.quote) ??
@@ -955,6 +1020,10 @@ function renderInspector(body, e, code, parent, onCorrect) {
     const url = sourceLink(result.url);
     if (url) body.append(externalLink(result.title || url, url));
     else body.append(node("strong", result.title || result.url));
+    if (result.dateWarning || result.publishedDate)
+      body.append(
+        node("small", result.dateWarning || displayTime(result.publishedDate)),
+      );
     if (result.text) body.append(markdownBody(result.text));
   }
   for (const id of e.cases ?? []) {
@@ -1027,13 +1096,15 @@ $("connections").onclick = () => {
   $("relations").showModal();
 };
 $("close-relations").onclick = () => $("relations").close();
-$("collapse-all").onclick = () => {
+$("branches-toggle").onclick = () => {
+  allBranches = !expanded.size;
   expanded.clear();
   draw();
   if (selected && !cards[selected]) select(thread(current.events, selected));
   else if (selected) detail();
 };
 $("expand").onclick = () => {
+  allBranches = false;
   const branch = thread(current.events, selected);
   if (expanded.has(branch)) expanded.delete(branch);
   else expanded.add(branch);
