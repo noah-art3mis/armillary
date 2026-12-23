@@ -49,6 +49,12 @@ async (page) => {
     "Search should find the finding, source and passage",
   );
   await search.press("Enter");
+  await search.press("Escape");
+  check(
+    (await sheet.isHidden()) && (await page.isVisible("#detail-title")),
+    "Escape in search should close only the sheet",
+  );
+  await page.click("#notes-toggle");
   check(
     (await page.innerText("#inspector")).includes("NB24"),
     "Source search lost the matching card",
@@ -425,7 +431,11 @@ async (page) => {
   await page.locator("#detail-title").waitFor();
   await page.click("#dismiss");
   check(await page.isVisible("#report[open]"), "Report lost its place");
-  await page.click("#dismiss-report");
+  await page.keyboard.press("Escape");
+  check(
+    (await page.isHidden("#report")) && (await sheet.isVisible()),
+    "Escape in report should keep the sheet open",
+  );
   await page.click("#play");
   await page.click("#node-claim");
   await page.click("#enlarge");

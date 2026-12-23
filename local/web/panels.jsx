@@ -145,6 +145,7 @@ function Investigation({
         onInteractOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => {
           if (!$("notes").contains(document.activeElement)) e.preventDefault();
+          else e.stopPropagation();
         }}
       >
         <Tabs
@@ -313,6 +314,7 @@ export function reportDialog(report) {
             aria-labelledby="report-title"
             ref={content}
             onEscapeKeyDown={(e) => {
+              e.stopPropagation();
               if ($("citation-preview").matches(":popover-open")) {
                 e.preventDefault();
                 $("citation-preview").hidePopover();
