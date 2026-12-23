@@ -119,6 +119,10 @@ async (page) => {
       mini && mini.x < mini.width && mini.y > height / 2,
       "Map controls should be bottom left at " + width,
     );
+    if (width === 390) {
+      const map = await page.locator("#example .left .map").boundingBox();
+      check(map.y + map.height <= mini.y, "Map controls overlap mobile graph");
+    }
     const summary = page.locator("#case-summary");
     check(await summary.isVisible(), "Missing case summary");
     const verdict = await summary.locator("#status strong").boundingBox();

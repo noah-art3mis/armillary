@@ -764,7 +764,7 @@ mark {
   );
 }
 @media (max-width: 959px) {
-  #example .left:has(.map[data-view="Constellation"]) {
+  #example .left {
     display: grid;
     grid-template-rows: minmax(0, 1fr) auto;
     height: calc(
@@ -773,16 +773,16 @@ mark {
     );
     min-height: min-content;
   }
-  #example .left .map[data-view="Constellation"] {
+  #example .canvas .left .map {
     height: 100%;
   }
-  .left:has(.map[data-view="Constellation"]) .minimap-slot {
+  .left .minimap-slot {
     position: static;
     margin-block: var(--space-2);
     flex-direction: row;
     gap: var(--space-2);
   }
-  .left:has(.map[data-view="Constellation"]) #minimap {
+  .left #minimap {
     margin: 0;
   }
 }
