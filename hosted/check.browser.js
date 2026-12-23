@@ -97,6 +97,10 @@ async (page) => {
     result.suggestedFilename() === "armillary.zip" && !(await result.failure()),
     "Download failed",
   );
+  await page.goto(new URL("/", page.url()).href);
+  await page.fill("#claim", "Keep this draft");
+  const another = await page.context().newPage();
+  await another.goto(page.url());
   await page.route("**/api/config", async (route) => {
     const response = await route.fetch();
     const json = await response.json();
@@ -104,8 +108,18 @@ async (page) => {
     json.hosted.usage.sponsored = false;
     await route.fulfill({ response, json });
   });
-  await page.goto(new URL("/", page.url()).href);
+  const response = page.waitForResponse((resp) =>
+    resp.url().endsWith("/api/config"),
+  );
+  await page.bringToFront();
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await response;
+  await another.close();
   await page.waitForSelector("#guest-options");
+  check(
+    (await page.inputValue("#claim")) === "Keep this draft",
+    "Focus reset the draft",
+  );
   check(
     (await page.innerText("#use-keys")).includes("Use my keys"),
     "Missing personal credits option",

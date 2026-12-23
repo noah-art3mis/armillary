@@ -1,5 +1,5 @@
 import { networkId } from "./network.js";
-import { statfsSync } from "node:fs";
+import { existsSync, statfsSync } from "node:fs";
 import { exportLibrary } from "./export.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { reference } from "./reference.js";
@@ -76,7 +76,11 @@ export async function start({
   }
   await mkdir(dir, { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(join(dir, "hosted.sqlite"));
-  const auth = access(db, config, request),
+  const storageMessage =
+    "Storage is nearly full. New work is paused. You can still export or delete cases.";
+  const auth = access(db, config, request, Date.now, () => {
+      if (storageLow()) throw notice(storageMessage);
+    }),
     billing = allowance(db, config);
   const browser = new AsyncLocalStorage();
   const libraries = new Map();
@@ -190,6 +194,7 @@ export async function start({
       if (path === "/api/config")
         res.setHeader("X-Armillary-Session", session.id);
       if (callback) {
+        if (storageLow()) return reply(507, { error: storageMessage });
         let target = "/";
         try {
           await auth.exchange(
@@ -222,6 +227,12 @@ export async function start({
           res.setHeader("Set-Cookie", auth.signOut(session));
           return reply(204);
         }
+        if (
+          (path === "/api/router" ||
+            (path === "/api/keys" && body?.key !== null)) &&
+          storageLow()
+        )
+          return reply(507, { error: storageMessage });
         if (path === "/api/router")
           return reply(200, { url: auth.begin(session) });
         if (path === "/api/keys") {
@@ -237,19 +248,24 @@ export async function start({
       }
       if (method === "GET" && path === "/api/averitec" && rows)
         return reply(200, blindItem(rows));
+      const low = storageLow();
       if (
         method === "POST" &&
         (path === "/api/cases" ||
           (path.startsWith("/api/cases/") && body?.action !== "pause")) &&
-        storageLow()
+        low
       )
         return reply(507, {
-          error:
-            "Storage is nearly full. New work is paused. You can still export or delete cases.",
+          error: storageMessage,
         });
       if (path !== "/api/config" && !path.startsWith("/api/cases"))
         return reply(404, { error: "Page unavailable." });
-      const lease = acquire(owner);
+      const lease =
+        low && !existsSync(join(dir, "libraries", owner))
+          ? null
+          : acquire(owner);
+      if (!lease && !(method === "GET" && path === "/api/config"))
+        return reply(404, { error: "Investigation not found." });
       try {
         if (method === "GET" && path === "/api/cases/export") {
           renew();
@@ -270,10 +286,10 @@ export async function start({
             exa: !!auth.key(session, "exa"),
           };
           return reply(200, {
-            cases: lease.app.list(),
+            cases: lease?.app.list() ?? [],
             hosted: {
               accounts: config.accounts,
-              storageLow: storageLow(),
+              storageLow: low,
               usage: billing.usage(owner, session.guest, session.network),
               benchmark: !!rows,
               email: session.email,
@@ -308,7 +324,7 @@ export async function start({
           }),
         );
       } finally {
-        lease.release();
+        lease?.release();
       }
     } catch (error) {
       if (res.headersSent || res.destroyed) return res.destroy();

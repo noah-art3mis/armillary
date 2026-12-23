@@ -19,7 +19,7 @@ function setup(t, settings = {}) {
   let now = Date.now();
   const policy = () =>
     allowance(db, { ...config, ...settings }, () => new Date(now));
-  return { policy, advance: () => (now += 86400000) };
+  return { db, policy, advance: () => (now += 86400000) };
 }
 test("guest model restrictions and concurrency include retries and mixed funding", (t) => {
   const { policy, advance } = setup(t);
@@ -123,7 +123,7 @@ test("a shared address limits concurrent and daily work independently of browser
   p.start("last", { ...guest, id: "4" }, "last", "network")();
 });
 test("only Render requests use forwarded client addresses, with normalized rotating identifiers", async (t) => {
-  const { networkId } = await import("./network.js");
+  const { networkId, dailyNetwork } = await import("./network.js");
   const request = {
     socket: { remoteAddress: "127.0.0.1" },
     headers: {
@@ -131,15 +131,48 @@ test("only Render requests use forwarded client addresses, with normalized rotat
       "cf-connecting-ip": "198.51.100.12",
     },
   };
-  const key = (render, date = "2026-12-01") =>
-    networkId(request, render, "fixture", date);
+  const key = (render) => networkId(request, render, "fixture");
   const first = key(true);
   assert.notEqual(first, key(false));
-  assert.notEqual(first, key(true, "2026-12-02"));
+  assert.notEqual(
+    dailyNetwork(first, "2026-12-01"),
+    dailyNetwork(first, "2026-12-02"),
+  );
   assert.ok(!first.includes("198.51.100.12"));
   request.headers["x-forwarded-for"] = "198.51.100.12, 203.0.113.1";
   assert.equal(first, key(true));
   request.headers["cf-connecting-ip"] = "198.51.100.13";
   request.headers["x-forwarded-for"] = "198.51.100.13, 203.0.113.1";
   assert.notEqual(first, key(true));
+});
+test("midnight changes the admission day but keeps in-flight network locks", async (t) => {
+  const { networkId, dailyNetwork } = await import("./network.js");
+  const { policy, advance, db } = setup(t);
+  const p = policy();
+  const req = { socket: { remoteAddress: "198.51.100.1" } };
+  const earlier = networkId(req, false, "fixture");
+  const release = p.start("first", { ...guest, id: "1" }, "first", earlier);
+  advance();
+  const later = networkId(req, false, "fixture");
+  assert.throws(() =>
+    p.start("second", { ...guest, id: "2" }, "second", later),
+  );
+  release();
+  p.start("delayed", { ...guest, id: "3" }, "delayed", earlier)();
+  assert.equal(p.usage("second", "second", later).remaining, 2);
+  const rows = db
+    .prepare(
+      "SELECT owner,day FROM admissions WHERE owner LIKE 'daily-%' ORDER BY day",
+    )
+    .all();
+  assert.equal(rows.length, 2);
+  assert.notEqual(rows[0].owner, rows[1].owner);
+  for (const row of rows)
+    assert.equal(row.owner, dailyNetwork(earlier, row.day));
+  assert.equal(
+    db
+      .prepare("SELECT count(*) AS n FROM admissions WHERE owner=?")
+      .get(earlier).n,
+    0,
+  );
 });

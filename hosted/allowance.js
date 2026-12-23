@@ -1,3 +1,4 @@
+import { dailyNetwork } from "./network.js";
 import { routerModel } from "../local/catalog.js";
 import { notice } from "./notice.js";
 
@@ -47,11 +48,16 @@ export function allowance(db, settings, now = () => new Date()) {
   const admissions = db.prepare(
     "SELECT count(*) AS n,count(*) FILTER(WHERE investigation=?) AS existing FROM admissions WHERE owner=? AND day=?",
   );
-  function usage(owner, browser = owner, network = owner) {
+  function ledgerIds(owner, browser, network, date) {
+    const ids = new Set([owner, browser]);
+    if (network) ids.add(dailyNetwork(network, date));
+    return [...ids];
+  }
+  function usage(owner, browser = owner, network) {
     const date = day(),
       reset = new Date(date);
     reset.setUTCDate(reset.getUTCDate() + 1);
-    const counts = [...new Set([owner, browser, network])].map(
+    const counts = ledgerIds(owner, browser, network, date).map(
       (id) => admissions.get(null, id, date).n,
     );
     const remaining = Math.max(0, settings.dailyCases - Math.max(...counts));
@@ -63,22 +69,24 @@ export function allowance(db, settings, now = () => new Date()) {
         daily.get(date).total < Math.floor(settings.dailyUsd * units),
     };
   }
-  function start(owner, state, browser = owner, network = owner) {
+  function start(owner, state, browser = owner, network) {
     validate(state);
     if (!Object.values(state.funding).includes("guest")) return () => {};
-    const identities = [...new Set([owner, browser, network])];
+    const identities = [...new Set([owner, browser, network].filter(Boolean))];
     if (identities.some((id) => active.has(id)))
       throw notice("Another guest investigation is running.");
     if (remaining(state.id) <= 0) throw denied();
     const date = day();
-    const pending = identities.filter((identity) => {
-      const row = admissions.get(state.id, identity, date);
-      if (!row.existing) {
-        if (row.n >= settings.dailyCases) throw denied();
-        return true;
-      }
-      return false;
-    });
+    const pending = ledgerIds(owner, browser, network, date).filter(
+      (identity) => {
+        const row = admissions.get(state.id, identity, date);
+        if (!row.existing) {
+          if (row.n >= settings.dailyCases) throw denied();
+          return true;
+        }
+        return false;
+      },
+    );
     for (const identity of pending) {
       db.prepare("INSERT INTO admissions VALUES(?,?,?)").run(
         identity,

@@ -142,7 +142,17 @@ export function hostedControls(api, t, refresh) {
     if (config)
       perform(
         $("connect-router"),
-        $("settings").open ? refresh : () => api("/api/config"),
+        $("settings").open
+          ? refresh
+          : async () => {
+              const { hosted } = await api("/api/config");
+              if (hosted)
+                update({
+                  ...config,
+                  usage: hosted.usage,
+                  storageLow: hosted.storageLow,
+                });
+            },
       );
   });
   return {

@@ -9,7 +9,13 @@ import { notice } from "./notice.js";
 const token = () => randomBytes(32).toString("base64url");
 const hash = (s) => createHash("sha256").update(s).digest("base64url");
 const hour = 3600000;
-export function access(db, config, request = fetch, clock = Date.now) {
+export function access(
+  db,
+  config,
+  request = fetch,
+  clock = Date.now,
+  beforeKeySave = () => {},
+) {
   db.exec(`
  CREATE TABLE IF NOT EXISTS accounts(email TEXT PRIMARY KEY, owner TEXT UNIQUE);
  CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,owner TEXT,guest TEXT,expires INTEGER,verifier TEXT);
@@ -63,6 +69,7 @@ export function access(db, config, request = fetch, clock = Date.now) {
       );
       return;
     }
+    beforeKeySave();
     if (!/^[!-~]+$/.test(value)) throw notice("Check your API key.");
     const iv = randomBytes(12);
     const cipher = createCipheriv("aes-256-gcm", master, iv);

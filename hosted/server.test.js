@@ -416,3 +416,26 @@ test("hosted startup never borrows unscoped provider credentials", async (t) => 
   };
   await assert.rejects(tryStart);
 });
+test("low space prevents new libraries and credentials but still permits disconnect", async (t) => {
+  const { readdir } = await import("node:fs/promises");
+  let bytes = 200 * 1024 * 1024;
+  const { browser, dir } = await site(
+    t,
+    undefined,
+    false,
+    {},
+    { space: () => bytes },
+  );
+  const a = await browser();
+  assert.ok((await a("keys", { provider: "exa", key: "fictional" })).ok);
+  bytes = 0;
+  const b = await browser();
+  assert.deepEqual((await (await b("config")).json()).cases, []);
+  assert.equal((await readdir(dir)).includes("libraries"), false);
+  assert.equal(
+    (await b("keys", { provider: "exa", key: "fictional" })).status,
+    507,
+  );
+  assert.equal((await b("router", {})).status, 507);
+  assert.equal((await a("keys", { provider: "exa", key: null })).status, 204);
+});
