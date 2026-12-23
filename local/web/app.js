@@ -413,7 +413,11 @@ async function create(sample) {
       text,
       files: encoded,
       endPublishedDate,
-      time: sample ? undefined : time || undefined,
+      time: sample
+        ? undefined
+        : time ||
+          (!$("sample-id").hidden && $("sample-id").dataset.date) ||
+          undefined,
       place: sample ? undefined : place || undefined,
       budget: sample ? undefined : amount,
     });
@@ -461,7 +465,7 @@ $("submit-case").onsubmit = (e) => {
 };
 $("claim").oninput = () => ($("sample-id").hidden = true);
 
-const columns = [
+const comparisonColumns = [
   ["speaker", "Speaker"],
   ["reportingSource", "Reporting source"],
   ["location", "Location"],
@@ -472,10 +476,29 @@ const columns = [
   ["reannotation", "Required reannotation"],
 ];
 const benchmark = $("benchmark");
+const resizeCases = new ResizeObserver(() => {
+  if (benchmark.open) $("benchmark-list").onscroll?.();
+});
+benchmark.onclose = () => resizeCases.disconnect();
 $("close-benchmark").onclick = () => benchmark.close();
 $("browse-averitec").onclick = async () => {
   $("menu").hidePopover();
   if (submitting) return;
+  $("benchmark-dataset").onchange = loadCases;
+  benchmark.showModal();
+  loadCases();
+};
+async function loadCases() {
+  const dataset = $("benchmark-dataset").value;
+  const columns = dataset === "averitec" ? comparisonColumns : [];
+  $("benchmark-details").parentElement.hidden = !columns.length;
+  benchmark.classList.toggle("claims-only", !columns.length);
+  benchmark.querySelector(".benchmark-meta a").href =
+    dataset === "averitec"
+      ? "https://fever.ai/dataset/averitec.html"
+      : dataset === "druid"
+        ? "https://huggingface.co/datasets/copenlu/druid"
+        : "https://huggingface.co/datasets/pszemraj/multi_fc";
   const list = $("benchmark-list"),
     search = $("benchmark-search"),
     random = $("random-averitec"),
@@ -494,7 +517,8 @@ $("browse-averitec").onclick = async () => {
   search.oninput = random.onclick = null;
   random.disabled = true;
   count.textContent = t("Loading…");
-  benchmark.showModal();
+  list.onscroll = null;
+  resizeCases.disconnect();
   const active = () => benchmark.open && search.oninput === filter;
   let cases;
   const rows = new Map();
@@ -509,26 +533,41 @@ $("browse-averitec").onclick = async () => {
     random.disabled = !matches.length;
     random.onclick = () =>
       openSample(matches[Math.floor(Math.random() * matches.length)]);
-    table.replaceChildren(header, ...matches.map((item) => rows.get(item)));
-    list.scrollTop = 0;
+    table.replaceChildren(header);
     table.hidden = !matches.length;
+    list.scrollTop = 0;
+    let index = 0;
+    function fill() {
+      while (
+        index < matches.length &&
+        list.scrollHeight <= list.scrollTop + list.clientHeight + 1
+      ) {
+        const item = matches[index++];
+        if (!rows.has(item)) rows.set(item, caseRow(item, dataset, columns));
+        table.append(rows.get(item));
+      }
+    }
+    list.onscroll = fill;
+    resizeCases.observe(list);
+    resizeCases.observe(table);
+    fill();
   }
   search.oninput = filter;
   search.disabled = true;
   try {
-    cases = await api("/api/averitec");
+    cases = await api("/api/" + dataset);
     if (!active()) return;
     search.disabled = false;
-    for (const item of cases) rows.set(item, caseRow(item));
+
     filter();
   } catch (e) {
     if (!active()) return;
     list.textContent = t(e.message);
     count.textContent = "";
   }
-};
+}
 
-function caseRow(item) {
+function caseRow(item, dataset, columns) {
   const group = node("tbody"),
     row = group.insertRow(),
     claim = row.insertCell();
@@ -546,12 +585,19 @@ function caseRow(item) {
     loaded = true;
     reference.textContent = t("Loading…");
     try {
-      const data = await api("/api/averitec/" + item.id.split("-")[1]);
+      const data = await api(
+        "/api/" +
+          dataset +
+          "/" +
+          encodeURIComponent(item.id.slice(dataset.length + 1)),
+      );
       if (data.claim !== item.claim) throw Error();
       renderReference(reference, data);
     } catch {
       reference.textContent = t(
-        "Reference unavailable. Save the full development set as ~/.armillary/averitec-reference.json.",
+        dataset !== "averitec"
+          ? "Dataset unavailable"
+          : "Reference unavailable. Save the full development set as ~/.armillary/averitec-reference.json.",
       );
       loaded = false;
     }
@@ -565,7 +611,10 @@ function caseRow(item) {
     toggle,
   );
   claim.append(
-    node("small", [item.id, item.date].filter(Boolean).join(" · ")),
+    node(
+      "small",
+      [item.id, item.date || t("No date cutoff")].filter(Boolean).join(" · "),
+    ),
     node("p", item.claim),
     actions,
   );
@@ -596,7 +645,25 @@ function renderReference(root, data) {
     anchor.rel = "noreferrer";
     root.append(anchor);
   }
-  root.replaceChildren(node("strong", data.label));
+  root.replaceChildren(node("strong", data.label ?? t("No reference verdict")));
+  for (const e of data.evidence ?? []) {
+    root.append(
+      node(
+        "h4",
+        [
+          e.id,
+          t(e.relevant ? "Relevant" : "Irrelevant"),
+          e.stance,
+          e.gold ? t("Fact-check") : "",
+          e.date,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      ),
+      node("p", e.text),
+    );
+    link("Source", e.url);
+  }
   if (data.justification) root.append(node("p", data.justification));
   link("Original claim", data.original_claim_url);
   link("Archive", data.cached_original_claim_url);
@@ -624,7 +691,7 @@ async function openSample(item) {
   if (submitting) return;
   if (
     $("message").value &&
-    !confirm(t("Discard your unsent message and open this AVeriTeC claim?"))
+    !confirm(t("Discard your unsent message and open this claim?"))
   )
     return;
   const claim = $("claim"),
@@ -637,7 +704,7 @@ async function openSample(item) {
       place.value) &&
     !confirm(
       t(
-        "Replace this draft, including files, time and place, with this AVeriTeC claim?",
+        "Replace this draft, including files, time and place, with this claim?",
       ),
     )
   )
@@ -647,6 +714,7 @@ async function openSample(item) {
   attachments();
   time.value = place.value = "";
   claim.value = item.claim;
+  $("sample-id").dataset.date = item.date ?? "";
   $("sample-id").dataset.cutoff = item.endPublishedDate ?? "";
   $("sample-id").textContent =
     item.id +
@@ -655,7 +723,7 @@ async function openSample(item) {
         t("Published before") +
         " " +
         displayTime(item.endPublishedDate)
-      : "");
+      : " · " + t("No date cutoff"));
   $("sample-id").hidden = false;
   if ($("home").hidden) {
     history.pushState(null, "", "#start");
