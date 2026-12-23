@@ -509,7 +509,20 @@ async (page) => {
     (await reportCosts.locator("table").first().isVisible())
   )
     throw Error("Model and costs should start collapsed");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await reportCosts.locator("summary").click();
+  await page.waitForFunction(() => {
+    const el = document.querySelector(
+      ".report-costs table:last-child tr:last-child td",
+    );
+    const r = el.getBoundingClientRect();
+    return (
+      document
+        .elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+        ?.closest("td") === el
+    );
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const breakdown = await reportCosts.innerText();
   for (const text of [
     "GPT-6 Luna",

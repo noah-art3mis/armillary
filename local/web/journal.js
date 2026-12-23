@@ -431,7 +431,13 @@ function reportCosts({ config, charges, notes, rates, modelId }, t) {
   const details = disclosure(t("Model and costs"));
   details.className = "report-costs";
   details.querySelector("summary").addEventListener("click", () => {
-    requestAnimationFrame(() => {
+    requestAnimationFrame(async () => {
+      if (!details.open) return;
+      await Promise.allSettled(
+        details
+          .getAnimations({ subtree: true })
+          .map((animation) => animation.finished),
+      );
       if (details.open) details.scrollIntoView({ block: "start" });
     });
   });
