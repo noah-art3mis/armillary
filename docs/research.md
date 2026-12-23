@@ -21,3 +21,7 @@ For example, a bulletin saying "The airport authority denied the closure." estab
 ## When new evidence changes a finding
 
 The Harvey Team’s [fact graph post](https://www.harvey.ai/blog/fact-graph-for-litigation-disputes-internal-investigations) (5 November 2026) describes a commercial legal product that links facts to their sources, people, events and issues and flags outdated work. Armillary could use similar links to show which sentences in a report need review when a follow-up changes a finding.
+
+## When several sources describe the same event
+
+Legora uses its [Atlas](https://legora.com/product/atlas) knowledge graph in [Fact Intelligence](https://legora.com/blog/introducing-fact-intelligence) to compare conflicting accounts alongside their source passages. [Kush Madlani](https://legora.com/blog/reasoning-across-millions-of-documents) explains how Legora deduplicates attachments while keeping citations to every copy, and compares similar assertions without treating an instruction to pay as evidence that a transfer settled. Armillary could follow both patterns to trace who repeated a claim without counting each repetition as independent corroboration, and to avoid merging distinct claims on wording alone.
