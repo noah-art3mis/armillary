@@ -26,6 +26,24 @@ async (page) => {
     }),
     "Graph should be interactive beside the toolbar",
   );
+  const sheet = page.locator("#notes");
+  await sheet.getByRole("tab", { name: "Sources" }).click();
+  const search = sheet.getByRole("searchbox");
+  await search.fill("nb24");
+  check(
+    (await sheet.locator("output").innerText()) === "1 / 2",
+    "Search should count only the active tab",
+  );
+  await search.press("Enter");
+  check(
+    (await page.innerText("#inspector")).includes("NB24"),
+    "Source search lost the matching card",
+  );
+  await sheet.getByRole("tab", { name: "Findings" }).click();
+  check((await search.inputValue()) === "nb24", "Tab change lost the search");
+  await search.fill("");
+  await sheet.getByRole("tab", { name: "Log" }).click();
+  await page.click("#dismiss");
   await page.click("#more");
   check(
     (await page.isVisible("#save")) && !(await page.isVisible("#download")),

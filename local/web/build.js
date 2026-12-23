@@ -85,7 +85,7 @@ writeFileSync(
   out + "/app.css",
   [
     style,
-    ...["app", "journal", "media", "controls", "models", "tokens"].map((name) =>
+    ...["app", "journal", "media", "controls", "models", "tokens", "panels"].map((name) =>
       read("local/web/" + name + ".css"),
     ),
   ].join("\n"),
@@ -96,4 +96,5 @@ await build({
   outdir: out,
   loader: { ".svg": "text" },
   minify: true,
+  define: { "process.env.NODE_ENV": '"production"' },
 });

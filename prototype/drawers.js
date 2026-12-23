@@ -5,6 +5,7 @@ export function installDrawers(
   source = records,
   history = updates,
   groupOrder = [],
+  onLogVisibility,
 ) {
   const $ = (id) => document.getElementById(id);
   const lifecycle = new AbortController();
@@ -35,7 +36,9 @@ export function installDrawers(
     if (covered) close(open).focus({ preventScroll: true });
   }
   function show(panel, open) {
+    if (panel.hidden === !open) return;
     panel.hidden = panel.inert = !open;
+    if (panel.id === "notes") onLogVisibility?.();
     toggle(panel).setAttribute("aria-expanded", open);
     if (!open) preview();
   }

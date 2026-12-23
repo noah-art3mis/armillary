@@ -1,12 +1,5 @@
-import original from "./assets/original.svg";
-import horizon from "./assets/horizon.svg";
+import "./chrome.js";
 const $ = (id) => document.getElementById(id);
-$("theme").onchange = () =>
-  document.body.classList.toggle("antares", $("theme").value === "Antares");
-$("logo").onchange = () => {
-  $("symbol").innerHTML = $("logo").value === "Original" ? original : horizon;
-};
-$("logo").onchange();
 const report = $("report");
 $("open-report").onclick = () => {
   $("copy-status").textContent = "";
@@ -25,15 +18,6 @@ $("report").addEventListener("click", (event) => {
   )
     report.close();
 });
-const observer = new ResizeObserver((entries) => {
-  for (const { target } of entries)
-    document.documentElement.style.setProperty(
-      target.matches("header") ? "--header-height" : "--tools-height",
-      target.offsetHeight + "px",
-    );
-});
-observer.observe(document.querySelector("header"));
-observer.observe(document.querySelector(".graph-controls"));
 $("dismiss-report").onclick = $("close-report").onclick = () => report.close();
 $("copy-report").onclick = async () => {
   const summary = report.querySelector("#report-summary");

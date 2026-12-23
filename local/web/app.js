@@ -24,7 +24,8 @@ import {
   openLead,
   impact,
 } from "./events.js";
-import { report } from "../../prototype/workbench.js";
+import "../../prototype/chrome.js";
+import { reportDialog, investigationSheet } from "./panels.jsx";
 import { installDrawers } from "../../prototype/drawers.js";
 
 import {
@@ -41,6 +42,25 @@ import { icon, nodeTypes } from "./icons.js";
 const $ = (id) => document.getElementById(id);
 let t = english;
 const compact = matchMedia("(max-width: 959px)");
+// Native dialogs above the sheet own Escape, including the source reader.
+window.addEventListener(
+  "keydown",
+  (event) => {
+    if (
+      event.key === "Escape" &&
+      document.querySelector("dialog:modal:not(#report)")
+    )
+      event.stopPropagation();
+  },
+  true,
+);
+document.body.classList.add("case-panels");
+const report = $("report");
+reportDialog(report);
+const sheet = investigationSheet((id) => {
+  drawers.reveal(id);
+  select(id);
+});
 const drawers = installDrawers(
   chip,
   {},
@@ -55,6 +75,7 @@ const drawers = installDrawers(
     "Source",
     "Passage",
   ],
+  sheet.draw,
 );
 new ResizeObserver(([entry]) => {
   $("example").style.setProperty(
@@ -1143,6 +1164,7 @@ function description(e, code) {
     .join(" · ");
 }
 function notes() {
+  sheet.update(current, t);
   renderLog($("conversation"), current, {
     t,
     chip: eventButton,
