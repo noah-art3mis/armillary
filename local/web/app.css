@@ -966,9 +966,7 @@ input[type="checkbox"] {
 #backup:not([hidden]) {
   display: grid;
   gap: var(--space-3);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--line);
-  margin-top: var(--space-2);
+  margin-bottom: var(--space-4);
 }
 .backup-actions {
   display: flex;
