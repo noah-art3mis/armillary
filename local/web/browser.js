@@ -659,6 +659,7 @@ async (page) => {
           ...data.events.map((e) =>
             e.type === "report" ? { ...e, status: "outdated" } : e,
           ),
+          item("audit", "note", "Report reviewed", "main",{actor:"reviewer", detail:"[fact] accurately reflects [passage, second]."}),
           item("progress", "note", "Investigator", "main", {
             actor: "investigator",
             detail: "Checking the date of the departure.",
@@ -681,6 +682,7 @@ async (page) => {
   await page.reload();
   await page.waitForSelector("#node-main");
   if (!(await page.isVisible("#activity"))) await page.click("#notes-toggle");
+  check((await page.locator('[data-event="audit"] button.citation').count())===3,"Review citations missing");
   const progress = page.locator('[data-event="progress"]');
   check(
     (await progress.locator("button").first().innerText()) ===

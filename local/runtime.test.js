@@ -976,7 +976,7 @@ test("fresh challenge and verification prevent an ambiguous verdict and preserve
   );
   assert.deepEqual(
     requests.map((r) => r.stage),
-    ["challenge", "verify", "verify"],
+    ["challenge", "verify", "verify", "challenge"],
   );
   assert.equal(requests[0].data.evidence[0].time, "2020-05-12");
   assert.deepEqual(
@@ -986,8 +986,8 @@ test("fresh challenge and verification prevent an ambiguous verdict and preserve
     ["Not Enough Evidence"],
   );
   assert.equal(state.status, "done");
-  assert.equal(state.tokens, 30);
-  assert.equal(state.cost, 0.006);
+  assert.equal(state.tokens, 40);
+  assert.equal(state.cost, 0.008);
   assert.ok(
     state.events.some(
       (e) => e.actor === "reviewer" && e.detail.includes("Period unknown"),
@@ -1238,4 +1238,181 @@ test("a pending review interrupted before durable replay is never dispatched twi
   }).execute(args, { taskId: 42 });
   assert.equal(retried, false);
   assert.equal(result.isError, true);
+});
+
+test("repair verification distinguishes small edits from changes in interpretation or decisive evidence", async () => {
+  const { review } = await import("./review.js");
+  for (const change of ["editorial", "interpretation", "evidence"]) {
+    const draft = {
+      classification: "Not Enough Evidence",
+      parent: "claim",
+      detail: "First reading",
+    };
+    const state = {
+      events: [
+        { id: "claim", type: "claim", actor: "user" },
+        {
+          id: "e1",
+          type: "note",
+          review: {
+            blocked: true,
+            draft,
+            objections: [{ reason: "Where?" }],
+            decisions: [{ confirmed: true, reason: "Place" }],
+          },
+        },
+      ],
+    };
+    const calls = [];
+    const result = await review(
+      {
+        state,
+        save() {},
+        account() {},
+        canSpend: () => true,
+        signal: new AbortController().signal,
+        async decide(stage, data) {
+          calls.push(stage);
+          if (stage === "verify")
+            assert.equal(data.previousDraft.detail, "First reading");
+          const reply =
+            stage === "verify"
+              ? {
+                  change,
+                  decisions: [{ confirmed: false, reason: "Resolved" }],
+                }
+              : { objections: [] };
+          return {
+            stopReason: "stop",
+            content: [{ type: "text", text: JSON.stringify(reply) }],
+          };
+        },
+      },
+      { ...draft, detail: "Revised reading" },
+    );
+    assert.deepEqual(
+      calls,
+      change === "editorial" ? ["verify"] : ["verify", "challenge"],
+    );
+    assert.equal(result.review.blocked, false);
+  }
+});
+
+test("the fidelity check sees original context and must cover each finding before acceptance", async () => {
+  const { review } = await import("./review.js");
+  const evidence = [
+    { id: "claim", actor: "user", type: "claim", title: "All flights stopped" },
+    {
+      id: "source-e1",
+      type: "source",
+      origin: "direct",
+      detail: "The terminal closed. Cargo flights continued.",
+    },
+    {
+      id: "e2",
+      type: "passage",
+      parent: "source-e1",
+      quote: "The terminal closed.",
+    },
+    { id: "e3", type: "finding", links: ["e2"], title: "All flights stopped" },
+    { id: "e4", type: "finding", links: ["e3"], title: "No cargo" },
+  ];
+  const draft = {
+    classification: "Supported",
+    detail: "No flights",
+    links: ["e4"],
+    parent: "claim",
+  };
+  const stages = [];
+  const session = {
+    state: { events: evidence },
+    save() {},
+    account() {},
+    canSpend: () => true,
+    signal: new AbortController().signal,
+    async decide(stage, data) {
+      stages.push(stage);
+      if (stage === "fidelity")
+        assert.deepEqual(Object.keys(data.findings), ["e3", "e4"]);
+      if (stage === "fidelity")
+        assert.equal(data.sources["source-e1"].text, evidence[1].detail);
+      const reply = {
+        challenge: { objections: [] },
+        fidelity: {
+          checks: {
+            e3: { faithful: false, reason: "The original exempts cargo [e2]" },
+            e4: { faithful: false, reason: "No support for cargo closure" },
+          },
+        },
+        verify: {
+          decisions: [
+            { confirmed: true, reason: "Exception matters" },
+            { confirmed: true, reason: "Unfounded inference" },
+          ],
+        },
+      }[stage];
+      return {
+        stopReason: "stop",
+        content: [{ type: "text", text: JSON.stringify(reply) }],
+      };
+    },
+  };
+  const result = await review(session, draft);
+  assert.ok(stages.includes("fidelity"));
+  assert.ok(result.review.blocked);
+  assert.equal(result.review.checks.e3.faithful, false);
+  session.state.events = evidence.slice(0, 5);
+  session.decide = async (stage) => ({
+    stopReason: "stop",
+    content: [
+      {
+        type: "text",
+        text: JSON.stringify(
+          stage === "fidelity" ? { checks: {} } : { objections: [] },
+        ),
+      },
+    ],
+  });
+  await assert.rejects(review(session, draft), /coverage/i);
+});
+
+test("verification sees surrounding text even when the source audit found no defect", async () => {
+  const { review } = await import("./review.js");
+  const text = "At North Bay on May 12 the terminal closed. Cargo continued.";
+  const state = {
+    events: [
+      { id: "claim", type: "claim", title: "All flights stopped." },
+      { type: "source", id: "e1", detail: text },
+      { type: "passage", id: "e2", parent: "e1", quote: "Cargo continued." },
+      { type: "finding", id: "e3", links: ["e2"] },
+    ],
+  };
+  let original;
+  await review(
+    {
+      state,
+      save() {},
+      account() {},
+      canSpend: () => true,
+      signal: new AbortController().signal,
+      async decide(stage, data) {
+        if (stage === "verify") original = data.sources?.e1.text;
+        const reply = {
+          fidelity: { checks: { e3: { faithful: true, reason: "Accurate" } } },
+          challenge: { objections: [{ reason: "Missing date" }] },
+          verify: {
+            decisions: [
+              { confirmed: false, reason: "Date in preceding sentence." },
+            ],
+          },
+        }[stage];
+        return {
+          stopReason: "stop",
+          content: [{ type: "text", text: JSON.stringify(reply) }],
+        };
+      },
+    },
+    { parent: "claim", classification: "Refuted" },
+  );
+  assert.equal(original, text);
 });

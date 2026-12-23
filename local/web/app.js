@@ -951,7 +951,7 @@ function renderInspector(body, e, code, parent, onCorrect) {
     if (
       e.type === "report" ||
       e.type === "finding" ||
-      (e.type === "note" && e.actor === "investigator")
+      (e.type === "note" && ["investigator", "reviewer"].includes(e.actor))
     )
       annotateAnswer(content, current.events, citation);
     body.append(content);

@@ -114,7 +114,7 @@ export function logText(event) {
 
 function logEntry(
   { event: e, sources, leads, errors },
-  { chip, citation, openReport, openActivity, answer, verdict },
+  { chip, citation, openReport, openActivity, answer, verdict, events },
 ) {
   const article = el("article");
   article.className = "entry journal-item";
@@ -200,7 +200,12 @@ function logEntry(
       );
       more.append(el("p", e.detail));
       article.append(more);
-    } else if (e.detail) article.append(el("p", e.detail));
+    } else if (e.detail) {
+      const paragraph = el("p", e.detail);
+      if (e.actor === "reviewer" || e.actor === "investigator")
+        annotateAnswer(paragraph, events, citation);
+      article.append(paragraph);
+    }
   }
   const refs = new Set([...(e.links ?? []), ...sources.map((s) => s.id)]);
   if (
@@ -234,6 +239,7 @@ export function renderLog(
   { chip, citation, openReport, openActivity, activity = false },
 ) {
   const handlers = {
+    events: state.events,
     chip,
     citation,
     openReport,

@@ -96,7 +96,7 @@ const file = z.object({
   usage: z
     .array(
       z.object({
-        stage: z.enum(["investigate", "verify", "challenge"]),
+        stage: z.enum(["investigate", "verify", "challenge", "fidelity"]),
         input: z.number().optional(),
         output: z.number().optional(),
         cacheRead: z.number().optional(),
