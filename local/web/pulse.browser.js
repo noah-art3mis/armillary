@@ -4,14 +4,24 @@ async (page) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.reload();
   await page.waitForSelector("#node-claim");
-  const moving = "linearGradient[gradientTransform]";
   const expectMotion = async (active) => {
-    await page.waitForFunction(
-      ({ moving, active }) =>
-        Boolean(document.querySelector(moving)) === active,
-      { moving, active },
-      { timeout: 2000 },
-    );
+    const animated = page.locator("linearGradient[gradientTransform]").first();
+    await animated.waitFor({
+      state: active ? "attached" : "detached",
+      timeout: 2000,
+    });
+    const changed = await page.evaluate(async () => {
+      const positions = () =>
+        [...document.querySelectorAll("linearGradient")]
+          .map((g) => g.getAttribute("gradientTransform"))
+          .join("|");
+      const before = positions();
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      return before !== positions();
+    });
+    if (changed !== active)
+      throw Error(active ? "Frozen pulse" : "Motion while paused");
   };
   await expectMotion(true);
   const tinted = await page.locator(".edge[data-assessment]").evaluateAll(
@@ -21,15 +31,17 @@ async (page) => {
         const gradient = document.getElementById("fill-" + edge.dataset.target);
         const hue = getComputedStyle(edge).getPropertyValue("--assessment");
         const sample = document.createElement("span");
-        sample.style.color = "color-mix(in srgb, " + hue + " 64%, white)";
+        sample.style.color = hue;
         document.body.append(sample);
         const expected = getComputedStyle(sample).color;
         sample.remove();
         return (
           getComputedStyle(edge).stroke.includes(gradient.id) &&
-          [...gradient.children].some(
-            (stop) => getComputedStyle(stop).stopColor === expected,
-          )
+          getComputedStyle(gradient.firstElementChild).stopColor === expected &&
+          [...gradient.children].some((stop) => {
+            const color = getComputedStyle(stop).stopColor;
+            return color !== expected && color !== "rgb(255, 255, 255)";
+          })
         );
       }),
   );
