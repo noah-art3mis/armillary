@@ -46,6 +46,7 @@ function sample(tag, label, classes) {
 }
 
 function variantOf(item) {
+  if (item.matches(".dataset-tab")) return "datasetTab";
   if (item.matches('input[type="checkbox"]')) return "checkbox";
   if (item.matches(".citation")) return "citation";
   if (item.matches(".text-action")) return "text";
@@ -157,6 +158,7 @@ export function renderTokens(container, renderInspector) {
   checkbox.type = "checkbox";
   checkbox.checked = true;
   const samples = {
+    datasetTab: sample("button", "AVeriTeC", "dataset-tab"),
     checkbox,
     primary: sample("button", "Submit", "control primary"),
     compactPrimary: sample("button", "Send", "control compact primary"),
@@ -190,6 +192,7 @@ export function renderTokens(container, renderInspector) {
       [samples.primary, samples.button, samples.danger, unavailable],
     ],
     ["--control-height", [samples.input, samples.select, samples.search]],
+    ["--control-height", [samples.datasetTab]],
     ["--compact-height", [samples.compact, samples.cost, active, samples.text]],
     ["--a", [samples.checkbox, element("span", "Use guest credits")]],
     ["--chip-height", [samples.citation, element("span", "Flight log")]],

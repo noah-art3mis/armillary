@@ -546,6 +546,7 @@ let selectedDataset = datasets[0];
 const datasetTabs = datasets.map((dataset, index) => {
   const tab = node("button", dataset.name);
   tab.id = "tab-" + dataset.id;
+  tab.className = "dataset-tab";
   tab.setAttribute("role", "tab");
   tab.setAttribute("aria-controls", "benchmark-panel");
   tab.onclick = () => {

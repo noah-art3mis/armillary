@@ -821,7 +821,7 @@ button.text-action {
   justify-content: center;
   border-bottom: 1px solid var(--line);
 }
-#benchmark-tabs button {
+button.dataset-tab {
   flex: 1;
   max-width: 10rem;
   height: var(--control-height);
@@ -832,11 +832,11 @@ button.text-action {
   font: 500 15px/1 var(--font-body);
   color: var(--muted);
 }
-#benchmark-tabs button:hover {
+button.dataset-tab:hover {
   background: var(--hover);
   color: var(--ink);
 }
-#benchmark-tabs [aria-selected="true"] {
+button.dataset-tab[aria-selected="true"] {
   color: var(--a);
   border-bottom-color: var(--a);
 }
