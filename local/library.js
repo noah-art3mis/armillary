@@ -1,3 +1,9 @@
+import {
+  publication,
+  tooLate,
+  verifyPublication,
+} from "./research/publication.js";
+import { priorMatches } from "./knowledge.js";
 import { mapEvents } from "./web/events.js";
 import { completion } from "./history.js";
 import { defaultModel } from "./catalog.js";
@@ -10,6 +16,58 @@ import { airportModel, airportResearch, claim } from "./airport.js";
 import { createResearch } from "./research/index.js";
 import { revise, awaitingIntent } from "./tools.js";
 import { runtime } from "./runtime.js";
+
+function beforeCutoff(events, cutoff) {
+  if (!cutoff) return events;
+  const excluded = new Set();
+  return events.filter((e) => {
+    if (
+      (e.type === "source" && tooLate(e, cutoff)) ||
+      excluded.has(e.parent) ||
+      e.links?.some((id) => excluded.has(id)) ||
+      e.resolves?.some((id) => excluded.has(id)) ||
+      e.checks?.some((check) => excluded.has(check.target))
+    ) {
+      excluded.add(e.id);
+      return false;
+    }
+    return true;
+  });
+}
+
+const recallFields = [
+  "id",
+  "title",
+  "type",
+  "status",
+  "quote",
+  "url",
+  "parent",
+  "links",
+  "frame",
+  "roles",
+  "missing",
+  "role",
+  "material",
+  "resolves",
+];
+function priorIndex(events, cutoff) {
+  return beforeCutoff(events, cutoff)
+    .filter((e) =>
+      [
+        "source",
+        "finding",
+        "gap",
+        "passage",
+        "observation",
+        "assertion",
+      ].includes(e.type),
+    )
+    .map((e) => ({
+      ...Object.fromEntries(recallFields.map((key) => [key, e[key]])),
+      ...(e.type === "source" && publication(e.publishedDate, cutoff)),
+    }));
+}
 
 function thumbnail(events) {
   const cards = mapEvents(events, new Set());
@@ -132,6 +190,10 @@ export function library({
         const prior = current(caseId);
         const doc = prior.documents[sourceId];
         if (!doc?.key) throw Error("Select an archived source.");
+        const dates = verifyPublication(
+          publication(doc.publishedDate, state.endPublishedDate),
+          state.endPublishedDate,
+        );
         const { bytes, mime } = await sources(prior.id).original(doc.key);
         const saved = await session.research.upload(
           {
@@ -143,6 +205,7 @@ export function library({
         );
         return {
           ...doc,
+          ...dates,
           key: saved.key,
           cost: 0,
           fromCase: prior.id,
@@ -150,9 +213,15 @@ export function library({
         };
       },
       recall({ query, caseId }) {
-        // All archive copies must first pass this lookup.
+        // Previous investigations are indexed only within this owner’s store.
+        const matches = priorMatches(state.events, query);
         const prior = store
-          .list()
+          .list(
+            caseId
+              ? undefined
+              : (events) =>
+                  matches(beforeCutoff(events, state.endPublishedDate)),
+          )
           .filter(
             (c) =>
               c.id !== id &&
@@ -167,24 +236,16 @@ export function library({
             {
               id: caseId,
               title,
-              events: events
-                .filter((e) =>
-                  ["source", "finding", "gap", "passage"].includes(e.type),
-                )
-                .map(({ id, title, type, status, quote, url }) => ({
-                  id,
-                  title,
-                  type,
-                  status,
-                  quote,
-                  url,
-                })),
+              events: priorIndex(events, state.endPublishedDate),
             },
           ];
         }
-        return prior.filter((c) =>
-          c.title.toLowerCase().includes(query.toLowerCase()),
-        );
+        return prior.flatMap(({ graph, ...summary }) => {
+          if (graph.assertionIds.length) return [{ ...summary, ...graph }];
+          return summary.title.toLowerCase().includes(query.toLowerCase())
+            ? [summary]
+            : [];
+        });
       },
       save() {
         state.revision = (state.revision ?? 0) + 1;
@@ -219,7 +280,10 @@ export function library({
           if (session.pausing || session.exhausted)
             throw Error("Intake paused");
           state.pendingInput.content = JSON.stringify({
-            submission: state.events,
+            submission: state.events.map((event) => ({
+              ...event,
+              regions: state.documents[event.id]?.regions,
+            })),
           });
           delete state.intake;
           session.save();

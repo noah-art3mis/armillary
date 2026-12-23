@@ -40,7 +40,9 @@ const typeOrder = [
   "Finding",
   "Context",
   "Open question",
+  "Assertion",
   "Source",
+  "Observation",
   "Passage",
   "Leads",
 ];
@@ -77,10 +79,14 @@ function Investigation({
     transcript || !open
       ? []
       : state.events.flatMap((event, i) => {
-          if (nodes && !cards[event.id]) return [];
+          if (nodes && !cards[event.id] && event.type !== "observation")
+            return [];
           total++;
           const title = eventTitle(event, t),
-            kind = nodes ? cards[event.id].groupName : t(label(event)),
+            kind =
+              nodes && cards[event.id]
+                ? cards[event.id].groupName
+                : t(label(event)),
             code = "#" + number(i + 1);
           const fields = [
             title,
@@ -90,6 +96,7 @@ function Investigation({
             code,
             event.detail,
             event.quote,
+            ...Object.values(event.roles ?? {}),
             event.url,
             event.query,
             ...(event.results || []).flatMap((r) => [r.title, r.url]),
@@ -112,7 +119,7 @@ function Investigation({
   }
   function card(item) {
     const { event, title, kind, code } = item;
-    const status = nodes && cards[event.id].indexStatus;
+    const status = nodes && cards[event.id]?.indexStatus;
     const detail = event.quote || event.detail || event.url;
     return (
       <button

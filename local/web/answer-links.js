@@ -1,4 +1,4 @@
-import { sourceLink } from "./events.js";
+import { isObservation, sourceLink } from "./events.js";
 
 // A publisher mention is a navigation aid. It never creates an evidence link.
 // Only use unambiguous publisher domains, preferring a saved copy of the same URL.
@@ -40,7 +40,11 @@ export function annotateAnswer(body, events, chip) {
   const names = publishers(active);
   const targets = new Map(
     active
-      .filter((e) => ["source", "passage", "finding"].includes(e.type))
+      .filter(
+        (e) =>
+          ["source", "assertion", "finding"].includes(e.type) ||
+          isObservation(e),
+      )
       .map((e) => [e.id, e]),
   );
   const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
@@ -57,13 +61,13 @@ export function annotateAnswer(body, events, chip) {
           const parents = new Set(
             cited.map((id) => {
               const item = targets.get(id);
-              return item?.type === "passage" ? item.parent : id;
+              return isObservation(item) ? item.parent : id;
             }),
           );
           const ids = cited.map((id) => {
             if (!/^source-e\d+$/.test(id) || knownIds.has(id)) return id;
             const passage = targets.get(id.slice("source-".length));
-            return passage?.type === "passage" &&
+            return isObservation(passage) &&
               parents.has(passage.parent) &&
               targets.get(passage.parent)?.type === "source"
               ? passage.id

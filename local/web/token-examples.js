@@ -35,11 +35,27 @@ const examples = [
     { quote: "Departed at noon", parent: "source", locator: "Cargo terminal" },
   ],
   [
+    "observation",
+    "NB24 departure",
+    { quote: "Departed at noon", parent: "source" },
+  ],
+  [
+    "assertion",
+    "The log records a noon departure.",
+    {
+      parent: "observation",
+      links: ["observation"],
+      frame: "event",
+      roles: { time: "noon" },
+      missing: ["location"],
+    },
+  ],
+  [
     "finding",
     "A cargo flight departed",
     {
       relation: "contradicts",
-      links: ["passage"],
+      links: ["assertion"],
       detail: "The log rules out a complete closure.",
     },
   ],
@@ -139,7 +155,7 @@ export function tokenExamples(section, renderInspector) {
   const layouts = document.createElement("div");
   layouts.className = "graph-controls";
   function layout(view) {
-    grid.dataset.view = view;
+    grid.dataset.view = view === "Evidence" ? "Pyramid" : view;
     for (const b of layouts.children)
       b.setAttribute("aria-pressed", b.dataset.layout === view);
   }

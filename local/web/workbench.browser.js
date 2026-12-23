@@ -8,7 +8,7 @@ async (page) => {
   await page.reload();
   await page.locator("#node-claim").waitFor();
   check(
-    (await page.locator("[data-layout]").count()) === 2 &&
+    (await page.locator("[data-layout]").count()) === 3 &&
       !(await page.locator("[data-layout=Radial]").count()),
     "Missing Armillary layouts",
   );
@@ -45,8 +45,8 @@ async (page) => {
   await search.fill("nb24");
   check(
     (await source.isVisible()) &&
-      (await sheet.locator(".case-match").count()) === 3,
-    "Search should find the finding, source and passage",
+      (await sheet.locator(".case-match").count()) === 4,
+    "Search should find the finding, assertion, source and observation",
   );
   await search.press("Enter");
   await search.press("Escape");
@@ -359,7 +359,9 @@ async (page) => {
   check(
     (await page.locator("#notes summary strong").allTextContents())
       .join("|")
-      .startsWith("Verdict|Claim|Question|Finding|Source|Passage|Leads"),
+      .startsWith(
+        "Verdict|Claim|Question|Finding|Assertion|Source|Observation|Leads",
+      ),
     "Node groups and lead count",
   );
   await page.click("#order-path");

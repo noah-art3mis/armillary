@@ -1,0 +1,191 @@
+// Run against the local investigator in a fresh browser. No provider calls.
+async (page) => {
+  const check = (ok, message) => {
+    if (!ok) throw Error(message);
+  };
+  const title = "North Bay Airport closed to all flights on 12 May.";
+  const events = [
+    { id: "claim", type: "claim", parent: undefined, title },
+    {
+      id: "q",
+      type: "question",
+      title: "Did all flights stop?",
+      scopes: [
+        {
+          frame: "event",
+          title: "Airport closure",
+          roles: { time: "12 May" },
+          missing: ["location"],
+        },
+      ],
+    },
+    {
+      id: "s",
+      type: "source",
+      title: "Airport log",
+      detail: "NB24 departed at noon.",
+    },
+    {
+      id: "o",
+      parent: "s",
+      type: "observation",
+      title: "Entry for NB24",
+      quote: "NB24 departed at noon.",
+    },
+    {
+      id: "a",
+      parent: "o",
+      type: "assertion",
+      title: "A cargo flight left at noon",
+      frame: "event",
+      roles: { time: "noon", location: "North Bay" },
+      missing: ["participants"],
+      links: ["o"],
+    },
+    {
+      id: "g",
+      parent: "claim",
+      type: "gap",
+      title: "Missing operator",
+      role: "participants",
+      material: false,
+      links: ["a"],
+    },
+    { id: "old", type: "gap", title: "Unclear departure time", links: ["a"] },
+    {
+      id: "f",
+      type: "finding",
+      title: "A flight left",
+      relation: "contradicts",
+      links: ["a"],
+      checks: [
+        {
+          target: "a",
+          role: "participants",
+          status: "immaterial",
+          reason: "Any operator counts.",
+        },
+      ],
+      resolves: ["old"],
+    },
+    {
+      id: "past",
+      type: "finding",
+      title: "Earlier finding",
+      status: "outdated",
+      links: ["a"],
+    },
+    {
+      id: "v",
+      type: "report",
+      classification: "Refuted",
+      title: "North Bay Airport was open",
+      detail: "The log shows a departure [a].",
+      links: ["f", "g"],
+    },
+  ].map((event) => ({ parent: "claim", ...event }));
+  const state = { id: "airport-frames", title, status: "done", events };
+  await page.route("**/api/cases/airport-frames", (route) =>
+    route.fulfill({ json: state }),
+  );
+  await page.goto(new URL("/#case=airport-frames", page.url()).href);
+  await page.reload();
+  await page.waitForSelector("#status strong");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const trigger = page.locator("#open-evidence");
+  check(await trigger.isVisible(), "No evidence view");
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    if (width === 390 && (await page.isVisible("#notes-close")))
+      await page.locator("#notes-close").press("Enter");
+    await trigger.press("Enter");
+    check(
+      (await trigger.getAttribute("aria-pressed")) === "true" &&
+        !(await page.locator("dialog[open]").count()),
+      "Evidence should use the existing graph",
+    );
+    const ids = ["v", "f", "a", "o", "s"];
+    const levels = await page.locator(".map").evaluate((map, ids) => {
+      const card = (id) => map.querySelector("#node-" + id);
+      return (
+        ids.every(
+          (id, i) =>
+            card(id)?.matches(".point") &&
+            (!i ||
+              (card(id).offsetTop > card(ids[i - 1]).offsetTop &&
+                map.querySelector('.edge[data-target="' + id + '"]'))),
+        ) &&
+        card("g")?.offsetTop === card("f").offsetTop &&
+        !card("old") &&
+        !card("past") &&
+        !card("q")
+      );
+    }, ids);
+    check(levels, "Pyramid lost dependencies");
+    check(
+      (await page
+        .locator('.edge[data-target="o"][data-assessment="contradicts"]')
+        .count()) === 1,
+      "Missing evidence path colour",
+    );
+    check(
+      (await page.locator("#fill-o stop").count()) > 2,
+      "Evidence should keep connection pulse gradients",
+    );
+    await page.locator("#node-f").press("Enter");
+    await page.waitForSelector('#inspector[data-event="f"]');
+    check(
+      (await page.innerText("#inspector")).includes("Any operator counts."),
+      "Missing interpretation of a qualifier",
+    );
+    await page.click("#dismiss");
+    await page.click("#view-knowledge");
+    check(
+      (await page.innerText("#knowledge-view")).includes("North Bay"),
+      "Missing role values",
+    );
+    await page.locator('[data-premise="a"]').first().click();
+    check(
+      (await page.innerText("#inspector")).includes("North Bay") &&
+        (await page.getAttribute("#node-a", "aria-pressed")) === "true",
+      "Knowledge link missed assertion",
+    );
+    await page.click("#dismiss");
+    await page.locator("#node-o").press("Enter");
+    check(
+      (await page.innerText("#inspector")).includes("NB24 departed at noon."),
+      "Missing observation",
+    );
+    await page.click("#dismiss");
+    await page.click('[data-layout="Constellation"]');
+    check(
+      (await page.isVisible("#node-q")) &&
+        (await trigger.getAttribute("aria-pressed")) === "false",
+      "Leaving Evidence should restore the investigation",
+    );
+  }
+  await page.click('[data-layout="Pyramid"]');
+  await page.locator("#node-s").press("Enter");
+  check(
+    (await page.innerText("#inspector")).includes("Airport log"),
+    "Missing source inspector",
+  );
+  await page.click("#dismiss");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.click("#open-report");
+  check(
+    await page.isVisible('#report .citation[data-node="a"]'),
+    "Report lacks assertion",
+  );
+  check(
+    await page.isVisible('#report .citation[data-node="s"]'),
+    "Report lost underlying source",
+  );
+  await page.keyboard.press("Escape");
+  await page.click("#node-q");
+  check(
+    (await page.innerText("#inspector")).includes("Airport closure"),
+    "Missing claim scope",
+  );
+  return "Evidence and knowledge passed";
+};

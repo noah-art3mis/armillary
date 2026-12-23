@@ -578,3 +578,13 @@ test("a revised verdict replaces the previous card and log entry but replay reta
     "e1",
   ]);
 });
+
+test("an active resolution closes a gap and revising it reopens the gap", () => {
+  const gap = { id: "g", type: "gap", title: "What time?" };
+  const answer = { id: "a", type: "finding", title: "Noon", resolves: ["g"] };
+  assert.deepEqual(assessment([gap, answer]).unresolved, []);
+  assert.deepEqual(
+    assessment([gap, { ...answer, status: "outdated" }]).unresolved,
+    [gap],
+  );
+});

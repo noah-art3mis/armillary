@@ -1,5 +1,14 @@
 import { classifications } from "../../classifications.js";
 import { partition, restoreHistory } from "../history.js";
+import {
+  checkStates,
+  roleNames,
+  describe,
+  scopeStatements,
+  validateAssertion,
+  validateAssessment,
+} from "../frames.js";
+import { knowledge } from "../knowledge.js";
 import { resolveReferences } from "../references.js";
 import { z } from "zod";
 import { investigation, ref } from "../../semantics.js";
@@ -12,6 +21,11 @@ z.config({ jitless: true });
 const text = z.string().optional();
 const url = text.transform((value) => sourceLink(value) ?? undefined);
 const id = z.string().regex(/^(?:claim|(?:source-)?e\d+)$/u);
+const assertion = {
+  frame: z.string(),
+  roles: z.record(z.string(), z.string()),
+  missing: z.array(z.string()),
+};
 const event = z.object({
   id,
   type: z.enum([
@@ -22,6 +36,8 @@ const event = z.object({
     "search",
     "source",
     "passage",
+    "observation",
+    "assertion",
     "finding",
     "correction",
     "instruction",
@@ -68,6 +84,32 @@ const event = z.object({
   capturedAt: text,
   sha256: text,
   quote: text,
+  selector: z
+    .discriminatedUnion("type", [
+      z.object({ type: z.literal("TextQuoteSelector"), exact: z.string() }),
+      z.object({ type: z.literal("FragmentSelector"), value: z.string() }),
+    ])
+    .optional(),
+  region: z.number().int().nonnegative().optional(),
+  uncertainty: text,
+  frame: assertion.frame.optional(),
+  roles: assertion.roles.optional(),
+  missing: assertion.missing.optional(),
+  scopes: z.array(z.object({ title: z.string(), ...assertion })).optional(),
+  role: z.enum(roleNames).optional(),
+  material: z.boolean().optional(),
+  resolves: z.array(id).optional(),
+  checks: z
+    .array(
+      z.object({
+        target: id,
+        role: z.enum(roleNames),
+        status: z.enum(checkStates),
+        reason: z.string(),
+        value: text,
+      }),
+    )
+    .optional(),
   locator: text,
   time: text,
   place: text,
@@ -105,9 +147,39 @@ const file = z.object({
   events: z.array(event).nonempty(),
 });
 
+function verifyObservation(e, parent) {
+  if (parent.type !== "source" || !e.quote?.trim())
+    throw Error("Invalid observation");
+  if (e.type === "observation" && e.selector?.type === "FragmentSelector") {
+    const region = parent.regions?.[e.region];
+    if (
+      !region ||
+      region.location !== e.selector.value ||
+      ![region.text, region.description].some((part) =>
+        part.includes(e.quote),
+      ) ||
+      region.uncertainty !== e.uncertainty
+    )
+      throw Error("Invalid region in saved source");
+    return;
+  }
+  if (
+    e.region !== undefined ||
+    (e.type === "observation" && parent.regions) ||
+    (e.type === "observation" && e.selector?.exact !== e.quote) ||
+    (e.pageText !== undefined &&
+      (!parent.pages?.includes(e.pageText) || !e.pageText.includes(e.quote))) ||
+    ![parent.detail, ...(parent.pages ?? [])].some((body) =>
+      body?.includes(e.quote),
+    )
+  )
+    throw Error("Quotation missing from saved source");
+}
+
 function snapshot(input) {
   const data = file.parse(input);
   const seen = new Map();
+  let structured = false;
   for (const e of data.events) {
     const parent = seen.get(e.parent);
     const links = (e.links ?? []).map((key) => seen.get(key));
@@ -136,23 +208,62 @@ function snapshot(input) {
       if (e.type !== "claim" || e.id !== "claim" || e.parent)
         throw Error("Missing original claim");
     } else if (!parent || e.type === "claim") throw Error("Invalid thread");
+    if (["observation", "passage"].includes(e.type))
+      verifyObservation(e, parent);
+    if (e.scopes) {
+      if (e.type !== "question") throw Error("Invalid scope");
+      for (const scope of e.scopes) validateAssertion(scope);
+      const original = scopeStatements(e.scopes, data.events[0].title);
+      if (
+        original.some(
+          (s, i) =>
+            s.frame !== e.scopes[i].frame ||
+            s.missing.length !== e.scopes[i].missing.length ||
+            Object.keys(s.roles).length !==
+              Object.keys(e.scopes[i].roles).length,
+        )
+      )
+        throw Error("Invalid scope: role must come from the submission");
+    }
+    if (e.type === "assertion") {
+      if (
+        !links.length ||
+        !e.links.includes(e.parent) ||
+        links.some((link) => link.type !== "observation")
+      )
+        throw Error("Invalid assertion observations");
+      validateAssertion(e);
+      describe([e], links);
+    }
     if (
-      e.type === "passage" &&
-      (parent.type !== "source" ||
-        !e.quote?.trim() ||
-        (e.pageText !== undefined &&
-          (!parent.pages?.includes(e.pageText) ||
-            !e.pageText.includes(e.quote))) ||
-        ![parent.detail, ...(parent.pages ?? [])].some((body) =>
-          body?.includes(e.quote),
-        ))
+      e.checks?.some(
+        ({ target }) =>
+          !["question", "assertion"].includes(seen.get(target)?.type),
+      )
     )
-      throw Error("Quotation missing from saved source");
+      throw Error("Invalid assessment target");
+    if (e.resolves?.some((id) => seen.get(id)?.type !== "gap"))
+      throw Error("Invalid gap reference");
+    if (e.scopes || e.type === "assertion" || e.material !== undefined)
+      structured = true;
+    const inactive = ["stopped", "outdated"].includes(e.status);
+    if (
+      !inactive &&
+      (e.role !== undefined ||
+        e.material !== undefined ||
+        e.checks ||
+        e.resolves ||
+        (e.type === "report" && structured))
+    ) {
+      validateAssessment([...seen.values()], e);
+    }
     if (
       e.type === "finding" &&
       (!e.relation ||
         !links.length ||
-        links.some((link) => !["passage", "finding"].includes(link.type)))
+        links.some(
+          (link) => !["passage", "assertion", "finding"].includes(link.type),
+        ))
     )
       throw Error("Invalid finding premises");
     if (
@@ -180,9 +291,21 @@ export function openArchive(value) {
   return { ...snapshot(JSON.parse(value)), id: "archive", readOnly: true };
 }
 
+function semanticFields(item) {
+  return {
+    "schema:text": item.title,
+    "arm:frame": item.frame,
+    "arm:missingRole": item.missing,
+    ...Object.fromEntries(
+      Object.entries(item.roles).map(([role, value]) => ["arm:" + role, value]),
+    ),
+  };
+}
+
 export function graphJSON(state) {
   const data = snapshot({ ...state, format });
   const { graph, root, add, claim, assess } = investigation(data.title);
+  graph["@context"] = { ...graph["@context"], oa: "http://www.w3.org/ns/oa#" };
   const records = new Map();
   const { conversation } = partition(data.events);
   for (const e of data.events) {
@@ -201,6 +324,7 @@ export function graphJSON(state) {
           return add(e.id, ["schema:Question", "prov:Entity"], {
             "schema:text": e.title,
             "schema:about": ref(parent),
+            "arm:proposedAssertion": e.scopes?.map(semanticFields),
           });
         case "source":
           return add(e.id, ["schema:CreativeWork", "prov:Entity"], {
@@ -208,6 +332,7 @@ export function graphJSON(state) {
             "schema:text": e.detail,
             "schema:version": e.sha256,
             "arm:retrievedAt": e.capturedAt,
+            "schema:datePublished": e.publishedDate,
             "arm:discoveredVia": ref(parent),
           });
         case "passage":
@@ -216,11 +341,56 @@ export function graphJSON(state) {
             "arm:locator": e.locator,
             "prov:wasQuotedFrom": ref(parent),
           });
+        case "observation": {
+          const text = e.selector.type === "TextQuoteSelector";
+          return add(
+            e.id,
+            ["arm:Observation", "oa:SpecificResource", "prov:Entity"],
+            {
+              "schema:text": e.quote,
+              "arm:locator": e.locator,
+              "oa:hasSource": ref(parent),
+              "oa:hasSelector": text
+                ? {
+                    "@type": "oa:TextQuoteSelector",
+                    "oa:exact": e.selector.exact,
+                  }
+                : {
+                    "@type": "arm:RegionSelector",
+                    "schema:description": e.selector.value,
+                  },
+              "arm:region": e.region,
+              "arm:uncertainty": e.uncertainty,
+              [text ? "prov:wasQuotedFrom" : "prov:wasDerivedFrom"]:
+                ref(parent),
+            },
+          );
+        }
+        case "assertion":
+          return add(e.id, ["arm:Assertion", "prov:Entity"], {
+            ...semanticFields(e),
+            "prov:wasDerivedFrom": links.map(ref),
+          });
+        case "gap":
+          return add(e.id, ["arm:Gap", "prov:Entity"], {
+            "schema:description": e.detail,
+            "arm:target": ref(parent),
+            "arm:missingRole": e.role,
+            "arm:material": e.material,
+            "schema:about": links.map(ref),
+          });
         case "finding":
-          return assess(e.id, parent, links, e.relation, e.detail);
+          return Object.assign(
+            assess(e.id, parent, links, e.relation, e.detail),
+            {
+              "arm:role": e.role,
+              "arm:resolves": e.resolves?.map((id) => ref(records.get(id))),
+            },
+          );
         case "report":
           return add(e.id, ["schema:ClaimReview", "prov:Entity"], {
             "schema:itemReviewed": ref(records.get("claim")),
+            "arm:classification": e.classification,
             "schema:text": e.detail,
             "prov:wasDerivedFrom": links.map(ref),
           });
@@ -241,7 +411,31 @@ export function graphJSON(state) {
       "arm:state": e.status,
       "arm:stance": e.stance,
     });
+    if (e.checks)
+      record["arm:checks"] = e.checks.map((check) => ({
+        "@type": "arm:RoleAssessment",
+        "arm:target": ref(records.get(check.target)),
+        "arm:role": check.role,
+        "arm:state": check.status,
+        "schema:value": check.value,
+        "schema:description": check.reason,
+      }));
     records.set(e.id, record);
+  }
+  const { entities, matches } = knowledge(data);
+  for (const { role, label, assertions } of entities) {
+    const mention = add(null, "arm:RoleValue", {
+      "arm:role": role,
+      "schema:name": label,
+    });
+    for (const id of assertions)
+      (records.get(id)["schema:mentions"] ??= []).push(ref(mention));
+  }
+  for (const { left, right, kind } of matches) {
+    add(null, "arm:SuggestedMatch", {
+      "arm:relation": kind,
+      "schema:about": [ref(records.get(left)), ref(records.get(right))],
+    });
   }
   return JSON.stringify(graph, null, 2);
 }

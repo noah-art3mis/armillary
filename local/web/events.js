@@ -10,8 +10,12 @@ const kinds = {
   finding: "Finding",
   search: "Search",
   passage: "Evidence",
+  observation: "Evidence",
+  assertion: "Evidence",
   report: "Verdict",
 };
+export const isObservation = (event) =>
+  ["observation", "passage"].includes(event?.type);
 const secondary = new Set(["note", "search", "lead", "instruction", "stop"]);
 export const label = (event) =>
   ({
@@ -112,8 +116,43 @@ export function eventTitle(event, t = (s) => s) {
   return match[2].replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
 }
 
+export function eventCard(e, ordinal, t) {
+  const group = e.type === "lead" && !extractedLink(e) ? "Leads" : label(e);
+  return {
+    verdict: e.type === "report" ? e.classification : undefined,
+    stance: e.relation === "context" ? "contextualizes" : e.relation,
+    kind: kinds[e.type] ?? "Action",
+    group,
+    kindName: t(label(e)),
+    groupName: t(group),
+    indexStatus: group === "Leads" && !openLead(e) ? t(e.status) : undefined,
+    label: t(label(e)),
+    assessment: t(
+      e.type === "report"
+        ? e.classification
+        : e.relation === "context"
+          ? "contextualizes"
+          : e.relation,
+    ),
+    code: number(ordinal),
+    icon: () => icon(e.type, e.relation),
+    summary: eventTitle(e, t),
+    place: e.place ?? "",
+    date: t(e.status) ?? displayTime(e.time) ?? "",
+    inactive: ["outdated", "stopped"].includes(e.status) ? e.status : undefined,
+  };
+}
+
 export function mapEvents(events, expanded, selected, t = (s) => s) {
   const { conversation, verdict } = partition(events);
+  const nested = new Set(
+    events
+      .filter(
+        (e) =>
+          e.type === "assertion" && !["outdated", "stopped"].includes(e.status),
+      )
+      .flatMap((e) => e.links ?? []),
+  );
   const followed = new Set(events.map((e) => e.parent));
   const branch = branches(events),
     nearest = new Map();
@@ -127,6 +166,10 @@ export function mapEvents(events, expanded, selected, t = (s) => s) {
       parent &&
       (conversation.has(e.id) ||
         (e.type === "report" && e !== verdict) ||
+        (e.type === "observation" &&
+          nested.has(e.id) &&
+          e.id !== selected &&
+          !expanded.has(branch.get(e.id))) ||
         e.type === "execution" ||
         (extractedLink(e) &&
           e.id !== selected &&
@@ -139,36 +182,13 @@ export function mapEvents(events, expanded, selected, t = (s) => s) {
       continue;
     }
     nearest.set(e.id, e.id);
-    const group = e.type === "lead" && !extractedLink(e) ? "Leads" : label(e);
     records[e.id] = {
       parent:
         e.type === "report"
           ? events[0].id
           : (e.type === "finding" && e.links?.find((id) => records[id])) ||
             parent,
-      verdict: e.type === "report" ? e.classification : undefined,
-      stance: e.relation === "context" ? "contextualizes" : e.relation,
-      kind: kinds[e.type] ?? "Action",
-      group,
-      kindName: t(label(e)),
-      groupName: t(group),
-      indexStatus: group === "Leads" && !openLead(e) ? t(e.status) : undefined,
-      label: t(label(e)),
-      assessment: t(
-        e.type === "report"
-          ? e.classification
-          : e.relation === "context"
-            ? "contextualizes"
-            : e.relation,
-      ),
-      code: number(ordinal),
-      icon: () => icon(e.type, e.relation),
-      summary: eventTitle(e, t),
-      place: e.place ?? "",
-      date: t(e.status) ?? displayTime(e.time) ?? "",
-      inactive: ["outdated", "stopped"].includes(e.status)
-        ? e.status
-        : undefined,
+      ...eventCard(e, ordinal, t),
     };
   }
   const index = new Map(events.map((e) => [e.id, e]));

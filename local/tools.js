@@ -1,3 +1,11 @@
+import { capture, organize } from "./observation.js";
+import {
+  descriptions,
+  checksSchema,
+  scopeStatements,
+  roleNames,
+  validateAssessment,
+} from "./frames.js";
 import { followUp } from "./history.js";
 import { classifications } from "../classifications.js";
 import { validateReferences } from "./premises.js";
@@ -37,7 +45,9 @@ function classify(state, args) {
     for (const e of state.events.slice(state.events.indexOf(event) + 1)) {
       if (
         related.has(e.id) &&
-        ["source", "lead", "passage"].includes(e.type) &&
+        ["source", "lead", "observation", "assertion", "gap"].includes(
+          e.type,
+        ) &&
         e.status !== "stopped"
       )
         e.status = "outdated";
@@ -51,7 +61,7 @@ const operations = {
     { message: text, intent: choice("instruction", "question", "correction") },
   ],
   record: [
-    "Record a question, lead, gap, finding, correction, progress note or advisory report. Use claim as root. Findings require relation and links to premises, reports link findings or gaps. Corrections target their parent.",
+    "Root: claim. Question: scopes for submitted claims. Finding: relation, links to assertions or findings, optional checks or resolves. Gap: link question or assertion, role and material. Report: classification and links to findings or open gaps. Omit all fields for other types.",
     {
       parent: text,
       type: choice(
@@ -70,6 +80,19 @@ const operations = {
       links,
       classification: choice(...classifications),
       stance: text,
+      role: choice(...roleNames),
+      material: { type: "boolean" },
+      resolves: links,
+      scopes: {
+        ...descriptions,
+        description:
+          "Only on a question. Use verbatim role values from the submission. Use comparison for changes.",
+      },
+      checks: {
+        ...checksSchema,
+        description:
+          "Only on a finding. Target an assertion or question ID with that missing role.",
+      },
       relation: choice("supports", "contradicts", "context", "insufficient"),
     },
   ],
@@ -82,8 +105,14 @@ const operations = {
     { parent: text, purpose: text, url: text },
   ],
   quote: [
-    "Locate a verbatim passage in the saved source identified by parent.",
+    "Select exact saved text or a zero-based image region. Supply descriptive assertions together to avoid another turn. Omit unknown role values.",
     { parent: text, title: text, quote: text },
+    { assertions: descriptions, region: { type: "integer" } },
+  ],
+  describe: [
+    "Organize saved observations into assertions. Parent is an observation ID, links are additional observation IDs.",
+    { parent: text, assertions: descriptions },
+    { links },
   ],
   prior: [
     "Find relevant previous local cases. Supply caseId to inspect its index, and sourceId with caseId to copy a source for fresh quotation. Never reuse a verdict automatically.",
@@ -95,7 +124,12 @@ const operations = {
 export function affected(state, id) {
   const ids = new Set([id]);
   for (const event of state.events) {
-    if (ids.has(event.parent) || event.links?.some((ref) => ids.has(ref)))
+    if (
+      ids.has(event.parent) ||
+      event.checks?.some((c) => ids.has(c.target)) ||
+      event.resolves?.some((id) => ids.has(id)) ||
+      event.links?.some((ref) => ids.has(ref))
+    )
       ids.add(event.id);
   }
   return ids;
@@ -107,7 +141,11 @@ export function revise(state, target, status) {
       event.status = "outdated";
     if (
       event.status !== "stopped" &&
-      (status === "stopped" || ["finding", "report"].includes(event.type))
+      (status === "stopped" ||
+        event.scopes?.length ||
+        ["observation", "assertion", "gap", "finding", "report"].includes(
+          event.type,
+        ))
     )
       event.status = status;
   }
@@ -118,7 +156,28 @@ function inactive(state, item) {
   }
 }
 function record(state, args) {
+  if (args.scopes) {
+    if (args.type !== "question") throw Error("Use scopes on a question.");
+    args = {
+      ...args,
+      scopes: scopeStatements(args.scopes, state.events[0].title),
+    };
+  }
+  if (args.type === "report") {
+    if (!classifications.includes(args.classification))
+      throw Error("Supply classification for this verdict.");
+    if (
+      args.classification !== "Not Enough Evidence" &&
+      !args.links.some((id) => node(state, id).type === "finding")
+    )
+      throw Error("A definitive verdict requires a sourced finding.");
+  }
+  validateAssessment(state.events, args);
   if (args.type === "correction") revise(state, args.parent, "outdated");
+  if (args.material || args.resolves?.length)
+    for (const item of state.events)
+      if (item.type === "report" && !inactive(state, item))
+        item.status = "outdated";
   const event = append(state, args);
   if (event.type === "lead") event.status = "open";
   return event;
@@ -185,36 +244,18 @@ export function tools(session) {
               );
             const parent = validateReferences(state, args, inactive, name);
             if (name === "record") return finish(record(state, args));
-            if (name === "quote") {
-              const doc = state.documents[parent.id];
-              const exact = doc && research.verify(doc, args.quote);
-              if (!exact)
-                throw Error(
-                  parent.id +
-                    " (" +
-                    parent.type +
-                    "): Use quote with a saved source ID and copy its text exactly.",
-                );
-              let url = doc.url;
-              if (url) {
-                const link = new URL(url);
-                link.hash =
-                  link.hash.split(":~:")[0] +
-                  ":~:text=" +
-                  encodeURIComponent(args.quote).replaceAll("-", "%2D");
-                url = link.href;
-              }
-              return finish(
-                append(state, {
-                  ...args,
-                  ...exact,
-                  type: "passage",
-                  url,
-                  original: parent.original,
-                  detail: "",
-                  actor: "reader",
-                }),
-              );
+            if (name === "quote") return finish(capture(session, parent, args));
+            if (name === "describe") {
+              const observations = [
+                ...new Set([args.parent, ...(args.links ?? [])]),
+              ].map((id) => node(state, id));
+              for (const item of observations)
+                if (item.type !== "observation" || inactive(state, item))
+                  throw Error(
+                    item.id +
+                      " must be a current observation. Use quote first.",
+                  );
+              return finish(organize(state, observations, args.assertions));
             }
             if (name === "prior") {
               const cases = await session.recall(args);

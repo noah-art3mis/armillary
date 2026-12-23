@@ -250,7 +250,7 @@ export function graph(
   }
   for (const p of points) {
     const { parent } = records[p.id];
-    if (parent) connect(byId.get(parent), p);
+    if (parent && !records[p.id].detached) connect(byId.get(parent), p);
   }
   decorateLinks?.(links, motion, lifecycle.signal);
   function draw() {
@@ -316,7 +316,10 @@ export function graph(
     if (!width || !height) return;
     const cards = view === "Pyramid";
     for (const button of controls)
-      button.setAttribute("aria-pressed", button.dataset.layout === view);
+      button.setAttribute(
+        "aria-pressed",
+        button.dataset.layout === (camera?.projection ?? view),
+      );
     const dimensions = points.map(({ id, el }) => {
       const label = el.querySelector("small");
       return {
@@ -406,7 +409,10 @@ export function graph(
       }
   }
   for (const button of controls)
-    button.onclick = () => layout(button.dataset.layout, true);
+    button.onclick = () => {
+      if (!camera?.changeProjection?.(button.dataset.layout))
+        layout(button.dataset.layout, true);
+    };
   layout(map.dataset.view || "Pyramid");
   document.fonts.ready.then(() => {
     if (!lifecycle.signal.aborted) layout(map.dataset.view);

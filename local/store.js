@@ -76,7 +76,7 @@ export function snapshot({
       if (doc?.regions) event.regions = doc.regions;
       if (doc?.pages) event.pages = doc.pages;
     }
-    if (event.type === "passage") {
+    if (event.type === "observation" || event.type === "passage") {
       const pages = documents[event.parent]?.pages;
       if (pages)
         event.pageText = pages.find((page) => page.includes(event.quote));

@@ -191,7 +191,7 @@ async (page) => {
     if (!(await page.locator("#tokens " + selector).count()))
       throw Error("Missing example " + selector);
   }
-  for (const type of "claim question search source passage finding note lead report instruction correction message stop gap".split(
+  for (const type of "claim question search source passage observation assertion finding note lead report instruction correction message stop gap".split(
     " ",
   )) {
     const card = page

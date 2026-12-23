@@ -20,8 +20,7 @@ const stops = [
 ];
 
 export function pulse(links, records, toggle, motion, signal) {
-  if (!links.some(({ target }) => records[target.id].kind === "Verdict"))
-    return;
+  if (!Object.values(records).some((item) => item.kind === "Verdict")) return;
   const depths = new Map();
   function depth(id) {
     const { parent, kind } = records[id];

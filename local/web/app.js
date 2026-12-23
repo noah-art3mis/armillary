@@ -1,3 +1,4 @@
+import { evidenceCards, knowledgeDialog, qualifiers } from "./projections.js";
 import { partition } from "../history.js";
 import { hostedControls, appendReference } from "./hosted.js";
 import { bindLabels, english, languageFor, translate } from "./language.js";
@@ -61,6 +62,10 @@ const sheet = investigationSheet((id) => {
   drawers.reveal(id);
   select(id);
 });
+const knowledge = knowledgeDialog((id) => {
+  drawers.reveal(id);
+  select(id);
+});
 const drawers = installDrawers(chip, {}, [], sheet.draw);
 new ResizeObserver(([entry]) => {
   $("example").style.setProperty(
@@ -109,6 +114,14 @@ const expanded = new Set();
 let allBranches = false;
 const byId = (id) => current.events.find((e) => e.id === id);
 const camera = {
+  changeProjection(view) {
+    if (view !== "Evidence" && !camera.projection) return false;
+    camera.projection = view === "Evidence" ? view : undefined;
+    camera.held = false;
+    draw(view === "Evidence" ? "Pyramid" : view);
+    if (selected && !cards[selected]) select(null);
+    return true;
+  },
   held: false,
   hold() {
     camera.held = true;
@@ -205,6 +218,8 @@ function encode(file) {
 let draftBudget;
 for (const [id, type] of [
   ["begin", "instruction"],
+  ["open-evidence", "evidence"],
+  ["view-knowledge", "knowledge"],
   ["context-toggle", "time"],
   ["pick-time", "calendar"],
   ["attach", "attach"],
@@ -931,6 +946,7 @@ function disconnect() {
 async function navigate(data) {
   const n = ++revision;
   referenceDialog.close();
+  $("knowledge-view").close();
   $("benchmark").close();
   $("saved").close();
   $("settings").close();
@@ -973,6 +989,7 @@ async function navigate(data) {
   canvas = null;
   camera.held = false;
   camera.positions?.clear();
+  camera.projection = undefined;
   selected = target = current = budget = undefined;
   expanded.clear();
   allBranches = false;
@@ -1075,6 +1092,7 @@ function render(data) {
   $("status").dataset.verdict = data.status === "done" ? state : "";
   renderReport($("report-content"), data, { chip: citation, t, billing });
   appendReference($("report-content"), data, api, t);
+  knowledge.update(data, t, numbers);
   draw();
   notes();
   detail();
@@ -1098,7 +1116,7 @@ function render(data) {
     };
   }
 }
-function draw() {
+function draw(layout) {
   if (canvas?.captured) {
     canvas.captured.addEventListener("lostpointercapture", refreshAfterDrag, {
       once: true,
@@ -1112,7 +1130,14 @@ function draw() {
   if (allBranches)
     for (const e of current.events)
       if (e.type === "claim" || e.type === "question") expanded.add(e.id);
-  cards = mapEvents(current.events, expanded, selected, t);
+  const map = $("workbench").querySelector(".map");
+  if (layout) map.dataset.view = layout;
+  cards = camera.projection
+    ? evidenceCards(current.events, t)
+    : mapEvents(current.events, expanded, selected, t);
+  $("view-knowledge").hidden = !camera.projection;
+  $("expand").hidden = Boolean(camera.projection);
+  $("branches-toggle").hidden = Boolean(camera.projection);
   const toggle = $("branches-toggle");
   toggle.title = expanded.size
     ? t("Collapse all branches")
@@ -1128,7 +1153,7 @@ function draw() {
       expanded.size ? "M6 4l6 6 6-6M6 20l6-6 6 6" : "M6 9l6-6 6 6M6 15l6 6 6-6",
     );
   canvas = graph(
-    $("workbench").querySelector(".map"),
+    map,
     select,
     () => select(null),
     cards,
@@ -1164,6 +1189,7 @@ function select(id) {
   const leavingLink = selected !== id && extractedLink(byId(selected));
   selected = id;
   const reveal = id && !cards[id];
+  if (reveal && camera.projection) camera.projection = undefined;
   if (reveal) expanded.add(thread(current.events, id));
   if (reveal || leavingLink) draw();
   else sheet.update(current, t, cards, selected);
@@ -1426,6 +1452,9 @@ function renderInspector(body, e, code, parent, onCorrect) {
     body.append(externalLink(title, url));
   }
   const media = renderMedia(body, e, onCorrect, t);
+  body.append(qualifiers(e, t));
+  if (e.uncertainty)
+    body.append(node("small", t("Uncertainty") + " · " + e.uncertainty));
   if (e.time || e.place)
     body.append(
       node("small", [displayTime(e.time), e.place].filter(Boolean).join(" · ")),
@@ -1516,7 +1545,10 @@ function inspect(e) {
   const linked = connections(current.events, e.id);
   $("connections").hidden = !linked.length;
   for (const item of linked.filter(
-    (item) => item.label === "Evidence" || item.label === "Used in",
+    (item) =>
+      item.label === "Evidence" ||
+      item.label === "Used in" ||
+      (camera.projection && item.label === "From" && cards[item.id]),
   ))
     body.append(node("small", t(item.label)), chip(item.id));
 }
@@ -1849,6 +1881,14 @@ $("end").onclick = () => {
 };
 for (const button of document.querySelectorAll("#example [data-layout]"))
   button.classList.add("quiet");
+document
+  .querySelector("#example [data-layout=Constellation]")
+  .after($("open-evidence"));
+$("view-knowledge").onclick = () => {
+  if (timer) pauseReplay();
+  hidePreview();
+  knowledge.show(current, t, numbers);
+};
 const language = $("language"),
   applyLabels = bindLabels(document.body);
 const preferenceKey = "armillary.language";

@@ -142,8 +142,8 @@ test("untrusted files cannot restore case authority, invalid dependencies or uns
     (x) => (x.events[1].id = "constructor"),
     (x) => (x.events[0].type = "question"),
     (x) => (x.events.find((e) => e.type === "finding").links = ["claim"]),
-    (x) => (x.events.find((e) => e.type === "passage").pageText = "Forged"),
-    (x) => (x.events.find((e) => e.type === "passage").quote = "invented"),
+    (x) => (x.events.find((e) => e.type === "observation").pageText = "Forged"),
+    (x) => (x.events.find((e) => e.type === "observation").quote = "invented"),
     (x) => (x.events[1].title = { html: "<a>" }),
   ]) {
     const x = JSON.parse(file);
@@ -178,19 +178,23 @@ test("JSON-LD maps checked quotations, assessments and reports separately from s
   const data = JSON.parse(graphJSON(state));
   const node = (type) => data["@graph"].find((n) => n["arm:action"] === type);
   assert.equal(
-    node("passage")["prov:wasQuotedFrom"]["@id"],
+    node("observation")["prov:wasQuotedFrom"]["@id"],
     data["@graph"].find(
       (n) =>
         n["schema:identifier"] ===
-        state.events.find((e) => e.type === "passage").parent,
+        state.events.find((e) => e.type === "observation").parent,
     )["@id"],
   );
+  assert.deepEqual(node("assertion")["prov:wasDerivedFrom"], [
+    { "@id": node("observation")["@id"] },
+  ]);
   assert.deepEqual(node("finding")["prov:wasDerivedFrom"], [
-    { "@id": node("passage")["@id"] },
+    { "@id": node("assertion")["@id"] },
   ]);
   assert.deepEqual(node("report")["prov:wasDerivedFrom"], [
     { "@id": node("finding")["@id"] },
   ]);
+  assert.equal(node("report")["arm:classification"], "Refuted");
   assert.equal(node("search")["@type"], "prov:Activity");
   assert.ok(!JSON.stringify(data).includes("/api/cases/"));
 });
