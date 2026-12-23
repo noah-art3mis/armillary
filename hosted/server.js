@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { library } from "../local/library.js";
 import { routerModel, routerModels } from "../local/catalog.js";
-import { caseRequest, pages } from "../local/routes.js";
+import { caseRequest, pages, servePage } from "../local/routes.js";
 import { access } from "./access.js";
 import { allowance } from "./allowance.js";
 import { Notice, notice } from "./notice.js";
@@ -165,13 +165,7 @@ export async function start({
       if (method === "GET" && pages.has(path)) {
         if (path === "/")
           auth.visit(req.headers.cookie, (v) => res.setHeader("Set-Cookie", v));
-        const [name, mime] = pages.get(path);
-        const bytes = await readFile(
-          new URL("../dist/local/" + name, import.meta.url),
-        );
-        res.writeHead(200, { "Content-Type": mime + "; charset=utf-8" });
-        res.end(bytes);
-        return;
+        return await servePage(req, res, path, config.origin);
       }
       if (
         (req.headers.origin && req.headers.origin !== config.origin) ||

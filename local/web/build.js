@@ -81,12 +81,17 @@ sheet.childNodes.splice(
 );
 lookup(page, "head").childNodes.push(
   ...parseFragment(
-    '<link rel="icon" href="data:,"><link rel="stylesheet" href="./app.css"><script defer src="./app.js"></script>',
+    '<link rel="apple-touch-icon" href="/touch.png"><meta property="og:image" content="/share.png"><meta name="twitter:card" content="summary_large_image"><link rel="stylesheet" href="./app.css"><script defer src="./app.js"></script>',
   ).childNodes,
 );
 const out = "dist/local";
 mkdirSync(out, { recursive: true });
-writeFileSync(out + "/index.html", serialize(page));
+for (const file of ["share.png", "touch.png"])
+  writeFileSync(out + "/" + file, readFileSync("prototype/assets/" + file));
+writeFileSync(
+  out + "/index.html",
+  serialize(page) + "\n<!--\n" + read("licenses/shadcn.txt") + "\n-->",
+);
 writeFileSync(
   out + "/app.css",
   [

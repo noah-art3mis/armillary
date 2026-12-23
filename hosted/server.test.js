@@ -444,6 +444,38 @@ test("low space prevents new libraries and credentials but still permits disconn
   assert.equal((await a("keys", { provider: "exa", key: null })).status, 204);
 });
 
+test("share images use the hosted origin and are public, with no library cookie", async (t) => {
+  const { origin } = await site(t);
+  const html = await (await fetch(origin)).text();
+  assert.ok(
+    html.includes('property="og:image" content="' + origin + '/share.png"'),
+  );
+  for (const path of ["/touch.png", "/share.png"]) {
+    const response = await fetch(origin + path);
+    assert.equal(response.headers.get("content-type"), "image/png");
+    assert.equal(response.headers.get("set-cookie"), null);
+  }
+});
+test("public assets revalidate without caching the session or the API", async (t) => {
+  const { origin, browser } = await site(t);
+  const page = await fetch(origin);
+  assert.equal(page.headers.get("cache-control"), "no-store");
+  const asset = await fetch(origin + "/app.js");
+  assert.equal(asset.headers.get("cache-control"), "public, no-cache");
+  assert.ok(asset.headers.get("etag"));
+  assert.equal(
+    (
+      await fetch(origin + "/app.js", {
+        headers: { "If-None-Match": asset.headers.get("etag") },
+      })
+    ).status,
+    304,
+  );
+  assert.equal(
+    (await (await browser())("config")).headers.get("cache-control"),
+    "no-store",
+  );
+});
 test("expiry removes guest cases and saved keys but preserves refreshed guests", async (t) => {
   let now = Date.now();
   const { browser, dir, origin } = await site(

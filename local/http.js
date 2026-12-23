@@ -1,10 +1,9 @@
 import { benchmark } from "../bench/collections.js";
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { json } from "node:stream/consumers";
-import { pages, caseRequest } from "./routes.js";
+import { pages, caseRequest, servePage } from "./routes.js";
 import { createProviders } from "./providers/index.js";
 import { averitecCases, averitecReference } from "../bench/averitec.js";
 import { library } from "./library.js";
@@ -61,13 +60,7 @@ export async function serve({ dir, collectionDir = dir, env = process.env }) {
       )
         return deny();
       if (method === "GET" && pages.has(path)) {
-        const [name, mime] = pages.get(path);
-        const bytes = await readFile(
-          new URL("../dist/local/" + name, import.meta.url),
-        );
-        res.writeHead(200, { "Content-Type": mime + "; charset=utf-8" });
-        res.end(bytes);
-        return;
+        return await servePage(req, res, path, origin);
       }
       const dataset = path.match(
         /^\/api\/(druid|multifc-(?:dev|test|train))(?:\/([\w-]+))?$/,

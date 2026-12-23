@@ -79,7 +79,33 @@ export const pages = new Map([
   ["/", ["index.html", "text/html"]],
   ["/app.js", ["app.js", "text/javascript"]],
   ["/app.css", ["app.css", "text/css"]],
+  ["/share.png", ["share.png", "image/png"]],
+  ["/touch.png", ["touch.png", "image/png"]],
 ]);
+export async function servePage(req, res, path, origin) {
+  const [name, mime] = pages.get(path);
+  const bytes = await readFile(
+    new URL("../dist/local/" + name, import.meta.url),
+  );
+  if (path !== "/") {
+    const tag = '"' + createHash("sha256").update(bytes).digest("hex") + '"';
+    res.setHeader("Cache-Control", "public, no-cache");
+    res.setHeader("ETag", tag);
+    if (req.headers["if-none-match"] === tag) {
+      res.writeHead(304);
+      res.end();
+      return;
+    }
+  }
+  res.writeHead(200, { "Content-Type": mime });
+  res.end(
+    path === "/"
+      ? bytes
+          .toString()
+          .replace('content="/share.png"', 'content="' + origin + '/share.png"')
+      : bytes,
+  );
+}
 export async function caseRequest({
   app,
   req,
