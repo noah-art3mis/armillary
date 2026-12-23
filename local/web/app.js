@@ -205,13 +205,14 @@ for (const [id, type] of [
   ["attach", "attach"],
   ["budget", "budget"],
   ["provider", "provider"],
-  ["search-field", "search"],
+  ["search-provider", "search"],
   ["language-field", "language"],
   ["show-tokens", "tokens"],
   ["hosted-sample", "shuffle"],
   ["browse-averitec", "advanced"],
   ["random-averitec", "shuffle"],
   ["settings-toggle", "settings"],
+  ["funding-button", "settings"],
   ["save", "save"],
   ["export-all", "download"],
   ["use-keys", "settings"],
@@ -273,7 +274,8 @@ $("saved").onclick = (e) => {
   )
     $("saved").close();
 };
-$("library").onclick = async () => {
+$("home-library").prepend($("library").querySelector("svg").cloneNode(true));
+$("library").onclick = $("home-library").onclick = async () => {
   try {
     await home();
   } catch (e) {
@@ -795,6 +797,7 @@ async function navigate(data) {
   $("settings").close();
   $("privacy").close();
   $("models").close();
+  $("search-providers").close();
   $("budget-sheet").close("cancel");
   hidePreview();
   costs.hide();

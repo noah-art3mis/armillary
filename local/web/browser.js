@@ -376,7 +376,8 @@ async (page) => {
       .click();
   }
   check(
-    (await page.inputValue("#search-provider")) === "exa",
+    (await page.locator("#search-provider").evaluate((el) => el.value)) ===
+      "exa",
     "Missing Exa search",
   );
   await chooseModel("openrouter");

@@ -5,6 +5,40 @@ async (page) => {
   };
   await page.goto(new URL("/", page.url()).href);
   await page.waitForSelector("#begin");
+  await page.waitForSelector("#funding-button[title]");
+  await page.click("#more");
+  check(
+    !(await page.isVisible("#advanced summary")),
+    "Empty Advanced menu on hosted home",
+  );
+  await page.keyboard.press("Escape");
+  check(
+    (await page.innerText("#funding-button")).trim() === "Provider settings",
+    "Provider settings must have a stable name",
+  );
+  await page.click("#home-library");
+  await page.waitForSelector("#saved[open]");
+  await page.keyboard.press("Escape");
+  const trigger = page.locator("#search-provider");
+  check(
+    await trigger.evaluate(
+      (el) =>
+        el.matches('button[aria-haspopup="dialog"]') && el.value === "exa",
+    ),
+    "Expected an Exa dialog trigger",
+  );
+  await trigger.click();
+  const active = page.locator(
+    '#search-providers[open] button[data-provider="exa"][aria-pressed="true"]',
+  );
+  check(await active.isEnabled(), "Exa must be selectable");
+  await active.click();
+  check(
+    await trigger.evaluate(
+      (el) => el === document.activeElement && el.value === "exa",
+    ),
+    "Selection must restore focus and preserve Exa",
+  );
   check(
     await page.locator("#browse-averitec").evaluate((el) => el.hidden),
     "Hosted app exposed the local benchmark browser",
@@ -25,7 +59,7 @@ async (page) => {
     }),
   );
   await page.reload();
-  await page.waitForSelector("#funding-button");
+  await page.waitForSelector("#funding-button[title]");
   await page.click("#more");
   await page.click("#advanced summary");
   await page.click("#hosted-sample");
@@ -38,7 +72,7 @@ async (page) => {
   await page.unroute("**/api/config");
   await page.unroute("**/api/averitec");
   await page.reload();
-  await page.waitForSelector("#funding-button");
+  await page.waitForSelector("#funding-button[title]");
   check(
     await page.isVisible("#funding-button"),
     "Missing guest credit information",
@@ -96,9 +130,9 @@ async (page) => {
   await page.click("#save-openrouter");
   await page.waitForSelector("#forget-openrouter");
   await page.reload();
-  await page.waitForSelector("#funding-button");
+  await page.waitForSelector("#funding-button[title]");
   check(
-    (await page.innerText("#funding-button")).includes(
+    (await page.getAttribute("#funding-button", "title")).includes(
       "OpenRouter · My credits",
     ),
     "Lost OpenRouter key",
@@ -111,9 +145,11 @@ async (page) => {
   await page.click("#save-exa");
   await page.waitForSelector("#forget-exa");
   await page.reload();
-  await page.waitForSelector("#funding-button");
+  await page.waitForSelector("#funding-button[title]");
   check(
-    (await page.innerText("#funding-button")).includes("Exa · My credits"),
+    (await page.getAttribute("#funding-button", "title")).includes(
+      "Exa · My credits",
+    ),
     "Lost personal search funding",
   );
   await page.click("#funding-button");
@@ -173,6 +209,8 @@ async (page) => {
     "Wrong hosted case link label",
   );
 
+  await page.click("#advanced summary");
+  await page.waitForSelector("#advanced[open] #download");
   await page.click("#settings-toggle");
   await page.waitForSelector("#settings[open]");
   check(!(await page.isVisible("#account-email")), "Unexpected email input");
