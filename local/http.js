@@ -1,3 +1,4 @@
+import { benchmark } from "../bench/collections.js";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
@@ -5,7 +6,7 @@ import { join } from "node:path";
 import { json } from "node:stream/consumers";
 import { pages, caseRequest } from "./routes.js";
 import { createProviders } from "./providers/index.js";
-import { randomAVeriTeCItem } from "../bench/averitec.js";
+import { averitecCases, averitecReference } from "../bench/averitec.js";
 import { library } from "./library.js";
 
 export async function serve({ dir, collectionDir = dir, env = process.env }) {
@@ -68,9 +69,32 @@ export async function serve({ dir, collectionDir = dir, env = process.env }) {
         res.end(bytes);
         return;
       }
+      const dataset = path.match(
+        /^\/api\/(druid|multifc-(?:dev|test|train))(?:\/([\w-]+))?$/,
+      );
+      if (method === "GET" && dataset) {
+        try {
+          const result = benchmark(collectionDir, dataset[1], dataset[2]);
+          return result
+            ? reply(200, result)
+            : reply(404, { error: "Reference unavailable" });
+        } catch {
+          return reply(503, { error: "Dataset unavailable" });
+        }
+      }
+      const reference = path.match(/^\/api\/averitec\/(\d+)$/);
+      if (method === "GET" && reference) {
+        try {
+          const row = averitecReference(collectionDir, Number(reference[1]));
+          if (row) return reply(200, row);
+        } catch {
+          // The local file may contain only blind claims.
+        }
+        return reply(404, { error: "Reference unavailable" });
+      }
       if (method === "GET" && path === "/api/averitec") {
         try {
-          return reply(200, randomAVeriTeCItem(collectionDir));
+          return reply(200, averitecCases(collectionDir));
         } catch {
           return reply(503, {
             error:

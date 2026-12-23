@@ -6,6 +6,40 @@ async (page) => {
   await page.goto(new URL("/", page.url()).href);
   await page.waitForSelector("#begin");
   check(
+    await page.locator("#browse-averitec").evaluate((el) => el.hidden),
+    "Hosted app exposed the local benchmark browser",
+  );
+  await page.route("**/api/config", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.hosted.benchmark = true;
+    await route.fulfill({ response, json });
+  });
+  await page.route("**/api/averitec", (route) =>
+    route.fulfill({
+      json: {
+        id: "averitec-17",
+        claim: "North Bay Airport closed.",
+        endPublishedDate: "2025-05-13T00:00:00.000Z",
+      },
+    }),
+  );
+  await page.reload();
+  await page.waitForSelector("#funding-button");
+  await page.click("#more");
+  await page.click("#advanced summary");
+  await page.click("#hosted-sample");
+  await page.waitForSelector("#sample-id");
+  check(
+    (await page.inputValue("#claim")) === "North Bay Airport closed." &&
+      (await page.getAttribute("#sample-id", "data-id")) === "averitec-17",
+    "Lost hosted sample identity",
+  );
+  await page.unroute("**/api/config");
+  await page.unroute("**/api/averitec");
+  await page.reload();
+  await page.waitForSelector("#funding-button");
+  check(
     await page.isVisible("#funding-button"),
     "Missing guest credit information",
   );
@@ -44,7 +78,7 @@ async (page) => {
     "Missing data disclosure",
   );
   await page.click("#close-privacy");
-  check(!(await page.isVisible("#privacy")), "Privacy did not close");
+  await page.locator("#privacy").waitFor({ state: "hidden" });
   await page.click("#open-privacy");
   await page.keyboard.press("Escape");
   await page.click("#provider");

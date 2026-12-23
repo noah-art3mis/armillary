@@ -16,7 +16,7 @@ test("restarting the preview on a selected loopback port keeps saved links usabl
   t.after(next.close);
   assert.equal(next.origin, first.origin);
 });
-test("random AVeriTeC returns only a blind claim and never starts a case", async (t) => {
+test("AVeriTeC lists blind claims and reveals only a matching reference on request and never starts a case", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "picker-"));
   const { origin, close } = await serve({
     dir: join(dir, "local"),
@@ -37,7 +37,7 @@ test("random AVeriTeC returns only a blind claim and never starts a case", async
     path,
     JSON.stringify([{ claim, label: "Supported", questions: ["hidden"] }]),
   );
-  assert.deepEqual(await (await pick()).json(), { claim, id: "averitec-0" });
+  assert.deepEqual(await (await pick()).json(), [{ claim, id: "averitec-0" }]);
   await writeFile(
     path,
     JSON.stringify([
@@ -49,15 +49,106 @@ test("random AVeriTeC returns only a blind claim and never starts a case", async
       },
     ]),
   );
-  assert.deepEqual(await (await pick()).json(), {
+  assert.deepEqual(await (await pick()).json(), [
+    {
+      claim,
+      date: "2024-12-31",
+      id: "averitec-0",
+      endPublishedDate: "2025-01-01T00:00:00.000Z",
+    },
+  ]);
+  const reference = () => fetch(origin + "/api/averitec/0");
+  assert.equal((await (await reference()).json()).label, "Supported");
+  const rows = [{ claim }, { claim: "A different claim" }];
+  await writeFile(path, JSON.stringify(rows));
+  const file = join(dir, "averitec-reference.json");
+  await writeFile(file, JSON.stringify([{ claim: "Wrong", label: "Refuted" }]));
+  assert.equal((await reference()).status, 404);
+  const annotated = {
     claim,
-    id: "averitec-0",
-    endPublishedDate: "2025-01-01T00:00:00.000Z",
-  });
+    label: "Refuted",
+    questions: [{ question: "When?", answers: [{ answer: "Yesterday" }] }],
+  };
+  await writeFile(file, JSON.stringify([annotated]));
+  assert.deepEqual(await (await reference()).json(), annotated);
+  assert.deepEqual(
+    await (await pick()).json(),
+    rows.map(({ claim }, i) => ({ claim, id: "averitec-" + i })),
+  );
   assert.deepEqual(
     (await (await fetch(origin + "/api/config")).json()).cases,
     [],
   );
+});
+test("case comparison joins matching metadata without exposing answers or verdicts", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "comparison-"));
+  const { origin, close } = await serve({
+    dir: join(dir, "local"),
+    collectionDir: dir,
+    env: {},
+  });
+  t.after(async () => {
+    await close();
+    await rm(dir, { recursive: true });
+  });
+  const claim = "North Bay reopened.";
+  const row = {
+    claim,
+    label: "Supported",
+    speaker: "Pat",
+    location_ISO_code: "CA",
+    reporting_source: "Bay News",
+    claim_types: ["Numerical Claim"],
+    fact_checking_strategies: ["Consultation"],
+    required_reannotation: false,
+    questions: [
+      {
+        answers: [
+          { answer: "Hidden", answer_type: "Boolean", source_medium: "PDF" },
+          { answer_type: "Boolean", source_medium: "Video" },
+        ],
+      },
+      { answers: [{ answer_type: "Extractive", source_medium: "PDF" }] },
+    ],
+  };
+  await writeFile(
+    join(dir, "averitec-dev.json"),
+    JSON.stringify([
+      { claim },
+      { claim: "Different" },
+      row,
+      { claim },
+      { claim },
+    ]),
+  );
+  await writeFile(
+    join(dir, "averitec-reference.json"),
+    JSON.stringify([
+      row,
+      row,
+      null,
+      { claim, label: "Supported", questions: {} },
+      { claim, label: "Supported", questions: [null, { answers: [null] }] },
+    ]),
+  );
+  const list = await (await fetch(origin + "/api/averitec")).json();
+  const metadata = {
+    speaker: "Pat",
+    location: "CA",
+    reportingSource: "Bay News",
+    types: ["Numerical Claim"],
+    strategies: ["Consultation"],
+    reannotation: false,
+    answerTypes: ["Boolean", "Extractive"],
+    formats: ["PDF", "Video"],
+  };
+  assert.deepEqual(list, [
+    { claim, id: "averitec-0", metadata },
+    { claim: "Different", id: "averitec-1" },
+    { claim, id: "averitec-2", metadata },
+    { claim, id: "averitec-3" },
+    { claim, id: "averitec-4" },
+  ]);
 });
 test("loopback browser can investigate, stream, download and delete, cross-site callers cannot", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "browser-"));

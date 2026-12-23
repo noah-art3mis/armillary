@@ -95,3 +95,23 @@ Use `bench/schedule/case.json` and `bench/schedule/key.json` as templates, and k
 Each section is identified by track, code and teacher. The grader matches spelling exactly and preserves repeated sections. An exact answer also requires the requested term and status. **Retrieved** counts reference passages in opened pages, while **grounded** counts correct sections with the expected URL, sheet and row plus a matching quotation – so a correct guess can score zero grounded sections.
 
 Inspect `trace.jsonl` for searches, failed calls, repeated reads and the paths to each source. **Recovery** records a grounded section first reached after an unreadable document. **Checkpoints** compare the first tentative schedule with the final answer (without a checkpoint, revision remains unknown). **Link probes** return `null` for any page the investigator never opened.
+
+## Browse benchmark cases
+
+Open Advanced → Benchmark cases to search by claim or ID, pick a random result or open one as a draft. Only Reference reveals the publisher’s answer and evidence. Submitting a dated case passes its date to the investigator and includes Exa results only through that day in UTC. Undated cases have no automatic cutoff, and editing the claim removes the benchmark date.
+
+## Install DRUID and MultiFC
+
+Download [DRUID](https://huggingface.co/datasets/copenlu/druid) as `druid.tsv` and [MultiFC](https://huggingface.co/datasets/pszemraj/multi_fc) as `dev.csv`, `train.csv` and `test.csv` into the same directory outside the checkout, then run `node bench/collections.js DIRECTORY` to index them in `~/.armillary/benchmarks.sqlite`.
+
+DRUID groups passages by claim. Relevance marks whether a passage bears on the claim and stance marks how, unlike the investigator’s split between context and central evidence. BorderLines puts reference answers in the verdict field, while other claims use True, False or Half True. DRUID dates may be fact-check publication dates.
+
+MultiFC keeps each publisher’s labels, and test cases have no reference verdict. The importer skips blank claims and uses only unambiguous ISO dates in the claim date field (`climate` in this release), never substituting the fact-check publication date.
+
+## Score a saved investigation
+
+Run `node bench/ev2r.js CASE.json REFERENCE.json INDEX --ollama MODEL` to compare passages cited by the latest active report against reference evidence, where `REFERENCE.json` is a full AVeriTeC development file and `INDEX` is zero-based. Save the JSON output and replace `--ollama MODEL` with `--replay RESULT.json` to rescore the same evidence offline. Precision measures how many facts in the cited passages the reference supports, so extra accurate context can lower it. Recall measures how many reference facts those passages cover. This diagnostic uses the Ev2R method with a local judge and does not reproduce the official leaderboard.
+
+## Run a historical investigation
+
+Run `node --env-file-if-exists=.env bench/historical.js DEV.json INDEX NEW_DIRECTORY MODEL USD` from the repository root with OpenRouter and Exa credentials. This spends money. `MODEL` is an OpenRouter model ID and `USD` is a budget in US dollars, though the last call can exceed it. The runner requires a dated AVeriTeC claim, hides the reference and saves `result.json` in `NEW_DIRECTORY`, a new directory outside the checkout.

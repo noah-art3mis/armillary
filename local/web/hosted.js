@@ -13,6 +13,7 @@ export function hostedControls(api, t, refresh) {
       ]),
     );
   function update(details) {
+    $("browse-averitec").hidden = !!details;
     if (!details) return;
     const changed = config?.email !== details.email;
     $("hosted-settings").hidden = $("hosted-actions").hidden = false;
@@ -27,7 +28,7 @@ export function hostedControls(api, t, refresh) {
     $("low-storage").hidden = !details.storageLow;
     $("account-action").textContent = t(details.email ? "Account" : "Sign in");
     $("show-tokens").hidden = true;
-    $("random-averitec").hidden = !details.benchmark;
+    $("hosted-sample").hidden = !details.benchmark;
     $("email-form").hidden = !details.accounts || !!details.email;
     $("signed-in").hidden = !details.email;
     $("account-name").textContent = details.email ?? "";
