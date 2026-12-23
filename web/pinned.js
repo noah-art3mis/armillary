@@ -40,7 +40,19 @@ export function pinnedCards({ button, t, byId, render }) {
       const item = byId(id);
       if (!item) return remove(card);
       const offset = card.scrollTop;
+      const pages = () => [
+        ...body.querySelectorAll(".media-inspector details"),
+      ];
+      const previous = pages();
+      const focused = previous.findIndex((p) =>
+        p.contains(document.activeElement),
+      );
       render(body, item);
+      pages().forEach((page, i) => {
+        page.open = previous[i]?.open ?? false;
+        if (i === focused)
+          page.querySelector("summary").focus({ preventScroll: true });
+      });
       const heading = body.querySelector("small");
       move.textContent = "⠿ " + heading.textContent;
       heading.remove();

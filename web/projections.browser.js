@@ -23,6 +23,8 @@ async (page) => {
       id: "s",
       type: "source",
       title: "Airport log",
+      mime: "application/pdf",
+      pages: ["NB24 departed at noon."],
       detail: "NB24 departed at noon.",
     },
     {
@@ -100,6 +102,19 @@ async (page) => {
     "Graph controls missing",
   );
   check(await trigger.isVisible(), "No evidence view");
+  await trigger.click();
+  await page.locator("#node-s").hover();
+  await page.click("#citation-preview [data-pin]");
+  const pinned = page.locator(".pinned-card");
+  await pinned.locator("summary").click();
+  await investigation.evaluate((b) => b.click());
+  check(
+    await pinned
+      .locator("details[open] summary")
+      .evaluateAll((nodes) => nodes.includes(document.activeElement)),
+    "Pinned page collapsed or lost focus on redraw",
+  );
+  await pinned.locator(".close").click();
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     if (width === 390 && (await page.isVisible("#notes-close")))
