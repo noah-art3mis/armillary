@@ -1,4 +1,9 @@
 {
+  "Log": "Registro",
+  "By type": "Por tipo",
+  "In order": "Em ordem",
+  "Search this case": "Buscar neste caso",
+  "No matches": "Nenhum resultado",
   "Animate connections": "Animar conexões",
   "Findings and evidence": "Constatações e evidências",
   "Context and scope": "Contexto e escopo",
@@ -58,7 +63,6 @@
   "Pause": "Pausar",
   "Resume": "Retomar",
   "Send": "Enviar",
-  "Reference an item with #": "Use # para citar um item",
   "Ask about #04 or correct a detail": "Pergunte sobre #04 ou corrija um detalhe",
   "Read-only archive": "Arquivo somente para leitura",
   "End replay": "Encerrar reprodução",

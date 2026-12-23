@@ -4,7 +4,7 @@ export function installDrawers(
   chip,
   source = records,
   history = updates,
-  groupOrder = [],
+  onLogVisibility,
 ) {
   const $ = (id) => document.getElementById(id);
   const lifecycle = new AbortController();
@@ -13,7 +13,7 @@ export function installDrawers(
     toggle = $("notes-toggle"),
     close = $("notes-close");
   const compact = matchMedia("(max-width: 959px)");
-  const tabs = [$("log-tab"), $("nodes-tab")];
+  const tabs = [$("log-tab"), $("nodes-tab")].filter(Boolean);
   function activate(tab) {
     preview();
     for (const item of tabs) {
@@ -48,6 +48,9 @@ export function installDrawers(
     if (members.has(target)) {
       for (const id of members.get(target))
         $("node-" + id)?.classList.add("preview");
+    } else if (target?.matches("summary[data-kind]")) {
+      for (const item of target.parentElement.querySelectorAll(".case-match"))
+        $("node-" + item.dataset.node)?.classList.add("preview");
     } else if (target)
       $("node-" + target.dataset.node)?.classList.add("preview");
   }
@@ -60,6 +63,7 @@ export function installDrawers(
     panel.hidden = panel.inert = !open;
     toggle.setAttribute("aria-expanded", open);
     if (!open) activate(tabs[0]);
+    onLogVisibility?.();
     sync();
   }
   function dismiss() {
@@ -114,14 +118,7 @@ export function installDrawers(
     const ids = Object.keys(records);
     const label = (id) =>
       records[id].groupName ?? records[id].kindName ?? records[id].kind;
-    const rank = (id) => {
-      const pos = groupOrder.indexOf(records[id].group ?? label(id));
-      return pos < 0 ? groupOrder.length : pos;
-    };
-    const groups = Map.groupBy(
-      groupOrder.length ? ids.toSorted((a, b) => rank(a) - rank(b)) : ids,
-      label,
-    );
+    const groups = Map.groupBy(ids, label);
     list.replaceChildren();
     for (const [kind, items] of groups) {
       const heading = document.createElement("h4");
@@ -148,7 +145,7 @@ export function installDrawers(
       }
     }
   }
-  index(source);
+  if ($("node-index")) index(source);
   return {
     destroy() {
       hideAll();

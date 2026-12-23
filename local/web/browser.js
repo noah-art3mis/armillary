@@ -666,20 +666,19 @@ async (page) => {
     throw Error("Report link missing");
   if (await page.isVisible('[data-event="cargo"] details p'))
     throw Error("Question details expanded");
-  await page.click("#nodes-tab");
+  await page.getByRole("tab", { name: "Nodes" }).click();
   if (
-    !(await page.locator("#node-index h4").allTextContents()).includes(
-      "Leads (2)",
-    ) ||
-    !(await page.innerText("#node-index [data-node=roster]")).includes(
+    (await page.locator('summary[data-kind="Leads"] span').innerText()) !==
+      "2" ||
+    !(await page.innerText("#notes .case-match[data-node=roster]")).includes(
       "pursued",
     ) ||
-    (await page.innerText("#node-index [data-node=dispatch]")).includes(
+    (await page.innerText("#notes .case-match[data-node=dispatch]")).includes(
       "pursued",
     )
   )
     throw Error("Distinguish pursued and open leads");
-  await page.click("#log-tab");
+  await page.getByRole("tab", { name: "Log" }).click();
   await page.hover("#spent");
   const costs = page.locator("#cost-details");
   check(

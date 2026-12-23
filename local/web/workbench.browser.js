@@ -26,6 +26,47 @@ async (page) => {
     }),
     "Graph should be interactive beside the toolbar",
   );
+  const sheet = page.locator("#notes");
+  check(
+    (await sheet.getByRole("tab").allTextContents()).join("|") ===
+      "Log|Nodes" && !(await page.locator("#nodes-toggle").count()),
+    "Expected a single Nodes tab in place of the drawer and type tabs",
+  );
+  const nodesTab = sheet.getByRole("tab", { name: "Nodes" });
+  await nodesTab.click();
+  const sources = sheet
+    .locator("details")
+    .filter({ has: page.locator("summary", { hasText: "Source" }) });
+  const source = sources.locator(".case-match").first();
+  check(await source.isVisible(), "Missing source card");
+  await sources.locator("summary").click();
+  check(await source.isHidden(), "Sources did not collapse");
+  const search = sheet.getByRole("searchbox");
+  await search.fill("nb24");
+  check(
+    (await source.isVisible()) &&
+      (await sheet.locator(".case-match").count()) === 3,
+    "Search should find the finding, source and passage",
+  );
+  await search.press("Enter");
+  await search.press("Escape");
+  check(
+    (await sheet.isHidden()) && (await page.isVisible("#detail-title")),
+    "Escape in search should close only the sheet",
+  );
+  await page.click("#notes-toggle");
+  check(
+    (await page.innerText("#inspector")).includes("NB24"),
+    "Source search lost the matching card",
+  );
+  await sheet.getByRole("tab", { name: "Log" }).click();
+  check((await search.inputValue()) === "nb24", "Tab change lost the search");
+  await search.fill("");
+  await nodesTab.click();
+  check(await source.isHidden(), "Search lost collapsed groups");
+  await sources.locator("summary").click();
+  await sheet.getByRole("tab", { name: "Log" }).click();
+  await page.click("#dismiss");
   await page.click("#more");
   check(
     (await page.isVisible("#save")) && !(await page.isVisible("#download")),
@@ -83,21 +124,59 @@ async (page) => {
       await page.isVisible("#example #case-title"),
       "Claim should sit with the graph",
     );
-    const aligned = await page.locator("#open-report").evaluate((button) => {
-      const rows = [
-        ...button.parentElement.querySelectorAll(".control-row"),
-      ].map((row) => row.getBoundingClientRect());
-      const rect = button.getBoundingClientRect();
-      return (
-        rect.left === Math.min(...rows.map((r) => r.left)) &&
-        rect.right === Math.max(...rows.map((r) => r.right)) &&
-        rect.top >= Math.max(...rows.map((r) => r.bottom))
-      );
-    });
-    check(aligned, "Workbench report action should match controls at " + width);
     if (await page.isHidden("#notes"))
       await page.locator("#notes-toggle").press("Enter");
-    await page.locator("#conversation .report-link").first().waitFor();
+    const action = sheet.locator("#open-report.primary");
+    const rect = await action.boundingBox(),
+      box = await search.boundingBox();
+    check(
+      rect &&
+        rect.x >= box.x + box.width &&
+        rect.y === box.y &&
+        rect.height === box.height &&
+        Math.abs(rect.width - box.width) < 1 &&
+        (await sheet.locator(".case-search svg").isVisible()) &&
+        rect.x + rect.width <= width,
+      "Report should sit beside search at " + width,
+    );
+    const draft = page.locator("#message");
+    const draftHeight = () => draft.evaluate((input) => input.clientHeight);
+    const single = await draftHeight();
+    await draft.fill(
+      "Check the flight log and compare it with the airport notice to see when cargo flights resumed.",
+    );
+    check((await draftHeight()) > single, "Wrapped draft did not grow");
+    await draft.fill("Check");
+    check((await draftHeight()) === single, "Short draft did not shrink");
+    await draft.press("Shift+Enter");
+    check((await draftHeight()) > single, "New line did not grow");
+    await draft.fill("");
+    check((await draftHeight()) === single, "Empty draft did not shrink");
+    check(
+      await page
+        .locator("#conversation")
+        .evaluate((log) => log.scrollWidth === log.clientWidth),
+      "Log scrolls sideways",
+    );
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    for (const value of ["First line\nSecond line", ""]) {
+      const moved = await draft.evaluate(async (input, text) => {
+        const start = input.clientHeight;
+        input.value = text;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        const animations = input.getAnimations();
+        await Promise.all(animations.map((animation) => animation.finished));
+        return (
+          animations.length > 0 &&
+          (text ? input.clientHeight > start : input.clientHeight < start)
+        );
+      }, value);
+      check(
+        moved,
+        value ? "Draft did not animate open" : "Draft did not animate closed",
+      );
+    }
+    await page.emulateMedia({ reducedMotion: "reduce" });
     const full = await page
       .locator("#conversation .report-link")
       .first()
@@ -113,16 +192,18 @@ async (page) => {
         );
       });
     check(full, "Log report action should fill its line at " + width);
+    check(
+      await page.evaluate(
+        () => document.scrollingElement.scrollHeight <= innerHeight,
+      ),
+      "Opening the investigation sheet should not scroll the page at " + width,
+    );
     if (width < 960) await page.locator("#notes-close").press("Enter");
-    if (width >= 960) {
-      if (await page.isHidden("#notes")) await page.click("#notes-toggle");
-      const report = await page.locator("#open-report").boundingBox();
-      const log = await page.locator("#notes").boundingBox();
+    if (width < 960)
       check(
-        report.x + report.width <= log.x,
-        "Report button under investigation log",
+        await page.isVisible(".graph-controls #open-report"),
+        "Report unavailable with panel closed",
       );
-    }
   }
   check(
     (await page.isVisible("#case-title")) &&
@@ -257,6 +338,13 @@ async (page) => {
   await page.selectOption("#theme", "Antares");
   await page.selectOption("#logo", "Original");
   await page.keyboard.press("Escape");
+  check(await page.isHidden("#menu"), "Menu covers Nodes after Escape");
+  if (await page.isHidden("#notes")) await page.click("#notes-toggle");
+  await nodesTab.click();
+  check(
+    await page.locator("#notes summary strong").first().isVisible(),
+    "Node groups missing",
+  );
   check(
     await page
       .locator(".point")
@@ -264,22 +352,41 @@ async (page) => {
       .isVisible(),
     "Lead missing on simple map",
   );
-  if (!(await page.isVisible("#notes"))) await page.click("#notes-toggle");
-  await page.click("#nodes-tab");
   check(
-    !(await page.isVisible("#compose")) && !(await page.isVisible("#activity")),
+    (await page.isHidden("#compose")) && (await page.isHidden("#activity")),
     "Log actions visible on Nodes",
   );
   check(
-    (await page.locator("#node-index h4").allTextContents())
+    (await page.locator("#notes summary strong").allTextContents())
       .join("|")
-      .startsWith("Verdict|Claim|Question|Finding|Source|Passage|Leads (1)"),
+      .startsWith("Verdict|Claim|Question|Finding|Source|Passage|Leads"),
     "Node groups and lead count",
   );
-  await page
-    .locator("#node-index button")
-    .filter({ hasText: "Check the passenger schedule" })
-    .click();
+  await page.click("#order-path");
+  check(
+    (
+      await page.locator("#notes .case-match small").first().textContent()
+    ).startsWith("#01"),
+    "Chronological index lost the claim",
+  );
+  await page.click("#order-type");
+  const leads = sheet.locator('details:has(> summary[data-kind="Leads"])');
+  check(
+    (await leads.locator("summary span").innerText()) === "1",
+    "Lead count",
+  );
+  const lead = leads.getByRole("button", {
+    name: /Check the passenger schedule/,
+  });
+  check(
+    (await sheet.locator(".node-order button").allTextContents()).join("|") ===
+      "By type|In order" && (await lead.isVisible()),
+    "Leads should be a group under By type",
+  );
+  await leads.locator("summary").click();
+  check(await lead.isHidden(), "Lead group should collapse");
+  await leads.locator("summary").click();
+  await lead.click();
   await page.locator("#detail-title").waitFor();
   check(
     (await page
@@ -292,7 +399,7 @@ async (page) => {
   await page.locator("#relations[open]").waitFor();
   await page.keyboard.press("Escape");
   await page.click("#dismiss");
-  await page.click("#log-tab");
+  await sheet.getByRole("tab", { name: "Log" }).click();
   check(await page.isVisible("#activity"), "Log actions missing");
   await page.click("#open-report");
   const billing = page.locator("#report .report-costs");
@@ -340,7 +447,11 @@ async (page) => {
   await page.locator("#detail-title").waitFor();
   await page.click("#dismiss");
   check(await page.isVisible("#report[open]"), "Report lost its place");
-  await page.click("#dismiss-report");
+  await page.keyboard.press("Escape");
+  check(
+    (await page.isHidden("#report")) && (await sheet.isVisible()),
+    "Escape in report should keep the sheet open",
+  );
   await page.click("#play");
   await page.click("#node-claim");
   await page.click("#enlarge");
@@ -367,9 +478,25 @@ async (page) => {
     (await page.locator('#conversation [aria-current="step"]').count()) === 1,
     "Missing replay highlight",
   );
+  check(
+    !(await page.locator(".map [data-agent]").count()),
+    "The user claim is not agent activity",
+  );
+  await page.locator("#position").press("ArrowRight");
+  await page.click("#node-claim");
+  check(
+    (await page.isVisible("#node-e1[data-agent]")) &&
+      !(await page.locator("#node-claim[data-agent]").count()),
+    "Selecting a card moved the agent away from its question",
+  );
+  await page.click("#dismiss");
   check(await page.isHidden("#compose"), "Replay must be read-only");
   await page.click("#end");
   check(await page.isVisible("#compose"), "End replay");
+  check(
+    !(await page.locator(".map [data-agent]").count()),
+    "Agent still present after replay",
+  );
   await page.click("#more");
   await page.click(".method-link");
   await page.locator("#methodology").waitFor();

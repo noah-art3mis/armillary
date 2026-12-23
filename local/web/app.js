@@ -23,7 +23,8 @@ import {
   connections,
   impact,
 } from "./events.js";
-import { report } from "../../prototype/workbench.js";
+import "../../prototype/chrome.js";
+import { reportDialog, investigationSheet } from "./panels.jsx";
 import { installDrawers } from "../../prototype/drawers.js";
 
 import {
@@ -39,23 +40,28 @@ import { renderTokens } from "./tokens.js";
 import { icon, nodeTypes } from "./icons.js";
 const $ = (id) => document.getElementById(id);
 let t = english;
+const message = $("message");
 const compact = matchMedia("(max-width: 959px)");
-const drawers = installDrawers(
-  chip,
-  {},
-  [],
-  [
-    "Verdict",
-    "Claim",
-    "Question",
-    "Finding",
-    "Context",
-    "Open question",
-    "Source",
-    "Passage",
-    "Leads",
-  ],
+// Native dialogs and the menu above the sheet own Escape, including the source reader.
+window.addEventListener(
+  "keydown",
+  (event) => {
+    if (
+      event.key === "Escape" &&
+      document.querySelector("dialog:modal:not(#report),#menu:popover-open")
+    )
+      event.stopPropagation();
+  },
+  true,
 );
+document.body.classList.add("case-panels");
+const report = $("report");
+reportDialog(report);
+const sheet = investigationSheet((id) => {
+  drawers.reveal(id);
+  select(id);
+});
+const drawers = installDrawers(chip, {}, [], sheet.draw);
 new ResizeObserver(([entry]) => {
   $("example").style.setProperty(
     "--claim-height",
@@ -542,6 +548,7 @@ let selectedDataset = datasets[0];
 const datasetTabs = datasets.map((dataset, index) => {
   const tab = node("button", dataset.name);
   tab.id = "tab-" + dataset.id;
+  tab.className = "dataset-tab";
   tab.setAttribute("role", "tab");
   tab.setAttribute("aria-controls", "benchmark-panel");
   tab.onclick = () => {
@@ -857,7 +864,7 @@ function renderReference(root, data) {
 async function openSample(item) {
   if (submitting) return;
   if (
-    $("message").value &&
+    message.value &&
     !confirm(t("Discard your unsent message and open this claim?"))
   )
     return;
@@ -969,7 +976,8 @@ async function navigate(data) {
   selected = target = current = budget = undefined;
   expanded.clear();
   allBranches = false;
-  $("message").value = "";
+  message.value = "";
+  sizeMessage();
 
   $("example").hidden = $("home").hidden = true;
   error("");
@@ -1119,7 +1127,6 @@ function draw() {
       "d",
       expanded.size ? "M6 4l6 6 6-6M6 20l6-6 6 6" : "M6 9l6-6 6 6M6 15l6 6 6-6",
     );
-  drawers.index(cards);
   canvas = graph(
     $("workbench").querySelector(".map"),
     select,
@@ -1135,8 +1142,15 @@ function draw() {
     String(current.status === "running" && !current.readOnly),
   );
   for (const id of Object.keys(cards)) bindPreview($("node-" + id), id);
+  const latest = current.events.at(-1);
+  if (
+    (current.status === "running" || replaying) &&
+    ["investigator", "reader", "reviewer"].includes(latest?.actor)
+  )
+    $("node-" + latest.id)?.setAttribute("data-agent", "");
   canvas.select(selected);
   if (focus) $(focus)?.focus({ preventScroll: true });
+  sheet.update(current, t, cards, selected);
 }
 function refreshAfterDrag(event) {
   // Let the browser dispatch the click before replacing its target.
@@ -1152,6 +1166,7 @@ function select(id) {
   const reveal = id && !cards[id];
   if (reveal) expanded.add(thread(current.events, id));
   if (reveal || leavingLink) draw();
+  else sheet.update(current, t, cards, selected);
   canvas?.select(id);
   drawers.select(id);
   detail();
@@ -1334,21 +1349,22 @@ function notes() {
 function prepareCorrection(id, text) {
   if (
     $("compose").hidden ||
-    ($("message").value && !confirm(t("Replace your current draft?")))
+    (message.value && !confirm(t("Replace your current draft?")))
   )
     return;
-  $("message").value = "#" + numbers.get(id) + " " + text;
+  message.value = "#" + numbers.get(id) + " " + text;
   target = id;
   if (compact.matches) select(null);
   if ($("notes").hidden) $("notes-toggle").click();
   syncTarget();
-  $("log-tab").click();
-  $("message").focus();
+  sheet.showLog();
+  sizeMessage();
+  message.focus();
 }
 function syncTarget() {
   let ids;
   try {
-    ids = references(current.events, $("message").value);
+    ids = references(current.events, message.value);
   } catch {
     ids = [];
   }
@@ -1584,11 +1600,35 @@ $("dismiss").onclick = () => {
   $("node-" + id)?.focus({ preventScroll: true });
 };
 $("clear").onclick = () => {
-  target = $("message").value ? null : undefined;
+  target = message.value ? null : undefined;
   select(null);
 };
-$("message").oninput = () => {
-  if (!$("message").value) {
+const allowMotion = matchMedia("(prefers-reduced-motion: no-preference)");
+let messageResize;
+function sizeMessage() {
+  const start = message.offsetHeight;
+  messageResize?.cancel();
+  message.style.height = "auto";
+  if (message.value && message.clientWidth)
+    message.style.height = message.scrollHeight + "px";
+  const end = message.offsetHeight;
+  if (start && end && start !== end && allowMotion.matches) {
+    messageResize = message.animate(
+      { height: [start + "px", end + "px"] },
+      { duration: 160, easing: "ease-out" },
+    );
+  }
+}
+let messageWidth;
+new ResizeObserver(([entry]) => {
+  const width = entry.contentRect.width;
+  if (width === messageWidth) return;
+  messageWidth = width;
+  sizeMessage();
+}).observe(message);
+message.oninput = () => {
+  sizeMessage();
+  if (!message.value) {
     target = undefined;
     detail();
   } else if (target === undefined) target = selected ?? null;
@@ -1600,8 +1640,9 @@ function send(control, payload) {
   return operation(control, async () => {
     const response = await api(caseUrl(current.id), payload);
     if (n !== revision) return;
-    if (payload.text && $("message").value.trim() === payload.text) {
-      $("message").value = "";
+    if (payload.text && message.value.trim() === payload.text) {
+      message.value = "";
+      sizeMessage();
       target = undefined;
     }
     if (response.revision >= current.revision) render(response);
@@ -1609,7 +1650,7 @@ function send(control, payload) {
 }
 $("compose").onsubmit = (e) => {
   e.preventDefault();
-  const text = $("message").value.trim();
+  const text = message.value.trim();
   if (!text) return;
   let ids;
   try {

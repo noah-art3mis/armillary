@@ -202,10 +202,9 @@ input[type="number"] {
   border-bottom: 1px solid var(--a);
   background: var(--panel);
 }
-#compose textarea {
-  max-height: 22vh;
-}
 #target {
+  min-width: 0;
+  overflow-wrap: anywhere;
   flex: 1;
   font-size: 13px;
   color: var(--a);
@@ -405,9 +404,6 @@ header:has(.toolbar:not([hidden])) nav:first-of-type {
 .canvas {
   --notes-width: min(350px, calc(100vw - 32px));
 }
-#notes:has(#nodes-tab[aria-selected="true"]) #activity {
-  visibility: hidden;
-}
 :is(#conversation, .token-log) {
   flex: 1;
   min-height: 0;
@@ -429,8 +425,31 @@ header:has(.toolbar:not([hidden])) nav:first-of-type {
   padding: var(--space-2);
   gap: var(--space-2);
 }
+.message-row {
+  display: flex;
+  align-items: flex-end;
+  padding: 5px;
+  gap: var(--space-1);
+}
 #message {
-  padding: var(--space-3);
+  flex: 1;
+  min-width: 0;
+  padding: 6px 7px;
+  font: 14px/20px var(--font-body);
+  background: transparent;
+  max-height: 22vh;
+  overflow-x: hidden;
+}
+#message:placeholder-shown {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#conversation,
+#notes .case-results {
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-wrap: anywhere;
 }
 #intent {
   min-width: 0;
@@ -521,10 +540,6 @@ mark {
   padding: 0;
   width: var(--compact-height);
   flex: none;
-}
-.map .point[aria-current="step"] {
-  outline: 2px solid var(--a);
-  outline-offset: var(--space-1);
 }
 #conversation .journal-item[aria-current="step"] > small > svg {
   background: var(--a);
@@ -738,6 +753,10 @@ mark {
 }
 .map .point:is([data-kind="Main claim"], [data-kind="Verdict"]) .summary {
   font: 600 16px/1.25 var(--font-display);
+}
+/* The case title already reduces the space available in the panel slot. */
+#example .notes-slot #notes {
+  height: 100%;
 }
 #example .canvas .map {
   height: calc(

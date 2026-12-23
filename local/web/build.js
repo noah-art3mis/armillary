@@ -58,6 +58,13 @@ insert("nav", "status-bar");
 insert(lookup(page, "#open-report").parentNode, "case-title-slot");
 remove("#download");
 insert("#new-case", "files-menu", true);
+remove("#journal-tabs");
+remove("#node-index");
+const logPanel = lookup(page, "#log-panel");
+const log = lookup(page, "#conversation");
+log.parentNode = logPanel.parentNode;
+const siblings = log.parentNode.childNodes;
+siblings[siblings.indexOf(logPanel)] = log;
 insert("#notes-title", "log-options", true);
 insert("#conversation", "composer", true);
 insert("#connections", "inspect", true);
@@ -84,9 +91,15 @@ writeFileSync(
   out + "/app.css",
   [
     style,
-    ...["app", "journal", "media", "controls", "models", "tokens"].map((name) =>
-      read("local/web/" + name + ".css"),
-    ),
+    ...[
+      "app",
+      "journal",
+      "media",
+      "controls",
+      "models",
+      "tokens",
+      "panels",
+    ].map((name) => read("local/web/" + name + ".css")),
   ].join("\n"),
 );
 await build({
@@ -95,4 +108,5 @@ await build({
   outdir: out,
   loader: { ".svg": "text" },
   minify: true,
+  define: { "process.env.NODE_ENV": '"production"' },
 });

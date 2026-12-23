@@ -79,7 +79,7 @@ button,
 select {
   cursor: pointer;
 }
-button:hover,
+button:hover:where(:not(.point), body:not(.case-panels) *),
 select:hover {
   border-color: var(--a);
 }
@@ -183,19 +183,18 @@ time {
 .point[data-kind="Source"] {
   border-style: double;
 }
-.point[aria-pressed="true"],
-.map .point:hover,
-.map .point.preview {
+:where(body:not(.case-panels))
+  :is(.point[aria-pressed="true"], .map .point:hover, .map .point.preview) {
   border-color: var(--a);
 }
-.map .point[aria-pressed="true"] {
+:where(body:not(.case-panels)) .map .point[aria-pressed="true"] {
   background: color-mix(in srgb, var(--a) 9%, var(--panel));
 }
 .point[aria-pressed="true"] .metadata,
 .point.preview .metadata {
   color: var(--a);
 }
-.map .point.preview {
+:where(body:not(.case-panels)) .map .point.preview {
   outline: 2px solid var(--a);
   outline-offset: 4px;
   z-index: 1;
