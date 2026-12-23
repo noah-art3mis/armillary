@@ -5,6 +5,7 @@ import {
   openLead,
   housekeeping,
   emptyTurn,
+  eventTitle,
   label,
   sourceLink,
 } from "./events.js";
@@ -108,7 +109,7 @@ export function logText(event) {
     actor === "user"
       ? "You" + (intent || type === "claim" ? " · " + label(event) : "")
       : label(event);
-  return { role, text: title };
+  return { role, text: eventTitle(event) };
 }
 
 function logEntry(
@@ -264,6 +265,19 @@ function classification(verdict) {
     (classifications.includes(verdict?.title) ? verdict.title : "Unclassified")
   );
 }
+function reportSummary(verdict, claim) {
+  const title = eventTitle(verdict);
+  return title === classification(verdict) || title === claim ? "" : title;
+}
+export function reportDetail(verdict) {
+  const text = verdict.detail;
+  if (!text || text === verdict.title) return "";
+  const prefix =
+    /^(?:classification|verdict):[ \t]*(.+?)\.?[ \t]*(?:\r?\n|$)/iu.exec(text);
+  return prefix?.[1].toLowerCase() === classification(verdict).toLowerCase()
+    ? text.slice(prefix[0].length).trimStart()
+    : text;
+}
 function reportHeading(state, verdict) {
   if (state.status === "incomplete") return "Incomplete investigation";
   return verdict && state.status === "done"
@@ -289,9 +303,7 @@ export function renderReport(container, state, { chip }) {
     annotateAnswer(body, state.events, jump);
     return body;
   }
-  const hasHeadline = verdict && verdict.title !== result;
-  headline.replaceChildren(hasHeadline ? verdict.title : state.title);
-  if (verdict) headline.append(" ", jump(verdict.id));
+  headline.replaceChildren(el("q", state.title));
   function addEvidence(parent, e) {
     const entry = el("div");
     entry.className = "report-entry";
@@ -302,12 +314,7 @@ export function renderReport(container, state, { chip }) {
       entry.append(line);
     }
     if (e.detail && e.detail !== e.title) {
-      let text = e.detail;
-      if (e === verdict) {
-        const first = text.split("\n", 1)[0].trim().toLowerCase();
-        if (first === "verdict: " + result.toLowerCase() + ".")
-          text = text.slice(first.length).trimStart();
-      }
+      const text = e === verdict ? reportDetail(e) : e.detail;
       if (text)
         entry.append(
           e.actor === "user"
@@ -324,7 +331,7 @@ export function renderReport(container, state, { chip }) {
       if (evidence.type !== "passage") {
         const line = el("div");
         line.className = "evidence-line";
-        line.append(jump(id), el("span", evidence.title));
+        line.append(jump(id), el("span", eventTitle(evidence)));
         entry.append(line);
         continue;
       }
@@ -336,7 +343,8 @@ export function renderReport(container, state, { chip }) {
           list = el("ul");
         group.className = "evidence-source";
         head.className = "evidence-line";
-        if (source) head.append(jump(source.id), el("strong", source.title));
+        if (source)
+          head.append(jump(source.id), el("strong", eventTitle(source)));
         const url = sourceLink(source?.url) ?? sourceLink(evidence.url);
         if (url) {
           const a = el("a", "Original ↗");
@@ -351,15 +359,18 @@ export function renderReport(container, state, { chip }) {
       }
       const row = el("li");
       row.className = "evidence-line";
-      row.append(jump(id), el("span", evidence.title));
+      row.append(jump(id), el("span", eventTitle(evidence)));
       groups.get(key).append(row);
     }
   }
-  if (hasHeadline) {
-    const claim = el("div");
-    claim.className = "report-claim";
-    claim.append(el("small", "Claim"), el("p", state.title));
-    report.append(claim);
+  if (verdict) {
+    const title = reportSummary(verdict, state.title);
+    if (title) {
+      const summary = el("p", title);
+      summary.className = "report-summary";
+      summary.append(" ", jump(verdict.id));
+      report.append(summary);
+    } else headline.append(" ", jump(verdict.id));
   }
   if (!verdict || state.status !== "done")
     report.append(el("small", reportHeading(state, verdict)));
@@ -412,10 +423,13 @@ export function reportText(state) {
     reportHeading(state, verdict),
   ];
   function line(event) {
-    const body = [event.title, event.detail !== event.title && event.detail];
+    const body =
+      event === verdict
+        ? [reportSummary(event, state.title), reportDetail(event)]
+        : [event.title, event.detail !== event.title && event.detail];
     for (const id of event.links ?? []) {
       const item = byId.get(id);
-      if (item) body.push(item.quote ?? item.title, sourceLink(item.url));
+      if (item) body.push(item.quote ?? eventTitle(item), sourceLink(item.url));
     }
     return body.filter(Boolean).join("\n");
   }

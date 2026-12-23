@@ -334,17 +334,24 @@ mark {
 #reading {
   border-color: var(--line);
 }
-#workbench #enlarge {
-  position: absolute;
-  top: var(--space-1);
-  right: var(--control-height);
-  width: var(--compact-height);
-  padding: 0;
+#detail #enlarge {
   background: transparent;
-  border-color: transparent;
+  border: 0;
+  padding: 0;
+  color: var(--a);
+  text-decoration: underline;
+  font: inherit;
 }
 #detail #inspector > small:first-child {
-  padding-right: calc(2 * var(--control-height));
+  padding-right: var(--control-height);
+}
+:is(#inspector, .token-inspector) > h3 {
+  font: inherit;
+  font-weight: 600;
+  padding: 0;
+}
+.card-assessment {
+  color: var(--muted);
 }
 #reading {
   width: min(92vw, 960px);

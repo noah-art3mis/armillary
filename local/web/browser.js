@@ -55,6 +55,7 @@ async (page) => {
       }),
       item("fact", "finding", "A cargo flight took off at noon", "source", {
         relation: "contradicts",
+        actor: "investigator",
         stance: "Unsupported",
         links: ["passage", "second"],
         detail: "The departure rules out a closure to all flights [passage].",
@@ -70,12 +71,19 @@ async (page) => {
         original: "/api/cases/abc/original/e1",
         regions: [{ location: "Top" }, { location: "Bottom" }],
       }),
-      item("report", "report", "Cargo flights continued", "main", {
-        classification: "Refuted",
-        detail:
-          "## Answer\nNorth Bay stayed open. Check: (1) **cargo** flights; (2) passenger records.\n\n<img src=x onerror=alert(1)>",
-        links: ["source", "fact"],
-      }),
+      item(
+        "report",
+        "report",
+        "Verdict: claim refuted – cargo flights continued",
+        "main",
+        {
+          classification: "Refuted",
+          stance: "Refuted: the departure was logged.",
+          detail:
+            "CLASSIFICATION: Refuted.\n\n## Answer\nNorth Bay stayed open. Check: (1) **cargo** flights; (2) passenger records.\n\n<img src=x onerror=alert(1)>",
+          links: ["source", "fact"],
+        },
+      ),
     ],
   };
   const requests = [];
@@ -310,10 +318,16 @@ async (page) => {
   await page.mouse.move(0, 0);
   await page.click('[data-event="report"] .report-link');
   check(
-    (await page.innerText("#report-title")).includes(
-      "Cargo flights continued",
-    ) && (await page.isVisible('#report-title [data-node="report"]')),
-    "Verdict title missing",
+    (await page.isVisible("#report-title q")) &&
+      (await page.innerText("#report-title")) === claim &&
+      (await page.isVisible('#report .report-summary [data-node="report"]')) &&
+      (await page.innerText("#report .report-summary")).includes(
+        "Cargo flights continued",
+      ) &&
+      !/classification: refuted|verdict: claim refuted/i.test(
+        await page.innerText("#report"),
+      ),
+    "Show the claim and a linked explanation without repeated verdict labels",
   );
   check(
     (await page.locator(".evidence-source").count()) === 1 &&
@@ -336,6 +350,12 @@ async (page) => {
     "Unsafe or missing list rendering",
   );
   await page.keyboard.press("Escape");
+  await page.locator("#node-report").press("Enter");
+  check(
+    (await page.innerText("#inspector")).match(/refuted/gi)?.length === 1,
+    "Repeated classification inside verdict card",
+  );
+  await page.click("#dismiss");
   await page.locator("#node-photo").press("Enter");
   const regions = page.locator("#inspector").getByText("Correct this reading");
   await regions.first().click();
@@ -405,6 +425,7 @@ async (page) => {
       const links = [...el.querySelectorAll("a")];
       return (
         links.length === 2 &&
+        links[0].previousElementSibling?.id === "enlarge" &&
         links.every(
           (a) =>
             a.compareDocumentPosition(content) &
@@ -420,6 +441,17 @@ async (page) => {
   check(
     (await page.locator("#inspector").innerText()).includes("contradicts"),
     "Finding lacks relationship",
+  );
+  check(
+    (await page.innerText("#inspector > small:first-child")).endsWith(
+      " · Finding · contradicts",
+    ),
+    "Keep actor and assessment out of the finding header",
+  );
+  check(
+    (await page.innerText("#enlarge")) === "Expand" &&
+      !(await page.locator("#enlarge svg").count()),
+    "Card expansion needs a visible text label",
   );
   check(
     (await page.locator("#inspector").innerText()).includes("Unsupported"),

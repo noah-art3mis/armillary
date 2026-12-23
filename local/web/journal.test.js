@@ -150,6 +150,29 @@ test("a previous question does not hide a later provisional answer to a correcti
   state.events.push(correction, reply);
   assert.match(reportText(state), /Cargo continued/);
 });
+test("report and timeline keep the explanation while removing only matching verdict labels", () => {
+  const event = Object.freeze({
+    type: "report",
+    classification: "Refuted",
+    title: "Verdict: claim refuted – cargo flights continued",
+    detail: "CLASSIFICATION: Refuted.\n\nA cargo flight departed.",
+  });
+  assert.equal(logText(event).text, "Cargo flights continued");
+  const copy = reportText({
+    status: "done",
+    title: "Airport closed",
+    events: [event],
+  });
+  assert.match(copy, /Cargo flights continued\nA cargo flight departed/);
+  assert.equal(copy.match(/Refuted/gi).length, 1);
+  const mismatch = { ...event, classification: "Supported" };
+  assert.equal(logText(mismatch).text, event.title);
+  assert.match(
+    reportText({ status: "done", title: "Airport", events: [mismatch] }),
+    /CLASSIFICATION: Refuted/,
+  );
+});
+
 test("the report starts with its recorded classification and never guesses from a finding or free text", () => {
   const verdict = {
     id: "v",

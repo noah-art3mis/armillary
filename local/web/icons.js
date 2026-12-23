@@ -19,7 +19,6 @@ const paths = {
 export const nodeTypes = Object.keys(paths);
 const actions = {
   delete: "M3 6h18 M9 6V3h6v3 M5 6l1 15h12l1-15 M10 10v7 M14 10v7",
-  enlarge: "M4 10V4h6 M14 4h6v6 M20 14v6h-6 M10 20H4v-6",
   play: "M6 4l13 8-13 8z",
   pause: "M8 5v14M16 5v14",
   end: "M5 5h14v14H5z",

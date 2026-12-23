@@ -8,6 +8,7 @@ import { graph } from "../../prototype/graph.js";
 import {
   replayStops,
   mapEvents,
+  eventTitle,
   extractedLink,
   number,
   references,
@@ -22,7 +23,13 @@ import {
 import { report } from "../../prototype/workbench.js";
 import { installDrawers } from "../../prototype/drawers.js";
 
-import { outcome, renderLog, renderReport, reportText } from "./journal.js";
+import {
+  outcome,
+  reportDetail,
+  renderLog,
+  renderReport,
+  reportText,
+} from "./journal.js";
 import { renderMedia } from "./media.js";
 import { archive, openArchive, graphJSON } from "./portable.js";
 import { renderTokens } from "./tokens.js";
@@ -165,7 +172,6 @@ for (const [id, type] of [
   ["open-json", "open"],
   ["copy-link", "connect"],
   ["copy-report", "copy"],
-  ["enlarge", "enlarge"],
 ])
   $(id).insertAdjacentHTML("afterbegin", icon(type));
 let submitting = false;
@@ -636,7 +642,9 @@ function select(id) {
 function chip(id) {
   return eventButton(id);
 }
-function eventButton(id, text = byId(id)?.title) {
+function eventButton(id, text) {
+  const event = byId(id);
+  if (event) text ??= eventTitle(event);
   const b = button(text || "Unavailable", () => {
     if (!byId(id)) return;
     $("relations").close();
@@ -655,8 +663,8 @@ function eventButton(id, text = byId(id)?.title) {
   b.className = "chip";
   b.dataset.node = id;
   b.dataset.number = numbers.get(id);
-  if (byId(id))
-    b.insertAdjacentHTML("afterbegin", icon(byId(id).type, byId(id).relation));
+  if (event)
+    b.insertAdjacentHTML("afterbegin", icon(event.type, event.relation));
   return b;
 }
 function hidePreview() {
@@ -666,7 +674,7 @@ function citation(id, result) {
   const b = chip(id),
     item = byId(id);
   b.classList.add("citation");
-  const label = result ? "Search result · " + result.title : item.title;
+  const label = result ? "Search result · " + result.title : eventTitle(item);
   b.setAttribute("aria-label", "#" + numbers.get(id) + " " + label);
   if (result)
     b.addEventListener("click", () => {
@@ -768,9 +776,7 @@ function description(e, code) {
     "#" + code,
     label(e),
     e.status === "complete" ? null : e.status,
-    e.actor === "reader" ? null : e.actor,
     e.relation,
-    e.stance,
     e.cost != null && money(e.cost),
   ]
     .filter(Boolean)
@@ -826,7 +832,7 @@ function syncTarget() {
   $("target").textContent = pinned
     ? ids.length > 1
       ? ids.map((id) => "#" + numbers.get(id)).join(" · ")
-      : "#" + numbers.get(pinned.id) + " · " + pinned.title
+      : "#" + numbers.get(pinned.id) + " · " + eventTitle(pinned)
     : "";
 }
 function updateFrontier() {
@@ -869,9 +875,16 @@ function detail() {
   if (e) inspect(e);
 }
 function renderInspector(body, e, code, parent, onCorrect) {
-  const title = node("h3", e.title);
+  const title = node("h3", eventTitle(e));
 
   body.replaceChildren(node("small", description(e, code)), title);
+  if (body.id === "inspector") body.append(enlarge);
+  const stance = e.stance !== e.title && e.stance !== e.detail && e.stance;
+  if (stance) {
+    const assessment = node("p", stance);
+    assessment.className = "card-assessment";
+    body.append(assessment);
+  }
 
   for (const [title, url] of [
     ["Original ↗", sourceLink(e.url)],
@@ -902,11 +915,19 @@ function renderInspector(body, e, code, parent, onCorrect) {
     body.append(link);
   }
   if (e.locator && !media) body.append(node("small", e.locator));
-  if (!media && e.detail && e.detail !== e.title && !e.results?.length)
+  const detail =
+    e.type === "report" &&
+    e.classification &&
+    (e.title === e.classification ||
+      (stance &&
+        stance.toLowerCase().startsWith(e.classification.toLowerCase() + ":")))
+      ? reportDetail(e)
+      : e.detail;
+  if (!media && detail && detail !== e.title && !e.results?.length)
     body.append(
       e.type === "source" || e.actor === "investigator"
-        ? markdownBody(e.detail)
-        : node("p", e.detail),
+        ? markdownBody(detail)
+        : node("p", detail),
     );
   return title;
 }
@@ -949,7 +970,7 @@ function inspect(e) {
     body.append(node("small", item.label), chip(item.id));
 }
 $("connections").onclick = () => {
-  $("relations-title").textContent = byId(selected).title;
+  $("relations-title").textContent = eventTitle(byId(selected));
   $("relationships").replaceChildren(
     ...connections(current.events, selected).flatMap((r) => [
       node("small", r.label),
@@ -975,7 +996,7 @@ $("activity").onclick = () => {
 const panel = $("detail"),
   panelHome = panel.parentNode,
   reading = $("reading");
-$("dismiss").after($("enlarge"));
+const enlarge = $("enlarge");
 let returnChip;
 function closeReference() {
   if (!report.contains(panel)) return;
@@ -995,7 +1016,7 @@ report.addEventListener("cancel", (event) => {
   event.preventDefault();
   closeReference();
 });
-$("enlarge").onclick = () => {
+enlarge.onclick = () => {
   const scroll = panel.scrollTop;
   panel.removeAttribute("popover");
   reading.append(panel);
@@ -1010,7 +1031,7 @@ reading.onclose = () => {
     panel.showPopover();
   } else panelHome.append(panel);
   panel.scrollTop = scroll;
-  $("enlarge").focus({ preventScroll: true });
+  enlarge.focus({ preventScroll: true });
 };
 $("dismiss").onclick = () => {
   if (reading.open) return reading.close();

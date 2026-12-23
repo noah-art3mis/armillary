@@ -187,13 +187,10 @@
   text-align: center;
   overflow-wrap: anywhere;
 }
-#report .report-claim {
+#report .report-summary {
   border-block: 1px solid var(--line);
   padding-block: var(--space-3);
   margin-block: var(--space-4);
-}
-#report .report-claim p {
-  margin: 0;
 }
 #report .report-entry + .report-entry {
   border-top: 1px solid var(--line);

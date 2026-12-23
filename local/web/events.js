@@ -70,6 +70,29 @@ export function replayStops(events) {
   }
   return stops;
 }
+export function eventTitle(event) {
+  if (event.type === "source") {
+    const url = sourceLink(event.title);
+    if (!url) return event.title;
+    const { hostname, pathname } = new URL(url);
+    try {
+      const name = decodeURIComponent(
+        pathname.split("/").filter(Boolean).at(-1) ?? "",
+      ).trim();
+      return name ? name + " · " + hostname : hostname;
+    } catch {
+      return hostname;
+    }
+  }
+  if (event.type !== "report" || !event.classification) return event.title;
+  const match = /^verdict:\s*(?:claim\s+)?(.+?)\s*[-–—:]\s*(\S.*)$/iu.exec(
+    event.title,
+  );
+  if (match?.[1].toLowerCase() !== event.classification.toLowerCase())
+    return event.title;
+  return match[2].replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
+}
+
 export function mapEvents(events, expanded, selected) {
   const followed = new Set(events.map((e) => e.parent));
   const branch = branches(events),
@@ -105,7 +128,7 @@ export function mapEvents(events, expanded, selected) {
       label: label(e),
       code: number(ordinal),
       icon: () => icon(e.type, e.relation),
-      summary: e.title,
+      summary: eventTitle(e),
       place: e.place ?? "",
       date: e.status ?? e.time ?? "",
       inactive: ["outdated", "stopped"].includes(e.status)

@@ -2,6 +2,18 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { replayStops, mapEvents, thread, sourceLink } from "./events.js";
 
+test("source cards use a decoded filename and host when the saved title is a URL", () => {
+  function card(url, title = url) {
+    const source = Object.freeze({ id: "notice", type: "source", title, url });
+    return mapEvents([source], new Set()).notice.summary;
+  }
+  const url =
+    "https://files.example.org/archives/Notice%2C%20May.pdf?download=true#page=1";
+  assert.equal(card(url), "Notice, May.pdf · files.example.org");
+  assert.equal(card(url, "Airport schedule"), "Airport schedule");
+  assert.equal(card("https://example.org/"), "example.org");
+  assert.equal(card("https://example.org/%FF"), "example.org");
+});
 test("replay folds extracted links into their source without renumbering subsequent events", () => {
   const link = { type: "lead", actor: "reader" };
   assert.deepEqual(
