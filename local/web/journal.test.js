@@ -506,3 +506,31 @@ test("a historical question cannot replace the report through a root-level recor
   assert.equal(assessment(events).verdict.id, "e2");
   assert.ok(assessment(events).conversation.has("e4"));
 });
+
+test("currency headlines and inline verdicts avoid boilerplate and title matches include publisher signatures", () => {
+  const text = reportText({
+    title: "New airport fee",
+    status: "done",
+    events: [
+      { type: "source", title: "Airport fees unchanged – Full Fact" },
+      {
+        type: "report",
+        title: "Advisory report: £5 fee ruled out",
+        classification: "Refuted",
+        detail: "Verdict: Refuted. The schedule has no fee.",
+      },
+    ],
+  });
+  assert.equal(
+    logText({
+      type: "report",
+      title: "Advisory report: £5 fee ruled out",
+      classification: "Refuted",
+    }).text,
+    "£5 fee ruled out",
+  );
+  assert.match(text, /^£5 fee ruled out/);
+  assert.equal(text.match(/Refuted/g).length, 1);
+  assert.match(text, /The schedule has no fee/);
+  assert.match(text, /Fact-checks \(title match\) 1/);
+});

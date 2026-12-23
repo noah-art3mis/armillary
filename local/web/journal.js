@@ -305,17 +305,16 @@ function classification(verdict) {
   );
 }
 function reportSummary(verdict, claim) {
-  const title = eventTitle(verdict).replace(
-    /^advisory report(?: \(revised\))?:\s*(\p{L})/iu,
-    (_, initial) => initial.toUpperCase(),
-  );
+  const title = eventTitle(verdict);
   return title === classification(verdict) || title === claim ? "" : title;
 }
 export function reportDetail(verdict) {
   const text = verdict.detail;
   if (!text || text === verdict.title) return "";
   const prefix =
-    /^(?:classification|verdict):[ \t]*(.+?)\.?[ \t]*(?:\r?\n|$)/iu.exec(text);
+    /^(?:classification|verdict):[ \t]*(.+?)(?:\.[ \t]+(?=\S)|\.?[ \t]*(?:\r?\n|$))/iu.exec(
+      text,
+    );
   return prefix?.[1].toLowerCase() === classification(verdict).toLowerCase()
     ? text.slice(prefix[0].length).trimStart()
     : text;
@@ -329,7 +328,7 @@ function reportHeading(state, verdict) {
 
 function searchCoverage(events) {
   const searches = events.filter((e) => e.type === "search");
-  if (!searches.length) return "";
+  if (!searches.length) return [];
   const results = searches.flatMap((e) => e.results ?? []);
   // The reader saves a document once, independent of page fragments.
   const documentUrl = (item) => sourceLink(item.url)?.split("#", 1)[0];
@@ -341,11 +340,11 @@ function searchCoverage(events) {
       .filter((url) => urls.has(url)),
   );
   return [
-    "Searches " + searches.length,
-    "Results " + results.length,
-    "Unique URLs " + urls.size,
-    "Opened " + (urls.size ? opened.size + " of " + urls.size : "0"),
-  ].join(" · ");
+    ["Searches", searches.length],
+    ["Results", results.length],
+    ["Unique URLs", urls.size],
+    ["Opened", urls.size ? opened.size + " of " + urls.size : "0"],
+  ];
 }
 
 function coverageRows(events) {
@@ -355,11 +354,7 @@ function coverageRows(events) {
   const active = events.filter((e) => !inactive(e));
   const findings = active.filter((e) => e.type === "finding");
   const context = findings.filter((e) => e.relation === "context").length;
-  const row = (items) =>
-    items
-      .filter(([, count]) => count)
-      .map(([name, count]) => name + " " + count)
-      .join(" · ");
+  const row = (items) => items.filter(([, count]) => count);
   return [
     searchCoverage(events),
     row([
@@ -375,7 +370,9 @@ function coverageRows(events) {
         docs.filter(
           (e) =>
             e.title !== e.url &&
-            /\bfact[ -]?check(?:ing|ed|s)?\b/iu.test(e.title),
+            /\bfact[ -]?check(?:ing|ed|s)?\b|[–—|-]\s*Full Fact\s*$/iu.test(
+              e.title,
+            ),
         ).length,
       ],
       ["Earlier cases consulted", cases.size],
@@ -386,7 +383,21 @@ function coverageRows(events) {
       [context ? "Other findings" : "Findings", findings.length - context],
       ["Gaps", active.filter((e) => e.type === "gap").length],
     ]),
-  ].filter(Boolean);
+  ].filter((group) => group.length);
+}
+
+function coverageTable(groups) {
+  const table = el("table");
+  table.className = "coverage";
+  for (const group of groups) {
+    const body = table.createTBody();
+    for (const [name, value] of group) {
+      const label = el("th", name);
+      label.scope = "row";
+      body.insertRow().append(label, el("td", String(value)));
+    }
+  }
+  return table;
 }
 
 function evidenceSections(findings) {
@@ -460,14 +471,6 @@ export function renderReport(container, state, { chip }) {
         head.className = "evidence-line";
         if (source)
           head.append(jump(source.id), el("strong", eventTitle(source)));
-        const url = sourceLink(source?.url) ?? sourceLink(evidence.url);
-        if (url) {
-          const a = el("a", "Original ↗");
-          a.href = url;
-          a.target = "_blank";
-          a.rel = "noopener noreferrer";
-          head.append(a);
-        }
         group.append(head, list);
         entry.append(group);
         groups.set(key, list);
@@ -484,8 +487,8 @@ export function renderReport(container, state, { chip }) {
   if (conclusion) summary.append(": ", el("q", state.title));
   if (verdict) summary.append(" ", jump(verdict.id));
   report.append(summary);
-  for (const row of coverageRows(investigation))
-    report.append(el("small", row));
+  const coverage = coverageRows(investigation);
+  if (coverage.length) report.append(coverageTable(coverage));
   if (!verdict || state.status !== "done")
     report.append(el("small", reportHeading(state, verdict)));
   if (verdict) addEvidence(report, verdict);
@@ -520,7 +523,7 @@ export function renderReport(container, state, { chip }) {
   }
   if (later.length) {
     const followup = disclosure("After the report");
-    for (const row of later) followup.append(el("small", row));
+    followup.append(coverageTable(later));
     report.append(followup);
   }
   if (previous.length) {
@@ -545,7 +548,9 @@ export function reportText(state) {
       ? [conclusion, classification(verdict) + ": “" + state.title + "”"]
       : [classification(verdict), state.title]),
     reportHeading(state, verdict),
-    ...coverageRows(investigation),
+    ...coverageRows(investigation).map((group) =>
+      group.map((pair) => pair.join(" ")).join(" · "),
+    ),
   ];
   function line(event) {
     const body =

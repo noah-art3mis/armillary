@@ -8,7 +8,8 @@ async (page) => {
   await page.reload();
   await page.locator("#node-claim").waitFor();
   check(
-    (await page.locator("[data-layout]").count()) === 3,
+    (await page.locator("[data-layout]").count()) === 2 &&
+      !(await page.locator("[data-layout=Radial]").count()),
     "Missing Armillary layouts",
   );
   check(
@@ -152,7 +153,7 @@ async (page) => {
       .count()) === 0,
     "Lead action remains in timeline",
   );
-  for (const view of ["Radial", "Constellation", "Pyramid"]) {
+  for (const view of ["Constellation", "Pyramid"]) {
     await page.click('[data-layout="' + view + '"]');
     check((await page.getAttribute(".map", "data-view")) === view, view);
     const target = page.locator("#node-e1");

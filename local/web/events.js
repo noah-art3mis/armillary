@@ -1,3 +1,4 @@
+import { colourPaths } from "../../live/trail.js";
 import { partition } from "../history.js";
 import { resolveReferences } from "../references.js";
 import { icon } from "./icons.js";
@@ -86,12 +87,17 @@ export function eventTitle(event) {
       return hostname;
     }
   }
-  if (event.type !== "report" || !event.classification) return event.title;
+  if (event.type !== "report") return event.title;
+  const title = event.title.replace(
+    /^advisory report(?: \(revised\))?:\s*(\S)/iu,
+    (_, initial) => initial.toUpperCase(),
+  );
+  if (!event.classification) return title;
   const match = /^verdict:\s*(?:claim\s+)?(.+?)\s*[-–—:]\s*(\S.*)$/iu.exec(
-    event.title,
+    title,
   );
   if (match?.[1].toLowerCase() !== event.classification.toLowerCase())
-    return event.title;
+    return title;
   return match[2].replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
 }
 
@@ -142,6 +148,11 @@ export function mapEvents(events, expanded, selected) {
         : undefined,
     };
   }
+  const index = new Map(events.map((e) => [e.id, e]));
+  colourPaths(records, events[0]?.id, (_, id) => {
+    const finding = index.get(id);
+    return [nearest.get(finding.parent), ...(finding.links ?? [])];
+  });
   return records;
 }
 

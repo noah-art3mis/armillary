@@ -233,7 +233,7 @@ export function buttonExamples(controls, sample, samples) {
         "aria-expanded",
         String(b.getAttribute("aria-expanded") !== "true"),
       );
-  row("Quiet", quiet, expanded);
+  row("Quiet", quiet, expanded, example("collapse-all"));
   const close = sample("button", "", "close");
   close.setAttribute("aria-label", "Close");
   const library = sample("button", "", "control compact");

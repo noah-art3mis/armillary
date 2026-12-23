@@ -46,7 +46,18 @@ export function annotateAnswer(body, events, chip) {
   const nodes = [];
   while (walker.nextNode()) {
     const text = walker.currentNode;
-    if (!text.parentElement.closest("a,pre,code")) nodes.push(text);
+    if (!text.parentElement.closest("a,pre,code")) {
+      text.data = text.data.replace(
+        /\[([\w-]+(?:,\s*[\w-]+)+)\]/g,
+        (match, group) => {
+          const ids = group.split(/,\s*/);
+          return ids.every((id) => targets.has(id))
+            ? "[" + ids.join("] [") + "]"
+            : match;
+        },
+      );
+      nodes.push(text);
+    }
   }
   const explicit = new Set(
     nodes

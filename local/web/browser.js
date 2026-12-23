@@ -79,7 +79,7 @@ async (page) => {
         {
           classification: "Refuted",
           detail:
-            "## Answer\nNorth Bay stayed open. Check: (1) **cargo** flights; (2) passenger records.\n\n<img src=x onerror=alert(1)>",
+            "## Answer\nNorth Bay stayed open [passage, second]. Check: (1) **cargo** flights; (2) passenger records.\n\n<img src=x onerror=alert(1)>",
           links: ["source", "fact"],
         },
       ),
@@ -341,15 +341,33 @@ async (page) => {
     "Show the claim and a linked explanation without repeated verdict labels",
   );
   check(
-    (await page.innerText("#report")).includes(
-      "Searches 1 · Results 1 · Unique URLs 1 · Opened 0 of 1",
-    ),
+    (await page
+      .locator("#report table.coverage tbody:first-child tr")
+      .evaluateAll((rows) =>
+        rows
+          .map((row) =>
+            [...row.cells].map((cell) => cell.textContent).join(" "),
+          )
+          .join(" · "),
+      )) === "Searches 1 · Results 1 · Unique URLs 1 · Opened 0 of 1",
     "Missing search coverage",
   );
   check(
     (await page.locator(".evidence-source").count()) === 1 &&
+      (await page.locator(".evidence-source").evaluate((group) => {
+        const left = (selector) =>
+          group.querySelector(selector).getBoundingClientRect().left;
+        return (
+          getComputedStyle(group).borderTopWidth === "0px" &&
+          left("li") === left("strong") &&
+          group.scrollWidth === group.clientWidth
+        );
+      })) &&
       (await page.locator(".evidence-source li").count()) === 2 &&
-      (await page.locator(".evidence-source a").count()) === 1,
+      (await page.locator(".evidence-source a").count()) === 0 &&
+      (await page
+        .locator(".evidence-source .citation[data-node=source]")
+        .count()) === 1,
     "Passages not grouped by source",
   );
   check(
@@ -368,6 +386,10 @@ async (page) => {
   );
   await page.keyboard.press("Escape");
   await page.locator("#node-report").press("Enter");
+  check(
+    (await page.locator("#inspector .report-body .citation").count()) === 2,
+    "Missing grouped citations in verdict card",
+  );
   check(
     (await page.innerText("#inspector")).match(/refuted/gi)?.length === 1,
     "Verdict card needs its own classification even without a stance",
@@ -401,6 +423,18 @@ async (page) => {
     throw Error("Manual classification");
   await page.locator("#node-cargo").click();
   await page.locator("#expand").click();
+  await page.locator("#node-lookup").waitFor();
+  if (!(await page.isVisible("#collapse-all")))
+    throw Error("Missing collapse all");
+  await page.locator("#node-lookup").press("Enter");
+  await page.click("#collapse-all");
+  check(
+    !(await page.isVisible("#node-lookup")) &&
+      (await page.isDisabled("#collapse-all")) &&
+      (await page.innerText("#detail-title")) === "Did cargo flights depart?",
+    "Collapse all lost the active question",
+  );
+  await page.click("#expand");
   await page.locator("#node-lookup").waitFor();
   await page.locator("#dismiss").click();
   await page.locator("#node-lookup").click();

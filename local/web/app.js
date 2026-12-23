@@ -1,3 +1,4 @@
+import { annotateAnswer } from "./answer-links.js";
 import { thumbnail } from "./thumbnail.js";
 import { highlightedPassage } from "./excerpt.js";
 import { costPopover } from "./costs.js";
@@ -192,8 +193,12 @@ $("context-toggle").onclick = () => {
 const header = document.querySelector("#workbench header");
 const brand = header.querySelector("h1");
 $("home-brand").append(header.querySelector(".byline"));
-$("cases").before($("new-case"));
 $("new-case").hidden = false;
+const newInvestigation = $("new-case").cloneNode(true);
+newInvestigation.id = "menu-new-case";
+newInvestigation.onclick = () => $("menu").hidePopover();
+$("new-case").before(newInvestigation);
+$("cases").before($("new-case"));
 $("new-case").classList.add("control", "primary");
 $("open-report").classList.add("control", "compact", "primary", "report-link");
 $("new-case").onclick = $("close-saved").onclick = () => $("saved").close();
@@ -631,6 +636,7 @@ function draw() {
   const prior = canvas?.snapshot();
   canvas?.destroy();
   cards = mapEvents(current.events, expanded, selected);
+  $("collapse-all").disabled = !expanded.size;
   drawers.index(cards);
   canvas = graph(
     $("workbench").querySelector(".map"),
@@ -966,6 +972,10 @@ function renderInspector(body, e, code, parent, onCorrect) {
           ? markdownBody(detail)
           : node("p", detail),
     );
+  if (e.type === "report" && current && byId(e.id) === e) {
+    const prose = body.querySelector(".report-body");
+    if (prose) annotateAnswer(prose, current.events, citation);
+  }
   return title;
 }
 function inspect(e) {
@@ -1017,6 +1027,12 @@ $("connections").onclick = () => {
   $("relations").showModal();
 };
 $("close-relations").onclick = () => $("relations").close();
+$("collapse-all").onclick = () => {
+  expanded.clear();
+  draw();
+  if (selected && !cards[selected]) select(thread(current.events, selected));
+  else if (selected) detail();
+};
 $("expand").onclick = () => {
   const branch = thread(current.events, selected);
   if (expanded.has(branch)) expanded.delete(branch);

@@ -9,7 +9,9 @@ function lookup(root, selector) {
   if (
     root.tagName === selector ||
     root.attrs?.some(
-      (attr) => attr.name === "id" && "#" + attr.value === selector,
+      (attr) =>
+        (attr.name === "id" && "#" + attr.value === selector) ||
+        (attr.name === "data-layout" && "layout:" + attr.value === selector),
     )
   )
     return root;
@@ -46,6 +48,8 @@ const trace = lookup(page, "#trace").parentNode;
 trace.parentNode.childNodes = trace.parentNode.childNodes.filter(
   (n) => n !== trace,
 );
+remove("layout:Radial");
+insert("#notes-toggle", "collapse-branches", true);
 insert("#more", "history-toggle");
 insert("#methodology", "token-page");
 insert("#example", "landing");
