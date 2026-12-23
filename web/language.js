@@ -1,6 +1,6 @@
 import { partition } from "../domain/history.js";
 import { franc } from "franc-min";
-import { reader } from "../live/reader.js";
+import { reader } from "../prototype/reader.js";
 import pt from "./pt-BR.json" with { type: "json" };
 import es from "./es.json" with { type: "json" };
 const shared = reader(null, "pt-BR").t;

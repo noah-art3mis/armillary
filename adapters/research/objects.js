@@ -1,5 +1,5 @@
 import { PublicError } from "../../domain/rejection.js";
-import { digest } from "../../live/documents.js";
+import { digest } from "./documents.js";
 
 const types = new Map([
   ["txt", "text/plain"],

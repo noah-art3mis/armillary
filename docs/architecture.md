@@ -4,13 +4,11 @@
 
 The browser renders a fictional investigation where the graph, margin and report share node identities. Local instructions are kept in browser storage, and the build bundles the interface and fonts into a standalone page.
 
-## How the viewer connects
-
-The same graph runs inside an MCP Apps host and in a browser. When the agent calls `start_investigation` or `open_graph`, the host loads the bundled viewer, which calls `read_graph` with the session and its position in the event stream. Writes wake waiting readers in the same process, and after 20 seconds of silence the viewer requests updates again until it receives the report. Reopening a case reads the saved events without running another search.
+The standalone viewer in `replay/` reads saved investigations and shares graph rendering with the prototype. Only the benchmark harness uses MCP.
 
 ## Autonomous investigations
 
-The local and hosted apps share one case lifecycle, while each entry point supplies its own credentials and access policies. `adapters/workspace.js` connects `application/cases.js` to SQLite, file storage, research services and the Pi Durable investigator. The MCP server keeps a separate, agent-driven workflow.
+The local and hosted apps share one case lifecycle, while each entry point supplies its own credentials and access policies. `adapters/workspace.js` connects `application/cases.js` to SQLite, file storage, research services and the Pi Durable investigator.
 
 - `domain/` holds evidence, correction and spending rules.
 - `application/` coordinates intake, pause, resume and research actions.
@@ -31,7 +29,7 @@ A stop instruction targets its thread, and a late result can be recorded without
 
 Build for fact-checking first. Keep storage and model access independent where they already serve distinct purposes. Armillary owns the meaning of claims, assessments, corrections and the public investigation log. The [local investigator brief](local-investigator.md) uses Pi Durable as the single runtime and describes the recovery checks.
 
-The [storage decision](adr/0003-investigation-and-media-storage.md) separates the history of a case from the bytes of submitted and retrieved material. The existing MCP server and live document reader still use SQLite and local files directly.
+The [storage decision](adr/0003-investigation-and-media-storage.md) separates the history of a case from the bytes of submitted and retrieved material.
 
 ## Reading images and documents
 

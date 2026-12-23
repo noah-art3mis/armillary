@@ -517,7 +517,7 @@ test("annual report covers identify the publisher and period even when metadata 
 
 test("PDF extraction yields the event loop before processing finishes", async (t) => {
   if (spawnSync("pdftotext", ["-v"]).error) return t.skip("no pdftotext");
-  const { extract } = await import("../../live/documents.js");
+  const { extract } = await import("./documents.js");
   const bytes = await readFile(
     new URL("../../bench/schedule/notice.pdf", import.meta.url),
   );

@@ -3,10 +3,9 @@ import {
   createModels,
   createAssistantMessageEventStream,
 } from "@earendil-works/pi-ai";
-import script from "../checks/fixtures/airport.json" with { type: "json" };
-const item = (name) => script.find(([action]) => action === name)[1];
-export const claim = item("record_claim").quote;
-const { url, quote } = item("record_passage");
+import airport from "./airport.json" with { type: "json" };
+export const { claim } = airport;
+const { url, quote } = airport.log;
 const bulletin = "https://example.org/airport/notice";
 const records = new Map([
   [url, quote],
@@ -220,7 +219,7 @@ export function airportModel() {
               classification: "Refuted",
               title: "North Bay Airport stayed open to cargo flights on 12 May",
               detail:
-                item("write_report").text +
+                airport.report +
                 " The original source of the rumour is unknown. The departure settles the claim about all flights.",
               links: [id(finding)],
             },

@@ -19,18 +19,7 @@ test("domain, projections and application stay independent of adapters", async (
   const entryPoints = globSync(
     Object.keys(layers).map((layer) => layer + "/**/*.js"),
   ).filter((path) => !path.endsWith(".test.js"));
-  const {
-    metafile: { inputs },
-  } = await build({
-    entryPoints,
-    platform: "node",
-    format: "esm",
-    packages: "external",
-    bundle: true,
-    write: false,
-    outdir: "dist/check",
-    metafile: true,
-  });
+  const inputs = await dependencies(entryPoints);
   for (const layer of Object.keys(layers))
     assert.ok(
       entryPoints.some((p) => p.startsWith(layer + "/")),
@@ -47,3 +36,40 @@ test("domain, projections and application stay independent of adapters", async (
       );
   }
 });
+
+test("MCP dependencies stay confined to the benchmark harness", async () => {
+  const entryPoints = globSync("**/*.{js,jsx}", {
+    exclude: [
+      "node_modules/**",
+      "dist/**",
+      "bench/**",
+      "checks/**",
+      "**/*.test.js",
+      "**/*.browser.js",
+    ],
+  });
+  const inputs = await dependencies(entryPoints);
+  for (const [file, { imports }] of Object.entries(inputs))
+    for (const { path } of imports)
+      assert.ok(
+        !path.startsWith("@modelcontextprotocol/"),
+        file + " imports " + path,
+      );
+});
+
+async function dependencies(entryPoints) {
+  const {
+    metafile: { inputs },
+  } = await build({
+    entryPoints,
+    platform: "node",
+    format: "esm",
+    packages: "external",
+    loader: { ".svg": "text" },
+    bundle: true,
+    write: false,
+    outdir: "dist/check",
+    metafile: true,
+  });
+  return inputs;
+}
