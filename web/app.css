@@ -869,7 +869,7 @@ mark {
   button.quiet:where(:not(:hover, :focus-visible, [aria-expanded="true"])) {
   background: var(--panel);
 }
-:is(#example,#methodology) .graph-controls [data-layout][aria-pressed="true"] {
+:is(#example, #methodology) .graph-controls [data-layout][aria-pressed="true"] {
   color: var(--a);
   border-color: transparent;
   background: color-mix(in srgb, var(--a) 9%, var(--panel));
@@ -978,12 +978,14 @@ input[type="checkbox"] {
 .backup-actions button {
   flex: 1 0 auto;
 }
+#list-error:empty,
 #backup-error:empty {
   display: none;
 }
 #zip-help {
   font-size: 13px;
 }
+#list-error,
 #backup-error,
 #low-storage {
   color: var(--a);

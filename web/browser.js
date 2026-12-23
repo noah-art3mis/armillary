@@ -106,6 +106,8 @@ async (page) => {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/api/**", async (route) => {
     const req = route.request();
+    if (req.method() === "GET" && req.url().endsWith("/api/cases"))
+      return route.fulfill({ json: cases });
     if (req.method() === "DELETE") {
       deletions.push(req.url());
       cases = [];
@@ -586,7 +588,7 @@ async (page) => {
     throw Error("Settings show stale requirements");
   await page.click("#close-settings");
   await page.click("#home-library");
-  await page.waitForSelector("#saved[open]");
+  await page.locator("#saved[open] #cases svg circle").first().waitFor();
   const thumbnail = page.locator("#cases svg");
   const fills = await thumbnail
     .locator("circle")
@@ -622,7 +624,7 @@ async (page) => {
     throw Error("Cancel must dismiss without deleting");
   await bin.click();
   await Promise.all([
-    page.waitForResponse((r) => r.url().endsWith("/config")),
+    page.waitForResponse((r) => r.url().endsWith("/api/cases")),
     panel.getByRole("button", { name: "Delete" }).click(),
   ]);
   await page.getByText("No saved investigations").waitFor();

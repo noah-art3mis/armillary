@@ -268,9 +268,7 @@ async (page) => {
       throw Error("Horizontal overflow");
   }
   await page.click("#home-library");
-  await page.waitForSelector("#saved[open]");
-  if (!(await page.locator("#cases a svg circle").first().isVisible()))
-    throw Error("Missing saved graph");
+  await page.locator("#saved[open] #cases a svg circle").first().waitFor();
   await page.evaluate(() => {
     window.flights = 0;
     new MutationObserver((records) => {

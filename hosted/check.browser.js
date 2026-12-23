@@ -151,6 +151,7 @@ async (page) => {
     const response = await route.fetch();
     const json = await response.json();
     json.hosted.benchmark = true;
+    json.hosted.email = "signed-in@example.org";
     await route.fulfill({ response, json });
   });
   await page.route("**/api/averitec", (route) =>
@@ -164,6 +165,13 @@ async (page) => {
   );
   await page.reload();
   await page.waitForSelector("#funding-button[title]");
+  await page.click("#home-library");
+  await page.waitForSelector("#saved[open]");
+  check(
+    !(await page.isVisible("#guest-history")),
+    "Signed-in users see guest warning",
+  );
+  await page.click("#close-saved");
   await page.click("#more");
   await page.click("#advanced summary");
   await page.click("#hosted-sample");
@@ -349,6 +357,27 @@ async (page) => {
   check(
     result.suggestedFilename() === "armillary.zip" && !(await result.failure()),
     "Download failed",
+  );
+  await page.click("#close-saved");
+  await page.route("**/api/cases", (route) => route.abort(), { times: 1 });
+  await Promise.all([
+    page.waitForEvent("requestfailed", (req) =>
+      req.url().endsWith("/api/cases"),
+    ),
+    page.click("#library"),
+  ]);
+  check(
+    await page.isVisible("#saved #import-case"),
+    "Failed list blocked local import",
+  );
+  await page
+    .locator("#list-error")
+    .filter({ hasText: "Check your connection" })
+    .waitFor();
+  check(
+    !(await page.isVisible("#export-all")) &&
+      !(await page.locator("#cases a").count()),
+    "Stale cases after failure",
   );
   await chooseCase(caseFile);
   await page.waitForURL("**/#archive");

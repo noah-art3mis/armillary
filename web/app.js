@@ -213,7 +213,7 @@ for (const field of document.querySelectorAll(
 ))
   field.classList.add("control");
 for (const control of document.querySelectorAll(
-  ".toolbar button,#compose button,#activity,#connections,#expand",
+  "#method-toggle,.toolbar button,#compose button,#activity,#connections,#expand",
 ))
   control.classList.add("control", "compact");
 const timeInput = $("source-date"),
@@ -257,19 +257,16 @@ $("saved").onclick = (e) => {
 };
 for (const id of ["home-library", "menu-library"])
   $(id).prepend($("library").querySelector("svg").cloneNode(true));
-$("menu-library").onclick =
-  $("library").onclick =
-  $("home-library").onclick =
-    async () => {
-      $("menu").hidePopover();
-      try {
-        if (!(await showCases())) return;
-      } catch (e) {
-        error(e.message);
-        return;
-      }
-      $("saved").showModal();
-    };
+for (const id of ["menu-library", "library", "home-library"]) {
+  $(id).onclick = () => {
+    $("menu").hidePopover();
+    $("backup-error").textContent = "";
+    $("zip-help").hidden = !account.enabled;
+    $("guest-history").hidden = !account.enabled || account.signedIn;
+    $("saved").showModal();
+    showCases();
+  };
+}
 function tokens() {
   renderTokens($("tokens"), renderInspector);
   const list = node("section", "");
@@ -349,11 +346,22 @@ const visible = new IntersectionObserver((entries) => {
     }
 });
 $("saved").addEventListener("close", () => visible.disconnect());
+let listRequest = 0;
 async function showCases() {
-  const n = revision;
-  const cases = await api("/api/cases");
-  if (n !== revision) return;
+  const request = ++listRequest;
+  const active = () => request === listRequest && $("saved").open;
   visible.disconnect();
+  $("cases").replaceChildren();
+  $("empty").hidden = $("export-all").hidden = true;
+  $("list-error").textContent = "";
+  let cases;
+  try {
+    cases = await api("/api/cases");
+  } catch (e) {
+    if (active()) $("list-error").textContent = e.message;
+    return;
+  }
+  if (!active()) return;
   caseTitles = new Map(cases.map((c) => [c.id, c.title]));
   $("cases").replaceChildren(
     ...cases.map((c) => {
@@ -396,11 +404,7 @@ async function showCases() {
     }),
   );
   $("empty").hidden = cases.length > 0;
-  $("zip-help").hidden = !account.enabled;
   $("export-all").hidden = !account.enabled || !cases.length;
-  $("guest-history").hidden = !account.enabled || !!account.enabled.email;
-  $("backup-error").textContent = "";
-  return true;
 }
 async function create() {
   if (submitting || $("begin").disabled) return;
