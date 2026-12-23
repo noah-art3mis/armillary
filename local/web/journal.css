@@ -127,6 +127,32 @@
     padding-top: var(--space-2);
   }
 }
+.report-costs .coverage td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.report-costs .coverage tbody {
+  table-layout: fixed;
+}
+.report-costs .coverage th {
+  width: 40%;
+}
+.report-costs .coverage:not(:has(caption)) tbody:last-child tr:last-child {
+  font-weight: 600;
+}
+.report-costs .coverage:has(caption) {
+  display: table;
+  width: 100%;
+  table-layout: fixed;
+}
+.report-costs .coverage caption {
+  text-align: left;
+  font-weight: 600;
+  padding-bottom: var(--space-2);
+}
+.report-costs .coverage:has(caption) tbody {
+  display: table-row-group;
+}
 .journal-report h4 {
   margin-top: 22px;
   padding-top: 15px;

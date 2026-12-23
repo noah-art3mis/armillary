@@ -297,6 +297,25 @@ async (page) => {
   await page.click("#dismiss");
   await page.click("#nodes-close");
   await page.click("#open-report");
+  const billing = page.locator("#report .report-costs");
+  await billing.locator("summary").click();
+  const total = billing.locator("td").last();
+  await total.waitFor();
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(resolve)),
+  );
+  check(
+    await total.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return (
+        document
+          .elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+          ?.closest("td") === el
+      );
+    }),
+    "Expanding costs reveals the total above the report footer",
+  );
+  await billing.locator("summary").click();
   check(
     await page
       .locator(".journal-report section > h4")
@@ -617,5 +636,39 @@ async (page) => {
   await page.click("#more");
   await page.selectOption("#language", "auto");
   await page.unrouteAll();
+  for (const title of ["Original case", "Another case"]) {
+    await page.evaluate((title) => {
+      const at = "2026-01-01T00:00:00Z";
+      const data = {
+        format: "armillary/local-investigation",
+        title,
+        provider: "chatgpt",
+        modelId: "saved-model",
+        status: "done",
+        updatedAt: at,
+        cost: 0,
+        events: [{ id: "claim", type: "claim", title, at }],
+      };
+      const input = document.querySelector("#archive"),
+        files = new DataTransfer();
+      files.items.add(
+        new File([JSON.stringify(data)], "case.json", {
+          type: "application/json",
+        }),
+      );
+      input.files = files.files;
+      input.dispatchEvent(new Event("change"));
+    }, title);
+    await page.waitForFunction(
+      (title) => document.querySelector("#case-title").textContent === title,
+      title,
+    );
+    await page.click("#open-report");
+    const details = page.locator("#report .report-costs");
+    if (await details.evaluate((el) => el.open))
+      throw Error("New archive inherited expanded costs");
+    await details.locator("summary").click();
+    await page.click("#dismiss-report");
+  }
   return "Workbench passed";
 };

@@ -360,3 +360,22 @@
 .investigation .map:not([data-view="Pyramid"]) .point[data-inactive]::after {
   transform: scale(0.86);
 }
+
+@supports (background-clip: text) and (-webkit-text-fill-color: transparent) and
+  (color: color-mix(in srgb, white, black)) {
+  @media screen and (forced-colors: none) {
+    .case strong,
+    #report-title,
+    #report-summary > strong,
+    #report-classification {
+      background-image: linear-gradient(
+        165deg,
+        color-mix(in srgb, currentColor 72%, white),
+        currentColor 53%,
+        color-mix(in srgb, currentColor 91%, black)
+      );
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+  }
+}

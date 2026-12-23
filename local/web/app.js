@@ -5,10 +5,9 @@ import { annotateAnswer } from "./answer-links.js";
 import { displayTime, parseTime } from "./time.js";
 import { thumbnail } from "./thumbnail.js";
 import { highlightedPassage } from "./excerpt.js";
-import { costPopover } from "./costs.js";
+import { costPopover, costSummary } from "./costs.js";
 import { markdownBody, reportBody } from "./report-markdown.js";
 import { installChoices } from "./models.js";
-import { routerModel } from "../catalog.js";
 import { graph } from "../../prototype/graph.js";
 import {
   replayStops,
@@ -89,7 +88,7 @@ const money = (n) =>
     currency: "USD",
     maximumFractionDigits: 6,
   });
-const costs = costPopover($("spent"), $("cost-details"), money);
+const costs = costPopover($("spent"), $("cost-details"));
 const caseUrl = (id) => "/api/cases/" + encodeURIComponent(id);
 const caseHash = (id) => "#case=" + encodeURIComponent(id);
 let current,
@@ -820,6 +819,7 @@ async function navigate(data) {
   drawers.hideAll();
   reading.close();
   report.close();
+  $("report-content").replaceChildren();
   $("relations").close();
   $("menu").hidePopover();
   $("detail").hidden = true;
@@ -895,12 +895,6 @@ function render(data) {
   $("end").hidden = !replaying;
   $("case-status").toggleAttribute("data-replaying", !!replaying);
   $("speed-field").hidden = $("position").hidden = !replaying;
-  const provider =
-    data.provider === "airport"
-      ? t("Fictional airport")
-      : data.provider === "openrouter"
-        ? (routerModel(data.modelId)?.label ?? "OpenRouter")
-        : data.provider;
   const state = replaying
     ? t("Replay") + " " + (step + 1) + " / " + stops.length
     : outcome(data);
@@ -911,7 +905,14 @@ function render(data) {
       ? [node("small", t("Read-only archive"))]
       : []),
   );
-  costs.render(replaying ?? data, provider, budget, t);
+  const billing = costSummary(
+    replaying ?? data,
+    budget,
+    money,
+    t,
+    document.documentElement.lang,
+  );
+  costs.render(billing);
   $("spent").textContent =
     money(data.cost ?? 0) +
     (budget != null ? " / " + money(budget) : "") +
@@ -932,7 +933,7 @@ function render(data) {
     !!data.readOnly || (resumable && data.status !== "incomplete");
   $("case-title").textContent = $("case-title").title = data.title;
   $("status").dataset.verdict = data.status === "done" ? state : "";
-  renderReport($("report-content"), data, { chip: citation, t });
+  renderReport($("report-content"), data, { chip: citation, t, billing });
   appendReference($("report-content"), data, api, t);
   draw();
   notes();
