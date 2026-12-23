@@ -117,12 +117,12 @@ export function project(field, width, height, time, progress, targets) {
   for (const star of field) {
     if (star.button && targets?.paused()) continue;
     // Reversing progress also reverses the order in which the layers move.
-    const u = Math.min(1, Math.max(0, (progress - 0.24 * star.stagger) / 0.76));
+    const u = Math.min(1, Math.max(0, (progress - 0.12 * star.stagger) / 0.88));
     const travel = u * u * (3 - 2 * u);
     const scale = perspective(star.inverseDepth, travel);
-    const phase = time * (0.8 + 0.4 * star.stagger) + star.phase;
+    const phase = time * (0.9 + 0.2 * star.stagger) + star.phase;
     const angle =
-      0.012 * Math.sin(phase) + travel * (0.045 + star.inverseDepth * 0.22);
+      0.005 * Math.sin(phase) + travel * (0.018 + star.inverseDepth * 0.09);
     const cos = Math.cos(angle),
       sin = Math.sin(angle);
     const dx =
