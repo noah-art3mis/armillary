@@ -26,6 +26,31 @@ async (page) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await frames();
   if (await frames()) throw Error("Constellation ignores reduced motion");
+  const rigel = page.getByRole("button", { name: "Rigel", exact: true });
+  if (!(await rigel.isVisible())) throw Error("Missing Rigel");
+  await rigel.hover();
+  const info = page.locator("#star-tip");
+  for (const text of ["Rigel", "Orion", "HIP 24436", "0.18"])
+    if (!(await info.innerText()).includes(text))
+      throw Error("Incorrect star data: " + text);
+  await page.mouse.move(0, 0);
+  await info.waitFor({ state: "hidden" });
+  await rigel.focus();
+  await info.waitFor({ state: "visible" });
+  await page.keyboard.press("Escape");
+  await info.waitFor({ state: "hidden" });
+  await page.setViewportSize({ width: 320, height: 850 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await frames();
+  const belt = page.getByRole("button", { name: "Alnitak", exact: true });
+  const box = await belt.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  if (!(await info.innerText()).includes("Alnitak"))
+    throw Error("Orion belt targets overlap");
+  if ((await info.boundingBox()).height > 120)
+    throw Error("Star tooltip collapsed on mobile");
+  await page.mouse.move(0, 0);
+  await page.setViewportSize({ width: 1280, height: 850 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.waitForFunction(
     () => matchMedia("(prefers-reduced-motion: no-preference)").matches,

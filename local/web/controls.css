@@ -108,9 +108,14 @@ body:has(#home[hidden])
   ) {
   display: none;
 }
-#settings-fields > section:first-child {
+#settings-fields:has(#hosted-settings[hidden]) #guest-start,
+body:has(#home[hidden]) #guest-start,
+body:has(#guest-options:not([hidden])) #guest-start {
+  display: none;
+}
+#settings-fields > section:first-of-type {
   border: 0;
-  margin: 0;
+  margin-top: var(--space-3);
   padding: 0;
 }
 #settings :is(#provider, #search-provider) {
@@ -118,12 +123,16 @@ body:has(#home[hidden])
   margin-top: var(--space-2);
 }
 
-#budget-field label {
-  display: block;
-  margin-bottom: var(--space-2);
+#budget-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
 }
 #settings #budget {
-  width: 100%;
+  width: 10ch;
+  flex: none;
+  appearance: textfield;
 }
 #settings :is(#provider, #search-provider) svg {
   flex: none;
@@ -173,8 +182,8 @@ body:has(#home[hidden])
   border: 1px solid var(--line);
   border-radius: 12px;
 }
-#amount::-webkit-inner-spin-button,
-#amount::-webkit-outer-spin-button {
+:is(#budget, #amount)::-webkit-inner-spin-button,
+:is(#budget, #amount)::-webkit-outer-spin-button {
   appearance: none;
   margin: 0;
 }
@@ -530,11 +539,12 @@ button.text-action {
   top: 50%;
   transform: translateY(-70%) rotate(45deg);
 }
-.search-picker span::after {
+:is(.search-picker span, #provider)::after {
+  flex: none;
   transform: translateY(-20%) rotate(45deg);
 }
 .select-field::after,
-.search-picker span::after {
+:is(.search-picker span, #provider)::after {
   content: "";
   width: var(--space-2);
   height: var(--space-2);
@@ -680,12 +690,28 @@ button.text-action {
 .case-options span {
   display: none;
 }
+#star-tip,
 #benchmark-tip {
   pointer-events: none;
   width: fit-content;
   max-width: min(32ch, 90vw);
   padding: var(--space-3);
 }
+#star-tip {
+  width: max-content;
+}
+@media (max-width: 380px) {
+  #settings {
+    padding-inline: var(--space-3);
+  }
+  #settings #provider {
+    padding-inline: var(--space-2);
+  }
+  #settings-fields form input.control {
+    flex-basis: 100%;
+  }
+}
+#star-tip strong,
 #benchmark-tip strong {
   display: block;
   margin-bottom: var(--space-1);

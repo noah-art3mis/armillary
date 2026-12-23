@@ -1,4 +1,8 @@
 {
+  "Apparent magnitude": "Magnitude aparente",
+  "Start with guest credits. You only need API keys to use your own credits.": "Comece com créditos de visitante. Você só precisa de chaves de API para usar seus próprios créditos.",
+  "OpenRouter provides the AI model that analyzes the evidence.": "OpenRouter fornece o modelo de IA que analisa as provas.",
+  "Exa searches the web for sources to check the claim.": "Exa busca fontes na internet para verificar a afirmação.",
   "Model provider": "Provedor de modelos",
   "Budget per investigation (USD)": "Orçamento por investigação (USD)",
   "Log": "Registro",

@@ -117,6 +117,10 @@
         </button>
       </nav>
     </footer>
+    <div id="star-targets"></div>
+    <div id="star-tip" popover="manual" role="tooltip">
+      <strong></strong>Apparent magnitude <output></output> · <small></small>
+    </div>
   </section>
   <dialog id="privacy" aria-labelledby="privacy-title">
     <h3 id="privacy-title">Privacy</h3>
@@ -146,9 +150,17 @@
       aria-label="Close settings"
     ></button>
     <div id="settings-fields">
+      <p id="guest-start">
+        Start with guest credits. You only need API keys to use your own
+        credits.
+      </p>
       <section>
-        <strong>Model provider</strong
-        ><button
+        <strong>Model provider</strong>
+        <p id="model-info">
+          OpenRouter provides the AI model that analyzes the evidence.
+        </p>
+        <button
+          aria-describedby="model-info"
           type="button"
           class="control"
           id="provider"
@@ -183,8 +195,12 @@
         </div>
       </section>
       <section>
-        <strong>Search provider</strong
-        ><button
+        <strong>Search provider</strong>
+        <p id="search-info">
+          Exa searches the web for sources to check the claim.
+        </p>
+        <button
+          aria-describedby="search-info"
           type="button"
           id="search-provider"
           class="control search-picker"

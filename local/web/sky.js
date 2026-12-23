@@ -1,3 +1,5 @@
+import { figures, chart } from "./constellations.js";
+import { showTooltip } from "./costs.js";
 import {
   ShaderMount,
   meshGradientFragmentShader,
@@ -35,6 +37,73 @@ function paper(element, colors) {
   }
 }
 
+function starButtons() {
+  const tip = document.getElementById("star-tip");
+  const layer = document.getElementById("star-targets");
+  const stars = [];
+  let active;
+  function hide() {
+    active = undefined;
+    tip.hidePopover();
+  }
+  for (const figure of figures) {
+    const group = chart(figure).map((point) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.setAttribute("aria-label", point.name);
+      button.setAttribute("aria-describedby", tip.id);
+      layer.append(button);
+      function show() {
+        if (active === button) return;
+        active = button;
+        tip.querySelector("strong").textContent =
+          point.name + " · " + figure.name;
+        tip.querySelector("output").textContent = point.mag.toLocaleString(
+          document.documentElement.lang,
+        );
+        tip.querySelector("small").textContent = "HIP " + point.hip;
+        showTooltip(button, tip);
+      }
+      function nearest(e) {
+        // Adjacent belt stars share part of their touch targets on phones.
+        let best = Infinity,
+          reveal = show;
+        for (const star of group) {
+          const r = star.button.getBoundingClientRect();
+          const distance = Math.hypot(
+            e.clientX - r.left - r.width / 2,
+            e.clientY - r.top - r.height / 2,
+          );
+          if (distance < best) {
+            best = distance;
+            reveal = star.show;
+          }
+        }
+        reveal();
+      }
+      button.onpointerenter = button.onpointermove = (e) => {
+        if (e.pointerType !== "touch") nearest(e);
+      };
+      button.onpointerleave = (e) => {
+        if (e.pointerType !== "touch") hide();
+      };
+      button.onfocus = show;
+      button.onclick = (e) => (e.detail ? nearest(e) : show());
+      button.onblur = hide;
+      return { ...point, button, show, gold: point.hip === figure.gold };
+    });
+    stars.push(group);
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") hide();
+  });
+  document.addEventListener("pointerdown", (e) => {
+    if (e.target !== active) hide();
+  });
+  window.addEventListener("scroll", hide);
+  return { stars, hide, paused: () => !!active };
+}
+
 export function homeSky(canvas, motion) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -50,42 +119,51 @@ export function homeSky(canvas, motion) {
     else shader = paper(backdrop, colors);
   }
 
+  const targets = starButtons();
   function draw(time) {
     ctx.clearRect(0, 0, width, height);
-    ctx.strokeStyle = accent;
     const t = time * 0.000045;
     for (const star of stars) {
+      if (star.button && targets.paused()) continue;
       star.x = star.left + Math.sin(t + star.phase) * 14;
       star.y = star.top + Math.cos(t + star.phase) * 9;
+      if (star.button)
+        star.button.style.transform =
+          "translate(" + star.x + "px," + star.y + "px)";
     }
-    ctx.globalAlpha = 0.35;
-    ctx.lineWidth = 0.9;
-    for (const line of lines) {
-      ctx.beginPath();
-      for (const { x, y } of line) ctx.lineTo(x, y);
-      ctx.stroke();
-    }
-    for (const { x, y, radius, gold, phase } of stars) {
-      const light = pointer
-        ? Math.max(0, 1 - Math.hypot(pointer.x - x, pointer.y - y) / 150)
-        : 0;
-      ctx.globalAlpha =
-        radius > 1 ? 0.94 : 0.5 + 0.18 * Math.sin(t * 9 + phase) + light * 0.3;
-      ctx.fillStyle = gold ? "#ffcf77" : radius > 1 ? accent : "#f4f6ff";
-      const r = radius * (1 + light * 0.45);
-      ctx.beginPath();
-      if (gold) {
-        ctx.moveTo(x, y - r * 4);
-        ctx.quadraticCurveTo(x, y, x + 3 * r, y);
-        ctx.quadraticCurveTo(x, y, x, y + 4 * r);
-        ctx.quadraticCurveTo(x, y, x - 3 * r, y);
-        ctx.quadraticCurveTo(x, y, x, y - 4 * r);
-      } else ctx.arc(x, y, r, 0, 2 * Math.PI);
-      ctx.fill();
-    }
+    paint(ctx, stars, lines, t);
     if (motion.matches) frame = requestAnimationFrame(draw);
   }
 
+  function paint(pen, field, paths, t) {
+    pen.strokeStyle = accent;
+    pen.globalAlpha = 0.49;
+    pen.lineWidth = 0.9;
+    for (const line of paths) {
+      pen.beginPath();
+      for (const { x, y } of line) pen.lineTo(x, y);
+      pen.stroke();
+    }
+    for (const { x, y, radius, gold, phase, button } of field) {
+      const light = pointer
+        ? Math.max(0, 1 - Math.hypot(pointer.x - x, pointer.y - y) / 150)
+        : 0;
+      pen.globalAlpha = button
+        ? 1
+        : 0.65 + 0.14 * Math.sin(t * 9 + phase) + light * 0.2;
+      pen.fillStyle = gold ? "#ffda91" : button ? accent : "#f4f6ff";
+      const r = radius * (1 + light * 0.45);
+      pen.beginPath();
+      if (gold) {
+        pen.moveTo(x, y - r * 4);
+        pen.quadraticCurveTo(x, y, x + 3 * r, y);
+        pen.quadraticCurveTo(x, y, x, y + 4 * r);
+        pen.quadraticCurveTo(x, y, x - 3 * r, y);
+        pen.quadraticCurveTo(x, y, x, y - 4 * r);
+      } else pen.arc(x, y, r, 0, 2 * Math.PI);
+      pen.fill();
+    }
+  }
   function refresh() {
     cancelAnimationFrame(frame);
     pointer = undefined;
@@ -93,6 +171,7 @@ export function homeSky(canvas, motion) {
       draw(motion.matches ? performance.now() : 0);
   }
   new ResizeObserver(([{ contentRect }]) => {
+    targets.hide();
     width = contentRect.width;
     height = contentRect.height;
     if (width && height) {
@@ -103,79 +182,36 @@ export function homeSky(canvas, motion) {
       stars = [];
       lines = [];
       const compact = width < 700;
-      const size = Math.min(width / 1300, height / 780);
-      // Each figure moves as a unit. The fainter stars stay independent.
-      function figure(cx, cy, points, paths) {
-        const phase = cx * 7 + cy * 4;
-        const group = points.map(([x, y, gold]) => ({
-          left: width * cx + x * size,
-          top: height * cy + y * size,
-          phase,
-          gold,
-          radius: compact ? 1.25 : 2,
+      const positions = compact
+        ? [
+            [0.16, 0.135],
+            [0.83, 0.15],
+            [0.13, 0.78],
+            [0.86, 0.78],
+          ]
+        : [
+            [0.14, 0.25],
+            [0.86, 0.25],
+            [0.1, 0.76],
+            [0.9, 0.76],
+          ];
+      targets.stars.forEach((group, i) => {
+        const [cx, cy] = positions[i];
+        const size = Math.min(
+          width * (compact ? 0.115 : i < 2 ? 0.1 : 0.075),
+          height * 0.12,
+        );
+        const projected = group.map((point) => ({
+          ...point,
+          left: cx * width + point.x * size,
+          top: cy * height + point.y * size,
+          phase: cx * 7 + cy * 4,
+          radius: (compact ? 1.3 : 1.8) + (3.5 - point.mag) * 0.32,
         }));
-        stars.push(...group);
-        for (const path of paths) lines.push(path.map((i) => group[i]));
-      }
-      // Cassiopeia, the Dipper, the Southern Cross and Orion.
-      figure(
-        0.14,
-        compact ? 0.14 : 0.27,
-        [
-          [-130, -38],
-          [-77, 38, 1],
-          [-5, -20],
-          [39, 28],
-          [111, -63],
-        ],
-        [[0, 1, 2, 3, 4]],
-      );
-      figure(
-        0.86,
-        compact ? 0.13 : 0.26,
-        [
-          [-152, -58],
-          [-96, -72],
-          [-42, -46],
-          [-8, 1, 1],
-          [96, -8],
-          [75, 63],
-          [2, 62],
-        ],
-        [[0, 1, 2, 3, 4, 5, 6, 3]],
-      );
-      figure(
-        0.11,
-        0.77,
-        [
-          [24, -98],
-          [-28, 91, 1],
-          [-55, -38],
-          [66, -4],
-        ],
-        [
-          [0, 1],
-          [2, 3],
-        ],
-      );
-      figure(
-        0.89,
-        0.76,
-        [
-          [-62, -103, 1],
-          [53, -86],
-          [-19, 0],
-          [0, -8],
-          [20, -16],
-          [-48, 98],
-          [72, 74],
-        ],
-        [
-          [0, 2, 3, 4, 1],
-          [5, 2],
-          [4, 6],
-        ],
-      );
+        stars.push(...projected);
+        for (const path of figures[i].paths)
+          lines.push(path.map((index) => projected[index]));
+      });
       for (let i = 0; i < (width * height) / 4200; i++) {
         stars.push({
           left: Math.random() * width,
@@ -206,6 +242,7 @@ export function homeSky(canvas, motion) {
   motion.addEventListener("change", refresh);
   let flight;
   return function navigateSky(entering) {
+    targets.hide();
     flight?.remove();
     if (!entering || !motion.matches || !width || !height) return;
     const layer = document.createElement("canvas");
@@ -219,6 +256,7 @@ export function homeSky(canvas, motion) {
     document.body.append(layer);
     const start = performance.now();
     const field = stars;
+    const paths = lines;
     const w = width,
       h = height;
     pen.scale(devicePixelRatio, devicePixelRatio);
@@ -232,20 +270,22 @@ export function homeSky(canvas, motion) {
       }
       layer.style.opacity = 1 - t ** 3;
       pen.clearRect(-w / 2, -h / 2, w, h);
+      const zoom = 1 + 0.42 * t + 1.5 * t ** 4;
+      pen.save();
+      pen.scale(zoom, zoom);
+      pen.translate(-w / 2, -h / 2);
+      paint(pen, field, paths, now * 0.000045);
+      pen.restore();
+      pen.globalAlpha = t;
       for (const star of field) {
+        if (star.button) continue;
         const dx = star.x - w / 2,
           dy = star.y - h / 2;
-        const speed = 1 + star.phase;
-        const front = 1 + speed * t ** 3;
-        const tail = 1 + speed * t ** 3 * 0.66;
-        pen.strokeStyle = star.gold
-          ? "#ffcf77"
-          : star.radius > 1
-            ? accent
-            : "#d8eaff";
+        const front = zoom + star.phase * t ** 3;
+        pen.strokeStyle = "#d8eaff";
         pen.lineWidth = star.radius * (1 + t);
         pen.beginPath();
-        pen.moveTo(dx * tail, dy * tail);
+        pen.moveTo(dx * zoom, dy * zoom);
         pen.lineTo(dx * front, dy * front);
         pen.stroke();
       }

@@ -738,6 +738,7 @@ mark {
   cursor: help;
 }
 #delete-case,
+#star-tip,
 #benchmark-tip,
 #cost-details {
   position: fixed;
@@ -903,7 +904,7 @@ mark {
   gap: var(--space-2);
   margin-top: var(--space-2);
 }
-#settings-fields input.control {
+#settings-fields form input.control {
   flex: 1 1 10em;
 }
 #settings-fields label[for] {
@@ -973,4 +974,38 @@ input[type="checkbox"] {
 #backup-error,
 #low-storage {
   color: var(--a);
+}
+
+#star-targets {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#star-targets button {
+  position: absolute;
+  top: -9px;
+  left: -9px;
+  width: 18px;
+  height: 18px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  pointer-events: auto;
+  cursor: help;
+  border-radius: 50%;
+}
+#star-tip {
+  font: 13px/1.5 var(--font-body);
+}
+#star-tip strong {
+  font-size: 15px;
+}
+#star-tip small {
+  color: var(--muted);
+}
+#submit-case,
+#home-actions,
+#home-footer {
+  position: relative;
+  z-index: 1;
 }

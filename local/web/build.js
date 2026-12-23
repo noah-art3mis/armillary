@@ -111,6 +111,8 @@ await build({
       ["NOTICE", "LICENSE"]
         .map((file) => read("node_modules/@paper-design/shaders/" + file))
         .join("\n") +
+      "\n" +
+      read("licenses/d3-celestial.txt") +
       "*/",
   },
   outdir: out,
