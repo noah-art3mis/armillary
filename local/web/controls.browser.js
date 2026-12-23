@@ -9,6 +9,8 @@ async (page) => {
     (await page.isVisible("header h1"))
   )
     throw Error("Main screen needs centered branding");
+  if ((await page.inputValue("#logo")) !== "Original")
+    throw Error("Expected the original armillary logo by default");
   if (await page.locator("#saved").isVisible())
     throw Error("Saved cases still inline");
   await page.click("#funding-button");

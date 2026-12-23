@@ -28,6 +28,67 @@ input[type="number"] {
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
+  isolation: isolate;
+  position: relative;
+  background:
+    radial-gradient(
+      ellipse at 0 24%,
+      color-mix(in srgb, var(--a) 12%, transparent),
+      transparent 52%
+    ),
+    radial-gradient(
+      ellipse at 100% 80%,
+      color-mix(in srgb, #ffcf77 9%, transparent),
+      transparent 48%
+    ),
+    var(--paper);
+}
+#home::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.075;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath filter='url(%23n)' opacity='1' d='M0 0h160v160H0z'/%3E%3C/svg%3E");
+}
+.sky {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  width: 100%;
+  inset: 0;
+  height: 100%;
+  color: var(--a);
+  fill: currentColor;
+}
+.sky .stars {
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 4;
+}
+.sky .chart {
+  stroke: currentColor;
+  stroke-opacity: 0.32;
+  stroke-width: 1;
+  fill: none;
+}
+.sky.phone {
+  display: none;
+}
+@media (max-width: 700px) {
+  .sky:not(.phone) {
+    display: none;
+  }
+  .sky.phone {
+    display: block;
+    mask-image: linear-gradient(
+      black 15%,
+      transparent 27% 73%,
+      black 86%,
+      transparent
+    );
+  }
 }
 #home:not([hidden]) {
   display: flex;
