@@ -420,3 +420,22 @@ test("archive import cannot replace a missing comparison period with a value abs
   });
   assert.throws(() => archive(state), /scope/i);
 });
+
+test("a definitive archived verdict needs an active finding", () => {
+  const { state, append } = caseFile();
+  const gap = append({
+    type: "gap",
+    parent: "claim",
+    title: "Operator unknown",
+    material: false,
+  });
+  append({
+    type: "report",
+    parent: "claim",
+    title: "Supported",
+    classification: "Supported",
+    links: [gap],
+  });
+  state.status = "done";
+  assert.throws(() => openArchive(archive(state)), /finding/);
+});

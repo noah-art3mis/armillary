@@ -136,6 +136,32 @@ test("a missing material role gates the verdict even when the report omits the g
     ).error,
     /additional evidence/,
   );
+  state.events[1].sha256 = "same";
+  state.events.push({
+    id: "again",
+    type: "source",
+    parent: "claim",
+    sha256: "same",
+  });
+  state.documents.again = state.documents.e1;
+  const copy = await call("quote", {
+    parent: "again",
+    title: "Repeated",
+    quote: "Revenue fell by 60%.",
+    assertions: [
+      { frame: "event", roles: { subject: "Revenue" }, title: "Revenue fell." },
+    ],
+  });
+  assert.match(
+    (
+      await record("finding", [copy.assertions[0].id], {
+        role: "comparisonPeriod",
+        resolves: [gap.id],
+        relation: "context",
+      })
+    ).error,
+    /additional evidence/,
+  );
   const extra = await call("quote", {
     parent: "e1",
     title: "Period",
@@ -154,7 +180,14 @@ test("a missing material role gates the verdict even when the report omits the g
     relation: "context",
   });
   assert.equal(resolution.type, "finding");
-  assert.equal((await report("Supported", [resolution.id])).type, "report");
+  assert.match(
+    (await report("Supported", [finding.id])).error,
+    /resolving finding/,
+  );
+  const combined = await record("finding", [finding.id, resolution.id], {
+    relation: "supports",
+  });
+  assert.equal((await report("Supported", [combined.id])).type, "report");
   revise(state, extra.id, "outdated");
   assert.equal(state.events.at(-1).status, "outdated");
   assert.match(

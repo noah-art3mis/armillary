@@ -179,7 +179,7 @@ function verifyObservation(e, parent) {
 function snapshot(input) {
   const data = file.parse(input);
   const seen = new Map();
-  let structured = false;
+
   for (const e of data.events) {
     const parent = seen.get(e.parent);
     const links = (e.links ?? []).map((key) => seen.get(key));
@@ -244,19 +244,6 @@ function snapshot(input) {
       throw Error("Invalid assessment target");
     if (e.resolves?.some((id) => seen.get(id)?.type !== "gap"))
       throw Error("Invalid gap reference");
-    if (e.scopes || e.type === "assertion" || e.material !== undefined)
-      structured = true;
-    const inactive = ["stopped", "outdated"].includes(e.status);
-    if (
-      !inactive &&
-      (e.role !== undefined ||
-        e.material !== undefined ||
-        e.checks ||
-        e.resolves ||
-        (e.type === "report" && structured))
-    ) {
-      validateAssessment([...seen.values()], e);
-    }
     if (
       e.type === "finding" &&
       (!e.relation ||
@@ -274,7 +261,28 @@ function snapshot(input) {
       throw Error("Invalid report references");
     seen.set(e.id, e);
   }
-  return restoreHistory(data);
+  // Resolve historical rejections and stale dependencies before checking live decisions.
+  restoreHistory(data);
+  const history = [];
+  let structured = false;
+  for (const e of data.events) {
+    if (e.scopes || e.type === "assertion" || e.material !== undefined)
+      structured = true;
+    const inactive = ["stopped", "outdated"].includes(e.status);
+    if (
+      !inactive &&
+      (e.role !== undefined ||
+        e.material !== undefined ||
+        e.checks ||
+        e.resolves ||
+        (e.type === "report" && structured))
+    ) {
+      validateAssessment(history, e);
+    }
+
+    history.push(e);
+  }
+  return data;
 }
 
 export function archive(state) {

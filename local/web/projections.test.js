@@ -39,6 +39,12 @@ test("evidence tracks active premises in reverse order, even before a verdict an
       links: ["f", "other"],
     },
   );
+  const one = evidenceCards([
+    ...events.slice(0, -1),
+    { ...events.at(-1), links: ["other"] },
+  ]);
+  assert.equal(one.p.parent, "other");
+  assert.equal(one.f.detached, true);
   const final = evidenceCards(events);
   assert.equal(final.f.parent, "v");
   assert.equal(final.gap.detached, true);

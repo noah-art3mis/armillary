@@ -163,15 +163,6 @@ function record(state, args) {
       scopes: scopeStatements(args.scopes, state.events[0].title),
     };
   }
-  if (args.type === "report") {
-    if (!classifications.includes(args.classification))
-      throw Error("Supply classification for this verdict.");
-    if (
-      args.classification !== "Not Enough Evidence" &&
-      !args.links.some((id) => node(state, id).type === "finding")
-    )
-      throw Error("A definitive verdict requires a sourced finding.");
-  }
   validateAssessment(state.events, args);
   if (args.type === "correction") revise(state, args.parent, "outdated");
   if (args.material || args.resolves?.length)
@@ -276,7 +267,7 @@ export function tools(session) {
                   "e" + state.events.length,
                 );
                 if (event.status === "stopped") source.status = "stopped";
-                return finish(source);
+                return finish({ ...source, regions: doc.regions });
               }
               return finish({ id: event.id, cases });
             }

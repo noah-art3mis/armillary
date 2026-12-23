@@ -96,8 +96,15 @@ export function evidenceCards(events, t = (s) => s) {
   const ordinal = new Map(events.map((e, i) => [e.id, i + 1]));
   const cards = Object.create(null);
   const parents = new Map();
-  for (const e of rows) {
-    cards[e.id] = eventCard(e, ordinal.get(e.id), t);
+  for (const e of rows) cards[e.id] = eventCard(e, ordinal.get(e.id), t);
+  // Allocate shared premises to the verdict's branch before detached findings.
+  const ordered = new Set([root]);
+  for (const item of ordered) {
+    for (const id of item.links ?? [])
+      if (cards[id]) ordered.add(index.get(id));
+  }
+  for (const e of rows) ordered.add(e);
+  for (const e of ordered) {
     if (e.type === "source") continue;
     const premises = isObservation(e) ? [e.parent] : (e.links ?? []);
     for (const id of premises) if (!parents.has(id)) parents.set(id, e.id);

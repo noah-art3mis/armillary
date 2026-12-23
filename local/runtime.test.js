@@ -384,11 +384,42 @@ test("a paused case reopens without work, then continues only on explicit resume
   );
 });
 test("image observations reach the text model and the saved image stays local", async (t) => {
-  let prompt;
+  let prompt, priorImage, reply;
   const { app } = await setup(
     t,
     fake(
       (messages) => {
+        if (priorImage) {
+          const last = messages.at(-1);
+          if (last.role !== "toolResult")
+            return [
+              [
+                "prior",
+                {
+                  parent: "claim",
+                  purpose: "Inspect the banner",
+                  query: "Flights",
+                  caseId: priorImage,
+                  sourceId: "e1",
+                },
+              ],
+            ];
+          if (reply) return ["Done."];
+          reply = JSON.parse(last.content[0].text);
+          if (reply.regions)
+            return [
+              [
+                "quote",
+                {
+                  parent: reply.id,
+                  region: 0,
+                  quote: reply.regions[0].text,
+                  title: "Banner",
+                },
+              ],
+            ];
+          return ["No regions."];
+        }
         prompt = JSON.stringify(messages);
         return ["Date unknown."];
       },
@@ -428,6 +459,13 @@ test("image observations reach the text model and the saved image stays local", 
   assert.equal(
     (await app.original(id, "e1")).bytes.toString("base64"),
     image.data,
+  );
+  priorImage = id;
+  const copied = await app.idle((await app.create(input)).id);
+  assert.deepEqual(reply.regions, result.events[1].regions);
+  assert.equal(
+    copied.events.find((e) => e.type === "observation").quote,
+    "Flights cancelled",
   );
 });
 test("a budget pause lets the user raise the threshold and retry the investigation", async (t) => {

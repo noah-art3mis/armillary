@@ -1,3 +1,5 @@
+import { classifications } from "../classifications.js";
+
 // Roles name information to look for. Omission alone says nothing about truth.
 export const frames = {
   event: [
@@ -303,7 +305,12 @@ export function validateAssessment(events, event) {
             " " +
             (gap?.role ?? ""),
         );
-      const selection = (e) => JSON.stringify([e.parent, e.region, e.quote]);
+      const selection = (e) =>
+        JSON.stringify([
+          byId.get(e.parent)?.sha256 ?? e.parent,
+          e.region,
+          e.quote,
+        ]);
       const old = new Set(
         premises(byId, gap.links ?? [])
           .filter((e) => e.type === "observation")
@@ -318,6 +325,13 @@ export function validateAssessment(events, event) {
     }
   }
   if (type !== "report") return;
+  if (!classifications.includes(event.classification))
+    throw Error("Supply classification for this verdict.");
+  if (
+    event.classification !== "Not Enough Evidence" &&
+    !links.some((id) => active(byId.get(id)) && byId.get(id).type === "finding")
+  )
+    throw Error("A definitive verdict requires a sourced finding.");
   const gaps = openGaps(events);
   for (const gap of gaps.values())
     if (
@@ -332,7 +346,22 @@ export function validateAssessment(events, event) {
           (gap.role ?? gap.title) +
           "). Resolve it with a sourced finding or link it and use Not Enough Evidence.",
       );
-  checkComparison(events, event, premises(byId, links));
+  const evidence = premises(byId, links);
+  const cited = new Set(evidence.map((e) => e.id));
+  for (const finding of events) {
+    if (finding.type !== "finding" || !active(finding) || cited.has(finding.id))
+      continue;
+    const id = finding.resolves?.find((id) => byId.get(id)?.material);
+    if (id)
+      throw Error(
+        "Link resolving finding " +
+          finding.id +
+          " for material gap " +
+          id +
+          " directly or through another cited finding.",
+      );
+  }
+  checkComparison(events, event, evidence);
   const closed = links.find(
     (id) => byId.get(id)?.type === "gap" && !gaps.has(id),
   );
