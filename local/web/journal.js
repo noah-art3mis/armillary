@@ -1,3 +1,4 @@
+import { partition } from "../history.js";
 import { classifications } from "../../classifications.js";
 import { annotateAnswer } from "./answer-links.js";
 import { reportBody } from "./report-markdown.js";
@@ -46,7 +47,8 @@ export function journal(events, activity = false) {
 }
 const inactive = (e) => ["stopped", "outdated"].includes(e.status);
 export function assessment(events) {
-  const active = events.filter((e) => !inactive(e));
+  const { investigation, conversation } = partition(events);
+  const active = investigation.filter((e) => !inactive(e));
   const findings = active.filter((e) => e.type === "finding");
   const answered = new Set(
     findings
@@ -55,9 +57,11 @@ export function assessment(events) {
   );
   const verdict = active.findLast((e) => e.type === "report");
   return {
+    investigation,
+    conversation,
     findings,
     verdict,
-    previous: events.filter((e) => e.type === "report" && e !== verdict),
+    previous: investigation.filter((e) => e.type === "report" && e !== verdict),
     unresolved: active.filter(
       (e) => e.type === "gap" || (e.type === "question" && !answered.has(e.id)),
     ),
@@ -114,13 +118,26 @@ export function logText(event) {
 
 function logEntry(
   { event: e, sources, leads, errors },
-  { chip, citation, openReport, openActivity, answer, verdict },
+  {
+    chip,
+    citation,
+    openReport,
+    openActivity,
+    answer,
+    verdict,
+    conversation,
+    events,
+  },
 ) {
   const article = el("article");
   article.className = "entry journal-item";
   article.dataset.event = e.id;
   if (e === verdict) article.dataset.verdict = classification(verdict);
   const { role, text } = logText(e);
+  const chat = conversation.has(e.id);
+  const reply =
+    chat &&
+    ((e.type === "note" && conversation.has(e.parent)) || e.type === "report");
   const update =
     e.type === "note" &&
     e.actor === "investigator" &&
@@ -139,7 +156,13 @@ function logEntry(
     title.querySelector("svg"),
     [
       "#" + title.dataset.number,
-      errors ? "Update" : e.type === "execution" ? "Tool error" : role,
+      reply
+        ? "Answer"
+        : errors
+          ? "Update"
+          : e.type === "execution"
+            ? "Tool error"
+            : role,
       status,
     ]
       .filter(Boolean)
@@ -164,8 +187,13 @@ function logEntry(
     article.append(el("p", text), el("p", e.detail));
     return article;
   }
-  if (e !== answer) article.append(title);
-  if (e === answer || e === verdict) {
+  if (!chat && e !== answer) article.append(title);
+  if (reply) {
+    const body = reportBody(e.detail || text);
+    annotateAnswer(body, events, citation);
+    article.append(body);
+  } else if (chat) article.append(el("p", update || text));
+  else if (e === answer || e === verdict) {
     const link = el(
       "button",
       verdict ? "Open report" : "Open provisional report",
@@ -211,6 +239,7 @@ function logEntry(
   )
     refs.add(e.parent);
   for (const ref of e.references ?? []) refs.add(ref.id);
+  for (const id of refs) if (conversation.has(id)) refs.delete(id);
   if (refs.size) {
     const links = el("span");
     links.append(...Array.from(refs, (id) => citation(id)));
@@ -233,13 +262,16 @@ export function renderLog(
   state,
   { chip, citation, openReport, openActivity, activity = false },
 ) {
+  const { verdict, conversation, investigation } = assessment(state.events);
   const handlers = {
+    events: state.events,
+    conversation,
     chip,
     citation,
     openReport,
     openActivity,
-    answer: finalNote(state),
-    verdict: assessment(state.events).verdict,
+    answer: finalNote({ ...state, events: investigation }),
+    verdict,
   };
   const sameCase = container.dataset.case === state.id;
   const top = container.scrollTop;
@@ -273,7 +305,10 @@ function classification(verdict) {
   );
 }
 function reportSummary(verdict, claim) {
-  const title = eventTitle(verdict);
+  const title = eventTitle(verdict).replace(
+    /^advisory report(?: \(revised\))?:\s*(\p{L})/iu,
+    (_, initial) => initial.toUpperCase(),
+  );
   return title === classification(verdict) || title === claim ? "" : title;
 }
 export function reportDetail(verdict) {
@@ -313,10 +348,59 @@ function searchCoverage(events) {
   ].join(" · ");
 }
 
+function coverageRows(events) {
+  const docs = events.filter((e) => e.type === "source");
+  const cases = new Set(docs.map((e) => e.fromCase).filter(Boolean));
+  const active = events.filter((e) => !inactive(e));
+  const findings = active.filter((e) => e.type === "finding");
+  const context = findings.filter((e) => e.relation === "context").length;
+  const row = (items) =>
+    items
+      .filter(([, count]) => count)
+      .map(([name, count]) => name + " " + count)
+      .join(" · ");
+  return [
+    searchCoverage(events),
+    row([
+      ["Documents", docs.length],
+      ["PDFs", docs.filter((e) => e.mime === "application/pdf").length],
+      [
+        "Uploads",
+        docs.filter((e) => e.origin === "upload" && !e.fromCase && !e.url)
+          .length,
+      ],
+      [
+        "Fact-checks (title match)",
+        docs.filter(
+          (e) =>
+            e.title !== e.url &&
+            /\bfact[ -]?check(?:ing|ed|s)?\b/iu.test(e.title),
+        ).length,
+      ],
+      ["Earlier cases consulted", cases.size],
+    ]),
+    row([
+      ["Passages", active.filter((e) => e.type === "passage").length],
+      ["Context findings", context],
+      [context ? "Other findings" : "Findings", findings.length - context],
+      ["Gaps", active.filter((e) => e.type === "gap").length],
+    ]),
+  ].filter(Boolean);
+}
+
+function evidenceSections(findings) {
+  return [
+    ["Context and scope", findings.filter((e) => e.relation === "context")],
+    ["Findings and evidence", findings.filter((e) => e.relation !== "context")],
+  ];
+}
+
 export function renderReport(container, state, { chip }) {
-  const { verdict, findings, unresolved, leads, previous } = assessment(
-    state.events,
-  );
+  const { verdict, findings, unresolved, leads, previous, investigation } =
+    assessment(state.events);
+  const included = new Set(investigation);
+  const later = coverageRows(state.events.filter((e) => !included.has(e)));
+  state = { ...state, events: investigation };
   const byId = new Map(state.events.map((e) => [e.id, e]));
   const report = el("div");
   report.className = "journal-report";
@@ -324,14 +408,16 @@ export function renderReport(container, state, { chip }) {
   const headline = dialog.querySelector("#report-title");
   const result = classification(verdict);
   dialog.dataset.verdict = result;
-  dialog.querySelector("#report-classification").textContent = result;
+  const rating = el("strong", result);
+  rating.id = "report-classification";
   const jump = chip;
   function answerBody(text) {
     const body = reportBody(text);
     annotateAnswer(body, state.events, jump);
     return body;
   }
-  headline.replaceChildren(el("q", state.title));
+  const conclusion = verdict && reportSummary(verdict, state.title);
+  headline.textContent = conclusion || state.title;
   function addEvidence(parent, e) {
     const entry = el("div");
     entry.className = "report-entry";
@@ -391,17 +477,14 @@ export function renderReport(container, state, { chip }) {
       groups.get(key).append(row);
     }
   }
-  if (verdict) {
-    const title = reportSummary(verdict, state.title);
-    if (title) {
-      const summary = el("p", title);
-      summary.className = "report-summary";
-      summary.append(" ", jump(verdict.id));
-      report.append(summary);
-    } else headline.append(" ", jump(verdict.id));
-  }
-  const coverage = searchCoverage(state.events);
-  if (coverage) report.append(el("small", coverage));
+  const summary = el("p");
+  summary.className = "report-summary";
+  summary.append(rating);
+  if (conclusion) summary.append(": ", el("q", state.title));
+  if (verdict) summary.append(" ", jump(verdict.id));
+  report.append(summary);
+  for (const row of coverageRows(investigation))
+    report.append(el("small", row));
   if (!verdict || state.status !== "done")
     report.append(el("small", reportHeading(state, verdict)));
   if (verdict) addEvidence(report, verdict);
@@ -424,7 +507,7 @@ export function renderReport(container, state, { chip }) {
   );
   for (const [title, entries] of [
     ["Corrections", corrections],
-    ["Findings and evidence", findings],
+    ...evidenceSections(findings),
     ["Open questions", unresolved],
     ["Possible next steps", leads],
   ]) {
@@ -433,6 +516,11 @@ export function renderReport(container, state, { chip }) {
     group.append(el("h4", title));
     for (const item of entries) addEvidence(group, item);
     report.append(group);
+  }
+  if (later.length) {
+    const followup = disclosure("After the report");
+    for (const row of later) followup.append(el("small", row));
+    report.append(followup);
   }
   if (previous.length) {
     const history = disclosure("Earlier assessments");
@@ -445,19 +533,23 @@ export function renderReport(container, state, { chip }) {
 
 // Copy only the current assessment. Collapsed history is intentionally excluded.
 export function reportText(state) {
-  const { findings, verdict, unresolved, leads } = assessment(state.events);
+  const { findings, verdict, unresolved, leads, investigation } = assessment(
+    state.events,
+  );
+  state = { ...state, events: investigation };
   const byId = new Map(state.events.map((e) => [e.id, e]));
+  const conclusion = verdict && reportSummary(verdict, state.title);
   const sections = [
-    classification(verdict),
-    state.title,
+    ...(conclusion
+      ? [conclusion, classification(verdict) + ": “" + state.title + "”"]
+      : [classification(verdict), state.title]),
     reportHeading(state, verdict),
+    ...coverageRows(investigation),
   ];
-  const coverage = searchCoverage(state.events);
-  if (coverage) sections.push(coverage);
   function line(event) {
     const body =
       event === verdict
-        ? [reportSummary(event, state.title), reportDetail(event)]
+        ? [reportDetail(event)]
         : [event.title, event.detail !== event.title && event.detail];
     for (const id of event.links ?? []) {
       const item = byId.get(id);
@@ -473,7 +565,7 @@ export function reportText(state) {
       "Corrections",
       state.events.filter((e) => e.type === "correction" && !inactive(e)),
     ],
-    ["Findings and evidence", findings],
+    ...evidenceSections(findings),
     ["Open questions", unresolved],
     ["Possible next steps", leads],
   ])

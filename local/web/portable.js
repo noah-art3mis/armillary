@@ -1,5 +1,5 @@
 import { classifications } from "../../classifications.js";
-import { restoreHistory } from "../history.js";
+import { partition, restoreHistory } from "../history.js";
 import { resolveReferences } from "../references.js";
 import { z } from "zod";
 import { investigation, ref } from "../../semantics.js";
@@ -37,6 +37,7 @@ const event = z.object({
   links: z.array(id).optional(),
   references: z.array(z.object({ label: z.string(), id })).optional(),
   actor: text,
+  duringRun: z.boolean().optional(),
   intent: z.enum(["question", "instruction", "correction"]).optional(),
   at: z.iso.datetime(),
   status: text,
@@ -77,6 +78,7 @@ const file = z.object({
   provider: z.enum(["airport", "openrouter", "chatgpt"]),
   modelId: z.string().optional(),
   searchProvider: z.literal("exa").optional(),
+  endPublishedDate: z.iso.datetime().optional(),
   status: z
     .enum(["running", "paused", "done", "failed", "incomplete"])
     .transform((status) => (status === "running" ? "paused" : status)),
@@ -162,9 +164,10 @@ export function graphJSON(state) {
   const data = snapshot({ ...state, format });
   const { graph, root, add, claim, assess } = investigation(data.title);
   const records = new Map();
+  const { conversation } = partition(data.events);
   for (const e of data.events) {
     const parent = records.get(e.parent);
-    if (e.type === "execution") {
+    if (e.type === "execution" || conversation.has(e.id)) {
       // Preserve the thread for replies to historical errors without exporting the error.
       records.set(e.id, parent);
       continue;

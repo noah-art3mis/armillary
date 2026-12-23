@@ -19,6 +19,12 @@ test("airport connects an actual quoted passage to the report and reopens offlin
   const initial = await app.create({ provider: "airport" });
   const result = await app.idle(initial.id);
   assert.equal(result.status, "done", JSON.stringify(result.events.at(-1)));
+  assert.equal(
+    result.events.find((e) => e.type === "report").title,
+    "North Bay Airport stayed open to cargo flights on 12 May",
+  );
+  const { reportText } = await import("./web/journal.js");
+  assert.doesNotMatch(reportText(result), /Uploads/);
   const passage = result.events.find((e) => e.type === "passage");
   assert.match(passage.quote, /NB24/);
   const source = result.events.find((e) => e.id === passage.parent);
@@ -42,7 +48,14 @@ test("airport connects an actual quoted passage to the report and reopens offlin
   const ids = Object.keys(cards);
   assert.deepEqual(
     saved.graph,
-    ids.map((id) => [ids.indexOf(cards[id].parent), cards[id].kind]),
+    ids.map((id) => {
+      const e = result.events.find((e) => e.id === id);
+      return [
+        ids.indexOf(cards[id].parent),
+        cards[id].kind,
+        e.classification ?? e.relation ?? null,
+      ];
+    }),
   );
   assert.equal((await viewer.list()).length, 1);
   await viewer.remove(initial.id);
@@ -896,4 +909,120 @@ test("unclassified messages block further research and surface a missing classif
   const done = await app.idle(id);
   assert.equal(reads, 0);
   assert.equal(done.status, "failed");
+});
+
+test("a follow-up question cannot run research or replace the report, even with parallel tool calls", async (t) => {
+  const record = (type, title) => [
+    "record",
+    {
+      type,
+      title,
+      parent: "claim",
+      detail: title,
+      ...(type === "report" ? { links: ["e1"] } : {}),
+    },
+  ];
+  let searches = 0;
+  const turns = [
+    [record("gap", "Missing dates")],
+    [record("report", "Dates unknown")],
+    ["Done"],
+    [
+      ["classify", { message: "e3", intent: "question" }],
+      record("question", "Where?"),
+    ],
+    [["search", { parent: "claim", purpose: "Search", query: "airport" }]],
+    [record("report", "Reply")],
+    ["The dates were missing."],
+    [["classify", { message: "e5", intent: "instruction" }]],
+    [record("report", "Revised")],
+    ["Done"],
+  ];
+  const { app } = await setup(
+    t,
+    fake(() => turns.shift() ?? ["End"], {
+      search: async () => {
+        searches++;
+        return { cost: 0, results: [] };
+      },
+    }),
+  );
+  const { id } = await app.create(input);
+  const original = await app.idle(id);
+  assert.equal(original.status, "done");
+  await app.act(id, { action: "message", text: "Why?" });
+  const result = await app.idle(id);
+  assert.equal(searches, 0);
+  assert.deepEqual(result.events.slice(0, 3), original.events);
+  assert.deepEqual(
+    result.events.slice(3).map((e) => [e.type, e.parent]),
+    [
+      ["message", "claim"],
+      ["note", "e3"],
+    ],
+  );
+  assert.equal(result.events.at(-1).detail, "The dates were missing.");
+  const { graphJSON } = await import("./web/portable.js");
+  assert.equal(graphJSON(result), graphJSON(original));
+  await app.act(id, { action: "message", text: "Revise the report." });
+  assert.equal((await app.idle(id)).events.at(-1).title, "Revised");
+});
+
+test("the case publication cutoff travels to every Exa query and survives archival", async (t) => {
+  const endPublishedDate = "2025-01-01T00:00:00.000Z",
+    seen = [];
+  const { app } = await setup(
+    t,
+    fake(
+      (ms) =>
+        ms.some((m) => m.role === "toolResult")
+          ? ["Done"]
+          : ["airport", "cargo"].map((query) => [
+              "search",
+              { parent: "claim", purpose: "Check records", query },
+            ]),
+      {
+        search: async (query, options) => {
+          seen.push(options.endPublishedDate);
+          return { cost: 0, results: [] };
+        },
+      },
+    ),
+  );
+  const result = await app.idle(
+    (await app.create({ ...input, endPublishedDate })).id,
+  );
+  assert.deepEqual(seen, [endPublishedDate, endPublishedDate]);
+  const { openArchive, archive } = await import("./web/portable.js");
+  assert.equal(openArchive(archive(result)).endPublishedDate, endPublishedDate);
+});
+
+test("resuming an incomplete check after an answer allows investigation again", async (t) => {
+  const turns = [
+    ["Missing schedule"],
+    [["classify", { message: "e2", intent: "question" }]],
+    ["No schedule"],
+    [
+      [
+        "record",
+        {
+          parent: "claim",
+          type: "gap",
+          title: "Missing schedule",
+          detail: "No public record",
+        },
+      ],
+    ],
+    ["Done"],
+  ];
+  const { app } = await setup(
+    t,
+    fake(() => turns.shift() ?? ["End"]),
+  );
+  const { id } = await app.create(input);
+  await app.idle(id);
+  await app.act(id, { action: "message", text: "What is missing?" });
+  await app.idle(id);
+  await app.act(id, { action: "resume" });
+  assert.ok((await app.idle(id)).events.some((e) => e.type === "gap"));
 });

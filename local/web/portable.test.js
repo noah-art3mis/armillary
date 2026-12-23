@@ -60,9 +60,18 @@ test("reopening rejected actions keeps original numbering without presenting the
     at: last.at,
     parent: last.id,
   });
+  state.events.push({
+    id: "e14",
+    type: "instruction",
+    title: "Review the record",
+    actor: "user",
+    parent: "e13",
+    at: last.at,
+  });
   const graph = JSON.parse(graphJSON(state))["@graph"];
   const find = (id) => graph.find((n) => n["schema:identifier"] === id);
-  assert.equal(find("e13")["prov:used"]["@id"], find(last.parent)["@id"]);
+  assert.equal(find("e13"), undefined);
+  assert.equal(find("e14")["prov:used"]["@id"], find(last.parent)["@id"]);
 });
 test("a stopped premise invalidates the dependent verdict when reopened", async (t) => {
   const state = await airport(t);

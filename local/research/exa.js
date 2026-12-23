@@ -42,10 +42,15 @@ export function exa(apiKey, fetch) {
     }
   }
   return {
-    search(query, { signal } = {}) {
+    search(query, { signal, endPublishedDate } = {}) {
       return request(
         "search",
-        { query, type: "auto", contents: { highlights: true } },
+        {
+          query,
+          type: "auto",
+          endPublishedDate,
+          contents: { highlights: true },
+        },
         signal,
         searchCost,
         (results) => ({

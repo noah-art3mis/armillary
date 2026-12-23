@@ -355,3 +355,18 @@ test("failed paid requests retain the billed amount or report uncertain cost", a
     cost: 0.004,
   });
 });
+
+test("Exa receives the exclusive publication cutoff on dated searches", async (t) => {
+  const endPublishedDate = "2025-01-01T00:00:00.000Z";
+  let body;
+  const api = createResearch({
+    dir: await scratch(t),
+    apiKey: "fictional",
+    fetch: async (endpoint, init) => {
+      body = JSON.parse(init.body);
+      return Response.json({ results: [] });
+    },
+  });
+  await api.search("flight", { endPublishedDate });
+  assert.equal(body.endPublishedDate, endPublishedDate);
+});

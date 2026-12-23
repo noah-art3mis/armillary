@@ -1,3 +1,4 @@
+import { partition } from "../history.js";
 import { resolveReferences } from "../references.js";
 import { icon } from "./icons.js";
 const kinds = {
@@ -13,6 +14,7 @@ const secondary = new Set(["note", "search", "lead", "instruction", "stop"]);
 export const label = (event) =>
   ({
     claim: "Claim",
+    finding: event.relation === "context" ? "Context" : "Finding",
     message: event.intent === "question" ? "Question" : "Your message",
     note: event.actor === "reader" ? "Read source" : "Update",
     lead: "Possible next step",
@@ -94,6 +96,7 @@ export function eventTitle(event) {
 }
 
 export function mapEvents(events, expanded, selected) {
+  const { conversation } = partition(events);
   const followed = new Set(events.map((e) => e.parent));
   const branch = branches(events),
     nearest = new Map();
@@ -105,7 +108,8 @@ export function mapEvents(events, expanded, selected) {
       nearest.get(e.parent) ?? (e === events[0] ? undefined : events[0].id);
     if (
       parent &&
-      (e.type === "execution" ||
+      (conversation.has(e.id) ||
+        e.type === "execution" ||
         (extractedLink(e) &&
           e.id !== selected &&
           !followed.has(e.id) &&
@@ -119,9 +123,11 @@ export function mapEvents(events, expanded, selected) {
     nearest.set(e.id, e.id);
     records[e.id] = {
       parent:
-        (["report", "finding"].includes(e.type) &&
-          e.links?.find((id) => records[id])) ||
-        parent,
+        e.type === "report"
+          ? events[0].id
+          : (e.type === "finding" && e.links?.find((id) => records[id])) ||
+            parent,
+      verdict: e.type === "report" ? e.classification : undefined,
       stance: e.relation === "context" ? "contextualizes" : e.relation,
       kind: kinds[e.type] ?? "Action",
       kindName: label(e),
@@ -192,6 +198,7 @@ export function connections(events, id) {
   const event = events.find((e) => e.id === id);
   const related = [];
   // Only link the captures when an extracted reference led to the same URL.
+  const { conversation } = partition(events);
   const index = new Map(events.map((e) => [e.id, e]));
   const extracted = new Map();
   for (const link of events) {
@@ -214,7 +221,8 @@ export function connections(events, id) {
     if (source.id === id) related.push({ id: citing.id, label: "Cited by" });
   }
   for (const e of events) {
-    if (e.type === "execution" || extractedLink(e)) continue;
+    if (conversation.has(e.id) || e.type === "execution" || extractedLink(e))
+      continue;
     if (event.links?.includes(e.id))
       related.push({ id: e.id, label: "Evidence" });
     else if (e.links?.includes(id))

@@ -1,3 +1,4 @@
+import { followUp } from "./history.js";
 import { classifications } from "../classifications.js";
 import { validateReferences } from "./premises.js";
 import { defineTool } from "@earendil-works/pi-durable";
@@ -174,6 +175,14 @@ export function tools(session) {
                 },
                 true,
               );
+            if (followUp(state.events))
+              return finish(
+                {
+                  error:
+                    "Answer this question in text using the saved record. Cite evidence IDs in brackets. Do not call tools or revise the report.",
+                },
+                true,
+              );
             const parent = validateReferences(state, args, inactive, name);
             if (name === "record") return finish(record(state, args));
             if (name === "quote") {
@@ -261,6 +270,7 @@ export function tools(session) {
             if (name === "search") {
               const { results, cost } = await research.search(args.query, {
                 signal,
+                endPublishedDate: state.endPublishedDate,
               });
               pending.cost = cost;
               pending.results = results;

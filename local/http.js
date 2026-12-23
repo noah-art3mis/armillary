@@ -15,6 +15,7 @@ const submission = z
     provider: z.enum(["airport", "openrouter", "chatgpt"]),
     modelId: nonempty.optional(),
     searchProvider: z.literal("exa").optional(),
+    endPublishedDate: z.iso.datetime().optional(),
     text: z.string().default(""),
     time: nonempty.optional(),
     place: nonempty.optional(),
@@ -36,10 +37,26 @@ const submission = z
       .default([]),
     budget,
   })
-  .refine(({ provider, modelId, searchProvider, text, files, time, place }) =>
-    provider === "airport"
-      ? !modelId && !searchProvider && !files.length && !text && !time && !place
-      : !!(text.trim() || files.length),
+  .refine(
+    ({
+      provider,
+      modelId,
+      searchProvider,
+      text,
+      files,
+      time,
+      place,
+      endPublishedDate,
+    }) =>
+      provider === "airport"
+        ? !modelId &&
+          !searchProvider &&
+          !files.length &&
+          !text &&
+          !time &&
+          !place &&
+          !endPublishedDate
+        : !!(text.trim() || files.length),
   );
 const action = z
   .strictObject({

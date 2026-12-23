@@ -163,7 +163,8 @@ test("report and timeline keep the explanation while removing only matching verd
     title: "Airport closed",
     events: [event],
   });
-  assert.match(copy, /Cargo flights continued\nA cargo flight departed/);
+  assert.match(copy, /^Cargo flights continued\n\nRefuted: “Airport closed”/);
+  assert.match(copy, /A cargo flight departed/);
   assert.equal(copy.match(/Refuted/gi).length, 1);
   const mismatch = { ...event, classification: "Supported" };
   assert.equal(logText(mismatch).text, event.title);
@@ -209,7 +210,7 @@ test("coverage matches saved documents across page fragments and keeps queries d
   });
   assert.match(text, /Results 3 · Unique URLs 2 · Opened 1 of 2/);
 });
-test("the report starts with its recorded classification and never guesses from a finding or free text", () => {
+test("the report leads with its conclusion and recorded classification and never guesses from a finding or free text", () => {
   const verdict = {
     id: "v",
     type: "report",
@@ -218,7 +219,11 @@ test("the report starts with its recorded classification and never guesses from 
     detail: "The terminal closed.",
   };
   const state = { title: "Airport", status: "done", events: [verdict] };
-  assert.ok(reportText(state).startsWith("Refuted\n\nAirport"));
+  assert.ok(
+    reportText(state).startsWith(
+      "Cargo flights continued\n\nRefuted: “Airport”",
+    ),
+  );
   verdict.status = "outdated";
   assert.ok(reportText(state).startsWith("Unclassified"));
 });
@@ -330,4 +335,143 @@ test("claim prefixes move into metadata only in the log, including on questions"
     role: "You · Question",
     text: message.title,
   });
+});
+
+test("a saved follow-up report leaves the original assessment intact and shows scope separately", () => {
+  const events = [
+    { id: "claim", type: "claim", title: "Traffic fell" },
+    {
+      id: "e1",
+      type: "finding",
+      parent: "claim",
+      title: "Cargo fell",
+      relation: "supports",
+    },
+    {
+      id: "e2",
+      type: "finding",
+      parent: "claim",
+      title: "North Bay",
+      relation: "context",
+    },
+    {
+      id: "e3",
+      type: "report",
+      parent: "claim",
+      title: "Period unknown",
+      classification: "Not Enough Evidence",
+      links: ["e2", "e1"],
+    },
+  ];
+  const state = { status: "done", title: "Traffic fell", events };
+  const original = reportText(state);
+  const ids = () => Object.keys(mapEvents(events, new Set(["claim", "e5"])));
+  const before = ids();
+  events.push(
+    {
+      id: "e4",
+      parent: "claim",
+      type: "message",
+      actor: "user",
+      title: "Where?",
+      intent: "question",
+    },
+    { id: "e5", type: "question", parent: "e4", title: "Where?" },
+    {
+      id: "e6",
+      type: "finding",
+      parent: "e5",
+      title: "Follow-up finding",
+      relation: "context",
+    },
+    {
+      id: "e7",
+      type: "report",
+      parent: "e5",
+      title: "Answer",
+      links: ["e6"],
+      classification: "Supported",
+    },
+  );
+  events.splice(
+    events.length - 1,
+    0,
+    {
+      id: "progress",
+      type: "note",
+      actor: "investigator",
+      parent: "claim",
+      title: "Investigator",
+      detail: "Checking location.",
+    },
+    {
+      id: "progress2",
+      type: "note",
+      actor: "investigator",
+      parent: "claim",
+      title: "Investigator",
+      detail: "Another location.",
+    },
+  );
+  assert.equal(reportText(state), original);
+  assert.equal(assessment(events).verdict.id, "e3");
+  assert.deepEqual(ids(), [...before, "e6"]);
+  assert.match(
+    original,
+    /Context and scope\nNorth Bay[\s\S]*Findings and evidence\nCargo fell/,
+  );
+  assert.equal(journal(events).at(-1).event.id, "e7");
+  events.push(
+    {
+      id: "e8",
+      type: "instruction",
+      actor: "user",
+      title: "Reassess",
+      parent: "claim",
+    },
+    { ...events[3], id: "e9" },
+  );
+  assert.equal(assessment(events).verdict.id, "e9");
+});
+
+test("report coverage distinguishes opened fact checks, saved documents and active evidence without searches", () => {
+  const state = {
+    title: "Airport",
+    events: [
+      {
+        type: "source",
+        title: "Fact-checking North Bay",
+        url: "https://example.org/story",
+        mime: "text/html",
+      },
+      {
+        type: "source",
+        title: "Log",
+        mime: "application/pdf",
+        origin: "upload",
+      },
+      { type: "source", title: "Notice", fromCase: "other" },
+      { type: "passage" },
+      { type: "finding", relation: "context" },
+      { type: "finding", relation: "supports" },
+      { type: "finding", status: "outdated" },
+      { type: "gap" },
+      {
+        type: "report",
+        title: "Advisory report: cargo flights continued",
+        classification: "Refuted",
+      },
+    ],
+  };
+  const copy = reportText(state);
+  assert.match(copy, /^Cargo flights continued/);
+  assert.match(
+    copy,
+    /Documents 3 · PDFs 1 · Uploads 1 · Fact-checks \(title match\) 1 · Earlier cases consulted 1/,
+  );
+  assert.match(
+    copy,
+    /Passages 1 · Context findings 1 · Other findings 1 · Gaps 1/,
+  );
+  assert.doesNotMatch(copy, /Searches/);
 });

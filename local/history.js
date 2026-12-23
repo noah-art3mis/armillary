@@ -1,5 +1,52 @@
+// Keep the original event stream and numbering for replay. Older sessions
+// sometimes recorded a second report underneath a conversational question.
+export function partition(events) {
+  const conversation = new Set(),
+    replies = new Set(),
+    investigation = [];
+  let reported = false,
+    answering = false;
+  for (const e of events) {
+    const message = e.actor === "user" && e.type === "message";
+    if (e.actor === "user")
+      answering = message && e.intent === "question" && !e.duringRun;
+    const chat =
+      message ||
+      (replies.has(e.parent) && ["question", "report"].includes(e.type)) ||
+      (e.type === "note" &&
+        e.actor === "investigator" &&
+        (conversation.has(e.parent) ||
+          (answering && e.title === "Investigator")));
+    if (chat && e.id) conversation.add(e.id);
+    if (chat && e.type === "note" && conversation.has(e.parent))
+      answering = false;
+    if (e.actor === "user" && !message) replies.clear();
+    if (
+      (reported && message && e.intent === "question" && !e.duringRun) ||
+      replies.has(e.parent)
+    )
+      replies.add(e.id);
+    if (chat || replies.has(e.id)) continue;
+    investigation.push(e);
+    if (e.type === "report") reported = true;
+  }
+  return { conversation, investigation };
+}
+
+export function followUp(events) {
+  const last = events.findLast((e) => e.actor === "user");
+  if (last?.intent !== "question" || last.duringRun) return;
+  if (
+    !events.some(
+      (e) =>
+        e.parent === last.id && e.type === "note" && e.actor === "investigator",
+    )
+  )
+    return last;
+}
+
 export function completion(events) {
-  return events.some(
+  return partition(events).investigation.some(
     (e) =>
       e.type === "report" && e.status !== "stopped" && e.status !== "outdated",
   )

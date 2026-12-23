@@ -67,7 +67,7 @@ const examples = [
   ["stop", "Stop checking arrivals."],
   [
     "report",
-    "The airport stayed open to cargo flights",
+    "North Bay Airport stayed open to cargo flights on 12 May",
     {
       links: ["finding"],
       detail: "**Refuted.** One departure rules out a complete closure.",

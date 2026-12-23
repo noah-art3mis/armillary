@@ -261,3 +261,23 @@ test("every investigation node has an identifiable icon", () => {
   assert.ok(icons.every((icon) => icon?.includes("<svg")));
   assert.equal(new Set(icons).size, types.length);
 });
+
+test("a verdict belongs to the claim while its evidence follows only its cited premises", () => {
+  const report = {
+    ...investigation.find((e) => e.id === "final"),
+    parent: "cargo",
+    links: ["proof", "missing"],
+  };
+  const events = [
+    ...investigation.filter((e) => e.id !== "final"),
+    { id: "missing", type: "gap", parent: "cargo", title: "Unknown period" },
+    report,
+  ];
+  assert.equal(mapEvents(events, new Set()).final.parent, events[0].id);
+  assert.deepEqual(
+    connections(events, "final")
+      .filter((e) => e.label === "Evidence")
+      .map((e) => e.id),
+    report.links,
+  );
+});

@@ -68,11 +68,6 @@ sheet.childNodes.splice(
   sheet.childNodes.indexOf(actions) - sheet.childNodes.indexOf(title) - 1,
   parseFragment('<div id="report-content"></div>').childNodes[0],
 );
-sheet.childNodes.splice(
-  sheet.childNodes.indexOf(title),
-  0,
-  parseFragment('<strong id="report-classification"></strong>').childNodes[0],
-);
 lookup(page, "head").childNodes.push(
   ...parseFragment(
     '<link rel="icon" href="data:,"><link rel="stylesheet" href="./app.css"><script defer src="./app.js"></script>',

@@ -129,7 +129,7 @@ export function airportModel() {
     }
     if (users.length > 1 && found.at(-1)?.intent === "question")
       return [
-        "The recorded flight log shows that NB24 departed on 12 May. It cannot establish what happened on other dates.",
+        `The recorded flight log shows that NB24 departed on 12 May [${id("NB24 left at noon")}]. It cannot establish what happened on other dates.`,
       ];
     if (users.length > 1)
       return [
@@ -217,7 +217,7 @@ export function airportModel() {
               parent: "claim",
               type: "report",
               classification: "Refuted",
-              title: "The airport stayed open to cargo flights",
+              title: "North Bay Airport stayed open to cargo flights on 12 May",
               detail:
                 item("write_report").text +
                 " The original source of the rumour is unknown. The departure settles the claim about all flights.",

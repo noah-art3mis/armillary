@@ -88,6 +88,12 @@ export function costPopover(trigger, panel, money) {
     row(config, "Model", provider);
     if (data.provider === "openrouter") row(config, "Provider", "OpenRouter");
     if (data.searchProvider === "exa") row(config, "Search", "Exa");
+    if (data.endPublishedDate)
+      row(
+        config,
+        "Published before",
+        data.endPublishedDate.replace("T", " ").replace(":00.000Z", " UTC"),
+      );
     if (data.tokens != null)
       row(config, "Tokens", data.tokens.toLocaleString("en-US"));
     if (budget != null) row(config, "Budget", money(budget));

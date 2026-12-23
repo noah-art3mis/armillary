@@ -327,6 +327,10 @@ async function create(sample) {
   const amount = draftBudget;
   const time = $("source-date").value,
     place = $("source-place").value.trim();
+  const endPublishedDate = sample
+    ? undefined
+    : (!$("sample-id").hidden && $("sample-id").dataset.cutoff) ||
+      (time ? new Date(time).toISOString() : undefined);
   const uploads = sample ? [] : [...files];
   if (!sample && !text && !uploads.length)
     return error("Enter a claim or attach a file.");
@@ -342,6 +346,7 @@ async function create(sample) {
       searchProvider,
       text,
       files: encoded,
+      endPublishedDate,
       time: sample ? undefined : time || undefined,
       place: sample ? undefined : place || undefined,
       budget: sample ? undefined : amount,
@@ -366,6 +371,22 @@ async function create(sample) {
     submitting = false;
     $("begin").disabled = $("airport").disabled = false;
   }
+}
+for (const [field, submit] of [
+  ["claim", "begin"],
+  ["message", "send"],
+]) {
+  $(field).addEventListener("keydown", (event) => {
+    if (
+      event.key !== "Enter" ||
+      event.shiftKey ||
+      event.isComposing ||
+      event.defaultPrevented
+    )
+      return;
+    event.preventDefault();
+    if (!event.repeat && !$(submit).disabled) $(submit).click();
+  });
 }
 $("submit-case").onsubmit = (e) => {
   e.preventDefault();
@@ -402,7 +423,14 @@ $("random-averitec").onclick = () => {
     attachments();
     time.value = place.value = "";
     claim.value = item.claim;
-    $("sample-id").textContent = item.id;
+    $("sample-id").dataset.cutoff = item.endPublishedDate ?? "";
+    $("sample-id").textContent =
+      item.id +
+      (item.endPublishedDate
+        ? " · Exa · Published before " +
+          item.endPublishedDate.split("T")[0] +
+          " UTC"
+        : "");
     $("sample-id").hidden = false;
     if ($("home").hidden) {
       history.pushState(null, "", "#start");
