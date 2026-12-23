@@ -220,8 +220,6 @@
   "The investigator did not classify your message. Resume to try again.": "O investigador não classificou sua mensagem. Retome a investigação para tentar novamente.",
   "excluding plan usage": "sem incluir o uso do plano",
   "charge unconfirmed": "cobrança não confirmada",
-  "AVeriTeC cases": "Casos do AVeriTeC",
-  "AVeriTeC tests how well fact-checking systems verify real claims using evidence from the web.": "O AVeriTeC avalia como os sistemas de checagem verificam afirmações reais com evidências da web.",
   "Random case": "Caso aleatório",
   "Search claims or case IDs": "Buscar afirmação ou ID",
   "No matching cases": "Nenhum caso encontrado",
@@ -233,8 +231,6 @@
   "Archive": "Cópia arquivada",
   "Loading…": "Carregando…",
   "Reference unavailable. Save the full development set as ~/.armillary/averitec-reference.json.": "Referência indisponível. Salve o conjunto de desenvolvimento completo em ~/.armillary/averitec-reference.json.",
-  "Discard your unsent message and open this AVeriTeC claim?": "Descartar a mensagem e abrir esta afirmação do AVeriTeC?",
-  "Replace this draft, including files, time and place, with this AVeriTeC claim?": "Substituir este rascunho, incluindo arquivos, data e local, por esta afirmação do AVeriTeC?",
   "Speaker": "Autor da fala",
   "Reporting source": "Fonte de divulgação",
   "Location": "Local",
@@ -245,5 +241,14 @@
   "Required reannotation": "Exigiu nova anotação",
   "Show benchmark details": "Mostrar detalhes do conjunto",
   "Yes": "Sim",
-  "No": "Não"
+  "No": "Não",
+  "Discard your unsent message and open this claim?": "Descartar a mensagem e abrir esta afirmação?",
+  "Replace this draft, including files, time and place, with this claim?": "Substituir este rascunho, incluindo arquivos, data e local, por esta afirmação?",
+  "Benchmark cases": "Casos de avaliação",
+  "Dataset": "Conjunto de dados",
+  "No date cutoff": "Sem limite de data",
+  "No reference verdict": "Sem veredito de referência",
+  "Dataset unavailable": "Conjunto de dados indisponível",
+  "Relevant": "Relevante",
+  "Irrelevant": "Irrelevante"
 }

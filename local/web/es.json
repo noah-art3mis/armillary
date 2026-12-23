@@ -248,8 +248,6 @@
   "The investigator did not classify your message. Resume to try again.": "El investigador no clasificó tu mensaje. Reanuda la investigación para volver a intentarlo.",
   "excluding plan usage": "sin incluir el uso del plan",
   "charge unconfirmed": "cargo sin confirmar",
-  "AVeriTeC cases": "Casos de AVeriTeC",
-  "AVeriTeC tests how well fact-checking systems verify real claims using evidence from the web.": "AVeriTeC evalúa cómo los sistemas de verificación comprueban afirmaciones reales con pruebas de la web.",
   "Random case": "Caso aleatorio",
   "Search claims or case IDs": "Buscar afirmación o ID",
   "No matching cases": "No se encontraron casos",
@@ -261,8 +259,6 @@
   "Archive": "Copia archivada",
   "Loading…": "Cargando…",
   "Reference unavailable. Save the full development set as ~/.armillary/averitec-reference.json.": "Referencia no disponible. Guarda el conjunto de desarrollo completo en ~/.armillary/averitec-reference.json.",
-  "Discard your unsent message and open this AVeriTeC claim?": "¿Descartar el mensaje y abrir esta afirmación de AVeriTeC?",
-  "Replace this draft, including files, time and place, with this AVeriTeC claim?": "¿Reemplazar este borrador, incluidos los archivos, la fecha y el lugar, por esta afirmación de AVeriTeC?",
   "Speaker": "Declarante",
   "Reporting source": "Fuente de difusión",
   "Location": "Lugar",
@@ -273,5 +269,14 @@
   "Required reannotation": "Requirió nueva anotación",
   "Show benchmark details": "Mostrar detalles del conjunto",
   "Yes": "Sí",
-  "No": "No"
+  "No": "No",
+  "Discard your unsent message and open this claim?": "¿Descartar el mensaje y abrir esta afirmación?",
+  "Replace this draft, including files, time and place, with this claim?": "¿Reemplazar este borrador, incluidos los archivos, la fecha y el lugar, por esta afirmación?",
+  "Benchmark cases": "Casos de evaluación",
+  "Dataset": "Conjunto de datos",
+  "No date cutoff": "Sin fecha límite",
+  "No reference verdict": "Sin veredicto de referencia",
+  "Dataset unavailable": "Conjunto de datos no disponible",
+  "Relevant": "Relevante",
+  "Irrelevant": "Irrelevante"
 }

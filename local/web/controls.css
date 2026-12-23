@@ -766,3 +766,20 @@ button.text-action {
     align-items: center;
   }
 }
+#benchmark-dataset {
+  width: 100%;
+  background: var(--paper);
+  color: inherit;
+}
+#benchmark-list {
+  overflow-wrap: anywhere;
+}
+#benchmark.claims-only {
+  width: min(800px, 96vw);
+}
+#benchmark.claims-only th:first-child {
+  width: 100%;
+}
+#benchmark .benchmark-meta label[hidden] {
+  display: none;
+}

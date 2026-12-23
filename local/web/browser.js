@@ -108,6 +108,24 @@ async (page) => {
       cases = [];
       return route.fulfill({ status: 204 });
     }
+    if (req.url().endsWith("/druid"))
+      return route.fulfill({
+        json: [{ id: "druid-bay_1", claim: "Airport open" }],
+      });
+    if (req.url().endsWith("/druid/bay_1"))
+      return route.fulfill({
+        json: {
+          claim: "Airport open",
+          label: "Half True",
+          evidence: [
+            {
+              text: "Cargo only",
+              relevant: true,
+              stance: "insufficient-supports",
+            },
+          ],
+        },
+      });
     if (req.url().endsWith("/averitec/17"))
       return route.fulfill({
         json: {
@@ -235,6 +253,20 @@ async (page) => {
     !(await page.getByText("Cargo flights continued.").count()),
     "Reference visible before reveal",
   );
+  await page.selectOption("#benchmark-dataset", "druid");
+  await page.getByText("Airport open", { exact: true }).waitFor();
+  check(
+    !(await page.getByText("Cargo only").count()),
+    "DRUID reference leaked",
+  );
+  await page.click("#benchmark-list [aria-expanded]");
+  await page.getByText("Cargo only", { exact: true }).waitFor();
+  check(
+    (await page.innerText("#benchmark-list")).includes("insufficient-supports"),
+    "Missing stance",
+  );
+  await page.selectOption("#benchmark-dataset", "averitec");
+  await page.locator("#benchmark-list tbody").nth(1).waitFor();
   await page.fill("#benchmark-search", "averitec-17");
   check(
     (await page.locator("#benchmark-list tbody").count()) === 1,

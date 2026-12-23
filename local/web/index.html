@@ -126,11 +126,14 @@
   </dialog>
   <dialog id="benchmark" aria-labelledby="benchmark-title">
     <button id="close-benchmark" class="close" aria-label="Close"></button>
-    <h3 id="benchmark-title">AVeriTeC cases</h3>
-    <p>
-      AVeriTeC tests how well fact-checking systems verify real claims using
-      evidence from the web.
-    </p>
+    <h3 id="benchmark-title">Benchmark cases</h3>
+    <select class="control" id="benchmark-dataset" aria-label="Dataset">
+      <option value="averitec">AVeriTeC · dev</option>
+      <option value="druid">DRUID</option>
+      <option value="multifc-dev">MultiFC · dev</option>
+      <option value="multifc-train">MultiFC · train</option>
+      <option value="multifc-test">MultiFC · test</option>
+    </select>
     <div class="benchmark-tools">
       <input
         class="control"
@@ -291,7 +294,7 @@
   ><button id="airport">Try the airport example</button>
   <details id="advanced">
     <summary id="advanced-label">Advanced</summary>
-    <button id="browse-averitec" aria-haspopup="dialog">AVeriTeC cases</button>
+    <button id="browse-averitec" aria-haspopup="dialog">Benchmark cases</button>
     <button id="download">Export knowledge graph</button>
   </details>
 </template>
