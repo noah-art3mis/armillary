@@ -13,7 +13,7 @@ const paths = {
   stop: "M8 3h8l5 5v8l-5 5H8l-5-5V8z M9 9h6v6H9z",
   lead: "M5 22V3m0 1c5-4 9 4 15 0v10c-6 4-10-4-15 0",
   gap: "M9 3H3v18h6 M15 3h6v18h-6 M8 12h.1m4 0h.1m4 0h.1",
-  passage: "M6 4h12v17l-6-4-6 4z M9 9h6m-6 4h4",
+  passage: "M6 4h12v17l-6-4-6 4z",
   note: "M4 3h16v12l-6 6H4z M14 21v-6h6 M8 8h8m-8 4h4",
 };
 export const nodeTypes = Object.keys(paths);
