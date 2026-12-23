@@ -929,6 +929,11 @@ function disconnect() {
   connection = null;
 }
 async function navigate(data) {
+  navigateSky?.(
+    $("home").getClientRects().length > 0 &&
+      (location.hash.startsWith("#case=") ||
+        (location.hash === "#archive" && imported)),
+  );
   const n = ++revision;
   referenceDialog.close();
   $("benchmark").close();
@@ -1605,7 +1610,7 @@ $("clear").onclick = () => {
   select(null);
 };
 const allowMotion = matchMedia("(prefers-reduced-motion: no-preference)");
-homeSky(document.querySelector("canvas.sky"), allowMotion);
+const navigateSky = homeSky(document.querySelector("canvas.sky"), allowMotion);
 let messageResize;
 function sizeMessage() {
   const start = message.offsetHeight;

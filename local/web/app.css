@@ -46,6 +46,15 @@ input[type="number"] {
   z-index: -1;
   pointer-events: none;
 }
+.star-flight {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--paper);
+  z-index: 101;
+  pointer-events: none;
+}
 .sky {
   mask-image: radial-gradient(ellipse at 50% 45%, transparent 12%, black 64%);
 }
