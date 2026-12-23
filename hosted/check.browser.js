@@ -187,5 +187,32 @@ async (page) => {
     "Unavailable demo offered",
   );
   await page.unroute("**/api/config");
+  await page.route("**/api/config", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.hosted.accounts = true;
+    await route.fulfill({ response, json });
+  });
+  await page.reload();
+  await page.waitForSelector("#account-action");
+  let release;
+  const pending = new Promise((resolve) => (release = resolve));
+  await page.route("**/api/config", async (route) => {
+    await pending;
+    await route.continue();
+  });
+  const request = page.waitForRequest("**/api/config");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await request;
+  try {
+    await page.click("#account-action");
+    check(
+      await page.isVisible("#account-email"),
+      "Sign in blocked during focus refresh",
+    );
+  } finally {
+    release();
+  }
+  await page.unrouteAll({ behavior: "wait" });
   return "Hosted passed";
 };

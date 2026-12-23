@@ -69,14 +69,14 @@ export function hostedControls(api, t, refresh) {
     return providers.map((p) => ({ ...p, models: config.guestModels }));
   }
   async function perform(button, work) {
-    button.disabled = true;
+    if (button) button.disabled = true;
     $("provider-message").textContent = "";
     try {
       await work();
     } catch (e) {
       $("provider-message").textContent = t(e.message);
     } finally {
-      button.disabled = false;
+      if (button) button.disabled = false;
     }
   }
   $("use-keys").onclick = $("funding-button").onclick = () =>
@@ -125,7 +125,7 @@ export function hostedControls(api, t, refresh) {
   window.addEventListener("focus", () => {
     if (config)
       perform(
-        $("funding-button"),
+        null,
         $("settings").open
           ? refresh
           : async () => {
