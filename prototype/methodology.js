@@ -4,7 +4,7 @@ import { icon } from "../local/web/icons.js";
 import horizon from "./assets/horizon.svg";
 
 const page = document.getElementById("methodology");
-const topic = page.querySelector("select");
+const outline = page.querySelector("#method-outline");
 const $ = (id) => document.getElementById(id);
 const reader = $("inspector");
 const panel = $("detail");
@@ -56,12 +56,10 @@ function add(label, kind, parent, glyph, detail, href) {
   return id;
 }
 const root = add("Armillary", "Methodology", undefined, horizon);
-topic.add(new Option("All topics", root));
 let section, idea;
 for (const el of source.children) {
   if (el.tagName === "H2") {
     section = add(el.textContent, "Question", root, icon("question"));
-    topic.add(new Option(el.textContent, section));
   } else if (el.tagName === "H3") {
     idea = add(
       el.textContent,
@@ -126,8 +124,7 @@ function chip(id) {
   button.onclick = () => {
     dialog.close();
     if (!visible[id]) {
-      topic.value = id;
-      draw();
+      draw(id);
     }
     inspect(id);
   };
@@ -163,15 +160,22 @@ function showConnections() {
   dialog.showModal();
 }
 function escape(e) {
-  if (e.key !== "Escape" || document.querySelector(":modal")) return;
+  if (
+    e.key !== "Escape" ||
+    document.querySelector(":modal") ||
+    outline.matches(":popover-open")
+  )
+    return;
   e.stopImmediatePropagation();
   if ($("citation-preview").matches(":popover-open")) hidePreview();
   else close();
 }
-function draw() {
+function draw(id = active) {
+  active = id;
+  for (const button of outline.querySelectorAll("button"))
+    button.setAttribute("aria-current", String(button.value === active));
   close();
   canvas?.destroy();
-  const active = topic.value;
   visible = {};
   function visit(id, parent, thread) {
     visible[id] = { ...records[id], parent, thread };
@@ -186,16 +190,36 @@ function draw() {
       return page;
     });
 }
-const ideas = document.createElement("optgroup");
-ideas.label = "Ideas";
-for (const [id, item] of Object.entries(records))
-  if (item.kind === "Idea") ideas.append(new Option(item.label, id));
-topic.append(ideas);
-// A single branch keeps paper labels readable on a phone.
-topic.value = matchMedia("(max-width: 850px)").matches
-  ? ideas.firstElementChild.value
-  : topic.options[1].value;
-topic.onchange = draw;
+const narrow = matchMedia("(max-width: 850px)");
+const questions = children(root);
+let active = narrow.matches ? children(questions[0])[0] : questions[0];
+function topicButton(id) {
+  const button = text("button", id === root ? "All topics" : records[id].label);
+  button.className = "chip";
+  button.value = id;
+  button.onclick = () => {
+    if (outline.matches(":popover-open")) outline.hidePopover();
+    draw(id);
+  };
+  return button;
+}
+outline.append(topicButton(root));
+for (const id of questions) {
+  const group = document.createElement("section");
+  const list = document.createElement("ul");
+  for (const idea of children(id)) {
+    const row = document.createElement("li");
+    row.append(topicButton(idea));
+    list.append(row);
+  }
+  group.append(topicButton(id), list);
+  outline.append(group);
+}
+function positionOutline() {
+  outline.popover = narrow.matches ? "auto" : null;
+}
+narrow.addEventListener("change", positionOutline);
+positionOutline();
 const heading = page.querySelector(".method-heading");
 const body = page.querySelector(".method-body");
 // Borrow the workbench's inspector for this route, preserving a pinned
@@ -235,6 +259,7 @@ let unmount;
 export function showMethodology(show) {
   page.hidden = !show;
   if (page.hidden) {
+    if (outline.matches(":popover-open")) outline.hidePopover();
     unmount?.();
     unmount = undefined;
     canvas?.destroy();

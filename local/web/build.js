@@ -49,6 +49,11 @@ trace.parentNode.childNodes = trace.parentNode.childNodes.filter(
   (n) => n !== trace,
 );
 remove("layout:Radial");
+for (const layout of ["Pyramid", "Constellation"])
+  lookup(page, "layout:" + layout).attrs.push({
+    name: "class",
+    value: "quiet",
+  });
 insert(lookup(page, "#logo").parentNode, "motion-option", true);
 insert("#notes-toggle", "branch-toggle", true);
 insert("#more", "history-toggle");

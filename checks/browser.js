@@ -486,19 +486,28 @@ async (page) => {
   );
   const method = page.locator("#methodology");
   test(!(await method.locator(":scope > p").count()), "methodology is a graph");
-  const every = method.locator("#method-topic");
-  await every.selectOption({ label: "All topics" });
+  const outline = method.locator("#method-outline");
+  async function choose(name) {
+    if (!(await outline.isVisible()))
+      await method.locator("#method-toggle").click();
+    await outline.getByText(name, { exact: true }).click();
+    test(
+      (await outline.locator('[aria-current="true"]').innerText()) === name,
+      "current topic",
+    );
+  }
+  await choose("All topics");
   test(
     (await method.locator(".point[data-kind=Idea]").count()) > 0 &&
       (await method.locator(".point[data-kind=Dataset]").count()) > 0,
     "ideas and datasets",
   );
-  await every.selectOption({ label: "Keeping facts in context" });
+  await choose("Keeping facts in context");
   test(
     (await method.locator(".point").count()) === 3,
     "focus one idea with both linked papers",
   );
-  await every.selectOption({ label: "What needs checking?" });
+  await choose("What needs checking?");
   for (const layout of ["Constellation", "Pyramid"]) {
     await method.getByRole("button", { name: layout }).click();
     await method.locator(".map[data-view=" + layout + "]").waitFor();

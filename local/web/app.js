@@ -1814,8 +1814,6 @@ $("end").onclick = () => {
   pauseReplay();
   render(original);
 };
-for (const button of document.querySelectorAll("#example [data-layout]"))
-  button.classList.add("quiet");
 const language = $("language"),
   applyLabels = bindLabels(document.body);
 const preferenceKey = "armillary.language";

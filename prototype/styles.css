@@ -308,24 +308,67 @@ header nav:where(:not(#menu)) > :is(a, button):hover {
   font-size: 14px;
 }
 .method-heading,
-.method-camera,
-.method-switch {
+.method-camera {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
 }
 .method-heading {
-  margin: 18px 0 24px;
+  margin: 12px 0 18px;
 }
 .method-heading h1 {
   margin-right: auto;
   font-size: clamp(26px, 3vw, 44px);
   text-wrap: balance;
 }
-.method-heading select {
-  max-width: 100%;
-  font: 14px Plex;
+.method-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(280px, 24vw, 360px);
+  gap: 20px;
+}
+#method-toggle {
+  display: none;
+}
+#method-outline {
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-left: 1px solid var(--line);
+  padding-inline: 14px 4px;
+  height: max(550px, calc(100dvh - 148px));
+}
+#method-outline section {
+  margin-top: 12px;
+}
+#method-outline .chip {
+  display: block;
+  width: 100%;
+  white-space: normal;
+  text-align: left;
+  font: 600 15px/1.35 Plex;
+  color: var(--ink);
+  padding: 6px 10px;
+  margin: 0;
+  border: none;
+  background: none;
+}
+#method-outline ul {
+  margin: 2px 0 0 12px;
+  border-left: 1px solid var(--line);
+  padding-left: 6px;
+}
+#method-outline li .chip {
+  font: 14px/1.4 Plex;
+  color: var(--muted);
+  padding-block: 5px;
+}
+#method-outline .chip:is(:hover, :focus-visible, [aria-current="true"]) {
+  background: color-mix(in srgb, var(--a) 9%, var(--panel));
+  color: var(--a);
+}
+#methodology .graph-controls {
+  position: relative;
+  top: auto;
 }
 #citation-preview {
   position: fixed;
@@ -347,7 +390,7 @@ header nav:where(:not(#menu)) > :is(a, button):hover {
   box-shadow: 0 10px 30px #0007;
 }
 #methodology .map {
-  height: calc(100dvh - 222px);
+  height: calc(100dvh - 248px);
   min-height: 450px;
 }
 #methodology .map .point small {
@@ -433,6 +476,26 @@ header nav:where(:not(#menu)) > :is(a, button):hover {
   opacity: 1;
 }
 @media (max-width: 850px) {
+  #method-toggle {
+    display: block;
+    float: right;
+    padding: 4px 8px;
+    font: 12px Mono;
+  }
+  #method-outline {
+    position: fixed;
+    inset: 0 0 0 auto;
+    margin: 0;
+    background: var(--panel);
+    width: min(340px, 90vw);
+    height: 100dvh;
+    padding: 16px;
+    border: 0;
+    border-left: 1px solid var(--line);
+  }
+  #method-outline::backdrop {
+    background: #0006;
+  }
   .method-body {
     display: block;
   }
@@ -452,6 +515,7 @@ header nav:where(:not(#menu)) > :is(a, button):hover {
     height: 36px;
   }
   .method-heading {
+    clear: both;
     margin: 12px 0;
   }
   .method-heading h1 {
