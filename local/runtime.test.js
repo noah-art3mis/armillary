@@ -1070,3 +1070,30 @@ test("overlapping questions keep the follow-up read-only", async (t) => {
   );
   assert.equal(result.events.at(-1).parent, "e3");
 });
+
+test("publication cutoff is enforced before direct reads enter the saved evidence", async (t) => {
+  const endPublishedDate = "2025-05-13T00:00:00.000Z",
+    url = "https://example.org/late";
+  const { app: check } = await setup(t, {
+    ...fake((ms) =>
+      ms.some((m) => m.role === "toolResult")
+        ? ["No earlier source."]
+        : [["read", { url, parent: "claim", purpose: "Check records" }]],
+    ),
+    research: (options) =>
+      createResearch({
+        ...options,
+        download: async () => ({
+          mime: "text/html",
+          body: Buffer.from(
+            '<meta property="article:published_time" content="2025-05-13 15:49:53.592277+00:00"><p>Future news</p>',
+          ),
+        }),
+      }),
+  });
+  const state = await check.idle(
+    (await check.create({ ...input, endPublishedDate })).id,
+  );
+  assert.doesNotMatch(JSON.stringify(state.events), /Future news/);
+  assert.match(state.events[1].detail, /cutoff/);
+});

@@ -370,3 +370,86 @@ test("Exa receives the exclusive publication cutoff on dated searches", async (t
   await api.search("flight", { endPublishedDate });
   assert.equal(body.endPublishedDate, endPublishedDate);
 });
+
+test("publication cutoff filters late Exa results before snippets reach the investigator", async (t) => {
+  const endPublishedDate = "2025-05-13T00:00:00.000Z";
+  const results = [
+    "2025-05-12T23:59:59Z",
+    endPublishedDate,
+    "2025-05-13T02:01:00+02:00",
+  ].map((publishedDate, i) => ({
+    url: "https://example.org/" + i,
+    publishedDate,
+    highlights: ["Flight " + i],
+  }));
+  const api = createResearch({
+    dir: await scratch(t),
+    apiKey: "fictional",
+    fetch: async () => Response.json({ results }),
+  });
+  const response = await api.search("flight", { endPublishedDate });
+  assert.deepEqual(
+    response.results.map((r) => r.publishedDate),
+    [results[0].publishedDate],
+  );
+  assert.equal(response.excludedByDate, 2);
+  assert.doesNotMatch(JSON.stringify(response), /Flight 1/);
+  assert.equal((await api.search("flight")).results.length, 3);
+});
+test("publication cutoff rejects late direct pages and Exa fallback text before saving", async (t) => {
+  const endPublishedDate = "2025-05-13T00:00:00.000Z",
+    url = "https://example.org/flight";
+  const api = createResearch({
+    dir: await scratch(t),
+    apiKey: "fictional",
+    download: async (link) => {
+      if (link.endsWith("fallback")) throw Error("not accessible");
+      const meta = link.endsWith("structured")
+        ? '<script type="application/ld+json">{"@type":"NewsArticle","datePublished":"2025-05-13T15:49:53+00:00"}</script>'
+        : '<meta property="article:published_time" content="2025-05-13 15:49:53.592277+00:00">';
+      return {
+        mime: "text/html",
+        body: Buffer.from(meta + "<p>Late news</p>"),
+      };
+    },
+    fetch: async () =>
+      Response.json({
+        results: [
+          {
+            url: url + "/fallback",
+            text: "Late news",
+            publishedDate: endPublishedDate,
+          },
+        ],
+      }),
+  });
+  for (const suffix of ["", "/structured", "/fallback"])
+    await assert.rejects(
+      api.read(url + suffix, { endPublishedDate, allowFallback: true }),
+      /cutoff/,
+    );
+  assert.equal((await api.read(url)).text, "Late news");
+});
+
+test("publication cutoff leaves undated results and reads available with a warning", async (t) => {
+  const endPublishedDate = "2025-05-13T00:00:00.000Z",
+    url = "https://example.org/undated";
+  const api = createResearch({
+    dir: await scratch(t),
+    apiKey: "fictional",
+    fetch: async () =>
+      Response.json({
+        results: [{ url, highlights: ["Departure"], publishedDate: "unknown" }],
+      }),
+    download: async () => ({
+      mime: "text/html",
+      body: Buffer.from("<p>Departures</p>"),
+    }),
+  });
+  const { results } = await api.search("flight", { endPublishedDate });
+  assert.match(results[0].dateWarning, /unavailable/);
+  const doc = await api.read(url, { endPublishedDate });
+  assert.match(doc.dateWarning, /unavailable/);
+  assert.equal(doc.text, "Departures");
+  assert.equal((await api.read(url)).dateWarning, undefined);
+});

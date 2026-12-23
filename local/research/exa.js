@@ -1,3 +1,4 @@
+import { publication, tooLate, verifyPublication } from "./publication.js";
 // https://exa.ai/pricing – Auto with default results and Contents with text only.
 export const searchCost = 0.007,
   readCost = 0.001;
@@ -53,16 +54,34 @@ export function exa(apiKey, fetch) {
         },
         signal,
         searchCost,
-        (results) => ({
-          results: results.map(({ url, title, highlights, text }) => ({
+        (results) => {
+          const kept = [];
+          for (const {
             url,
-            title: title || url,
-            text: highlights?.join("\n") || text || "",
-          })),
-        }),
+            title,
+            highlights,
+            text,
+            publishedDate,
+          } of results) {
+            const info = publication(publishedDate, endPublishedDate);
+            if (tooLate(info, endPublishedDate)) continue;
+            kept.push({
+              url,
+              title: title || url,
+              text: highlights?.join("\n") || text || "",
+              ...info,
+            });
+          }
+          return {
+            results: kept,
+            ...(kept.length !== results.length && {
+              excludedByDate: results.length - kept.length,
+            }),
+          };
+        },
       );
     },
-    contents(url, signal, archive) {
+    contents(url, signal, archive, endPublishedDate) {
       return request(
         "contents",
         { urls: [url], text: true },
@@ -71,7 +90,14 @@ export function exa(apiKey, fetch) {
         (results) => {
           const item = results.find((r) => (r.url ?? r.id) === url);
           if (!item?.text?.trim()) throw Error("No matching Exa text");
-          return archive({ text: item.text, title: item.title || url });
+          return archive({
+            text: item.text,
+            title: item.title || url,
+            ...verifyPublication(
+              publication(item.publishedDate, endPublishedDate),
+              endPublishedDate,
+            ),
+          });
         },
       );
     },

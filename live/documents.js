@@ -89,7 +89,12 @@ function fetchPage(url, signal) {
   });
 }
 const clean = (s) => s.replace(/\s+/gu, " ").trim();
-export function extract(body, mime, url, { skipNavigation = false } = {}) {
+export function extract(
+  body,
+  mime,
+  url,
+  { skipNavigation = false, inspectElement } = {},
+) {
   if (mime === "application/pdf") {
     const result = spawnSync("pdftotext", ["-", "-"], {
       input: body,
@@ -114,6 +119,7 @@ export function extract(body, mime, url, { skipNavigation = false } = {}) {
     base = url;
   function visit(node) {
     if (node.nodeName === "#text") return node.value;
+    inspectElement?.(node);
     if (
       ["script", "style", "noscript", "template", "svg"].includes(node.tagName)
     )

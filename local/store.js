@@ -99,6 +99,8 @@ export function register(state, parent, doc, id) {
     fromCase: doc.fromCase,
     fromSource: doc.fromSource,
     origin: doc.origin,
+    publishedDate: doc.publishedDate,
+    dateWarning: doc.dateWarning,
     cost: doc.cost,
   });
   if (doc.key)

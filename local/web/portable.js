@@ -44,7 +44,20 @@ const event = z.object({
   cost: z.number().nonnegative().optional(),
   query: text,
   url,
-  results: z.array(z.object({ title: text, text, url })).optional(),
+  publishedDate: text,
+  dateWarning: text,
+  excludedByDate: z.number().int().positive().optional(),
+  results: z
+    .array(
+      z.object({
+        title: text,
+        text,
+        url,
+        publishedDate: text,
+        dateWarning: text,
+      }),
+    )
+    .optional(),
   stance: text,
   classification: z.enum(classifications).optional(),
   relation: z

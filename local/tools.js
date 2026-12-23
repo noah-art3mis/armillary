@@ -268,12 +268,16 @@ export function tools(session) {
             save();
             const signal = session.signal;
             if (name === "search") {
-              const { results, cost } = await research.search(args.query, {
-                signal,
-                endPublishedDate: state.endPublishedDate,
-              });
+              const { results, cost, excludedByDate } = await research.search(
+                args.query,
+                {
+                  signal,
+                  endPublishedDate: state.endPublishedDate,
+                },
+              );
               pending.cost = cost;
               pending.results = results;
+              if (excludedByDate) pending.excludedByDate = excludedByDate;
               pending.detail = results.length
                 ? results.map((r) => r.title || r.url).join("\n")
                 : "No results for this query.";
@@ -287,6 +291,7 @@ export function tools(session) {
             const doc = await research.read(args.url, {
               signal,
               allowFallback: true,
+              endPublishedDate: state.endPublishedDate,
               beforeFallback() {
                 signal.throwIfAborted();
                 if (awaitingIntent(state) || inactive(state, pending))
