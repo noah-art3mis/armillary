@@ -162,8 +162,9 @@ async (page) => {
   await page.check("#exa-guest");
   await page.waitForSelector("#funding-summary", { state: "hidden" });
   await page.uncheck("#exa-guest");
-  await page.keyboard.press("Escape");
   await page.waitForSelector("#funding-summary");
+  await page.click("#close-settings");
+  await page.locator("#settings").waitFor({ state: "hidden" });
   check(
     (await page.innerText("#funding-summary")) ===
       "OpenRouter · Guest / Exa · My credits",
