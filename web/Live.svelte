@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { workspace } from "./workspace.svelte.ts";
   import Header from "../ui/Header.svelte";
   import GraphWorkspace from "../ui/GraphWorkspace.svelte";
   import Methodology from "../ui/Methodology.svelte";
@@ -11,14 +12,37 @@
 </script>
 
 <main id="workbench">
-  <Header>{#snippet status()}<CaseStatus />{/snippet}</Header><Home /><Settings
-  /><Library /><CaseDialogs /><GraphWorkspace>
+  <Header
+    spending={workspace.spending}
+    readonly={workspace.view?.readOnly}
+    canReplay={workspace.actions?.replay}
+    canExport={!!workspace.view && !workspace.playback}
+  >
+    {#snippet status()}<CaseStatus />{/snippet}
+  </Header><Home /><Settings /><Library /><CaseDialogs /><GraphWorkspace
+    visible={!!workspace.view}
+  >
+    {#snippet summary()}
+      <h2 id="case-title" title={workspace.view?.title}>
+        {workspace.view?.title}
+      </h2>
+      <button
+        hidden={!workspace.view}
+        id="open-report"
+        class="control compact primary report-link"
+      >
+        {workspace.t(
+          workspace.snapshot?.verdict ? "Open report" : "Provisional report",
+        )}
+      </button>
+    {/snippet}
     {#snippet journal()}<div
         id="investigation-sheet"
         class="flex min-h-0 flex-1 flex-col"
       ></div>
       <form
         id="compose"
+        hidden={!workspace.actions?.compose}
         class="m-3 shrink-0 rounded-xl border border-line bg-panel overflow-hidden"
       >
         <div id="target-row" class="row max-h-[12vh] overflow-auto" hidden>

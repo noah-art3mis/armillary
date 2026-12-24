@@ -1,6 +1,18 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  let { status }: { status?: Snippet } = $props();
+  let {
+    status,
+    spending,
+    readonly,
+    canReplay,
+    canExport,
+  }: {
+    status?: Snippet;
+    spending?: string;
+    readonly?: boolean;
+    canReplay?: boolean;
+    canExport?: boolean;
+  } = $props();
   const live = $derived(!!status);
 </script>
 
@@ -30,11 +42,13 @@
     {#if live}
       <!-- svelte-ignore a11y_consider_explicit_label (label supplied by the controller before display) -->
       <button
-        hidden
+        hidden={!spending}
         id="spent"
         class="control compact cost"
         aria-describedby="cost-details"
-      ></button>
+      >
+        {spending}
+      </button>
     {:else}
       <button id="share" hidden aria-haspopup="dialog">
         <svg
@@ -73,7 +87,7 @@
     </a>
 
     {#if live}
-      <button id="save">Export data</button>
+      <button hidden={!canExport} id="save">Export data</button>
       <button id="menu-library" aria-haspopup="dialog" aria-controls="saved">
         <svg
           viewBox="0 0 24 24"
@@ -91,9 +105,11 @@
           />
         </svg><span>Saved investigations</span>
       </button>
-      <button hidden id="replay">Replay</button>
+      <button hidden={!canReplay} id="replay">Replay</button>
       <!-- svelte-ignore a11y_consider_explicit_label (label supplied by the controller before display) -->
-      <button id="copy-link"><span>Copy local case link</span></button>
+      <button hidden={!canExport || readonly} id="copy-link">
+        <span>Copy local case link</span>
+      </button>
       <a id="show-tokens" href="#tokens">Design tokens</a><button
         id="settings-toggle"
       >
@@ -105,7 +121,9 @@
         <button hidden id="browse-averitec" aria-haspopup="dialog">
           Benchmark cases
         </button>
-        <button id="download">Export knowledge graph</button>
+        <button hidden={!canExport} id="download">
+          Export knowledge graph
+        </button>
       </details>
     {:else}
       <a id="download" download="springfield.jsonld">
@@ -154,10 +172,12 @@
         </select>
       </label>
       {#if live}
-        <label>Log view<select id="log-style">
-          <option value="list">List</option>
-          <option value="timeline">Timeline</option>
-        </select></label>
+        <label>
+          Log view<select id="log-style">
+            <option value="list">List</option>
+            <option value="timeline">Timeline</option>
+          </select>
+        </label>
         <label>
           Animate connections<input
             type="checkbox"

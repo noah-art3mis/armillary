@@ -1,11 +1,15 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import Report from "./Report.svelte";
-  let { journal }: { journal?: Snippet } = $props();
+  let {
+    journal,
+    summary,
+    visible,
+  }: { journal?: Snippet; summary?: Snippet; visible?: boolean } = $props();
   const live = $derived(!!journal);
 </script>
 
-<section id="example" hidden>
+<section id="example" hidden={!visible}>
   <div class="canvas">
     <div
       class="graph-controls flex flex-wrap items-center justify-center gap-1 pt-3"
@@ -82,11 +86,10 @@
           Investigation log
         </button>
       </div>
-      <button hidden id="open-report">Open report</button>
+      {#if !live}<button hidden id="open-report">Open report</button>{/if}
     </div>
     {#if live}<div id="case-summary">
-        <!-- svelte-ignore a11y_missing_content (populated from the active document before display) -->
-        <h2 id="case-title"></h2>
+        {@render summary?.()}
       </div>{/if}
     <div class="relative">
       <div class="left relative min-w-0">

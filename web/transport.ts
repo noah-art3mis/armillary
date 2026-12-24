@@ -28,6 +28,12 @@ export const caseUrl = (id: string) =>
 export function transport(t: Translate, request = globalThis.fetch) {
   let connection: EventSource | null = null;
   let sessionMarker: string | null = null;
+  function api(url: "/api/email", body: { email: string }): Promise<void>;
+  function api(url: "/api/sign-in", body: { token: string }): Promise<void>;
+  function api(
+    url: "/api/sign-out",
+    body: Record<string, never>,
+  ): Promise<void>;
   function api(url: "/api/config"): Promise<Configuration>;
   function api(
     url: "/api/keys",

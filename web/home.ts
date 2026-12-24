@@ -124,13 +124,6 @@ export function installHome(session: HomeSession) {
   newInvestigation.onclick = () => $("menu").hidePopover();
   $("new-case").before(newInvestigation);
   $("cases").before($("new-case"));
-  $("case-title").after($("open-report"));
-  $("open-report").classList.add(
-    "control",
-    "compact",
-    "primary",
-    "report-link",
-  );
   $("new-case").onclick = $("close-saved").onclick = () =>
     $<HTMLDialogElement>("saved").close();
   $<HTMLDialogElement>("saved").onclick = (e) => {

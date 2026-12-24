@@ -27,7 +27,7 @@ type MethodItem = {
   detail?: string;
   url?: string;
 };
-type InspectorItem =
+export type InspectorItem =
   | InvestigationEvent
   | (MethodItem &
       Partial<

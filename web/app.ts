@@ -1,6 +1,6 @@
 import type { Translate } from "./panel-search.ts";
 import type { Investigation } from "./workspace.ts";
-import { assessment } from "../projections/assessment.ts";
+import { flushSync } from "svelte";
 import { caseGraph } from "./case-graph.ts";
 import { composer } from "./composer.ts";
 import type { View, Selection, Workbench } from "./workbench.ts";
@@ -8,7 +8,7 @@ import { installControls } from "./controls.ts";
 import { navigation } from "./navigation.ts";
 import { createInspector } from "./inspector.ts";
 import { installHome } from "./home.ts";
-import { workspace } from "./workspace.svelte.ts";
+import { workspace, money } from "./workspace.svelte.ts";
 import { knowledgeDialog } from "./projections.js";
 import { homeSky } from "./sky.js";
 import { hidePreview } from "../prototype/preview.js";
@@ -68,26 +68,16 @@ new ResizeObserver(([entry]) => {
 }).observe($("case-summary"));
 
 let imported: Investigation | undefined;
-const money = (n: number) =>
-  Number(n).toLocaleString("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 6,
-  });
 const costs = costPopover($("spent"), $("cost-details"));
 const { api, watch, disconnect } = transport((key: string) => t(key));
-let current: View | undefined,
-  snapshot: ReturnType<typeof assessment> | undefined,
-  selected: Selection,
-  budget: number | null | undefined;
-const byId = (id: Selection) => (id ? snapshot?.index.get(id) : undefined);
+const byId = (id: Selection) =>
+  id ? workspace.snapshot?.index.get(id) : undefined;
 function active() {
-  if (!current) throw new Error("No investigation open");
-  return current;
+  if (!workspace.view) throw new Error("No investigation open");
+  return workspace.view;
 }
 function error(message: string) {
-  $("error").textContent = message;
-  $("error").hidden = !message;
+  workspace.error = message;
 }
 async function operation(
   control: HTMLButtonElement,
@@ -139,46 +129,21 @@ $("show-tokens").onclick = () =>
 function render(data: View) {
   const replaying = workspace.playback?.original;
   setLanguage(replaying ?? data);
-  const next = assessment(data.events);
-  const { verdict } = next;
-  if (
-    selected &&
-    current &&
-    current !== data &&
-    snapshot?.verdict?.id === selected
-  )
-    selected = verdict?.id;
-  if (data !== current && !replaying && current?.status !== "replaying")
-    budget = data.budget;
-  current = data;
-  snapshot = next;
+  const snapshot = workspace.show(data, t);
   hidePreview();
   numbers = new Map(data.events.map((e, i) => [e.id, number(i + 1)]));
-  workspace.show(data, t, snapshot);
-  $("example").hidden = $("spent").hidden = false;
-  $("copy-link").hidden = !!data.readOnly;
-  $("download").hidden = $("save").hidden = !!replaying;
-  $("replay").hidden = !workspace.actions?.replay;
+  // Geometry is read synchronously by the graph and journal below.
+  flushSync();
   const billing = costSummary(
     replaying ?? data,
-    budget,
+    workspace.budget,
     money,
     t,
     document.documentElement.lang,
   );
   costs.render(billing);
-  $("spent").textContent =
-    money(data.cost ?? 0) +
-    (budget != null ? " / " + money(budget) : "") +
-    (data.uncertain ? " · " + t("charge unconfirmed") : "");
   error(workspace.interruption ? "" : t(data.error ?? ""));
   const running = data.status === "running";
-  $("open-report").hidden = false;
-  $("open-report").textContent = verdict
-    ? t("Open report")
-    : t("Provisional report");
-  $("compose").hidden = !workspace.actions?.compose;
-  $("case-title").textContent = $("case-title").title = data.title;
   renderReport($("report-content"), data, {
     chip: citation,
     t,
@@ -195,7 +160,8 @@ function render(data: View) {
     watch(
       data,
       (state: Investigation) => {
-        if ((state.revision ?? 0) >= (current?.revision ?? 0)) render(state);
+        if ((state.revision ?? 0) >= (workspace.view?.revision ?? 0))
+          render(state);
       },
       () => {
         workspace.lost = true;
@@ -224,13 +190,13 @@ function notes() {
         .getElementById("node-" + row.dataset.event)
         ?.setAttribute("aria-current", "step");
   }
-  drawers.select(selected);
+  drawers.select(workspace.selected);
 }
 function detail() {
   const current = active();
   syncTarget();
-  const e = byId(selected);
-  const affected = new Set(impact(current.events, selected));
+  const e = byId(workspace.selected);
+  const affected = new Set(impact(current.events, workspace.selected));
   for (const id of Object.keys(graph.cards))
     document
       .getElementById("node-" + id)
@@ -251,22 +217,25 @@ logStyle.onchange = () => {
   } catch {}
 };
 const allowMotion = matchMedia("(prefers-reduced-motion: no-preference)");
-const navigateSky = homeSky(document.querySelector("canvas.sky"), allowMotion);
+const navigateSky = homeSky(
+  document.querySelector<HTMLCanvasElement>("canvas.sky")!,
+  allowMotion,
+);
 $<HTMLButtonElement>("run").onclick = () =>
   send(
     $<HTMLButtonElement>("run"),
     active().status === "running"
       ? { action: "pause" }
-      : { action: "resume", budget: budget ?? null },
+      : { action: "resume", budget: workspace.budget ?? null },
   );
 $("change-budget").onclick = () => {
   const sheet = $<HTMLDialogElement>("budget-sheet");
   const owner = getRevision();
-  $<HTMLInputElement>("amount").value = String(budget ?? "");
+  $<HTMLInputElement>("amount").value = String(workspace.budget ?? "");
   sheet.returnValue = "";
   sheet.onclose = () => {
     if (sheet.returnValue !== "apply" || owner !== getRevision()) return;
-    budget = $<HTMLInputElement>("amount").value
+    workspace.budget = $<HTMLInputElement>("amount").value
       ? $<HTMLInputElement>("amount").valueAsNumber
       : null;
     render(active());
@@ -282,7 +251,8 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   if (document.querySelector(":modal,:popover-open")) return;
-  if (!drawers.escape($("detail").hidden) && selected) $("dismiss").click();
+  if (!drawers.escape($("detail").hidden) && workspace.selected)
+    $("dismiss").click();
 });
 document.querySelector<HTMLAnchorElement>(".method-link")!.onclick = () => {
   document.querySelector<HTMLAnchorElement>("#methodology > a")!.hash =
@@ -304,10 +274,7 @@ installTransfers({
     navigate();
   },
 });
-workspace.onFrame = (frame) => {
-  if (frame.status === "replaying") selected = undefined;
-  render(frame);
-};
+workspace.onFrame = render;
 $("replay").onclick = () => {
   $("menu").hidePopover();
   workspace.toggle();
@@ -322,8 +289,8 @@ const { navigate, revision: getRevision } = navigation({
   disconnect,
   navigateSky,
   showMethodology,
-  selection: () => selected,
-  current: () => current,
+  selection: () => workspace.selected,
+  current: () => workspace.view,
   hosted: () => account.enabled,
   archive: () => imported,
   dismiss() {
@@ -333,7 +300,6 @@ const { navigate, revision: getRevision } = navigation({
   reset() {
     drawers.hideAll();
     graph.reset();
-    selected = current = budget = snapshot = undefined;
     draft.reset();
   },
   tokens,
@@ -360,17 +326,17 @@ const { account, home, caseTitle } = installHome({
     return getRevision();
   },
   get current() {
-    return current;
+    return workspace.view;
   },
 });
 const translateKey: Translate = (key) => t(key);
 const view: Workbench = {
   get snapshot() {
-    if (!snapshot) throw new Error("No investigation open");
-    return snapshot;
+    if (!workspace.snapshot) throw new Error("No investigation open");
+    return workspace.snapshot;
   },
   current: active,
-  selection: () => selected,
+  selection: () => workspace.selected,
   byId,
   numberFor: (id) => numbers.get(id)!,
 };
@@ -381,7 +347,7 @@ const graph = caseGraph({
   drawers,
   detail,
   changeSelection(id) {
-    selected = id;
+    workspace.selected = id;
   },
   refreshPins: () => pinned.refresh(),
   bindPreview: (button, id) => bindPreview(button, id),
@@ -447,7 +413,7 @@ language.onchange = () => {
     localStorage.setItem(preferenceKey, language.value);
   } catch {}
   $("menu").hidePopover();
-  if (current) render(current);
+  if (workspace.view) render(workspace.view);
   else {
     setLanguage(null);
     home().catch((e) => error(e instanceof Error ? e.message : String(e)));

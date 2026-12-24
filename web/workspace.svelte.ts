@@ -5,13 +5,31 @@ import {
   type ReplayFrame,
 } from "./workspace.ts";
 import { outcome } from "./report-content.ts";
-import type { assessment } from "../projections/assessment.ts";
+import { assessment } from "../projections/assessment.ts";
 import { failureText } from "./transport.ts";
 
 type View = Investigation | ReplayFrame;
 type Translate = (label: string) => string;
 
+export const money = (n: number) =>
+  Number(n).toLocaleString("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 6,
+  });
+
 class Workspace {
+  error = $state("");
+  selected = $state<string | null>();
+  budget = $state<number | null>();
+  spending = $derived.by(() => {
+    if (!this.view) return "";
+    return (
+      money(this.view.cost ?? 0) +
+      (this.budget != null ? " / " + money(this.budget) : "") +
+      (this.view.uncertain ? " · " + this.t("charge unconfirmed") : "")
+    );
+  });
   snapshot = $state.raw<ReturnType<typeof assessment>>();
   view = $state.raw<View>();
   t = $state.raw<Translate>((key) => key);
@@ -45,16 +63,29 @@ class Workspace {
   // The graph and journal consume the same snapshot as the toolbar.
   onFrame!: (frame: View) => void;
 
-  show(view: View, t: Translate, snapshot: ReturnType<typeof assessment>) {
+  show(view: View, t: Translate) {
+    const snapshot = assessment(view.events);
+    if (view.status === "replaying") this.selected = undefined;
+    else if (this.selected && this.snapshot?.verdict?.id === this.selected)
+      this.selected = snapshot.verdict?.id;
+    if (
+      view !== this.view &&
+      !this.playback &&
+      this.view?.status !== "replaying"
+    )
+      this.budget = view.budget;
     this.snapshot = snapshot;
     this.view = view;
     this.t = t;
     this.lost = false;
+    return snapshot;
   }
 
   clear() {
     this.pause();
     this.playback = undefined;
+    this.selected = this.budget = undefined;
+    this.error = "";
     this.snapshot = undefined;
     this.view = undefined;
   }
@@ -102,7 +133,8 @@ class Workspace {
   end() {
     if (!this.playback) return;
     const { original } = this.playback;
-    this.clear();
+    this.pause();
+    this.playback = undefined;
     this.onFrame(original);
   }
 }

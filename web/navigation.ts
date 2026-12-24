@@ -118,12 +118,10 @@ export function navigation({
     $<HTMLDialogElement>("relations").close();
     $("menu").hidePopover();
     $("detail").hidden = true;
-    for (const id of ["save", "download", "copy-link", "spent", "replay"])
-      $(id).hidden = true;
     $("workbench").hidden = route === "methodology";
     showMethodology(route === "methodology");
     reset();
-    $("example").hidden = $("home").hidden = true;
+    $("home").hidden = true;
     error("");
     try {
       if ($("workbench").hidden) return;

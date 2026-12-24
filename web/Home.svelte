@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { workspace } from "./workspace.svelte.ts";
   import { tagline } from "../ui/identity.ts";
 </script>
 
@@ -6,8 +7,10 @@
   id="error"
   class="m-0 px-5 py-2.5 border-b border-accent bg-panel"
   role="alert"
-  hidden
-></p>
+  hidden={!workspace.error}
+>
+  {workspace.error}
+</p>
 <section
   id="home"
   class="flex flex-col flex-1 w-[min(860px,92vw)] mx-auto mb-0"
