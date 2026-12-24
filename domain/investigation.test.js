@@ -31,6 +31,8 @@ test("a correction invalidates dependent evidence and keeps incurred costs", () 
     [undefined, undefined, undefined, "outdated", "outdated"],
   );
   assert.equal(source.original, undefined);
+  state.cost = 0;
+  assert.equal(canSpend(state, 0.51), false);
   state.cost = totalCost(state);
   assert.equal(state.cost, 0.5);
   assert.ok(canSpend(state, 0.5));
