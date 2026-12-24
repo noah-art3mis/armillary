@@ -12,7 +12,6 @@ import { caseGraph, relationships } from "./connections.ts";
 import { graph } from "./graph.ts";
 import { records, returnSteps } from "./session.ts";
 import { report, stopChrome } from "./workbench.ts";
-import { installImport } from "../replay/import.ts";
 
 const method = mountMethodology();
 const lifecycle = new AbortController();
@@ -186,7 +185,7 @@ window.addEventListener("hashchange", read, { signal });
 select("main");
 read();
 
-installImport(async (data) => {
+standalone.onArchive(async (data) => {
   const { showReplay } = await import("../replay/mount.ts");
   const logo =
     $<HTMLSelectElement>("logo").value === "Horizon" ? "Horizon" : "Original";

@@ -5,6 +5,11 @@
   import Overlays from "../ui/Overlays.svelte";
   import Start from "./Start.svelte";
   import type { SubmittedSource } from "./source.ts";
+  import type { Archive } from "../replay/archive.ts";
+  let show: (archive: Archive) => Promise<void>;
+  export function onArchive(handler: typeof show) {
+    show = handler;
+  }
   let source = $state.raw<SubmittedSource>();
   function submit(next: SubmittedSource) {
     source = next;
@@ -17,12 +22,15 @@
 </script>
 
 <main id="workbench">
-  <Header /><Start {submit} /><GraphWorkspace />
+  <Header /><Start
+    {submit}
+    openArchive={(archive) => show(archive)}
+  /><GraphWorkspace />
   <section
     hidden
     id="custom-source"
     data-route={source?.route}
-    class="mx-auto max-w-3xl p-6"
+    class="wrap-anywhere mx-auto max-w-3xl p-6"
   >
     <div class="flex flex-wrap items-center gap-4">
       <h2>Source · S1</h2>

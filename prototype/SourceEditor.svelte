@@ -79,14 +79,19 @@
   }
 </script>
 
-<dialog bind:this={dialog} id="source-dialog" aria-labelledby="source-title">
+<dialog
+  bind:this={dialog}
+  id="source-dialog"
+  class="w-[min(570px,_calc(100vw_-_32px))] max-w-none p-6 [@media(max-width:540px)]:p-4 max-h-[calc(100dvh_-_32px)]"
+  aria-labelledby="source-title"
+>
   <button
     class="close"
     id="source-close"
     onclick={() => dialog.close()}
     aria-label="Close"
   ></button>
-  <h3 id="source-title">Add source</h3>
+  <h3 id="source-title" class="mt-0 mb-4.5 mr-8 ml-0">Add source</h3>
   <form
     id="source-form"
     onsubmit={save}
@@ -102,6 +107,7 @@
       <!-- svelte-ignore a11y_autofocus (initial focus when the user opens this dialog) -->
       <textarea
         id="source-text"
+        class="block w-full min-w-0 border border-line rounded-[7px] text-ink bg-paper font-body text-[16px] leading-[1.5] font-normal scheme-dark focus:outline-none focus:border-accent focus:shadow-[0_0_0_3px_color-mix(in_srgb,_var(--a)_12%,_transparent)] resize-y min-h-[132px] p-3.5 placeholder:text-muted"
         bind:this={input}
         autofocus
         aria-label="Source"
@@ -128,21 +134,40 @@
           </figure>
         {/each}
       </div>
-      <div class="source-actions">
-        <details>
-          <summary>Time and place</summary>
-          <div class="context-fields">
-            <label>
+      <div
+        class="source-actions flex items-center justify-end gap-2.5 flex-wrap mt-4 [@media(max-width:540px)]:mt-1.5"
+      >
+        <details
+          class="group mr-auto open:basis-full open:min-w-0 [@media(max-width:540px)]:basis-full"
+        >
+          <summary
+            class="cursor-pointer text-muted w-fit font-body text-[14px] leading-[1.5] font-normal m-0 py-2 px-0 hover:text-ink focus-visible:text-ink group-open:text-ink"
+          >
+            Time and place
+          </summary>
+          <div
+            class="context-fields grid gap-3 grid-cols-[1.2fr_1fr] pt-1 pb-3 px-0 [@media(max-width:540px)]:grid-cols-1"
+          >
+            <label class="grid gap-1.5 min-w-0 text-muted text-[13px]">
               Time
-              <input id="source-date" name="date" type="datetime-local" />
-            </label><label>
-              Place <input id="source-place" name="place" />
+              <input
+                class="block w-full min-w-0 border border-line rounded-[7px] text-ink bg-paper font-body text-[16px] leading-[1.5] font-normal scheme-dark focus:outline-none focus:border-accent focus:shadow-[0_0_0_3px_color-mix(in_srgb,_var(--a)_12%,_transparent)] py-[9px] px-2.5 h-11"
+                id="source-date"
+                name="date"
+                type="datetime-local"
+              />
+            </label><label class="grid gap-1.5 min-w-0 text-muted text-[13px]">
+              Place <input
+                class="block w-full min-w-0 border border-line rounded-[7px] text-ink bg-paper font-body text-[16px] leading-[1.5] font-normal scheme-dark focus:outline-none focus:border-accent focus:shadow-[0_0_0_3px_color-mix(in_srgb,_var(--a)_12%,_transparent)] py-[9px] px-2.5 h-11"
+                id="source-place"
+                name="place"
+              />
             </label>
           </div>
         </details>
 
         <label
-          class="attach relative cursor-pointer rounded-md border border-line bg-paper px-3.5 py-2.5"
+          class="attach relative cursor-pointer rounded-md border border-line bg-paper focus-within:[outline:var(--focus-ring)] hover:bg-[color-mix(in_srgb,var(--ink)_10%,var(--panel))] font-body text-[14px] leading-[1.4] font-normal py-[9px] px-[13px]"
         >
           Add images<input
             id="source-images"
@@ -157,7 +182,13 @@
             accept="image/*"
           />
         </label>
-        <button id="add-source" disabled={pending}>Add source</button>
+        <button
+          class="font-body text-[14px] leading-[1.4] font-normal py-[9px] px-[13px]"
+          id="add-source"
+          disabled={pending}
+        >
+          Add source
+        </button>
       </div>
     </div>
     <p id="source-error" role="alert" class="text-accent">{error}</p>

@@ -1,10 +1,15 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   let {
+    before,
+    after,
     visible,
     error,
     fromFile,
     fromCode,
   }: {
+    before?: Snippet;
+    after?: Snippet;
     visible: boolean;
     error: string;
     fromFile: (file: File) => Promise<boolean>;
@@ -14,8 +19,13 @@
   let code = $state("");
 </script>
 
-<section id="start" class="canvas" hidden={!visible}>
+<section
+  id="start"
+  class="canvas min-h-[calc(100dvh_-_68px)] grid place-items-center"
+  hidden={!visible}
+>
   <div class="flex flex-col items-center gap-3">
+    {@render before?.()}
     <button type="button" id="open-json" onclick={() => file.click()}>
       Open JSON
     </button>
@@ -25,7 +35,7 @@
       accept=".json,application/json"
       hidden
       bind:this={file}
-      onchange={(event) => {
+      onchangecapture={(event) => {
         const input = event.currentTarget;
         const chosen = input.files?.[0];
         if (!chosen) return;
@@ -53,5 +63,6 @@
       </form>
     </details>
     <p role="alert" id="import-error">{error}</p>
+    {@render after?.()}
   </div>
 </section>

@@ -1,18 +1,53 @@
 <script lang="ts">
   import SourceEditor from "./SourceEditor.svelte";
   import type { SubmittedSource } from "./source.ts";
-  let { submit }: { submit: (source: SubmittedSource) => void } = $props();
+  import ReplayImport from "../replay/ReplayImport.svelte";
+  import { loadArchive, type Archive } from "../replay/archive.ts";
+  import { readCode } from "../replay/share.ts";
+  let error = $state("");
+  let {
+    submit,
+    openArchive,
+  }: {
+    openArchive: (archive: Archive) => Promise<void>;
+    submit: (source: SubmittedSource) => void;
+  } = $props();
   let editor: SourceEditor;
+  async function restore(load: () => Promise<Archive>, message: string) {
+    let archive;
+    try {
+      archive = await load();
+    } catch {
+      error = message;
+      return false;
+    }
+    await openArchive(archive);
+    return true;
+  }
 </script>
 
-<section id="start" class="canvas">
-  <div class="flex flex-col items-center gap-3">
-    <button
+<ReplayImport
+  visible
+  {error}
+  fromFile={(file) =>
+    restore(
+      async () => loadArchive(JSON.parse(await file.text())),
+      "Couldn’t open this investigation. Check the file and its version.",
+    )}
+  fromCode={(code) =>
+    restore(
+      () => readCode(code),
+      "Invalid or incomplete code. Ask for a fresh copy or the JSON file.",
+    )}
+>
+  {#snippet before()}<button
       id="source-toggle"
+      class="flex items-center gap-2 py-3 px-4.5 text-paper bg-accent font-semibold hover:bg-[color-mix(in_srgb,var(--a)_82%,white)] focus-visible:bg-[color-mix(in_srgb,var(--a)_82%,white)]"
       onclick={() => editor.open()}
       aria-haspopup="dialog"
     >
       <svg
+        class="ms-[calc((1cap_-_1em)_/_2)]"
         aria-hidden="true"
         width="18"
         height="18"
@@ -25,44 +60,12 @@
         <path d="M3 10h14M10 3v14" />
       </svg>Submit source
     </button>
-    <button id="open-json">Open JSON</button><input
-      type="file"
-      id="archive-file"
-      accept=".json,application/json"
-      hidden
-    />
-    <details id="code-import">
-      <summary id="paste-code">Paste code</summary>
-      <form>
-        <textarea
-          id="import-code"
-          required
-          aria-label="Paste an Armillary code or link"
-          placeholder="Paste an Armillary code or link"
-          spellcheck="false"></textarea><button id="read-code">
-          Open investigation
-        </button>
-      </form>
-    </details>
-    <p role="alert" id="import-error"></p>
-    <a id="show-example" href="#springfield">Open Springfield example</a>
-  </div>
-</section>
-<dialog id="sharing" aria-labelledby="sharing-title">
-  <form method="dialog">
-    <!-- svelte-ignore a11y_missing_content (populated from the active document before display) -->
-    <h3 id="sharing-title"></h3>
-    <p></p>
-    <textarea readonly id="share-value" aria-labelledby="sharing-title"
-    ></textarea><output></output>
-    <div>
-      <button value="close">
-        Dismiss
-      </button><!-- svelte-ignore a11y_consider_explicit_label (label supplied by the controller before display) -->
-      <button type="button" id="copy-code"
-      ></button><!-- svelte-ignore a11y_consider_explicit_label (label supplied by the controller before display) -->
-      <button type="button" id="copy-link"></button>
-    </div>
-  </form>
-</dialog>
+  {/snippet}{#snippet after()}<a
+      id="show-example"
+      class="text-muted text-[14px] underline-offset-4 hover:text-ink"
+      href="#springfield"
+    >
+      Open Springfield example
+    </a>{/snippet}
+</ReplayImport>
 <SourceEditor bind:this={editor} {submit} />
