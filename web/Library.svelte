@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BenchmarkPicker from "./BenchmarkPicker.svelte";
   import { library, caseHash, type Summary } from "./home.ts";
   import { thumbnail } from "./thumbnail.ts";
   import { icon } from "./icons.ts";
@@ -55,57 +56,8 @@
 </script>
 
 <svelte:window onresize={() => deletion.hidePopover()} />
+<BenchmarkPicker />
 
-<dialog id="benchmark" aria-labelledby="benchmark-title">
-  <button id="close-benchmark" class="close" aria-label="Close"></button>
-  <h3 id="benchmark-title">Benchmark cases</h3>
-  <div id="benchmark-tip" role="tooltip" popover="manual"></div>
-  <div id="benchmark-tabs" role="tablist" aria-label="Dataset"></div>
-  <div id="benchmark-panel" role="tabpanel">
-    <p id="benchmark-description">
-      <span></span>
-      <!-- svelte-ignore a11y_missing_attribute (URL follows the selected dataset) -->
-      <a target="_blank" rel="noreferrer">Original benchmark</a>
-    </p>
-    <div class="benchmark-tools">
-      <input
-        class="control"
-        id="benchmark-search"
-        type="search"
-        aria-label="Search claims or case IDs"
-        placeholder="Search claims or case IDs"
-      />
-      <button class="control" id="benchmark-shuffle">
-        {@html icon("shuffle")}Shuffle
-      </button>
-    </div>
-    <div class="benchmark-meta">
-      <span role="status" id="benchmark-count"></span>
-      <label>
-        <input type="checkbox" id="benchmark-details" checked /> Show benchmark details
-      </label>
-    </div>
-    <div id="benchmark-list"></div>
-  </div>
-</dialog>
-<dialog
-  id="benchmark-reference"
-  aria-labelledby="reference-label reference-claim"
->
-  <div class="report-sheet">
-    <!-- svelte-ignore a11y_autofocus (initial focus when the user opens this dialog) -->
-    <button class="close" id="close-reference" aria-label="Close" autofocus
-    ></button>
-    <small id="reference-label">Full reference</small>
-    <!-- svelte-ignore a11y_missing_content (populated from the active document before display) -->
-    <h3 id="reference-claim"></h3>
-    <small id="reference-id"></small>
-    <div id="reference-body" aria-live="polite"></div>
-    <div class="report-actions">
-      <button class="control compact" id="dismiss-reference">Dismiss</button>
-    </div>
-  </div>
-</dialog>
 <dialog
   id="saved"
   aria-labelledby="saved-title"

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import type { Comparison } from "./reference.ts";
+  import BenchmarkComparison from "./BenchmarkComparison.svelte";
   import type { InvestigationEvent as Event } from "../domain/events.ts";
   import { annotateAnswer } from "./answer-links.ts";
   import { reportBody } from "./report-markdown.ts";
@@ -22,6 +24,7 @@
     chip,
     t,
     billing,
+    loadReference,
     historyOpen,
     costsOpen,
   }: {
@@ -32,6 +35,7 @@
     chip: (id: string) => HTMLButtonElement;
     t: Translate;
     billing: ReturnType<typeof costSummary>;
+    loadReference?: () => Promise<Comparison>;
     historyOpen: boolean;
     costsOpen: boolean;
   } = $props();
@@ -222,3 +226,5 @@
       )}{/if}
   </details>
 </div>
+
+{#if loadReference}<BenchmarkComparison {loadReference} {t} />{/if}

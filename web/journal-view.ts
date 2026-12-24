@@ -1,3 +1,4 @@
+import type { Comparison } from "./reference.ts";
 import { mount, unmount, flushSync } from "svelte";
 import Journal from "./Journal.svelte";
 import Report from "./Report.svelte";
@@ -95,11 +96,13 @@ export function renderReport(
   state: ReportState,
   {
     chip,
+    loadReference,
     t = english,
     billing,
     view: result = assessment(state.events),
   }: {
     chip: LogOptions["citation"];
+    loadReference?: () => Promise<Comparison>;
     t?: Translate;
     view?: ReturnType<typeof assessment>;
     billing: ReturnType<typeof costSummary>;
@@ -131,6 +134,7 @@ export function renderReport(
         chip,
         t,
         billing,
+        loadReference,
         historyOpen,
         costsOpen,
       },

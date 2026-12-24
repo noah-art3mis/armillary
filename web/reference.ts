@@ -1,6 +1,5 @@
-import { externalLink, node } from "./elements.ts";
-import { sourceLink } from "../projections/graph.ts";
-import type { Translate } from "./panel-search.ts";
+import type { View } from "./workbench.ts";
+import type { HomeSession } from "./home.ts";
 export type Reference = {
   claim: string;
   label?: string;
@@ -29,53 +28,15 @@ export type Reference = {
     }>;
   }>;
 };
-export function renderReference(
-  root: HTMLElement,
-  data: Reference,
-  t: Translate,
+
+export type Comparison = Reference & { actual: string; label: string };
+export function comparison(
+  state: Pick<View, "sampleId" | "id" | "status" | "readOnly">,
+  api: HomeSession["api"],
 ) {
-  function link(label: string, value?: string) {
-    const href = sourceLink(value);
-    if (!href) return;
-    root.append(externalLink(t(label), href));
-  }
-  for (const e of data.evidence ?? []) {
-    root.append(
-      node(
-        "h4",
-        [
-          e.id,
-          t(e.relevant ? "Relevant" : "Irrelevant"),
-          e.stance,
-          e.gold ? t("Fact-check") : "",
-          e.date,
-        ]
-          .filter(Boolean)
-          .join(" · "),
-      ),
-      node("p", e.text),
+  if (!state.sampleId || state.status !== "done" || state.readOnly) return;
+  return () =>
+    api<Comparison>(
+      "/api/cases/" + encodeURIComponent(state.id) + "/reference",
     );
-    link("Source", e.url);
-  }
-  if (data.justification) root.append(node("p", data.justification));
-  link("Original claim", data.original_claim_url);
-  link("Archive", data.cached_original_claim_url);
-  link("Fact-check", data.fact_checking_article);
-  for (const q of data.questions ?? []) {
-    root.append(node("h4", q.question));
-    for (const answer of q.answers ?? []) {
-      root.append(
-        node(
-          "p",
-          [answer.answer, answer.boolean_explanation].filter(Boolean).join(" "),
-        ),
-      );
-      const metadata = [answer.answer_type, answer.source_medium].filter(
-        Boolean,
-      );
-      if (metadata.length) root.append(node("small", metadata.join(" · ")));
-      link("Source", answer.source_url);
-      link("Archive", answer.cached_source_url);
-    }
-  }
 }

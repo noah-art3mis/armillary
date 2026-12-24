@@ -1,10 +1,7 @@
 import type { Translate } from "./panel-search.ts";
 import { element as $ } from "./elements.ts";
-import type { View } from "./workbench.ts";
 import type { HomeSession, Configuration } from "./home.ts";
 import type { Provider } from "./models.ts";
-import type { Reference } from "./reference.ts";
-import { renderReference } from "./reference.ts";
 
 type Hosted = {
   email?: string | null;
@@ -254,47 +251,4 @@ export function hostedControls(
       }
     },
   };
-}
-
-export function appendReference(
-  container: HTMLElement,
-  state: View,
-  api: HomeSession["api"],
-  t: Translate,
-) {
-  if (!state.sampleId || state.status !== "done" || state.readOnly) return;
-  const section = document.createElement("details");
-  const append = <K extends keyof HTMLElementTagNameMap>(
-    tag: K,
-    text: string,
-    parent = section,
-  ) => {
-    const node = document.createElement(tag);
-    node.textContent = text;
-    parent.append(node);
-    return node;
-  };
-  append("summary", t("Compare with AVeriTeC"));
-  section.ontoggle = async () => {
-    if (!section.open || section.childElementCount > 1) return;
-    const status = append("p", t("Loading"));
-    try {
-      const reference = await api<
-        Reference & { actual: string; label: string }
-      >("/api/cases/" + encodeURIComponent(state.id) + "/reference");
-      status.textContent = "Armillary · " + t(reference.actual);
-      append("p", "AVeriTeC · " + t(reference.label));
-      renderReference(section, reference, t);
-      const link = append(
-        "a",
-        "AVeriTeC · Schlichtkrull et al. · CC BY-NC 4.0 ↗",
-      );
-      link.href = "https://fever.ai/dataset/averitec.html";
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-    } catch {
-      status.textContent = t("Reference unavailable.");
-    }
-  };
-  container.append(section);
 }

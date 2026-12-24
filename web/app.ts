@@ -17,7 +17,7 @@ import {
   showMethodology,
 } from "../prototype/methodology.ts";
 import { transport } from "./transport.ts";
-import { appendReference } from "./hosted.ts";
+import { comparison } from "./reference.ts";
 import { bindLabels, english, languageFor, translate } from "./language.ts";
 import { costPopover, costSummary } from "./costs.ts";
 import { label, impact } from "./events.ts";
@@ -142,13 +142,12 @@ function render(data: View) {
   error(workspace.interruption ? "" : t(data.error ?? ""));
   const running = data.status === "running";
   renderReport($("report-content"), data, {
+    loadReference: comparison(data, api),
     chip: citation,
     t,
     billing,
     view: snapshot,
   });
-  appendReference($("report-content"), data, api, t);
-
   graph.draw();
   notes();
   detail();

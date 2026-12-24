@@ -1,9 +1,7 @@
 import type { transport } from "./transport.ts";
-import { element as $, node, button } from "./elements.ts";
-import { icon } from "./icons.ts";
-import { showTooltip } from "./costs.ts";
-import { renderReference, type Reference } from "./reference.ts";
-
+import type { Translate } from "./panel-search.ts";
+import { element as $ } from "./elements.ts";
+import { writable } from "svelte/store";
 export type Sample = {
   id: string;
   claim: string;
@@ -22,7 +20,7 @@ const comparisonColumns = [
   ["reannotation", "Required reannotation"],
 ];
 
-const datasets = [
+export const datasets = [
   {
     id: "averitec",
     name: "AVeriTeC",
@@ -60,293 +58,57 @@ const datasets = [
       "Claims from multiple fact-checking publishers, each with its own rating system (dev set only).",
   },
 ];
-export function installBenchmarks({
-  api,
-  t,
-  openSample,
-  busy,
-}: {
+
+export type Dataset = (typeof datasets)[number];
+export type BenchmarkSession = {
   api: ReturnType<typeof transport>["api"];
-  t: (key: string) => string;
+  t: Translate;
   openSample: (item: Sample) => void;
-  busy: () => boolean;
-}) {
-  const benchmark = $<HTMLDialogElement>("benchmark");
-  let selectedDataset = datasets[0];
-  const datasetTabs: HTMLButtonElement[] = datasets.map((dataset, index) => {
-    const tab = node("button", dataset.name);
-    tab.id = "tab-" + dataset.id;
-    tab.className = "dataset-tab";
-    tab.setAttribute("role", "tab");
-    tab.setAttribute("aria-controls", "benchmark-panel");
-    tab.onclick = () => {
-      if (dataset === selectedDataset) return;
-      selectedDataset = dataset;
-      loadCases();
-    };
-    tab.onkeydown = (event) => {
-      const last = datasetTabs.length - 1;
-      const keys: Record<string, number> = {
-        ArrowLeft: index === 0 ? last : index - 1,
-        ArrowRight: index === last ? 0 : index + 1,
-        Home: 0,
-        End: last,
-      };
-      const next = keys[event.key];
-      if (next === undefined) return;
-      event.preventDefault();
-      datasetTabs[next].focus();
-      datasetTabs[next].click();
-    };
-    $("benchmark-tabs").append(tab);
-    return tab;
-  });
-  let refresh: (() => void) | undefined;
-  const resizeCases = new ResizeObserver(() => {
-    if (benchmark.open) refresh?.();
-  });
-  benchmark.onclose = () => resizeCases.disconnect();
-  $("close-benchmark").onclick = () => benchmark.close();
+};
+export const benchmarkRequests = writable<BenchmarkSession>();
+export function installBenchmarks({
+  busy,
+  ...session
+}: BenchmarkSession & { busy: () => boolean }) {
   $("browse-averitec").onclick = () => {
     $("menu").hidePopover();
-    if (busy()) return;
-    benchmark.showModal();
-    loadCases();
+    if (!busy()) benchmarkRequests.set(session);
   };
-  async function loadCases() {
-    const { id: dataset, description, url, columns } = selectedDataset;
-    datasetTabs.forEach((tab, index) => {
-      const selected = datasets[index] === selectedDataset;
-      tab.tabIndex = selected ? 0 : -1;
-      tab.setAttribute("aria-selected", String(selected));
-      if (selected)
-        $("benchmark-panel").setAttribute("aria-labelledby", tab.id);
-    });
-    $("benchmark-description").querySelector("span")!.textContent =
-      t(description);
-    $("benchmark-description").querySelector("a")!.href = url;
+}
 
-    const list = $("benchmark-list"),
-      search = $<HTMLInputElement>("benchmark-search"),
-      shuffle = $<HTMLButtonElement>("benchmark-shuffle"),
-      count = $("benchmark-count");
-    const table = node("table"),
-      header = table.createTHead(),
-      titles = header.insertRow();
-    table.dataset.benchmark = dataset;
-    table.setAttribute("aria-labelledby", "tab-" + dataset);
-    for (const title of [
-      "Claim",
-      ...columns.map(([, label]) => label),
-      "Options",
-    ]) {
-      const th = node("th", t(title));
-      th.scope = "col";
-      titles.append(th);
-    }
-    list.replaceChildren(table);
-    search.value = "";
-    search.oninput = shuffle.onclick = null;
-    shuffle.disabled = true;
-    count.textContent = t("Loading…");
-    refresh = undefined;
-    list.onscroll = null;
-    resizeCases.disconnect();
-    const active = () => benchmark.open && search.oninput === filter;
-    let cases: Sample[];
-    const rows = new Map<Sample, HTMLTableSectionElement>();
-    function filter() {
-      hideTip();
-      const query = search.value.trim().toLowerCase();
-      const matches: number[] = [];
-      cases.forEach((item, index) => {
-        if ((item.id + " " + item.claim).toLowerCase().includes(query))
-          matches.push(index);
-      });
-      count.textContent = matches.length
-        ? matches.length + " / " + cases.length
-        : t("No matching cases");
-      shuffle.disabled = matches.length < 2;
-      shuffle.onclick = () => {
-        // Shuffle only matching positions, always leading with a different case.
-        for (let i = 0; i < matches.length - 1; i++) {
-          const start = i === 0 ? 1 : i;
-          const j =
-            start + Math.floor(Math.random() * (matches.length - start));
-          const a = matches[i],
-            b = matches[j];
-          [cases[a], cases[b]] = [cases[b], cases[a]];
-        }
-        filter();
-      };
-      table.replaceChildren(header);
-      table.hidden = !matches.length;
-      list.scrollTop = 0;
-      let index = 0;
-      function fill() {
-        while (
-          index < matches.length &&
-          list.scrollHeight <= list.scrollTop + list.clientHeight + 1
-        ) {
-          const item = cases[matches[index++]];
-          if (!rows.has(item)) rows.set(item, caseRow(item, dataset, columns));
-          table.append(rows.get(item)!);
-        }
-      }
-      refresh = list.onscroll = fill;
-      resizeCases.observe(list);
-      resizeCases.observe(table);
-      fill();
-    }
-    search.oninput = filter;
-    search.disabled = true;
-    try {
-      cases = await api<Sample[]>("/api/" + dataset);
-      if (!active()) return;
-      search.disabled = false;
-
-      filter();
-    } catch (e) {
-      if (!active()) return;
-      list.textContent = t(e instanceof Error ? e.message : String(e));
-      count.textContent = "";
-    }
-  }
-
-  const referenceDialog = $<HTMLDialogElement>("benchmark-reference");
-  $("dismiss-reference").onclick = $("close-reference").onclick = () =>
-    referenceDialog.close();
-  async function openReference(item: Sample, dataset: string) {
-    const content = node("div");
-    $("reference-body").replaceChildren(content);
-    $("reference-claim").textContent = item.claim;
-    $("reference-id").textContent = [item.id, item.date]
-      .filter(Boolean)
-      .join(" · ");
-    content.textContent = t("Loading…");
-    referenceDialog.showModal();
-    referenceDialog.querySelector(".report-sheet")!.scrollTop = 0;
-    try {
-      const id = encodeURIComponent(item.id.slice(dataset.length + 1));
-      const data: Reference = await api<Reference>(
-        "/api/" + dataset + "/" + id,
-      );
-      if (data.claim !== item.claim) throw Error();
-      content.replaceChildren(
-        node("strong", data.label ?? t("No reference verdict")),
-      );
-      renderReference(content, data, t);
-    } catch {
-      content.textContent = t(
-        dataset === "averitec"
-          ? "Reference unavailable. Save the full development set as ~/.armillary/averitec-reference.json."
-          : "Dataset unavailable",
-      );
-    }
-  }
-
-  const tip = $("benchmark-tip");
-  function hideTip() {
-    tip.hidePopover();
-  }
-  $("benchmark-list").addEventListener("scroll", hideTip);
-  window.addEventListener("resize", hideTip);
-  benchmark.addEventListener("close", hideTip);
-  referenceDialog.addEventListener("close", hideTip);
-  benchmark.addEventListener("cancel", (event) => {
-    if (tip.matches(":popover-open")) {
-      event.preventDefault();
-      hideTip();
-    }
+export function matchingCases(cases: Sample[], search: string) {
+  const query = search.trim().toLowerCase();
+  const matches: number[] = [];
+  cases.forEach((item, index) => {
+    if ((item.id + " " + item.claim).toLowerCase().includes(query))
+      matches.push(index);
   });
-  function option(
-    label: string,
-    description: string,
-    glyph: string,
-    action: () => void,
-  ) {
-    const title = t(label);
-    const control = button("", () => {
-      hideTip();
-      action();
-    });
-    control.setAttribute("aria-label", title);
-    control.innerHTML = icon(glyph);
-    control.append(node("span", title));
-    function show() {
-      tip.replaceChildren(node("strong", title), node("div", t(description)));
-      showTooltip(control, tip);
-    }
-    control.onpointerenter = (e) => {
-      if (e.pointerType !== "touch") show();
-    };
-    control.onpointerleave = control.onblur = hideTip;
-    control.onfocus = show;
-    control.setAttribute("aria-description", t(description));
-    return control;
-  }
+  return matches;
+}
 
-  function caseRow(item: Sample, dataset: string, columns: string[][]) {
-    const group = node("tbody"),
-      row = group.insertRow(),
-      claim = row.insertCell();
-    claim.append(
-      node(
-        "small",
-        [item.id, item.date || t("No date cutoff")].filter(Boolean).join(" · "),
-      ),
-      node("p", item.claim),
-    );
-    for (const [key, label] of columns) {
-      const td = row.insertCell(),
-        value = item.metadata?.[key];
-      td.dataset.label = t(label);
-      if (
-        key === "categories" &&
-        typeof value === "string" &&
-        value.startsWith("['") &&
-        value.endsWith("']")
-      ) {
-        td.textContent = value.slice(2, -2).split("', '").join(", ");
-      } else if (Array.isArray(value) && value.length) {
-        for (const text of value) td.append(node("div", text));
-      } else
-        td.textContent =
-          typeof value === "boolean"
-            ? t(value ? "Yes" : "No")
-            : value === "" || value == null || Array.isArray(value)
-              ? "–"
-              : String(value);
-    }
-    const options = row.insertCell();
-    options.className = "case-options";
-    const use = option(
-      "Use as example",
-      "Load this example without starting an investigation.",
-      "correction",
-      () => openSample(item),
-    );
-    const full = option(
-      "Full reference",
-      "View the original verdict and supporting material.",
-      "report",
-      () => openReference(item, dataset),
-    );
-    full.setAttribute("aria-haspopup", "dialog");
-    options.append(use, full);
-    row.onclick = (event) => {
-      if (event.target instanceof Element && event.target.closest("button"))
-        return;
-      const selection = window.getSelection();
-      if (
-        selection &&
-        !selection.isCollapsed &&
-        selection.containsNode(row, true)
-      )
-        return;
-      full.focus({ preventScroll: true });
-      full.click();
-    };
-    return group;
+export function shuffled(cases: Sample[], matches: number[]) {
+  const next = cases.slice();
+  // Shuffle only matching positions, always leading with a different case.
+  for (let i = 0; i < matches.length - 1; i++) {
+    const start = i === 0 ? 1 : i;
+    const j = start + Math.floor(Math.random() * (matches.length - start));
+    const a = matches[i],
+      b = matches[j];
+    [next[a], next[b]] = [next[b], next[a]];
   }
+  return next;
+}
+
+export function metadata(item: Sample, key: string, t: Translate) {
+  const value = item.metadata?.[key];
+  if (
+    key === "categories" &&
+    typeof value === "string" &&
+    value.startsWith("['") &&
+    value.endsWith("']")
+  )
+    return value.slice(2, -2).split("', '").join(", ");
+  if (Array.isArray(value)) return value.length ? value : "–";
+  if (typeof value === "boolean") return t(value ? "Yes" : "No");
+  return value === "" || value == null ? "–" : String(value);
 }
