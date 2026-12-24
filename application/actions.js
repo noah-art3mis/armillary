@@ -1,7 +1,7 @@
 import { operations } from "./operations.js";
 import { capture, organize } from "../domain/observation.js";
 import { PublicError } from "../domain/rejection.js";
-import { followUp } from "../domain/history.js";
+import { dialogue } from "../domain/conversation.js";
 import { validateReferences } from "../domain/premises.js";
 import {
   append,
@@ -9,7 +9,6 @@ import {
   record,
   inactive,
   classify,
-  awaitingIntent,
 } from "../domain/investigation.js";
 import { registerSource } from "./sources.js";
 
@@ -21,17 +20,17 @@ export function actions(session, encode) {
     let pending;
     try {
       if (session.pausing) throw new PublicError("Investigation paused.");
-      if (name === "classify") return finish(classify(state, args));
-      const pendingMessage = awaitingIntent(state);
-      if (pendingMessage)
+      const { turn } = dialogue(state.events);
+      if (name === "classify") return finish(classify(state, args, turn));
+      if (turn.kind === "classify")
         return finish(
           {
             error: "Classify the user message first.",
-            message: pendingMessage,
+            message: turn.message,
           },
           true,
         );
-      if (followUp(state.events))
+      if (turn.kind === "answer")
         return finish(
           {
             error:
@@ -124,7 +123,10 @@ export function actions(session, encode) {
         endPublishedDate: state.endPublishedDate,
         beforeFallback() {
           signal.throwIfAborted();
-          if (awaitingIntent(state) || inactive(state, pending))
+          if (
+            dialogue(state.events).turn.kind === "classify" ||
+            inactive(state, pending)
+          )
             throw new PublicError("The question changed before fallback.");
           if (session.exhausted || !session.canSpend(research.prices.read)) {
             session.exhausted = true;

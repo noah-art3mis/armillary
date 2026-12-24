@@ -1,4 +1,4 @@
-import { followUp } from "../../domain/history.js";
+import { dialogue } from "../../domain/conversation.js";
 import { join } from "node:path";
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/chord/context";
 import {
@@ -36,7 +36,7 @@ function guarded(models, session) {
       return models.streamSimple(
         model,
         context,
-        followUp(session.state.events)
+        dialogue(session.state.events).turn.kind === "answer"
           ? { ...request, toolChoice: "none" }
           : request,
       );

@@ -1,4 +1,5 @@
-import { append, awaitingIntent } from "../domain/investigation.js";
+import { dialogue } from "../domain/conversation.js";
+import { append } from "../domain/investigation.js";
 
 import { completion } from "../domain/history.js";
 
@@ -92,7 +93,7 @@ export async function run(
     session.investigator = await openInvestigator(session, connection);
     stage = "investigate";
     if (!session.pausing) await session.investigator.run(state.pendingInput);
-    if (awaitingIntent(state)) {
+    if (dialogue(state.events).turn.kind === "classify") {
       state.status = "failed";
       state.error =
         "The investigator did not classify your message. Resume to try again.";

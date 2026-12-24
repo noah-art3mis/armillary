@@ -1,3 +1,4 @@
+import { dialogue } from "../domain/conversation.js";
 import { priorMatches } from "../domain/knowledge.js";
 import { PublicError } from "../domain/rejection.js";
 import { run } from "./run.js";
@@ -418,10 +419,7 @@ export function createCases({
         throw new PublicError("Unknown action");
       const references =
         action === "message" ? resolveReferences(state.events, text) : [];
-      const lastUser = state.events.findLast((e) => e.actor === "user");
-      // Another question can arrive before the first one has even been classified.
-      const steering =
-        session && (lastUser?.type !== "message" || lastUser.duringRun);
+      const steering = session && dialogue(state.events).steering;
       const event = append(state, {
         parent: target,
         type:

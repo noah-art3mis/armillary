@@ -40,13 +40,8 @@ export function register(state, parent, doc, id) {
   state.documents[source.id] = doc;
   return source;
 }
-export function awaitingIntent(state) {
-  return state.events.find(
-    (e) => e.type === "message" && e.actor === "user" && !e.intent,
-  );
-}
-export function classify(state, args) {
-  const event = awaitingIntent(state);
+export function classify(state, args, turn) {
+  const event = turn.kind === "classify" ? turn.message : undefined;
   if (!event || event.id !== args.message) {
     const kind =
       state.events.find((e) => e.id === args.message)?.type ?? "unknown";
