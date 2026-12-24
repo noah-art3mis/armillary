@@ -21,7 +21,7 @@ test("only a completed investigation with an active report shows a verdict", () 
   assert.equal(outcome({ ...state, events: [] }), "Provisional assessment");
 });
 
-test("routine recordkeeping stays in activity while interpretations stay in the main log", () => {
+test("routine recordkeeping is hidden while interpretations stay in the main log", () => {
   const updates = [
     "Now filing the advisory report linked to the findings.",
     "I have the core record. Let me record findings.",
@@ -39,7 +39,6 @@ test("routine recordkeeping stays in activity while interpretations stay in the 
     journal(updates).map((row) => row.event),
     updates.slice(3),
   );
-  assert.equal(journal(updates, true).length, updates.length);
 });
 const question = { type: "question", id: "q", title: "Did flights leave?" };
 const read = {
@@ -75,10 +74,6 @@ test("keep parallel reads attached to their purposes and disclose automatic lead
   assert.deepEqual(entries[1].sources, [source]);
   assert.deepEqual(entries[1].leads, [lead]);
   assert.deepEqual(entries[2].sources, []);
-  assert.deepEqual(
-    journal(events, true).map((row) => row.event),
-    events,
-  );
 });
 test("keep earlier verdicts separate from current evidence, unanswered questions and viable leads", () => {
   const old = { type: "report", id: "old", status: "outdated" };
@@ -118,7 +113,7 @@ test("older whitespace turns stay out of log and graph without renumbering or in
   const reply = { ...blank, id: "e2", detail: "## Answer\nNo evidence." };
   const events = [root, blank, reply];
   assert.deepEqual(
-    journal(events, true).map((r) => r.event.id),
+    journal(events).map((r) => r.event.id),
     ["claim", "e2"],
   );
   const cards = mapEvents(events, new Set(["claim"]));
@@ -278,7 +273,7 @@ test("a copied provisional assessment excludes an outdated verdict and retains e
   assert.match(copy, /https:\/\/example.org\/log/);
 });
 
-test("execution failures keep IDs in activity but share one update and never appear as evidence", () => {
+test("execution failures retain their IDs but share one update and never appear as evidence", () => {
   const root = { id: "claim", type: "claim", title: "Closed?" };
   const bad = {
     type: "execution",
@@ -296,10 +291,7 @@ test("execution failures keep IDs in activity but share one update and never app
   const grouped = journal(events);
   assert.equal(grouped.length, 3);
   assert.equal(grouped[1].errors.length, 2);
-  assert.deepEqual(
-    journal(events, true).map((r) => r.event.id),
-    events.map((e) => e.id),
-  );
+  assert.deepEqual(grouped[1].errors.map(e=>e.id),["e1","e2"]);
   assert.deepEqual(Object.keys(mapEvents(events, new Set(["claim"]))), [
     "claim",
     "q",
@@ -567,10 +559,6 @@ test("a revised verdict replaces the previous card and log entry but replay reta
   assert.deepEqual(
     journal(events).map((r) => r.event.id),
     ["claim", "e2"],
-  );
-  assert.deepEqual(
-    journal(events, true).map((r) => r.event.id),
-    ["claim", "e1", "e2"],
   );
   assert.deepEqual(assessment(events).previous, [original]);
   assert.deepEqual(Object.keys(mapEvents(events.slice(0, -1), new Set())), [

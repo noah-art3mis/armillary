@@ -306,6 +306,18 @@ async (page) => {
   await sourceCard.hover();
   check(await page.isVisible("#citation-preview h3"), "Graph hover is delayed");
   const pop = page.locator("#citation-preview");
+  check(
+    await pop
+      .locator("[data-pin]")
+      .evaluate(
+        (el) =>
+          !el.textContent &&
+          el.getAttribute("aria-label") === "Pin" &&
+          el.getBoundingClientRect().right >
+            el.closest("#citation-preview").getBoundingClientRect().right - 25,
+      ),
+    "Expected icon at right",
+  );
   const rect = await pop.boundingBox();
   await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2, {
     steps: 12,
@@ -356,8 +368,10 @@ async (page) => {
       .locator("#conversation")
       .getByRole("button", { name, exact: true });
     check(
-      (await entry.locator("..").locator(":scope > small > svg").count()) ===
-        1 && (await entry.locator("svg").count()) === 0,
+      (await entry
+        .locator("xpath=ancestor::article")
+        .locator(":scope > small > svg")
+        .count()) === 1 && (await entry.locator("svg").count()) === 0,
       "Missing log icon for " + name,
     );
     await entry.press("Enter");
@@ -459,10 +473,7 @@ async (page) => {
       .isVisible(),
     "Lead missing on simple map",
   );
-  check(
-    (await page.isHidden("#compose")) && (await page.isHidden("#activity")),
-    "Log actions visible on Nodes",
-  );
+  check(await page.isHidden("#compose"), "Log actions visible on Nodes");
   check(
     (await page.locator("#notes summary strong").allTextContents())
       .join("|")
@@ -471,14 +482,10 @@ async (page) => {
       ),
     "Node groups and lead count",
   );
-  await page.click("#order-path");
   check(
-    (
-      await page.locator("#notes .case-match small").first().textContent()
-    ).startsWith("#01"),
-    "Chronological index lost the claim",
+    !(await sheet.locator("#order-path,#order-type,#activity").count()),
+    "Redundant log controls",
   );
-  await page.click("#order-type");
   const leads = sheet.locator('details:has(> summary[data-kind="Leads"])');
   check(
     (await leads.locator("summary span").innerText()) === "1",
@@ -487,11 +494,7 @@ async (page) => {
   const lead = leads.getByRole("button", {
     name: /Check the passenger schedule/,
   });
-  check(
-    (await sheet.locator(".node-order button").allTextContents()).join("|") ===
-      "By type|In order" && (await lead.isVisible()),
-    "Leads should be a group under By type",
-  );
+  check(await lead.isVisible(), "Leads should be a group under By type");
   await leads.locator("summary").click();
   check(await lead.isHidden(), "Lead group should collapse");
   await leads.locator("summary").click();
@@ -509,7 +512,7 @@ async (page) => {
   await page.keyboard.press("Escape");
   await page.click("#dismiss");
   await sheet.getByRole("tab", { name: "Log" }).click();
-  check(await page.isVisible("#activity"), "Log actions missing");
+  check(await page.isVisible("#compose"), "Log actions missing");
   await page.click("#open-report");
   const billing = page.locator("#report .report-costs");
   await billing.locator("summary").click();
@@ -618,26 +621,28 @@ async (page) => {
     "Lost investigation pin",
   );
   await page.click("#dismiss");
-  if (!(await page.isVisible("#activity"))) await page.click("#notes-toggle");
-  const rows = page.locator("#conversation .journal-item");
-  const details = page.locator("#conversation details[open]");
-  const grouped = await rows.count();
-  await page.click("#activity");
+  if (await page.isHidden("#notes")) await page.click("#notes-toggle");
+  const first = page.locator("#conversation article").first();
+  const rail = () =>
+    first.evaluate((el) => getComputedStyle(el, "::before").content);
+  check((await rail()) === "none", "List should be the default");
+  const detail = page.locator("#conversation summary").first();
+  await detail.click();
+  await page.click("#more");
+  if (await page.isHidden("#log-style"))
+    await page.click("#appearance summary");
+  await page.selectOption("#log-style", "timeline");
   check(
-    (await rows.count()) > grouped && (await details.count()) > 0,
-    "Expand activity",
+    (await rail()) !== "none" &&
+      (await page.isVisible("#conversation details[open]")),
+    "Timeline lost open details",
   );
-  await page.click("#activity");
-  check(
-    (await rows.count()) === grouped && !(await details.count()),
-    "Restore grouped log",
-  );
-  await page.locator("#conversation summary").first().click();
-  await page.click("#activity");
-  await page.click("#activity");
-  check((await details.count()) === 1, "Keep manually opened details");
   await page.reload();
   await page.waitForSelector("#node-e1");
+  check(
+    (await page.inputValue("#log-style")) === "timeline",
+    "Remember log style",
+  );
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.click("#example [data-layout=Constellation]");
 

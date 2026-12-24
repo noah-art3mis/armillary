@@ -1,3 +1,4 @@
+import { previewText } from "./read-more.js";
 import { assessHistory } from "../domain/dependencies.js";
 import { displayTime } from "./time.js";
 import { failureText } from "./transport.js";
@@ -15,39 +16,28 @@ import {
   label,
 } from "./events.js";
 
-export function journal(events, activity = false) {
+export function journal(events) {
   const entries = [],
     byId = new Map();
   const { conversation, verdict } = partition(events);
-  const errors = activity ? [] : events.filter((e) => e.type === "execution");
+  const errors = events.filter((e) => e.type === "execution");
   for (const event of events) {
     if (
-      !activity &&
       event.type === "report" &&
       event !== verdict &&
       !conversation.has(event.id)
     )
       continue;
-    if (!activity && event.type === "execution") {
+    if (event.type === "execution") {
       if (event === errors.at(-1)) entries.push({ event, errors });
       continue;
     }
-    if (emptyTurn(event) || (!activity && housekeeping(event))) continue;
+    if (emptyTurn(event) || housekeeping(event)) continue;
     const parent = byId.get(event.parent);
-    if (
-      !activity &&
-      parent &&
-      event.type === "source" &&
-      parent.event.type === "note"
-    ) {
+    if (parent && event.type === "source" && parent.event.type === "note") {
       parent.sources.push(event);
       byId.set(event.id, parent);
-    } else if (
-      !activity &&
-      parent &&
-      event.type === "lead" &&
-      event.actor === "reader"
-    ) {
+    } else if (parent && event.type === "lead" && event.actor === "reader") {
       parent.leads.push(event);
     } else {
       const row = { event, sources: [], leads: [] };
@@ -139,17 +129,7 @@ export function logText(event, t = english) {
 
 function logEntry(
   { event: e, sources, leads, errors },
-  {
-    chip,
-    citation,
-    openReport,
-    openActivity,
-    answer,
-    verdict,
-    conversation,
-    events,
-    t,
-  },
+  { chip, citation, openReport, answer, verdict, conversation, events, t },
 ) {
   const article = el("article");
   article.className = "entry journal-item";
@@ -182,11 +162,9 @@ function logEntry(
         ? t("Answer")
         : errors
           ? t("Update")
-          : e.type === "execution"
-            ? t("Tool error")
-            : e.type === "report" && e !== verdict
-              ? t("Previous verdict")
-              : role,
+          : e.type === "report" && e !== verdict
+            ? t("Previous verdict")
+            : role,
       t(status),
     ]
       .filter(Boolean)
@@ -194,10 +172,21 @@ function logEntry(
   );
   article.append(meta);
   if (errors) {
-    const button = el("button", t("View errors"));
-    button.className = "control compact";
-    button.type = "button";
-    button.onclick = () => openActivity(e.id);
+    const failures = disclosure(t("View errors"));
+    article.removeAttribute("data-event");
+    for (const error of errors) {
+      const line = el("div");
+      line.dataset.event = error.id;
+      line.append(
+        el(
+          "small",
+          "#" + chip(error.id).dataset.number + " · " + t("Tool error"),
+        ),
+        el("p", eventTitle(error, t)),
+        el("p", error.detail),
+      );
+      failures.append(line);
+    }
     article.append(
       el(
         "p",
@@ -205,12 +194,8 @@ function logEntry(
           "Some actions failed. The investigator kept the evidence collected so far.",
         ),
       ),
-      button,
+      failures,
     );
-    return article;
-  }
-  if (e.type === "execution") {
-    article.append(el("p", text), el("p", e.detail));
     return article;
   }
   if (!chat && e !== answer) article.append(title);
@@ -295,6 +280,8 @@ function logEntry(
 // hidden updates and apply it once the log has a viewport again.
 export function installLog(container) {
   let offset = null;
+  let cleanup = [];
+  const reading = new Set();
   function remember() {
     if (!container.clientHeight) return;
     const top = container.scrollTop;
@@ -310,9 +297,32 @@ export function installLog(container) {
   container.addEventListener("scroll", remember);
   new ResizeObserver(restore).observe(container);
   return (state, options) => {
-    if (container.dataset.case !== state.id) offset = null;
-    else remember();
+    if (container.dataset.case !== state.id) {
+      offset = null;
+      reading.clear();
+    } else remember();
+    for (const dispose of cleanup) dispose();
     renderLog(container, state, options);
+    cleanup = Array.from(
+      container.querySelectorAll(
+        "article > :is(p,blockquote,.chip,.report-body)",
+      ),
+      (text) => {
+        const wrap = el("div");
+        wrap.className = "excerpt-wrap";
+        text.before(wrap);
+        wrap.append(text);
+        text.classList.add("excerpt");
+        const id = wrap.closest("article").dataset.event;
+        return previewText(
+          text,
+          options.t,
+          wrap,
+          reading,
+          id + "-" + text.tagName,
+        );
+      },
+    );
     restore();
   };
 }
@@ -320,7 +330,7 @@ export function installLog(container) {
 export function renderLog(
   container,
   state,
-  { chip, citation, openReport, openActivity, activity = false, t = english },
+  { chip, citation, openReport, t = english },
 ) {
   const { verdict, conversation, investigation } = assessment(state.events);
   const handlers = {
@@ -330,37 +340,30 @@ export function renderLog(
     chip,
     citation,
     openReport,
-    openActivity,
     answer: finalNote({ ...state, events: investigation }),
     verdict,
   };
   const sameCase = container.dataset.case === state.id;
   const expanded = new Set();
   if (sameCase)
-    for (const detail of container.querySelectorAll(
-      "details[open]:not([data-auto])",
-    ))
+    for (const detail of container.querySelectorAll("details[open]"))
       expanded.add(detail.closest("article").dataset.event);
-  const rows = journal(state.events, activity).map((entry) => {
+  const rows = journal(state.events).map((entry) => {
     const row = logEntry(entry, handlers);
-    const manual = expanded.has(entry.event.id);
-    for (const detail of row.querySelectorAll("details")) {
-      detail.open = activity || manual;
-      detail.toggleAttribute("data-auto", activity && !manual);
-    }
+    if (expanded.has(row.dataset.event))
+      for (const detail of row.querySelectorAll("details")) detail.open = true;
     return row;
   });
-  if (activity) {
-    for (const failure of state.failures ?? []) {
-      const row = el("article");
-      row.className = "journal-item entry";
-      row.append(
-        el("small", displayTime(failure.at)),
-        el("p", failureText(failure, t)),
-        el("code", failure.incidentId),
-      );
-      rows.push(row);
-    }
+  for (const failure of state.failures ?? []) {
+    const row = el("article");
+    row.className = "journal-item entry";
+    row.dataset.event = failure.incidentId;
+    row.append(
+      el("small", displayTime(failure.at)),
+      el("p", failureText(failure, t)),
+      el("code", failure.incidentId),
+    );
+    rows.push(row);
   }
   container.dataset.case = state.id;
   container.replaceChildren(...rows);

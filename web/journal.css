@@ -58,7 +58,7 @@
   font: 13px/1.45 var(--font-mono);
   color: var(--muted);
 }
-:is(#conversation, .token-log) .journal-item.entry > .chip {
+:is(#conversation, .token-log) .journal-item.entry .chip:not(.citation) {
   display: flex;
   align-items: flex-start;
   justify-content: flex-start;
@@ -71,13 +71,13 @@
 }
 :is(#conversation, .token-log)
   .journal-item.entry
-  > .chip:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  .chip:not(.citation):is(:hover, :focus-visible, [aria-pressed="true"]) {
   color: var(--a);
   background: none;
 }
 :is(#conversation, .token-log)
   .journal-item.entry.progress-note
-  > .chip:not(:hover, :focus-visible, [aria-pressed="true"]) {
+  .chip:not(.citation):not(:hover, :focus-visible, [aria-pressed="true"]) {
   color: var(--muted);
 }
 .journal-item :is(p, blockquote, code) {
@@ -253,7 +253,9 @@
 .report-body pre {
   white-space: pre-wrap;
 }
-:is(#conversation, .token-log) .journal-item.entry[data-verdict] > .chip {
+:is(#conversation, .token-log)
+  .journal-item.entry[data-verdict]
+  .chip:not(.citation) {
   font: 600 16px/1.25 var(--font-display);
 }
 :is(#conversation, .token-log) .journal-item.entry[data-verdict] > small {

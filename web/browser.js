@@ -60,7 +60,9 @@ async (page) => {
         actor: "investigator",
         stance: "Unsupported",
         links: ["passage", "second"],
-        detail: "The departure rules out a closure to all flights [passage].",
+        detail:
+          "The departure rules out a closure to all flights [passage]. " +
+          "North Bay cargo records. ".repeat(12),
       }),
       item("second", "passage", "Departure time", "source", {
         quote: "at noon",
@@ -228,8 +230,8 @@ async (page) => {
     if (!ok) problems.push(message);
   };
   check(
-    await page.locator("#notes-title + #activity").count(),
-    "Activity missing from header",
+    !(await page.locator("#activity").count()),
+    "Unexpected activity toggle",
   );
   await page.click("#more");
   if (await page.isVisible("#browse-averitec"))
@@ -670,7 +672,35 @@ async (page) => {
     throw Error("Report link missing");
   if (await page.isVisible('[data-event="cargo"] details p'))
     throw Error("Question details expanded");
+  const checkPreview = async (item) => {
+    const more = item.getByRole("button", { name: "Read more" });
+    await more.waitFor();
+    check(
+      await item.evaluate((row) => {
+        const link = row.querySelector(".read-more:not([hidden])"),
+          text = link.parentElement.querySelector(".excerpt");
+        const box = text.getBoundingClientRect(),
+          rect = link.getBoundingClientRect();
+        const line = parseFloat(getComputedStyle(text).lineHeight);
+        return (
+          Math.abs(box.height - 3 * line) < 1 &&
+          Math.abs(rect.right - box.right) < 2 &&
+          Math.abs(rect.bottom - box.bottom) < 2
+        );
+      }),
+      "Read more belongs at the end of line three",
+    );
+    await more.click();
+    await page.click("#more");
+    await page.selectOption("#language", "en");
+    if (!(await item.getByRole("button", { name: "Show less" }).isVisible()))
+      throw Error("Redraw collapsed entry");
+    await item.getByRole("button", { name: "Show less" }).click();
+    await more.waitFor();
+  };
+  await checkPreview(page.locator('#conversation [data-event="fact"]'));
   await page.getByRole("tab", { name: "Nodes" }).click();
+  await checkPreview(page.locator(".case-row:has([data-node=fact])"));
   if (
     (await page.locator('summary[data-kind="Leads"] span').innerText()) !==
       "2" ||
@@ -1038,8 +1068,7 @@ async (page) => {
       !(await page.isVisible("#error")),
     "Interruption should use the status row",
   );
-  if (!(await page.isVisible("#activity"))) await page.click("#notes-toggle");
-  await page.locator("#activity").click();
+  if (await page.isHidden("#notes")) await page.click("#notes-toggle");
   check(
     (await page.innerText("#conversation")).includes("fictional-incident"),
     "Missing failure history",
@@ -1056,7 +1085,6 @@ async (page) => {
     }),
     "Incident details overlap",
   );
-  await page.locator("#activity").click();
   if (
     requests[3].endPublishedDate !==
       (await page.evaluate(() => new Date("2025-05-12T22:15").toISOString())) ||
@@ -1245,12 +1273,16 @@ async (page) => {
   );
   await page.reload();
   await page.waitForSelector("#node-main");
-  if (!(await page.isVisible("#activity"))) await page.click("#notes-toggle");
+  if (await page.isHidden("#notes")) await page.click("#notes-toggle");
   check(
     await page.isVisible(
       '[data-event="explanation"] .citation[data-node="passage"]',
     ),
     "Missing citation on saved answer",
+  );
+  check(
+    await page.isHidden('[data-event="explanation"] .read-more'),
+    "Short cited answer must not flicker between preview and full size",
   );
   const progress = page.locator('[data-event="progress"]');
   check(
@@ -1271,10 +1303,14 @@ async (page) => {
     "Missing resume or incomplete status",
   );
   check(
-    !(await page.locator('#node-r1, #node-r2, [data-event="r1"]').count()),
+    !(await page
+      .locator('#node-r1, #node-r2, [data-event="r1"]:visible')
+      .count()),
     "Rejections leaked into map or log",
   );
-  await page.getByRole("button", { name: "View errors" }).click();
+  await page
+    .locator("#conversation summary", { hasText: "View errors" })
+    .click();
   check(
     (await page.isVisible('[data-event="r1"]')) &&
       (await page.innerText('[data-event="r2"]')).includes("source (source)"),

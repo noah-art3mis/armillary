@@ -284,5 +284,32 @@ async (page) => {
     await pinned.locator("details[open]").isVisible(),
     "Pinned image region collapsed on first pin",
   );
+  await page.route("**/api/cases/context-fixture", (route) =>
+    route.fulfill({
+      json: {
+        id: "context-fixture",
+        status: "done",
+        title: "North Bay",
+        events: [
+          { id: "claim", type: "claim", title: "North Bay" },
+          {
+            id: "f",
+            type: "finding",
+            title: "Cargo",
+            relation: "context",
+            parent: "claim",
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto(new URL("/#case=context-fixture", page.url()).href);
+  await page.reload();
+  await page.locator("#node-f").press("Enter");
+  const heading = await page.locator("#inspector small").first().innerText();
+  check(
+    (heading.match(/context/gi) || []).length === 1,
+    "Repeated Context in inspector",
+  );
   return "Evidence and knowledge passed";
 };

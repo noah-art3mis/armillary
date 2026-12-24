@@ -108,7 +108,6 @@ let current,
   selected,
   target,
   budget,
-  activity = false,
   files = [],
   revision = 0;
 const expanded = new Set();
@@ -219,7 +218,7 @@ for (const field of document.querySelectorAll(
 ))
   field.classList.add("control");
 for (const control of document.querySelectorAll(
-  "#method-toggle,.toolbar button,#compose button,#activity,#connections,#expand",
+  "#method-toggle,.toolbar button,#compose button,#connections,#expand",
 ))
   control.classList.add("control", "compact");
 const timeInput = $("source-date"),
@@ -1283,7 +1282,7 @@ const pinned = pinnedCards({
   },
 });
 function pinAction(id, anchor) {
-  const pin = button(t("Pin"), () => {
+  const pin = button("", () => {
     replay.pause();
     pinned.add(id, anchor);
     if (anchor === panel) {
@@ -1293,6 +1292,9 @@ function pinAction(id, anchor) {
     hidePreview();
   });
   pin.dataset.pin = "";
+  pin.className = "pin-action";
+  pin.title = t("Pin");
+  pin.setAttribute("aria-label", pin.title);
   pin.insertAdjacentHTML("afterbegin", icon("pin"));
   return pin;
 }
@@ -1338,7 +1340,7 @@ function description(e, code) {
     "#" + code,
     t(label(e)),
     e.status === "complete" ? null : t(e.status),
-    t(e.relation),
+    label(e) === "Context" ? null : t(e.relation),
     e.cost != null && money(e.cost),
   ]
     .filter(Boolean)
@@ -1349,16 +1351,6 @@ function notes() {
   renderConversation(current, {
     t,
     chip: eventButton,
-    activity,
-    openActivity(id) {
-      $("activity").click();
-      const row = $("conversation").querySelector(
-        '[data-event="' + CSS.escape(id) + '"]',
-      );
-      row.tabIndex = -1;
-      row.focus({ preventScroll: true });
-      row.scrollIntoView({ block: "center" });
-    },
     openReport: () => $("open-report").click(),
     citation,
   });
@@ -1583,10 +1575,17 @@ $("expand").onclick = () => {
   if (!$("node-" + selected)) select(branch);
   else detail();
 };
-$("activity").onclick = () => {
-  activity = !activity;
-  $("activity").setAttribute("aria-pressed", activity);
-  notes();
+const logStyle = $("log-style");
+const logKey = "armillary.logView";
+try {
+  if (localStorage.getItem(logKey) === "timeline") logStyle.value = "timeline";
+} catch {}
+$("conversation").dataset.view = logStyle.value;
+logStyle.onchange = () => {
+  $("conversation").dataset.view = logStyle.value;
+  try {
+    localStorage.setItem(logKey, logStyle.value);
+  } catch {}
 };
 const panel = $("detail"),
   panelHome = panel.parentNode;

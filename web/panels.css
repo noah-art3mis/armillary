@@ -54,18 +54,16 @@
   flex: none;
   height: auto;
   width: 100%;
-  padding: 12px 4px;
+  padding: 0;
+  margin: 0;
   border: 0;
-  border-bottom: 1px solid var(--line);
-  font:
-    14px/1.45 Plex,
-    sans-serif;
+  font: 14px/1.45 var(--font-body);
 }
 #notes .case-results .case-match:hover strong {
   color: var(--a);
 }
 
-:is(#example,#methodology)
+:is(#example, #methodology)
   :is(
     .map .point.preview,
     .map:not(:has(.point.preview)) .point:hover,
@@ -134,20 +132,6 @@
   text-overflow: ellipsis;
 }
 
-.node-order {
-  display: flex;
-  gap: 6px;
-  padding: 0 14px 12px;
-}
-.node-order [aria-pressed="true"] {
-  color: var(--a);
-  border-color: var(--a);
-}
-#notes .node-order button {
-  flex: 1;
-  font: 13px/1.3 var(--font-body);
-  padding: 5px 3px;
-}
 .case-results details {
   flex: none;
 }
@@ -172,7 +156,7 @@
   .point:not(.preview) {
   opacity: 0.25;
 }
-#notes:has(.node-order) :is(#activity, #compose) {
+#notes:has(.case-results[data-nodes]) #compose {
   display: none;
 }
 
@@ -352,4 +336,86 @@
   #projection .knowledge-index > div {
     grid-template-columns: minmax(0, 1fr) auto;
   }
+}
+
+.case-row,
+.excerpt-wrap {
+  position: relative;
+  min-width: 0;
+}
+.case-row {
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--line);
+}
+#notes .case-row .excerpt,
+#notes .excerpt-wrap .excerpt {
+  display: flow-root;
+  width: 100%;
+  max-height: 3lh;
+  overflow: hidden;
+  margin: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+#notes .case-row .excerpt {
+  font: inherit;
+  color: var(--ink);
+}
+.case-row .excerpt strong {
+  display: block;
+}
+#notes .reading .excerpt,
+#notes .excerpt:focus-within:not(button) {
+  max-height: none;
+}
+/* Only the third line wraps around the inline action. */
+#notes .excerpt.has-overflow::before {
+  content: "";
+  float: right;
+  width: var(--link-space, 0);
+  height: 3lh;
+  shape-outside: inset(2lh 0 0);
+}
+#notes .reading .excerpt::before {
+  display: none;
+}
+#notes button.read-more {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  color: var(--a);
+  font: 13px/1.4 var(--font-body);
+  padding: 0 0 0 var(--space-1);
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+#notes .case-row button.read-more {
+  right: 4px;
+  bottom: 12px;
+}
+#notes .reading button.read-more {
+  position: static;
+  display: block;
+  margin-left: auto;
+}
+#conversation .excerpt-wrap .chip {
+  margin: 0;
+}
+#conversation[data-view="list"] .journal-item.entry {
+  margin: 0 14px;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--line);
+  gap: 5px;
+  font: 14px/1.45 var(--font-body);
+  color: var(--muted);
+}
+#conversation[data-view="list"] .journal-item.entry::before,
+#conversation[data-view="list"] .journal-item.entry > small > svg {
+  display: none;
+  content: none;
+}
+#conversation[data-view="list"] .journal-item.entry .excerpt-wrap .chip {
+  font: 700 14px/1.45 var(--font-body);
 }

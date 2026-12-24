@@ -69,7 +69,6 @@ const log = lookup(page, "#conversation");
 log.parentNode = logPanel.parentNode;
 const siblings = log.parentNode.childNodes;
 siblings[siblings.indexOf(logPanel)] = log;
-insert("#notes-title", "log-options", true);
 insert("#conversation", "composer", true);
 insert("#connections", "inspect", true);
 const sheet = lookup(page, "#report-title").parentNode;

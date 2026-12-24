@@ -597,9 +597,6 @@
     <button id="download">Export knowledge graph</button>
   </details>
 </template>
-<template id="log-options"
-  ><button id="activity" aria-pressed="false">All activity</button></template
->
 <template id="inspect"><button id="expand">Expand branch</button></template>
 
 <template id="branch-toggle"
@@ -641,8 +638,12 @@
     </div>
     <section id="tokens"></section></main
 ></template>
-<template id="motion-option"
-  ><label
+<template id="motion-option">
+  <label>Log view<select id="log-style">
+    <option value="list">List</option>
+    <option value="timeline">Timeline</option>
+  </select></label>
+  <label
     >Animate connections<input
       type="checkbox"
       id="animate-connections"

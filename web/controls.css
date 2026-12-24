@@ -414,6 +414,7 @@ body button.citation,
 :is(#inspector, .token-inspector) .chip svg {
   flex: none;
 }
+:is(#conversation, .token-log) .entry .excerpt-wrap > .chip,
 :is(#conversation, .token-log) .entry > .chip {
   white-space: normal;
   text-align: left;
@@ -868,12 +869,31 @@ button.dataset-tab[aria-selected="true"] {
 #benchmark-list {
   overflow-wrap: anywhere;
 }
-#citation-preview [data-pin] {
-  float: right;
-  margin-left: var(--space-2);
-  position: sticky;
-  top: 0;
-  z-index: 1;
+:is(#detail, #citation-preview) button[data-pin] {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  padding: 0;
+  width: var(--compact-height);
+  height: var(--compact-height);
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+:is(#detail, #citation-preview) button[data-pin]:is(:hover, :focus-visible) {
+  color: var(--a);
+}
+#detail button[data-pin] {
+  right: calc(var(--control-height) + var(--space-2));
+  top: var(--space-2);
+}
+#detail #inspector:has([data-pin]) > small:first-child {
+  padding-right: calc(2 * var(--control-height));
+}
+#citation-preview [data-pin] + small {
+  padding-right: var(--compact-height);
 }
 .pinned-card .pin-bar {
   display: flex;

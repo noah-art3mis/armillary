@@ -12,6 +12,7 @@ import {
   TabsTrigger,
 } from "./ui.jsx";
 import { eventTitle, label, number } from "./events.js";
+import { previewText } from "./read-more.js";
 import { icon } from "./icons.js";
 const $ = (id) => document.getElementById(id);
 const fold = (value) =>
@@ -58,9 +59,9 @@ function Investigation({
 }) {
   const [tab, setTab] = useState("log"),
     [query, setQuery] = useState(""),
-    [order, setOrder] = useState("type"),
     [collapsed, setCollapsed] = useState(new Set());
   const cursor = useRef(-1);
+  const reading = useRef(new Set());
   React.useImperativeHandle(
     logControl,
     () => () => {
@@ -104,12 +105,11 @@ function Investigation({
             ? [{ event, title, kind, code }]
             : [];
         });
-  const grouped = nodes && order === "type";
   const byType = Map.groupBy(results, (item) => item.kind);
   const visibleSections = [...new Set([...typeOrder.map(t), ...byType.keys()])]
     .filter((type) => byType.has(type))
     .map((type) => [type, byType.get(type)]);
-  const ordered = grouped
+  const ordered = nodes
     ? visibleSections.flatMap(([, items]) => items)
     : results;
   function choose(item) {
@@ -121,21 +121,37 @@ function Investigation({
     const status = nodes && cards[event.id]?.indexStatus;
     const detail = event.quote || event.detail || event.url;
     return (
-      <button
+      <div
+        className="case-row"
         key={event.id}
-        type="button"
-        className="chip case-match"
-        data-node={event.id}
-        aria-pressed={selected === event.id}
-        onClick={() => choose(item)}
+        ref={(row) =>
+          row &&
+          previewText(
+            row.querySelector(".excerpt"),
+            t,
+            row,
+            reading.current,
+            event.id,
+          )
+        }
       >
-        <small>
-          {code} · {kind}
-          {status && " · " + status}
-        </small>
-        <strong>{title}</strong>
-        {detail && detail !== title && <span>{detail}</span>}
-      </button>
+        <button
+          type="button"
+          className="chip case-match"
+          data-node={event.id}
+          aria-pressed={selected === event.id}
+          onClick={() => choose(item)}
+        >
+          <small>
+            {code} · {kind}
+            {status && " · " + status}
+          </small>
+          <span className="excerpt">
+            <strong>{title}</strong>
+            {detail && detail !== title && <span>{detail}</span>}
+          </span>
+        </button>
+      </div>
     );
   }
   return (
@@ -193,33 +209,13 @@ function Investigation({
               />
             </label>
           </div>
-          {nodes && (
-            <div className="node-order">
-              {Object.entries({
-                type: t("By type"),
-                path: t("In order"),
-              }).map(([key, name]) => (
-                <button
-                  type="button"
-                  key={key}
-                  id={"order-" + key}
-                  aria-pressed={order === key}
-                  onClick={() => {
-                    setOrder(key);
-                    cursor.current = -1;
-                  }}
-                >
-                  {name}
-                </button>
-              ))}
-            </div>
-          )}
           {transcript && <TabsContent value="log" ref={conversation} />}
           {!transcript && (
             <TabsContent
-              key={tab + order + term}
+              key={tab + term}
               value={tab}
               className="case-results"
+              data-nodes={nodes || undefined}
             >
               {(term || !results.length) && (
                 <output>
@@ -228,9 +224,9 @@ function Investigation({
                     : t("No matches")}
                 </output>
               )}
-              {grouped
+              {nodes
                 ? visibleSections.map(([name, items]) => {
-                    const key = order + name;
+                    const key = name;
                     return (
                       <details key={key} open={!!term || !collapsed.has(key)}>
                         <summary

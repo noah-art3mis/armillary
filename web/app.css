@@ -479,7 +479,6 @@ header:has(.toolbar:not([hidden])) nav:first-of-type {
   margin-left: 0;
 }
 .toolbar button,
-#activity,
 #compose :is(select, button) {
   font-size: 13px;
   padding: 6px 9px;
