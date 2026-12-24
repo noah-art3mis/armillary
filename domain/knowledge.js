@@ -104,7 +104,7 @@ function assertionGroups() {
     get(a) {
       return {
         duplicate: exact.get(signature(a, false)),
-        variants: byScope.get(signature(a, true)),
+        scope: byScope.get(signature(a, true)),
       };
     },
     add(a) {
@@ -112,14 +112,33 @@ function assertionGroups() {
       if (!exact.has(statement)) exact.set(statement, a);
       const scope = signature(a, true);
       if (!scope) return;
-      if (!byScope.has(scope)) byScope.set(scope, new Map());
-      const variants = byScope.get(scope);
+      if (!byScope.has(scope)) {
+        byScope.set(scope, {
+          variants: new Map(),
+          byRole: [new Map(), new Map()],
+        });
+      }
+      const { variants, byRole } = byScope.get(scope);
+      const values = contrast(a);
       // Numeric equivalents and repeated reports need only one representative
       // for detecting a disagreement. Exact statements are indexed separately.
-      const variant = JSON.stringify(contrast(a));
+      const variant = JSON.stringify(values);
       if (!variants.has(variant)) variants.set(variant, a);
+      for (const [i, value] of values.entries()) {
+        if (value && !byRole[i].has(value)) byRole[i].set(value, a);
+      }
     },
   };
+}
+
+function conflictingAssertion(a, scope) {
+  if (!scope) return;
+  for (const [i, value] of contrast(a).entries()) {
+    if (!value) continue;
+    for (const [other, assertion] of scope.byRole[i]) {
+      if (other !== value) return assertion;
+    }
+  }
 }
 
 export function knowledge({ events }, view = partition(events)) {
@@ -135,13 +154,15 @@ export function knowledge({ events }, view = partition(events)) {
         mentions.set(id, { id, role, label, assertions: [] });
       mentions.get(id).assertions.push(a.id);
     }
-    const { duplicate, variants } = groups.get(a);
-    const previous = duplicate ?? variants?.values().next().value;
+    const { duplicate, scope } = groups.get(a);
+    const conflict = duplicate ? undefined : conflictingAssertion(a, scope);
+    const previous =
+      duplicate ?? conflict ?? scope?.variants.values().next().value;
     if (previous)
       matches.push({
         left: previous.id,
         right: a.id,
-        kind: duplicate ? "duplicate" : difference(previous, a),
+        kind: duplicate ? "duplicate" : conflict ? "conflict" : "candidate",
       });
     groups.add(a);
   }
@@ -168,9 +189,10 @@ export function priorMatches(events, query) {
     const assertionIds = [],
       comparisons = [];
     for (const a of sourcedAssertions(partition(prior).current)) {
-      const { duplicate, variants } = current.get(a);
-      if (variants || relevant(a)) assertionIds.push(a.id);
-      if (!variants) continue;
+      const { duplicate, scope } = current.get(a);
+      if (scope || relevant(a)) assertionIds.push(a.id);
+      if (!scope) continue;
+      const { variants } = scope;
       const matches = [];
       if (duplicate) matches.push([duplicate, "duplicate"]);
       for (const match of variants.values())

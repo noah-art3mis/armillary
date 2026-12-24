@@ -6,7 +6,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 // Bump when restoration or any persisted projection changes.
-const projectionVersion = 1;
+const projectionVersion = 2;
 
 function transaction(db, write) {
   db.exec("BEGIN IMMEDIATE");
@@ -85,15 +85,22 @@ export function openStore(dir) {
     transaction(db, () => {
       const columns = db.prepare("PRAGMA table_info(case_index)").all();
       if (!columns.some(({ name }) => name === "version")) {
-        db.exec("ALTER TABLE case_index ADD COLUMN version INTEGER");
+        db.exec(
+          "ALTER TABLE case_index ADD COLUMN version INTEGER NOT NULL DEFAULT 0",
+        );
+      }
+      if (!columns.some(({ name }) => name === "events")) {
         db.exec("ALTER TABLE case_index ADD COLUMN events TEXT");
       }
       index = db.prepare(
         "INSERT OR REPLACE INTO case_index(id,version,summary,graph,events) VALUES(?,?,?,?,?)",
       );
       const stale = db.prepare(`
-        SELECT id,data FROM investigations
-        WHERE id NOT IN (SELECT id FROM case_index WHERE version = ?)
+        WITH stale AS MATERIALIZED (
+          SELECT i.id FROM investigations i LEFT JOIN case_index c ON i.id=c.id
+          WHERE c.version IS NULL OR c.version<>? OR c.events IS NULL
+        )
+        SELECT i.id,i.data FROM stale JOIN investigations i USING(id)
       `);
       for (const { id, data } of stale.iterate(projectionVersion))
         index.run(id, projectionVersion, ...project(JSON.parse(data)));

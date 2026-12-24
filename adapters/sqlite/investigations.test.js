@@ -185,17 +185,13 @@ test("a failed index rebuild rolls back and can be retried", async (t) => {
   seedLegacyIndex(db);
   const index = db.prepare("SELECT summary,graph FROM case_index");
   const before = index.get();
-  const version = () =>
-    db
-      .prepare("PRAGMA table_info(case_index)")
-      .all()
-      .map((c) => c.name);
-  const priorVersion = version();
+  const columns = () => db.prepare("PRAGMA table_info(case_index)").all();
+  const priorColumns = columns();
   db.prepare("INSERT INTO investigations VALUES(?,?)").run("broken", "{");
 
   assert.throws(() => openStore(dir), SyntaxError);
   assert.deepEqual(index.get(), before);
-  assert.deepEqual(version(), priorVersion);
+  assert.deepEqual(columns(), priorColumns);
 
   db.prepare("DELETE FROM investigations WHERE id=?").run("broken");
   const store = openStore(dir);
@@ -204,4 +200,56 @@ test("a failed index rebuild rolls back and can be retried", async (t) => {
   } finally {
     store.close();
   }
+});
+
+test("reopening rebuilds a stale index row written by an older app after upgrade", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "case-index-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, "investigations.sqlite");
+  const db = new DatabaseSync(path);
+  t.after(() => db.close());
+  const { data, graph } = seedLegacyIndex(db);
+
+  const upgraded = openStore(dir);
+  try {
+    assert.equal(upgraded.list()[0].status, "incomplete");
+  } finally {
+    upgraded.close();
+  }
+
+  db.prepare("INSERT OR REPLACE INTO investigations VALUES(?,?)").run(
+    "abc",
+    data,
+  );
+  db.prepare("INSERT INTO case_index(id,summary,graph) VALUES(?,?,?)").run(
+    "abc",
+    JSON.stringify({ title: "Departures fell", status: "done" }),
+    JSON.stringify(graph),
+  );
+
+  const reopened = openStore(dir);
+  try {
+    const [row] = reopened.list({ includeGraphs: true });
+    assert.equal(row.status, "incomplete");
+    assert.deepEqual(row.graph, graph.filter(([, kind]) => kind !== "Verdict"));
+  } finally {
+    reopened.close();
+  }
+});
+
+test("an existing versioned index gains a searchable history", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "case-index-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const db = new DatabaseSync(join(dir, "investigations.sqlite"));
+  seedLegacyIndex(db);
+  db.exec(`
+    ALTER TABLE case_index ADD COLUMN version INTEGER NOT NULL DEFAULT 0;
+    UPDATE case_index SET version=1;
+  `);
+  db.close();
+
+  const store = openStore(dir);
+  t.after(() => store.close());
+  assert.equal(store.list()[0].status, "incomplete");
+  assert.deepEqual(store.histories("other")[0].events, []);
 });

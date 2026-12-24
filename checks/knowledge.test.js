@@ -528,3 +528,23 @@ test("knowledge includes evidence gathered from a gap raised against a supersede
     [[assertion, [source.id]]],
   );
 });
+
+test("a nonnumeric measurement cannot hide a same-case conflict", () => {
+  for (const values of [
+    ["several", "3", "5", "3"],
+    ["3", "5", "3", "several"],
+  ]) {
+    const { state, report } = caseFile();
+    const ids = values.map((value) => report(value + " flights", { value }));
+    const three = ids[values.indexOf("3")];
+    const five = ids[values.indexOf("5")];
+    const repeated = ids[values.lastIndexOf("3")];
+    const { matches } = knowledge(state);
+    assert.deepEqual(matches.filter((m) => m.kind === "conflict"), [
+      { left: three, right: five, kind: "conflict" },
+    ]);
+    assert.deepEqual(matches.filter((m) => m.kind === "duplicate"), [
+      { left: three, right: repeated, kind: "duplicate" },
+    ]);
+  }
+});
