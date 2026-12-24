@@ -19,7 +19,17 @@ export const label = (event) =>
     claim: "Claim",
     finding: event.relation === "context" ? "Context" : "Finding",
     message: event.intent === "question" ? "Question" : "Your message",
-    note: event.actor === "reader" ? "Read source" : "Update",
+    note:
+      event.actor === "reader"
+        ? "Read source"
+        : event.actor === "investigator" &&
+            event.links?.length &&
+            event.title &&
+            !["Investigator", "Answer", "Earlier investigations"].includes(
+              event.title,
+            )
+          ? "Analysis"
+          : "Update",
     lead: "Possible next step",
     report: "Verdict",
     gap: "Open question",
