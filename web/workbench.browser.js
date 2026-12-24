@@ -526,6 +526,11 @@ async (page) => {
     !(await sheet.locator("#order-path,#order-type,#activity").count()),
     "Redundant log controls",
   );
+  await sheet.locator('summary[data-kind="Question"]').click();
+  check(
+    await sheet.locator(".case-match[data-node=e1]").isVisible(),
+    "Missing question in Nodes",
+  );
   check(
     await sheet.locator(".case-row:has([data-node=e1]) .read-more").isHidden(),
     "A three-line question should fit without Read more",
@@ -538,6 +543,7 @@ async (page) => {
   const lead = leads.getByRole("button", {
     name: /Check the passenger schedule/,
   });
+  await leads.locator("summary").click();
   check(await lead.isVisible(), "Leads should be a group under By type");
   await leads.locator("summary").click();
   check(await lead.isHidden(), "Lead group should collapse");
