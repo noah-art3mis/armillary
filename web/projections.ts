@@ -1,4 +1,3 @@
-import { element as $ } from "./elements.ts";
 import type { InvestigationEvent } from "../domain/events.ts";
 import type { View } from "./workbench.ts";
 import type { Translate } from "./panel-search.ts";
@@ -17,23 +16,6 @@ type Row = {
   ids: string[];
   fields?: (string | undefined)[];
 };
-
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  text?: string | null,
-  className?: string,
-) {
-  const item = document.createElement(tag);
-  if (text) item.textContent = text;
-  if (className) item.className = className;
-  return item;
-}
-
-function references(items: string[], link: (id: string) => HTMLElement) {
-  const row = el("div", null, "premises");
-  for (const item of items) row.append(link(item));
-  return row;
-}
 
 // The canvas needs a tree. Place shared premises once, beneath the first
 // conclusion that cites them. Connections retains every other citation.
@@ -101,7 +83,7 @@ export function evidenceCards(
   return cards;
 }
 
-function categories(state: View, t: Translate, view: Assessment) {
+export function categories(state: View, t: Translate, view: Assessment) {
   const { assertions, entities, matches } = knowledge(state, view);
   const { current, findings, unresolved } = view;
   const documents = current.filter((e) => e.type === "source");
@@ -165,112 +147,4 @@ function categories(state: View, t: Translate, view: Assessment) {
     ],
   ];
   return groups.filter(([, rows]) => rows.length);
-}
-
-export function knowledgeDialog(onInspect: (id: string) => void) {
-  const dialog = $<HTMLDialogElement>("knowledge-view");
-  const content = $("projection");
-  const query = $<HTMLInputElement>("browse-query"),
-    tabs = $("browse-tabs");
-  let category = "All";
-  function draw(
-    state: View,
-    t: Translate,
-    number: Map<string, string>,
-    view: Assessment,
-  ) {
-    const byId = view.index;
-    const groups = categories(state, t, view);
-    function link(id: string) {
-      const event = byId.get(id)!;
-      const code = "#" + number.get(id);
-      const button = el("button", code, "chip");
-      button.type = "button";
-      button.dataset.premise = id;
-      button.title = eventTitle(event, t);
-      button.setAttribute("aria-label", code + " " + button.title);
-      button.onclick = () => {
-        dialog.close();
-        onInspect(id);
-      };
-      return button;
-    }
-    $("knowledge-title").textContent = state.title;
-    if (!groups.some(([key]) => key === category)) category = "All";
-    function filter() {
-      const needle = query.value.trim().toLocaleLowerCase();
-      const list = el("div", null, "knowledge-index");
-      let total = 0;
-      for (const [key, rows] of groups) {
-        const visible = rows.filter(({ text, label, ids, fields = [] }) =>
-          [text, label, ...fields, ...ids.map((id) => "#" + number.get(id))]
-            .join(" ")
-            .toLocaleLowerCase()
-            .includes(needle),
-        );
-        total += visible.length;
-        count(key, visible.length);
-        if (!visible.length || (category !== "All" && category !== key))
-          continue;
-        if (category === "All") list.append(el("h4", t(key)));
-        for (const { text, label, ids } of visible) {
-          const line = el("div");
-          line.append(
-            el("small", label),
-            el("span", text),
-            references(ids, link),
-          );
-          list.append(line);
-        }
-      }
-      count("All", total);
-      if (!list.children.length) list.append(el("p", t("No matches")));
-      content.replaceChildren(list);
-      content.scrollTop = 0;
-    }
-    const buttons = new Map<string, HTMLButtonElement>();
-    function count(key: string, n: number) {
-      const button = buttons.get(key)!;
-      button.textContent = t(key) + " · " + n;
-      button.setAttribute("aria-pressed", String(category === key));
-    }
-    for (const key of ["All", ...groups.map(([key]) => key)]) {
-      const button = el("button", null, "control compact");
-      button.dataset.category = key;
-      button.onclick = () => {
-        category = key;
-        filter();
-      };
-      buttons.set(key, button);
-    }
-    tabs.replaceChildren(...buttons.values());
-    query.oninput = filter;
-    const top = content.scrollTop;
-    filter();
-    content.scrollTop = top;
-  }
-  $("close-knowledge").onclick = () => dialog.close();
-  return {
-    show(
-      state: View,
-      t: Translate,
-      number: Map<string, string>,
-      view: Assessment,
-    ) {
-      category = "All";
-      query.value = "";
-      draw(state, t, number, view);
-      content.scrollTop = 0;
-      dialog.showModal();
-      query.focus();
-    },
-    update(
-      state: View,
-      t: Translate,
-      number: Map<string, string>,
-      view: Assessment,
-    ) {
-      if (dialog.open) draw(state, t, number, view);
-    },
-  };
 }

@@ -1,3 +1,7 @@
+<script lang="ts">
+  import Knowledge from "./Knowledge.svelte";
+</script>
+
 <dialog
   id="budget-sheet"
   class="w-[min(430px,90vw)] p-[22px] bg-panel text-ink m-auto"
@@ -32,24 +36,5 @@
     </div>
   </form>
 </dialog>
-<dialog id="knowledge-view" aria-labelledby="knowledge-title">
-  <div class="view-switch">
-    <strong>Browse</strong><button
-      class="close"
-      id="close-knowledge"
-      aria-label="Close"
-    ></button>
-  </div>
-  <!-- svelte-ignore a11y_missing_content (populated from the active document before display) -->
-  <h3 id="knowledge-title"></h3>
-  <input
-    class="control"
-    type="search"
-    id="browse-query"
-    placeholder="Search this case"
-    aria-label="Search this case"
-  />
-  <div id="browse-tabs" role="group" aria-label="Browse"></div>
-  <div id="projection"></div>
-</dialog>
+<Knowledge />
 <input type="file" id="archive" accept=".json" hidden />

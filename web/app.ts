@@ -9,7 +9,7 @@ import { navigation } from "./navigation.ts";
 import { createInspector } from "./inspector.ts";
 import { installHome } from "./home.ts";
 import { workspace, money } from "./workspace.svelte.ts";
-import { knowledgeDialog } from "./projections.ts";
+
 import { homeSky } from "./sky.ts";
 import { hidePreview } from "../prototype/preview.ts";
 import {
@@ -20,7 +20,7 @@ import { transport } from "./transport.ts";
 import { appendReference } from "./hosted.ts";
 import { bindLabels, english, languageFor, translate } from "./language.ts";
 import { costPopover, costSummary } from "./costs.ts";
-import { number, label, impact } from "./events.ts";
+import { label, impact } from "./events.ts";
 import "../prototype/chrome.ts";
 import { reportDialog, investigationSheet } from "./panels.ts";
 import { installDrawers } from "../prototype/drawers.ts";
@@ -46,14 +46,11 @@ const compact = matchMedia("(max-width: 959px)");
 document.body.classList.add("case-panels");
 const report = $<HTMLDialogElement>("report");
 
-const sheet = investigationSheet((id) => {
+workspace.onInspect = (id) => {
   drawers.reveal(id);
   select(id);
-});
-const knowledge = knowledgeDialog((id: string) => {
-  drawers.reveal(id);
-  select(id);
-});
+};
+const sheet = investigationSheet(workspace.onInspect);
 const drawers = installDrawers(
   (id: string) => select(id),
   undefined,
@@ -96,7 +93,7 @@ async function operation(
     control.disabled = false;
   }
 }
-let numbers = new Map<string, string>();
+
 installControls();
 const header = document.querySelector("#workbench header")!;
 const brand = header.querySelector("h1")!;
@@ -131,7 +128,7 @@ function render(data: View) {
   setLanguage(replaying ?? data);
   const snapshot = workspace.show(data, t);
   hidePreview();
-  numbers = new Map(data.events.map((e, i) => [e.id, number(i + 1)]));
+
   // Geometry is read synchronously by the graph and journal below.
   flushSync();
   const billing = costSummary(
@@ -151,7 +148,7 @@ function render(data: View) {
     view: snapshot,
   });
   appendReference($("report-content"), data, api, t);
-  knowledge.update(data, t, numbers, snapshot);
+
   graph.draw();
   notes();
   detail();
@@ -279,11 +276,6 @@ $("replay").onclick = () => {
   $("menu").hidePopover();
   workspace.toggle();
 };
-$("view-knowledge").onclick = () => {
-  workspace.pause();
-  hidePreview();
-  knowledge.show(active(), t, numbers, view.snapshot);
-};
 const { navigate, revision: getRevision } = navigation({
   api,
   disconnect,
@@ -338,7 +330,7 @@ const view: Workbench = {
   current: active,
   selection: () => workspace.selected,
   byId,
-  numberFor: (id) => numbers.get(id)!,
+  numberFor: (id) => untrack(() => workspace.numbers.get(id)!),
 };
 const graph = caseGraph({
   view,

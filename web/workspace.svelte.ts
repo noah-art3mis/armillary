@@ -1,3 +1,4 @@
+import { number } from "./events.ts";
 import {
   Playback,
   caseActions,
@@ -61,6 +62,10 @@ class Workspace {
   });
 
   // The graph and journal consume the same snapshot as the toolbar.
+  numbers = $derived(
+    new Map(this.view?.events.map((e, i) => [e.id, number(i + 1)])),
+  );
+  onInspect!: (id: string) => void;
   onFrame!: (frame: View) => void;
 
   show(view: View, t: Translate) {
