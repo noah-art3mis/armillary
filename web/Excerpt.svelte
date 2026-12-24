@@ -14,7 +14,7 @@
     t: Translate;
     row?: boolean;
   } = $props();
-  let width = $state(0);
+  let size = $state<readonly ResizeObserverSize[]>();
   let open = $derived(reading?.has(id) ?? false);
   let overflow = $state(false);
 
@@ -34,7 +34,7 @@
 </script>
 
 <div
-  style:--link-space={width + "px"}
+  style:--link-space={(size?.[0]?.inlineSize ?? 0) + "px"}
   class={[
     "relative min-w-0",
     row
@@ -46,7 +46,7 @@
   {@render children()}
   {#if reading}
     <button
-      bind:offsetWidth={width}
+      bind:borderBoxSize={size}
       type="button"
       class={[
         "read-more",
