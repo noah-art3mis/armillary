@@ -6,8 +6,6 @@ import { lookup } from "node:dns";
 import { tmpdir } from "node:os";
 import { isIP } from "node:net";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { parse } from "parse5";
 import ip from "ipaddr.js";
 
@@ -91,7 +89,7 @@ function fetchPage(url, signal) {
     request.on("error", reject);
   });
 }
-const clean = (s) => s.replace(/\s+/gu, " ").trim();
+export const normalizeDocumentText = (s) => s.replace(/\s+/gu, " ").trim();
 function pdfContent(html) {
   const root = parse(html).childNodes.find((n) => n.tagName === "html");
   function read(section, tag) {
@@ -104,10 +102,10 @@ function pdfContent(html) {
     );
   }
   const text = read("body", "pre");
-  const metadata = clean(read("head", "title"));
+  const metadata = normalizeDocumentText(read("head", "title"));
   const heading = text
     .split(/\r?\n|\f/)
-    .map(clean)
+    .map(normalizeDocumentText)
     .find((s) => /\p{L}/u.test(s) && !/^https?:\/\//i.test(s));
   const title =
     metadata &&
@@ -116,10 +114,10 @@ function pdfContent(html) {
     )
       ? metadata
       : heading;
-  const pages = text.replace(/\f$/, "").split("\f").map(clean);
+  const pages = text.replace(/\f$/, "").split("\f").map(normalizeDocumentText);
   return {
     title: annualReportTitle(pages[0]) ?? title,
-    text: clean(text) || null,
+    text: normalizeDocumentText(text) || null,
     pages,
     links: [],
   };
@@ -184,13 +182,16 @@ export async function extract(
         base = new URL(href, url).href;
       } catch {}
     const value = (node.childNodes ?? []).map(visit).join("");
-    if (node.tagName === "title") title = clean(value);
+    if (node.tagName === "title") title = normalizeDocumentText(value);
     if (node.tagName === "body") hasBodyText = /\S/u.test(value);
     if (node.tagName === "a" && href) {
       try {
         const target = address(new URL(href, base));
         if (target !== url)
-          links.set(target, { url: target, label: clean(value) });
+          links.set(target, {
+            url: target,
+            label: normalizeDocumentText(value),
+          });
       } catch {}
     }
     return [
@@ -241,10 +242,10 @@ export async function extract(
       : value;
   }
   const tree = parse(body.toString());
-  let text = clean(visit(tree));
+  let text = normalizeDocumentText(visit(tree));
   if (skipNavigation && !hasBodyText) {
     skipNavigation = false;
-    text = clean(visit(tree));
+    text = normalizeDocumentText(visit(tree));
   }
   return { title, text, links: [...links.values()] };
 }
@@ -268,55 +269,4 @@ export async function retrieve(value, download = fetchPage, cancel) {
   if (body.length > limit) throw new PublicError("Document exceeds 20 MiB");
 
   return { mime, body, finalUrl };
-}
-export function documents(dir, download = fetchPage) {
-  const folder = join(dir, "documents");
-  mkdirSync(folder, { recursive: true, mode: 0o700 });
-  const path = (url) => join(folder, digest(url) + ".json");
-  function saved(url) {
-    const file = path(url);
-    if (!existsSync(file)) return null;
-    return JSON.parse(readFileSync(file, "utf8"));
-  }
-  async function read(value) {
-    const url = address(value);
-    const prior = saved(url);
-    if (prior) return prior;
-    const { mime, body, finalUrl } = await retrieve(url, download);
-    const sha256 = digest(body),
-      file = "documents/" + sha256 + ".bin";
-    const result = {
-      url,
-      at: new Date().toISOString(),
-      file,
-      sha256,
-      mime,
-      finalUrl,
-      ...(await extract(body, mime, finalUrl)),
-    };
-    writeFileSync(join(dir, file), body, { mode: 0o600 });
-    writeFileSync(path(url), JSON.stringify(result), { mode: 0o600 });
-    return result;
-  }
-  return {
-    read,
-    async follow(from, to) {
-      const parent = address(from),
-        url = address(to);
-      if (!saved(parent)?.links.some((l) => l.url === url))
-        throw new PublicError("Select a link from the saved parent document");
-      return { ...(await read(url)), parent };
-    },
-    match(value, quote) {
-      if (!value.startsWith("https://")) return null;
-      let url;
-      try {
-        url = address(value);
-      } catch {
-        return null;
-      }
-      const page = saved(url);
-      return page?.text ? clean(page.text).includes(clean(quote)) : null;
-    },
-  };
 }
