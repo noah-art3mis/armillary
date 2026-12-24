@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { archive } from "./archive.js";
 import { shareLink, readLink, shareCode, readCode } from "./share.js";

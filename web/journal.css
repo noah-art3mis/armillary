@@ -71,8 +71,7 @@
   white-space: pre-wrap;
 }
 .journal-item blockquote {
-  border-inline-start: 2px solid var(--line);
-  padding-left: var(--space-3);
+  padding-inline-start: 0;
   margin-block: 0;
 }
 .journal-item details[open] summary {
@@ -84,10 +83,6 @@
 :is(.journal-report, .journal-item) summary {
   cursor: pointer;
   color: var(--a);
-}
-.journal-report {
-  overflow-wrap: anywhere;
-  margin-block: 12px;
 }
 .journal-report .coverage {
   display: grid;

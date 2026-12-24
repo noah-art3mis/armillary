@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { modelRows } from "./models.js";
 test("one choice per model with base-cost examples", () => {

@@ -11,19 +11,9 @@
   margin: 0;
 }
 
-#compose {
-  margin: var(--space-3);
-  flex-shrink: 0;
-}
 #compose .row {
   padding: var(--space-2);
   gap: var(--space-2);
-}
-.message-row {
-  display: flex;
-  align-items: flex-end;
-  padding: 5px;
-  gap: var(--space-1);
 }
 #message {
   flex: 1;
@@ -48,8 +38,4 @@
 #intent {
   min-width: 0;
   flex: 1;
-}
-#target-row {
-  max-height: 12vh;
-  overflow: auto;
 }

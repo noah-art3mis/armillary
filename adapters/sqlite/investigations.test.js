@@ -3,12 +3,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import test from "node:test";
-import { openStore } from "./investigations.js";
+import { test } from "vitest";
+import { openStore } from "./investigations.ts";
 
 async function library(t) {
   const dir = await mkdtemp(join(tmpdir(), "armillary-index-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   return dir;
 }
 
@@ -148,7 +148,7 @@ function seedLegacyIndex(db) {
 
 test("opening a legacy library rebuilds preexisting summaries and thumbnails", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "case-index-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const path = join(dir, "investigations.sqlite");
   const db = new DatabaseSync(path);
   const { data, graph } = seedLegacyIndex(db);
@@ -170,7 +170,7 @@ test("opening a legacy library rebuilds preexisting summaries and thumbnails", a
     store.close();
   }
   const persisted = new DatabaseSync(path);
-  t.after(() => persisted.close());
+  t.onTestFinished(() => persisted.close());
   assert.equal(
     persisted.prepare("SELECT data FROM investigations").get().data,
     data,
@@ -179,9 +179,9 @@ test("opening a legacy library rebuilds preexisting summaries and thumbnails", a
 
 test("a failed index rebuild rolls back and can be retried", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "case-index-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const db = new DatabaseSync(join(dir, "investigations.sqlite"));
-  t.after(() => db.close());
+  t.onTestFinished(() => db.close());
   seedLegacyIndex(db);
   const index = db.prepare("SELECT summary,graph FROM case_index");
   const before = index.get();
@@ -204,10 +204,10 @@ test("a failed index rebuild rolls back and can be retried", async (t) => {
 
 test("reopening rebuilds a stale index row written by an older app after upgrade", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "case-index-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const path = join(dir, "investigations.sqlite");
   const db = new DatabaseSync(path);
-  t.after(() => db.close());
+  t.onTestFinished(() => db.close());
   const { data, graph } = seedLegacyIndex(db);
 
   const upgraded = openStore(dir);
@@ -231,7 +231,10 @@ test("reopening rebuilds a stale index row written by an older app after upgrade
   try {
     const [row] = reopened.list({ includeGraphs: true });
     assert.equal(row.status, "incomplete");
-    assert.deepEqual(row.graph, graph.filter(([, kind]) => kind !== "Verdict"));
+    assert.deepEqual(
+      row.graph,
+      graph.filter(([, kind]) => kind !== "Verdict"),
+    );
   } finally {
     reopened.close();
   }
@@ -239,7 +242,7 @@ test("reopening rebuilds a stale index row written by an older app after upgrade
 
 test("an existing versioned index gains a searchable history", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "case-index-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const db = new DatabaseSync(join(dir, "investigations.sqlite"));
   seedLegacyIndex(db);
   db.exec(`
@@ -249,7 +252,7 @@ test("an existing versioned index gains a searchable history", async (t) => {
   db.close();
 
   const store = openStore(dir);
-  t.after(() => store.close());
+  t.onTestFinished(() => store.close());
   assert.equal(store.list()[0].status, "incomplete");
   assert.deepEqual(store.histories("other")[0].events, []);
 });

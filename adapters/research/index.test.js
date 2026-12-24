@@ -1,15 +1,15 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, readFile, rename } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { verify } from "../../domain/evidence.js";
-import { createResearch } from "./index.js";
+import { verify } from "../../domain/evidence.ts";
+import { createResearch } from "./index.ts";
 
 async function scratch(t) {
   const dir = await mkdtemp(join(tmpdir(), "armillary-research-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   return dir;
 }
 const data = Buffer.from(
@@ -479,7 +479,7 @@ test("a later embedded video or related article does not change the publication 
   assert.equal(doc.publishedDate, "2025-05-10");
 });
 test("saved PDF cards reuse the matching search title without changing the archive", async () => {
-  const { snapshot } = await import("../../projections/snapshot.js");
+  const { snapshot } = await import("../../projections/snapshot.ts");
   const url = "https://example.org/987.pdf";
   const state = {
     documents: { doc: { mime: "application/pdf" } },
@@ -492,7 +492,7 @@ test("saved PDF cards reuse the matching search title without changing the archi
   assert.equal(state.events[1].title, url);
 });
 test("annual report covers identify the publisher and period even when metadata names a section", async () => {
-  const { snapshot } = await import("../../projections/snapshot.js");
+  const { snapshot } = await import("../../projections/snapshot.ts");
   const url = "https://example.org/987.pdf";
   for (const cover of [
     "G.6 North Bay Airport 2008/09 annual report",
@@ -517,7 +517,7 @@ test("annual report covers identify the publisher and period even when metadata 
 
 test("PDF extraction yields the event loop before processing finishes", async (t) => {
   if (spawnSync("pdftotext", ["-v"]).error) return t.skip("no pdftotext");
-  const { extract } = await import("./documents.js");
+  const { extract } = await import("./documents.ts");
   const bytes = await readFile(
     new URL("../../bench/schedule/notice.pdf", import.meta.url),
   );

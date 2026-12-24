@@ -1,5 +1,5 @@
-import original from "./assets/original.svg";
-import horizon from "./assets/horizon.svg";
+import original from "./assets/original.svg?raw";
+import horizon from "./assets/horizon.svg?raw";
 const $ = (id) => document.getElementById(id);
 $("theme").onchange = () =>
   document.body.classList.toggle("antares", $("theme").value === "Antares");

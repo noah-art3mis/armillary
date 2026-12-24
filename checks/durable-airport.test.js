@@ -1,6 +1,6 @@
 // Can one investigator accept a correction while two sources are in flight,
 // stop just one thread and preserve the original questions across reopen?
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,7 +9,7 @@ import { openAirport } from "./durable-airport.js";
 
 function scratch(t) {
   const dir = mkdtempSync(join(tmpdir(), "armillary-airport-"));
-  t.after(() => rmSync(dir, { recursive: true }));
+  t.onTestFinished(() => rmSync(dir, { recursive: true }));
   return join(dir, "case.sqlite");
 }
 
@@ -65,10 +65,10 @@ test("a late bulletin cannot reopen cargo or answer the corrected question", asy
     assert.match(state.results[0].quote, /NB24/);
     assert.match(state.results[1].purpose, /cargo/);
     for (const result of state.results)
-      t.diagnostic(
+      console.info(
         result.purpose + " " + result.quote + " (" + result.status + ")",
       );
-    t.diagnostic("Cargo inquiry stopped. The retry never reached the source.");
+    console.info("Cargo inquiry stopped. The retry never reached the source.");
     assert.deepEqual(
       state.history.map((e) => e.type),
       ["start", "result", "correct", "stop", "result", "blocked"],
@@ -133,7 +133,7 @@ test("a crashed case stays inert until Resume and never repeats an uncertain rea
     assert.equal(state.history.at(-1).type, "interrupted");
     assert.equal(state.history.at(-1).id, "bulletin");
     assert.equal(state.results[0].status, "outdated");
-    t.diagnostic(
+    console.info(
       "Resume restored the saved flight log. The bulletin outcome remains unknown. No repeat reads.",
     );
     assert.deepEqual(

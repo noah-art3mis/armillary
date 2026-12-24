@@ -1,6 +1,6 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
-import { openCases } from "../../adapters/workspace.js";
+import { openCases } from "../../adapters/workspace.ts";
 import { document, fake, input, setup } from "./fixtures.js";
 
 test("airport connects an actual quoted passage to the report and reopens offline", async (t) => {
@@ -12,7 +12,7 @@ test("airport connects an actual quoted passage to the report and reopens offlin
     result.events.find((e) => e.type === "report").title,
     "North Bay Airport stayed open to cargo flights on 12 May",
   );
-  const { reportText } = await import("../../web/report-text.js");
+  const { reportText } = await import("../../web/report-text.ts");
   assert.doesNotMatch(reportText(result), /Uploads/);
   const passage = result.events.find((e) => e.type === "observation");
   assert.match(passage.quote, /NB24/);

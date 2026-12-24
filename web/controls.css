@@ -464,10 +464,16 @@ body button.citation,
   }
 }
 :is(#conversation, .token-log) .entry blockquote {
-  font: 13px/1.4 var(--font-body);
+  font: italic 13px/1.4 var(--font-body);
   letter-spacing: normal;
 }
+@media (min-width: 48rem) {
+  #workbench > header:first-child {
+    --header-end: var(--space-6);
+  }
+}
 #workbench header {
+  --header-end: var(--space-4);
   justify-content: flex-start;
 }
 #workbench header .toolbar {
@@ -665,7 +671,8 @@ button.text-action {
 .case-options span {
   display: none;
 }
-#benchmark-tip {
+#benchmark-tip,
+.pin-tip {
   pointer-events: none;
   width: fit-content;
   max-width: min(32ch, 90vw);
@@ -869,12 +876,9 @@ button.dataset-tab[aria-selected="true"] {
 #benchmark-list {
   overflow-wrap: anywhere;
 }
-:is(#detail, #citation-preview) button[data-pin] {
+:is(#detail, #citation-preview, #tokens) button[data-pin] {
   display: grid;
   place-items: center;
-  position: absolute;
-  top: var(--space-1);
-  right: var(--space-1);
   padding: 0;
   width: var(--compact-height);
   height: var(--compact-height);
@@ -884,6 +888,11 @@ button.dataset-tab[aria-selected="true"] {
 }
 :is(#detail, #citation-preview) button[data-pin]:is(:hover, :focus-visible) {
   color: var(--a);
+}
+:is(#detail, #citation-preview) button[data-pin] {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
 }
 #detail button[data-pin] {
   right: calc(var(--control-height) + var(--space-2));

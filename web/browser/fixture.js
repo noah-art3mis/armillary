@@ -82,6 +82,7 @@ export function airport() {
         locator: "12 May",
       }),
       item(ids.passage, "passage", "Noon departure", ids.source, {
+        locator: "Characters 701–744",
         quote: "Cargo flight NB24 departed at noon on 12 May.",
       }),
       item(ids.second, "passage", "Departure time", ids.source, {

@@ -10,29 +10,30 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { test } from "node:test";
+import { test } from "vitest";
 
 test("builds the local and hosted page without a prototype build", (t) => {
   const root = fileURLToPath(new URL("../", import.meta.url));
   const cwd = mkdtempSync(join(tmpdir(), "armillary-web-build-"));
-  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  t.onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
   for (const directory of [
     "docs",
     "licenses",
     "node_modules",
+    "package.json",
     "prototype",
     "replay",
-    "shell",
+    "ui",
     "web",
   ])
     symlinkSync(join(root, directory), join(cwd, directory), "junction");
 
-  execFileSync(process.execPath, ["web/build.js"], { cwd });
+  symlinkSync(join(root, "build.js"), join(cwd, "build.js"));
+  execFileSync(process.execPath, ["build.js", "--live"], { cwd });
   assert.deepEqual(readdirSync(join(cwd, "dist")), ["local"]);
   const html = readFileSync(join(cwd, "dist/local/index.html"), "utf8");
   assert.match(html, /<link rel="stylesheet" href="\.\/app\.css">/);
   assert.match(html, /<script defer src="\.\/app\.js"><\/script>/);
-  assert.match(html, /<section id="home" hidden>/);
-  assert.match(html, /<div id="conversation"><\/div>/);
+  assert.match(html, /<template id="method-data">/);
   assert.doesNotMatch(html, /id="show-example"/);
 });

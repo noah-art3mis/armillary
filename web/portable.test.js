@@ -1,16 +1,16 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openCases } from "../adapters/workspace.js";
-import { archive, openArchive } from "../projections/archive.js";
-import { graphJSON } from "../projections/jsonld.js";
+import { openCases } from "../adapters/workspace.ts";
+import { archive, openArchive } from "../projections/archive.ts";
+import { graphJSON } from "../projections/jsonld.ts";
 
 async function airport(t) {
   const dir = await mkdtemp(join(tmpdir(), "portable-"));
   const app = openCases({ dir });
-  t.after(async () => {
+  t.onTestFinished(async () => {
     await app.close();
     await rm(dir, { recursive: true, force: true });
   });
@@ -201,7 +201,7 @@ test("JSON-LD maps checked quotations, assessments and reports separately from s
 });
 
 test("an archive preserves reused document counts without exposing case IDs", async (t) => {
-  const { reportText } = await import("./report-text.js");
+  const { reportText } = await import("./report-text.ts");
   const state = await airport(t);
   for (const e of state.events.filter((e) => e.type === "source")) {
     e.fromCase = "private-case-id";

@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { z } from "zod";
-import { isObservation, premises } from "../domain/premises.js";
+import { isObservation, premises } from "../domain/premises.ts";
 import { claimDate } from "./averitec.js";
-import { partition, restoreHistory } from "../domain/history.js";
+import { partition, restoreHistory } from "../domain/history.ts";
 
 const annotation = z.strictObject({
   report: z.string(),

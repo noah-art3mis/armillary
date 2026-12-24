@@ -1,7 +1,7 @@
-import { investigatorUpdate } from "../domain/conversation.js";
-import { assessment } from "../projections/assessment.js";
-import { checksOrResolves } from "../domain/dependencies.js";
-import { affected } from "../domain/investigation.js";
+import { investigatorUpdate } from "../domain/conversation.ts";
+import { assessment } from "../projections/assessment.ts";
+import { checksOrResolves } from "../domain/dependencies.ts";
+import { affected } from "../domain/investigation.ts";
 import {
   projectGraph,
   openLead,
@@ -9,11 +9,11 @@ import {
   sourceLink,
   extractedLink,
   emptyTurn,
-} from "../projections/graph.js";
+} from "../projections/graph.ts";
 import { colourPaths } from "../prototype/colour-paths.js";
-import { displayTime } from "./time.js";
-import { resolveReferences } from "../domain/references.js";
-import { icon } from "./icons.js";
+import { displayTime } from "./time.ts";
+import { resolveReferences } from "../domain/references.ts";
+import { icon } from "./icons.ts";
 export const label = (event) =>
   ({
     claim: "Claim",

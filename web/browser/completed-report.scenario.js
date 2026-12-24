@@ -11,6 +11,38 @@ export default async function (page) {
       (await question.locator("p.excerpt").isVisible()),
     "Expected compact question text",
   );
+  check(
+    await page
+      .locator(`#conversation [data-event="${ids.progress}"] .chip`)
+      .evaluate((el) => getComputedStyle(el).fontWeight === "400"),
+    "Updates use regular weight",
+  );
+  const quote = page.locator(
+    `#conversation [data-event="${ids.passage}"] blockquote`,
+  );
+  check(
+    await quote.evaluate(
+      (el) =>
+        getComputedStyle(el).fontStyle === "italic" &&
+        getComputedStyle(el).paddingInlineStart === "0px" &&
+        el.textContent.startsWith("“"),
+    ),
+    "Passage needs an inline quotation",
+  );
+  check(
+    (await page
+      .locator(
+        `#conversation [data-event="${ids.fact}"] p .citation[data-node="${ids.passage}"]`,
+      )
+      .count()) === 1,
+    "Missing inline passage chip",
+  );
+  check(
+    !(await page
+      .locator(`#conversation [data-event="${ids.lookup}"] summary`)
+      .count()),
+    "Search details must use the text preview",
+  );
   const checkPreview = async (item) => {
     const more = item.getByRole("button", { name: "Read more" });
     await more.waitFor();

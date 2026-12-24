@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { trail } from "./trail.js";
 test("trace a finding through a reference chain without showing repeated quotes or workflow events", () => {

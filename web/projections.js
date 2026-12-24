@@ -1,7 +1,7 @@
-import { isObservation } from "../domain/premises.js";
+import { isObservation } from "../domain/premises.ts";
 import { checkLabel, term } from "./check-target.js";
-import { sourcedAssertions, knowledge } from "../domain/knowledge.js";
-import { assessment } from "../projections/assessment.js";
+import { sourcedAssertions, knowledge } from "../domain/knowledge.ts";
+import { assessment } from "../projections/assessment.ts";
 
 import { eventTitle, eventCard } from "./events.js";
 import { colourPaths } from "../prototype/colour-paths.js";

@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { records, returnSteps } from "./session.js";
 import examples from "../examples/veritrace.json" with { type: "json" };

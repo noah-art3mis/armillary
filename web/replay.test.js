@@ -1,9 +1,15 @@
-import test from "node:test";
+import { test, vi } from "vitest";
 import assert from "node:assert/strict";
-import { createReplay } from "./replay.js";
+import { workspace as player } from "./workspace.svelte.ts";
 
 test("scrubbing pauses a replay, completion restarts from the original, and exit cancels the clock", (t) => {
-  t.mock.timers.enable({ apis: ["setInterval"] });
+  vi.useFakeTimers();
+  vi.stubGlobal("window", globalThis);
+  t.onTestFinished(() => {
+    player.clear();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
   const source = {
     status: "done",
     events: [
@@ -14,30 +20,29 @@ test("scrubbing pauses a replay, completion restarts from the original, and exit
     ],
   };
   const frames = [];
-  let speed = 1;
-  const player = createReplay({
-    speed: () => speed,
-    show: (frame) => frames.push(frame),
-    changed() {},
-  });
-  player.toggle(source);
-  assert.equal(player.phase, "playing");
+  player.show(source, (text) => text);
+  player.onFrame = (frame) => {
+    frames.push(frame);
+    player.show(frame, (text) => text);
+  };
+  player.toggle();
+  assert.equal(player.playing, true);
   assert.equal(frames.at(-1).events.length, 1);
   assert.equal(frames.at(-1).readOnly, true);
   player.seek(1);
-  assert.equal(player.phase, "paused");
-  speed = 2;
-  player.reschedule();
-  t.mock.timers.tick(850);
+  assert.equal(player.playing, false);
+  player.setSpeed(2);
+  vi.advanceTimersByTime(850);
   assert.equal(frames.at(-1).events.length, 3);
-  player.toggle(frames.at(-1));
-  t.mock.timers.tick(425);
-  assert.equal(player.phase, "finished");
+  player.toggle();
+  vi.advanceTimersByTime(425);
+  assert.equal(player.playing, false);
   assert.deepEqual(frames.at(-1).events, source.events);
-  player.toggle(frames.at(-1));
+  player.toggle();
   assert.equal(frames.at(-1).events.length, 1);
-  assert.equal(player.exit(), source);
-  t.mock.timers.tick(850);
-  assert.equal(player.phase, "idle");
-  assert.equal(frames.length, 4);
+  player.end();
+  assert.equal(frames.at(-1), source);
+  vi.advanceTimersByTime(850);
+  assert.equal(player.playback, undefined);
+  assert.equal(frames.length, 5);
 });

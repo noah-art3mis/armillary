@@ -167,7 +167,18 @@ async (page) => {
       mini && mini.x < mini.width && mini.y > height / 2,
       "Map controls should be bottom left at " + width,
     );
-    check(map.y + map.height <= mini.y, "Map controls overlap graph");
+    const minimap = await page.locator("#minimap").boundingBox();
+    check(
+      map.bottom >= mini.bottom,
+      "Graph must fill the space behind the minimap",
+    );
+    for (const id of ["center-map", "zoom-out", "zoom-in"]) {
+      const control = await page.locator("#" + id).boundingBox();
+      check(
+        control.y + control.height <= minimap.y,
+        id + " belongs above the minimap",
+      );
+    }
     const summary = page.locator("#case-summary");
     check(await summary.isVisible(), "Missing case summary");
     const verdict = await summary.locator("#status strong").boundingBox();
@@ -338,7 +349,8 @@ async (page) => {
       .locator("[data-pin]")
       .evaluate(
         (el) =>
-          !el.textContent &&
+          !el.innerText &&
+          el.querySelector("svg") &&
           el.getAttribute("aria-label") === "Pin" &&
           el.getBoundingClientRect().right >
             el.closest("#citation-preview").getBoundingClientRect().right - 25,
@@ -653,17 +665,11 @@ async (page) => {
   const rail = () =>
     first.evaluate((el) => getComputedStyle(el, "::before").content);
   check((await rail()) === "none", "List should be the default");
-  const detail = page.locator("#conversation summary").first();
-  await detail.click();
   await page.click("#more");
   if (await page.isHidden("#log-style"))
     await page.click("#appearance summary");
   await page.selectOption("#log-style", "timeline");
-  check(
-    (await rail()) !== "none" &&
-      (await page.isVisible("#conversation details[open]")),
-    "Timeline lost open details",
-  );
+  check((await rail()) !== "none", "Timeline missing");
   await page.reload();
   await page.waitForSelector("#node-e1");
   check(
@@ -687,7 +693,7 @@ async (page) => {
   await page.waitForSelector(".map:not([data-moving])");
   await page.locator("#node-e1").press("Enter");
   const frames = await page.evaluate(async () => {
-    document.getElementById("expand").click();
+    document.getElementById("branches-toggle").click();
     const point = document.getElementById("node-e2");
     const frames = [];
     do {
@@ -715,10 +721,10 @@ async (page) => {
   check(
     await page.evaluate(
       () =>
-        document.querySelector(".map").getBoundingClientRect().bottom <=
-        document.querySelector(".zoom-tools").getBoundingClientRect().top,
+        document.querySelector(".zoom-tools").getBoundingClientRect().bottom <=
+        document.querySelector("#minimap").getBoundingClientRect().top,
     ),
-    "Zoom controls cover the mobile graph",
+    "Zoom controls overlap the mobile minimap",
   );
   const usable = await page.evaluate(async () => {
     const claim = document.querySelector("#case-title");

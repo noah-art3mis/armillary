@@ -1,7 +1,7 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
-import { openCases } from "../../adapters/workspace.js";
-import { createResearch } from "../../adapters/research/index.js";
+import { openCases } from "../../adapters/workspace.ts";
+import { createResearch } from "../../adapters/research/index.ts";
 import { recorded } from "../../fixtures/airport.js";
 import { fake, input, setup } from "./fixtures.js";
 
@@ -139,6 +139,6 @@ test("pausing an active model request preserves the unknown charge on reopen", a
   await app.act(id, { action: "pause" });
   await app.close();
   const viewer = openCases({ dir });
-  t.after(() => viewer.close());
+  t.onTestFinished(() => viewer.close());
   assert.equal(viewer.get(id).uncertain, true);
 });

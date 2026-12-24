@@ -1,6 +1,6 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
-import { partition } from "./history.js";
+import { partition } from "./history.ts";
 
 test("an answer to an older question does not release the current follow-up", () => {
   const question = { type: "message", actor: "user", intent: "question" };

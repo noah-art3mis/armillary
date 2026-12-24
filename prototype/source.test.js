@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { sourceGraph } from "./source.js";
 test("standalone sources preserve posts, links and images independently of the example", () => {

@@ -1,4 +1,4 @@
-import { renderReference } from "./reference.js";
+import { renderReference } from "./reference.ts";
 
 const $ = (id) => document.getElementById(id);
 export function hostedControls(api, t, refresh) {

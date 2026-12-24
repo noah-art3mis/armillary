@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { figures } from "./constellations.js";
 import { starDetails, sources } from "./star-cards.js";

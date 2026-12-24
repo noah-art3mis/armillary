@@ -1,13 +1,13 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { install } from "./collections.js";
-import { serve } from "../local/http.js";
+import { serve } from "../local/http.ts";
 test("DRUID groups annotated passages, keeps labels off the draft and reveals native annotations only on demand", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "claims-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   await writeFile(
     join(dir, "druid.tsv"),
     "id\tclaim_id\tclaim\tclaim_date\tclaimant\tfactcheck_verdict\tevidence\tevidence_source\tevidence_date\tis_gold\trelevant\tevidence_stance\na\tbay_1\tAirport closed\t2024-02-29\tPat\tHalf True\tRoad closed\thttps://example.org\t2024-03-01\tTrue\tTrue\tinsufficient-supports\nb\tbay_1\tAirport closed\t2024-02-29\tPat\tHalf True\tCargo\thttps://example.org\t2024-02-28\tFalse\tFalse\tnot_applicable\n",
@@ -18,7 +18,7 @@ test("DRUID groups annotated passages, keeps labels off the draft and reveals na
     collectionDir: dir,
     env: {},
   });
-  t.after(close);
+  t.onTestFinished(close);
   const get = async (path) =>
     (await fetch(origin + "/api/druid" + path)).json();
   assert.deepEqual(await get(""), [
@@ -51,7 +51,7 @@ test("DRUID groups annotated passages, keeps labels off the draft and reveals na
 test("MultiFC preserves publisher labels and quoted CSV, withholds test answers and never uses fact-check publication as the cutoff", async (t) => {
   const { benchmark } = await import("./collections.js");
   const dir = await mkdtemp(join(tmpdir(), "split-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   for (const split of ["dev", "test", "train"]) {
     await writeFile(
       join(dir, split + ".csv"),

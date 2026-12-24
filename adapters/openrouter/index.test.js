@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test, vi } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { createProviders } from "./index.js";
+import { createProviders } from "./index.ts";
 const origin = "http://127.0.0.1:10944";
 async function scratch(t, env = {}) {
   const dir = await mkdtemp(join(tmpdir(), "provider-test-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   return { dir, origin, env };
 }
 test("only OpenRouter is offered and an unconfigured router stays offline", async (t) => {
@@ -56,7 +56,7 @@ test("separate intake reads an image once and reports attributed observations an
       },
     ],
   });
-  t.mock.method(globalThis, "fetch", async (url, options) => {
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (url, options) => {
     requests.push(JSON.parse(options.body));
     const item = {
       id: "capture",
@@ -121,7 +121,7 @@ test("missing image receipts flag uncertain spend and hide upstream errors", asy
     )
   ).connect("openrouter");
   let status;
-  t.mock.method(globalThis, "fetch", async () => {
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
     if (!status) throw Error("sensitive");
     return new Response("sensitive", { status });
   });

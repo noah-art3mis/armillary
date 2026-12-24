@@ -1,8 +1,8 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { setup } from "./investigator/fixtures.js";
 import { recorded } from "../fixtures/airport.js";
-import { reviewer } from "../adapters/openrouter/review.js";
+import { reviewer } from "../adapters/openrouter/review.ts";
 
 test("the Pi report hook checks a real tool submission before acceptance and charges only the enabled case", async (t) => {
   const draft = {

@@ -48,7 +48,8 @@ export default async function (page) {
     "Global collapse failed",
   );
   await page.locator(`#node-${ids.cargo}`).press("Enter");
-  await page.locator("#expand").click();
+  check(!(await page.locator("#expand").count()), "Unexpected branch action");
+  await toggle.click();
   await page.locator(`#node-${ids.lookup}`).waitFor();
   if (!(await page.isVisible("#branches-toggle")))
     throw Error("Missing collapse all");
@@ -60,7 +61,7 @@ export default async function (page) {
       (await page.innerText("#detail-title")) === "Did cargo flights depart?",
     "Collapse all lost the active question",
   );
-  await page.click("#expand");
+  await toggle.click();
   await page.locator(`#node-${ids.lookup}`).waitFor();
   await page.locator("#dismiss").click();
   await page.locator(`#node-${ids.lookup}`).press("Enter");
@@ -97,6 +98,25 @@ export default async function (page) {
     "Closing an inspector opened a preview under the stationary pointer",
   );
   await page.locator(`#node-${ids.passage}`).press("Enter");
+  check(
+    !(await page
+      .locator("#inspector")
+      .getByText(/^Characters /)
+      .count()),
+    "Raw character offsets",
+  );
+  const pin = page.locator("#inspector [data-pin]");
+  await pin.hover();
+  const tip = pin.getByRole("tooltip");
+  check(await tip.isVisible(), "Pin hover hint");
+  await page.mouse.move(0, 0);
+  await pin.focus();
+  check(await tip.isVisible(), "Pin focus hint");
+  await pin.press("Escape");
+  check(
+    (await tip.isHidden()) && (await pin.isVisible()),
+    "Escape should close only the hint",
+  );
   check(
     await page.locator("#inspector mark").count(),
     "Missing evidence highlight",
@@ -142,6 +162,24 @@ export default async function (page) {
   check(
     (await page.locator("#inspector").innerText()).includes("Unsupported"),
     "Missing stance",
+  );
+  check(
+    (await page
+      .locator("#inspector .connection-group small")
+      .filter({ hasText: /^Evidence$/ })
+      .count()) === 1 &&
+      (await page
+        .locator("#inspector .connection-group")
+        .filter({ hasText: "Evidence" })
+        .locator(".chip")
+        .count()) === 2,
+    "Group evidence under one heading",
+  );
+  check(
+    (await page
+      .locator(`#inspector .citation[data-node="${ids.passage}"]`)
+      .count()) === 1,
+    "Finding needs inline passage chip",
   );
   await Promise.all([
     page.locator("#send").click(),

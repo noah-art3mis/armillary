@@ -1,6 +1,6 @@
-import test from "node:test";
+import { test, vi } from "vitest";
 import assert from "node:assert/strict";
-import { createProviders } from "./index.js";
+import { createProviders } from "./index.ts";
 
 async function connection(enabled) {
   const providers = await createProviders({
@@ -17,15 +17,20 @@ test("review is opt-in and sends isolated schema-constrained requests with the s
   const calls = [],
     receipts = [];
   let answer;
-  t.mock.method(models, "completeSimple", async (chosen, context, opts) => {
-    assert.equal(chosen.id, model.modelId);
-    calls.push({ context, opts });
-    return {
-      usage: { cost: { total: 0.1, totalFromProvider: true }, totalTokens: 20 },
-      stopReason: "stop",
-      content: [{ type: "text", text: JSON.stringify(answer) }],
-    };
-  });
+  vi.spyOn(models, "completeSimple").mockImplementation(
+    async (chosen, context, opts) => {
+      assert.equal(chosen.id, model.modelId);
+      calls.push({ context, opts });
+      return {
+        usage: {
+          cost: { total: 0.1, totalFromProvider: true },
+          totalTokens: 20,
+        },
+        stopReason: "stop",
+        content: [{ type: "text", text: JSON.stringify(answer) }],
+      };
+    },
+  );
   for (const [stage, value] of Object.entries({
     fidelity: { checks: {} },
     challenge: { objections: [] },

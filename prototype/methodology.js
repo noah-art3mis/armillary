@@ -1,7 +1,7 @@
 import { graph } from "./graph.js";
 import { bindPopover, hidePreview } from "./preview.js";
-import { icon } from "../web/icons.js";
-import horizon from "./assets/horizon.svg";
+import { icon } from "../web/icons.ts";
+import horizon from "./assets/horizon.svg?raw";
 
 const page = document.getElementById("methodology");
 const outline = page.querySelector("#method-outline");
@@ -13,7 +13,7 @@ const dismiss = $("dismiss"),
   connections = $("connections");
 
 const map = page.querySelector(".map");
-const source = page.querySelector("template").content;
+const source = $("method-data").content;
 page.querySelector("h1").textContent = source.querySelector("h1").textContent;
 const workbench = document.getElementById("workbench");
 for (const name of ["Pyramid", "Constellation"]) {
@@ -231,9 +231,6 @@ function mountPanel() {
     oldConnections = connections.onclick;
   const hidden = panel.hidden,
     linked = connections.hidden;
-  const expand = $("expand");
-  const wasExpanded = expand?.hidden;
-  if (expand) expand.hidden = true;
   map.parentNode.append(panel);
   connections.hidden = false;
   connections.onclick = showConnections;
@@ -243,7 +240,6 @@ function mountPanel() {
     document.removeEventListener("keydown", escape, true);
     hidePreview();
     dialog.close();
-    if (expand) expand.hidden = wasExpanded;
     connections.hidden = linked;
     connections.onclick = oldConnections;
     dismiss.onclick = oldClose;

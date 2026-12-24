@@ -1,0 +1,16 @@
+@import "tailwindcss" source(none);
+@import "../prototype/styles.css" layer(components);
+@import "../replay/view.css" layer(components);
+@source "./";
+@source "../prototype/*.svelte";
+@theme inline {
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-accent: var(--a);
+  --color-panel: var(--panel);
+  --color-line: var(--line);
+  --color-muted: var(--muted);
+  --font-display: Fraunces, serif;
+  --font-body: Plex, sans-serif;
+  --font-mono: Mono, monospace;
+}

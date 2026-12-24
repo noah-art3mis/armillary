@@ -10,4 +10,4 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 WORKDIR /app
 COPY --from=build /app ./
 ENV NODE_ENV=production ARMILLARY_DATA_DIR=/var/data/armillary
-CMD ["sh", "-c", "install -d -m 0700 -o node -g node \"$ARMILLARY_DATA_DIR\" && exec gosu node node hosted/start.js"]
+CMD ["sh", "-c", "install -d -m 0700 -o node -g node \"$ARMILLARY_DATA_DIR\" && exec gosu node node hosted/start.ts"]

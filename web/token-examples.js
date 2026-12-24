@@ -1,7 +1,7 @@
 import { graphCard } from "../prototype/graph.js";
 import { mapEvents, number } from "./events.js";
-import { icon } from "./icons.js";
-import { renderLog } from "./activity-log.js";
+import { icon } from "./icons.ts";
+import { renderLog } from "./journal-view.ts";
 
 const examples = [
   ["claim", "North Bay Airport closed to all flights."],
@@ -279,7 +279,7 @@ export function buttonExamples(controls, sample, samples) {
   );
   const details = document.createElement("details");
   const summary = document.createElement("summary");
-  summary.textContent = "Search details";
-  details.append(summary, "North Bay departures");
+  summary.textContent = "View errors";
+  details.append(summary, "Unavailable");
   row("Disclosure", details);
 }

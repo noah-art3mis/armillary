@@ -1,6 +1,6 @@
-import test from "node:test";
+import { test, vi } from "vitest";
 import assert from "node:assert/strict";
-import { createResearch } from "../../adapters/research/index.js";
+import { createResearch } from "../../adapters/research/index.ts";
 import { document, fake, input, setup } from "./fixtures.js";
 
 test("blank tool chatter is skipped and missing Exa configuration is not retried as a new query", async (t) => {
@@ -235,7 +235,7 @@ test("the case publication cutoff travels to every Exa query and survives archiv
     (await app.create({ ...input, endPublishedDate })).id,
   );
   assert.deepEqual(seen, [endPublishedDate, endPublishedDate]);
-  const { openArchive, archive } = await import("../../projections/archive.js");
+  const { openArchive, archive } = await import("../../projections/archive.ts");
   assert.equal(openArchive(archive(result)).endPublishedDate, endPublishedDate);
 });
 
@@ -267,8 +267,8 @@ test("publication cutoff is enforced before direct reads enter the saved evidenc
 });
 
 test("malformed Exa responses stay out of the model, log and portable archive", async (t) => {
-  const { archive } = await import("../../projections/archive.js");
-  const log = t.mock.method(console, "error", () => {});
+  const { archive } = await import("../../projections/archive.ts");
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
   let reply;
   const { app } = await setup(t, {
     ...fake((messages) => {
@@ -290,11 +290,7 @@ test("malformed Exa responses stay out of the model, log and portable archive", 
   const result = await app.idle((await app.create(input)).id);
   assert.equal(reply.isError, true);
   assert.doesNotMatch(
-    JSON.stringify([
-      reply,
-      archive(result),
-      log.mock.calls.map((c) => c.arguments),
-    ]),
+    JSON.stringify([reply, archive(result), log.mock.calls]),
     /PRIVATE_MARKER/,
   );
   assert.equal(log.mock.calls.length, 1);

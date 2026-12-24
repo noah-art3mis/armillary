@@ -1,10 +1,10 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { localCredentials } from "../local/credentials.js";
+import { localCredentials } from "../local/credentials.ts";
 import { join } from "node:path";
 import { investigateHistorical } from "./averitec.js";
-import { openCases } from "../adapters/workspace.js";
-import { createProviders } from "../adapters/openrouter/index.js";
+import { openCases } from "../adapters/workspace.ts";
+import { createProviders } from "../adapters/openrouter/index.ts";
 
 export async function runHistorical(app, rows, index, options) {
   const { id } = await investigateHistorical(app, rows[index], options);

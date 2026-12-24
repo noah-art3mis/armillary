@@ -1,8 +1,8 @@
-import { restoreHistory } from "../domain/history.js";
-import { revise } from "../domain/investigation.js";
-import test from "node:test";
+import { restoreHistory } from "../domain/history.ts";
+import { revise } from "../domain/investigation.ts";
+import { test } from "vitest";
 import assert from "node:assert/strict";
-import { actions } from "./actions.js";
+import { actions } from "./actions.ts";
 test("a research adapter supplies its own estimate and the same action replays without dispatch", async () => {
   const state = { events: [{ id: "claim", type: "claim" }], operations: {} };
   let calls = 0;

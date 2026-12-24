@@ -27,6 +27,16 @@
   display: block;
   margin-top: 14px;
 }
+.connection-group {
+  display: grid;
+  flex-basis: 100%;
+  min-width: 0;
+  justify-items: start;
+  gap: var(--space-1);
+}
+.connection-group .chip {
+  overflow-wrap: anywhere;
+}
 mark {
   background: var(--a);
   color: var(--paper);
