@@ -34,6 +34,8 @@
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@tailwindcss/vite": "^4.3.5",
+    "@types/d3-ease": "^3.0.2",
+    "@types/d3-force": "^3.0.10",
     "@types/node": "^24.19.5",
     "@types/yazl": "^3.3.1",
     "bits-ui": "^2.24.3",
