@@ -12,10 +12,9 @@
   import { onMount, type Snippet } from "svelte";
   import Report from "./Report.svelte";
   import { trackHeight } from "../prototype/chrome.ts";
-  let toolbar: HTMLDivElement;
   onMount(() => {
     const disconnect = trackHeight(
-      toolbar,
+      toolbar!,
       document.documentElement,
       "--tools-height",
     );
@@ -27,9 +26,9 @@
   });
   let dialog = $state<Report>();
   let {
+    toolbar = $bindable(),
     onWorkspaceMount,
     browse,
-    summaryHost = $bindable(),
     notebook,
     references,
     detail,
@@ -41,9 +40,9 @@
     visible,
     replay,
   }: {
+    toolbar?: HTMLDivElement;
     onWorkspaceMount?: () => void | (() => void);
     browse?: () => void;
-    summaryHost?: HTMLDivElement;
     notebook?: Snippet;
     references?: Snippet<[string[]]>;
     detail?: {
@@ -217,7 +216,6 @@
     </div>
     {#if live}<div
         id="case-summary"
-        bind:this={summaryHost}
         class="relative z-5 pointer-events-none [&>*]:pointer-events-auto flex flex-col items-start gap-1 pt-1 px-4 pb-2"
       >
         {@render summary?.()}

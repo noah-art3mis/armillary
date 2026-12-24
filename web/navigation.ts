@@ -4,7 +4,6 @@ import { caseUrl, type transport } from "./transport.ts";
 import { workspace } from "./workspace.svelte.ts";
 import { hidePreview } from "../prototype/preview.ts";
 import { flushSync } from "svelte";
-import type { homeSky } from "./sky.ts";
 import type { Investigation } from "./workspace.ts";
 import type { View, Selection } from "./workbench.ts";
 export function destination(hash: string, hosted: boolean, imported: boolean) {
@@ -28,7 +27,6 @@ export function closeTransientDialogs() {
 export function navigation({
   api,
   disconnect,
-  navigateSky,
   selection,
   current,
   hosted,
@@ -41,7 +39,6 @@ export function navigation({
 }: {
   api: ReturnType<typeof transport>["api"];
   disconnect(): void;
-  navigateSky: ReturnType<typeof homeSky>;
   selection(): Selection;
   current(): View | undefined;
   hosted(): boolean;
@@ -71,7 +68,7 @@ export function navigation({
     workspace.pause();
     const toCase = route === "case" || route === "archive";
     const toHome = route === "home";
-    const flight = navigateSky?.(
+    const flight = homeState.navigateSky?.(
       toCase && homeState.visible,
       fromCase && toHome,
     );

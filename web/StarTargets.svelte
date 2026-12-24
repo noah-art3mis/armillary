@@ -1,9 +1,22 @@
 <script lang="ts">
-  import { flushSync, onDestroy } from "svelte";
+  import { flushSync, onDestroy, onMount } from "svelte";
   import { figures, chart, type Point } from "./constellations.ts";
   import { sources, starDetails } from "./star-cards.ts";
   import { showTooltip } from "./costs.ts";
   import { workspace } from "./workspace.svelte.ts";
+  import { homeSky } from "./sky.ts";
+  import { homeState } from "./home-state.svelte.ts";
+  onMount(() => {
+    const sky = homeSky(
+      document.querySelector<HTMLCanvasElement>("canvas.sky")!,
+      matchMedia("(prefers-reduced-motion: no-preference)"),
+    );
+    homeState.navigateSky = sky?.navigateSky;
+    return () => {
+      homeState.navigateSky = undefined;
+      sky?.destroy();
+    };
+  });
   type Target = Point & { figure: string };
   const groups = figures.map((figure) =>
     chart(figure).map((point) => ({ ...point, figure: figure.name })),

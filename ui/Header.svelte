@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { costControl } from "../web/sheet-controls.ts";
   import { moreButton, menuAction } from "./Actions.svelte";
   import { labels } from "./labels.svelte.ts";
 
@@ -39,7 +38,7 @@
     status?: Snippet;
     transfer?: typeof import("../web/transfers.svelte.ts").transfers;
     t?: (key: string) => string;
-    spending?: string;
+    spending?: Snippet;
     onReplay?: () => void;
     preference?: string;
     onLanguage?: (value: string) => void;
@@ -102,15 +101,7 @@
     {#if !live}<Byline compact={!!replay} />{/if}
 
     {#if live}
-      <!-- svelte-ignore a11y_consider_explicit_label (label supplied by the controller before display) -->
-      <button
-        hidden={!spending}
-        id="spent"
-        class={[costControl, "cursor-help max-[960px]:max-w-[30vw]"]}
-        aria-describedby="cost-details"
-      >
-        {spending}
-      </button>
+      {@render spending?.()}
     {:else}
       <button
         id="share"

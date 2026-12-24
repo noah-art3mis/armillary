@@ -6,7 +6,6 @@
   import { labels } from "../ui/labels.svelte.ts";
   import StarTargets from "./StarTargets.svelte";
   import LibraryIcon from "./LibraryIcon.svelte";
-  import { onDestroy } from "svelte";
   import {
     homeState,
     funding,
@@ -58,7 +57,6 @@
     if (picker.showPicker) picker.showPicker();
     else picker.click();
   }
-  onDestroy(() => homeState.actions?.releaseDraft());
 </script>
 
 <p

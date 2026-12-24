@@ -1,6 +1,5 @@
 import { trackHeight } from "../prototype/chrome.ts";
 
-import { graphTools } from "./controls.ts";
 import type { Translate } from "./panel-search.ts";
 import type { Investigation } from "./workspace.ts";
 import { flushSync, untrack } from "svelte";
@@ -12,13 +11,12 @@ import { createInspector } from "./inspector.ts";
 import { installHome } from "./home.ts";
 import { workspace, money } from "./workspace.svelte.ts";
 
-import { homeSky } from "./sky.ts";
 import { hidePreview } from "../prototype/preview.ts";
 import { transport } from "./transport.ts";
 import { comparison } from "./reference.ts";
 import { labels } from "../ui/labels.svelte.ts";
 import { english, languageFor, translate } from "./language.ts";
-import { costPopover, costSummary } from "./costs.ts";
+import { costSummary } from "./costs.ts";
 import { impact } from "./events.ts";
 import { panels } from "./panels.svelte.ts";
 import { installDrawers } from "../prototype/drawers.ts";
@@ -56,7 +54,6 @@ function connectDrawers() {
 let drawers: ReturnType<typeof connectDrawers>;
 
 let imported: Investigation | undefined;
-const costs = costPopover($("spent"), $("cost-details"));
 const { api, watch, disconnect } = transport((key: string) => t(key));
 const byId = (id: Selection) =>
   id ? untrack(() => workspace.snapshot?.index.get(id)) : undefined;
@@ -111,7 +108,6 @@ function render(data: View) {
   };
   // The graph reads toolbar geometry and journal positions synchronously.
   flushSync();
-  costs.refresh();
   const step = workspace.playback && journal(data.events, snapshot).at(-1);
   graphState.step =
     step && !step.errors && !data.failures?.length ? step.event.id : undefined;
@@ -136,11 +132,6 @@ function detail() {
   graphState.affected = new Set(impact(active().events, workspace.selected));
   inspect(byId(workspace.selected));
 }
-const allowMotion = matchMedia("(prefers-reduced-motion: no-preference)");
-const navigateSky = homeSky(
-  document.querySelector<HTMLCanvasElement>("canvas.sky")!,
-  allowMotion,
-);
 workspace.onRun = (control) =>
   send(
     control,
@@ -181,14 +172,13 @@ workspace.onFrame = render;
 const { navigate, revision: getRevision } = navigation({
   api,
   disconnect,
-  navigateSky,
   selection: () => workspace.selected,
   current: () => workspace.view,
   hosted: () => account.enabled,
   archive: () => imported,
   dismiss() {
     panels.pins = [];
-    costs.hide();
+    $("cost-details").hidePopover();
   },
   reset() {
     drawers.hideAll();
@@ -264,14 +254,12 @@ workspace.mountGraph = () => {
     $("example"),
     "--claim-height",
   );
-  const stopTools = graphTools();
   if (workspace.view) {
     graph.draw();
     detail();
   }
   return () => {
     stopHeight();
-    stopTools();
     drawers.destroy();
   };
 };

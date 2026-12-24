@@ -30,7 +30,16 @@
   let dialogs: CaseDialogs;
   import Knowledge from "./Knowledge.svelte";
   let knowledge: Knowledge;
-  let summaryHost = $state<HTMLDivElement>();
+  import { onDestroy } from "svelte";
+  import { graphTools } from "./controls.ts";
+  onDestroy(() => homeState.actions?.releaseDraft());
+  let statusNode = $state<HTMLDivElement>();
+  let toolbar = $state<HTMLDivElement>();
+  $effect(() => {
+    if (toolbar && statusNode) return graphTools(toolbar, statusNode);
+  });
+  import CaseLabel from "./CaseLabel.svelte";
+  import Spending from "./Spending.svelte";
   import CaseStatus from "./CaseStatus.svelte";
   let header: Header;
   import { MediaQuery } from "svelte/reactivity";
@@ -103,6 +112,7 @@
         {...workspace.detail}
       />{/key}{/if}
 {/snippet}
+{#snippet label()}<CaseLabel bind:node={statusNode} />{/snippet}
 <main
   id="workbench"
   class={[
@@ -119,7 +129,6 @@
     rememberRoute={() => (workspace.back = location.hash || "#start")}
     transfer={transfers}
     t={workspace.t}
-    spending={workspace.spending}
     onReplay={() => workspace.toggle()}
     preference={workspace.preference}
     onLanguage={(value) => workspace.changeLanguage(value)}
@@ -134,8 +143,9 @@
     showLibrary={() => homeState.actions?.showLibrary()}
     showSettings={() => homeState.actions?.showSettings()}
   >
+    {#snippet spending()}<Spending />{/snippet}
     {#snippet status()}<CaseStatus
-        {summaryHost}
+        {label}
         editBudget={() => dialogs.editBudget()}
       />{/snippet}
   </Header><Home {logo} /><Settings /><Library /><BenchmarkPicker
@@ -143,8 +153,8 @@
   /><CaseDialogs bind:this={dialogs} /><Knowledge
     bind:this={knowledge}
   /><GraphWorkspace
+    bind:toolbar
     onWorkspaceMount={mountGraph}
-    bind:summaryHost
     browse={() => knowledge.show()}
     visible={!!workspace.view}
     detail={{
@@ -172,6 +182,7 @@
         {/snippet}
       </LiveReport>{/snippet}
     {#snippet summary()}
+      {#if workspace.view?.status === "done"}{@render label()}{/if}
       <h2
         class="w-[min(100%,25em)] min-w-0 p-0 text-left text-pretty wrap-anywhere font-display font-semibold text-[18px] max-[960px]:text-[16px] leading-[1.3]"
         id="case-title"
@@ -247,7 +258,11 @@
     live
     {preview}
   />{/if}
-<Methodology visible={workspace.route === "methodology"} back={workspace.back} live>
+<Methodology
+  visible={workspace.route === "methodology"}
+  back={workspace.back}
+  live
+>
   {#snippet inspector()}
     {#if methodState.item}
       {const details = $derived(describeMethod(methodState.item))}

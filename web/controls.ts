@@ -1,17 +1,13 @@
 import { workspace } from "./workspace.svelte.ts";
 import { element as $ } from "./elements.ts";
 
-export function graphTools() {
-  const toolbar = document.querySelector<HTMLElement>(
-    "#example .graph-controls",
-  )!;
+export function graphTools(toolbar: HTMLElement, status: HTMLElement) {
   // Use the free space beside the tools only when the complete group fits.
   const notesSlot = $("notes").closest<HTMLElement>(".notes-slot")!;
   let frame: number | undefined;
   function align() {
     frame = undefined;
     const inset = parseFloat(getComputedStyle(toolbar).paddingLeft);
-    const status = $("status");
     const spare =
       (toolbar.parentElement!.clientWidth - toolbar.offsetWidth) / 2;
     const left =
@@ -32,7 +28,7 @@ export function graphTools() {
   const alignTools = new ResizeObserver(() => {
     if (frame === undefined) frame = requestAnimationFrame(align);
   });
-  for (const item of [toolbar, toolbar.parentElement!, $("status"), $("notes")])
+  for (const item of [toolbar, toolbar.parentElement!, status, $("notes")])
     alignTools.observe(item);
   return () => {
     alignTools.disconnect();

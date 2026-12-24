@@ -9,6 +9,10 @@ import { shareLink } from "../replay/share.ts";
 import { loadArchive } from "../replay/archive.ts";
 
 const edits: Record<string, string> = {
+  "/ui/Header.svelte": "<header",
+  "/web/CaseStatus.svelte": 'id="case-status"',
+  "/web/Home.svelte": 'id="home"',
+  "/web/StarTargets.svelte": 'id="star-targets"',
   "/ui/GraphWorkspace.svelte": 'id="example"',
   "/ui/Report.svelte": 'id="report"',
   "/ui/GraphCard.svelte": "data-kind={item.kind}",
@@ -133,6 +137,30 @@ async function verifyUpdates(
       edit(path);
       await client.reloadModule(mod);
     }
+    if (mode === "live") {
+      for (const path of ["/ui/Header.svelte", "/web/CaseStatus.svelte"]) {
+        await reload(path);
+        if (path.includes("Header"))
+          await check(async (page) => {
+            await page.locator("header[data-edited]").waitFor();
+          });
+        else
+          await check(async (page) => {
+            await page
+              .locator("#case-status[data-edited]")
+              .waitFor({ state: "attached" });
+          });
+        await check(async (page) => {
+          if ((await page.locator("#status").count()) !== 1)
+            throw Error("Verdict was duplicated");
+          await page.locator("#spent").focus();
+          if (!(await page.locator("#cost-details:popover-open").count()))
+            throw Error("Cost breakdown lost after replacement");
+          await page.keyboard.press("Escape");
+          await page.locator("#spent").blur();
+        });
+      }
+    }
     for (const name of ["GraphWorkspace", "GraphCard", "Report"]) {
       if (name === "Report" && mode !== "development")
         await check(async (page) => {
@@ -237,6 +265,42 @@ async function verifyUpdates(
       )
         throw Error("Page reloaded");
     });
+    if (mode === "live") {
+      await check(async (page) => {
+        await page.evaluate(() => (location.hash = "#start"));
+        await page.locator("canvas.sky").waitFor();
+        await page
+          .locator("#files")
+          .setInputFiles({
+            name: "note.txt",
+            mimeType: "text/plain",
+            buffer: Buffer.from("fictional"),
+          });
+        await page.locator("#uploads button").waitFor();
+      });
+      await reload("/web/Home.svelte");
+      await check(async (page) => {
+        await page.locator("#home[data-edited]").waitFor();
+        if (!(await page.locator("#uploads").innerText()).includes("note.txt"))
+          throw Error("Home lost the draft attachment");
+        await page.waitForFunction(() => {
+          const canvas =
+            document.querySelector<HTMLCanvasElement>("canvas.sky")!;
+          return (
+            canvas.width === Math.floor(canvas.clientWidth * devicePixelRatio)
+          );
+        });
+      });
+      await reload("/web/StarTargets.svelte");
+      await check(async (page) => {
+        await page.locator("#star-targets[data-edited]").waitFor();
+        await page.waitForFunction(
+          () =>
+            !!document.querySelector<HTMLButtonElement>("#star-targets button")
+              ?.style.transform,
+        );
+      });
+    }
     console.log(mode + " hot updates passed");
   } finally {
     await cli("close").finally(() => rm(dir, { recursive: true, force: true }));

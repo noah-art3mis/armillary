@@ -188,21 +188,27 @@ export function homeSky(canvas: HTMLCanvasElement, motion: MediaQueryList) {
     if (frame !== undefined) cancelAnimationFrame(frame);
     repaint();
   }
-  document.addEventListener("pointermove", (event) => {
-    if (
-      !stars ||
-      !homeState.visible ||
-      !motion.matches ||
-      event.pointerType === "touch"
-    )
-      return;
-    const box = canvas.getBoundingClientRect();
-    pointer = { x: event.clientX - box.left, y: event.clientY - box.top };
-    frame ??= requestAnimationFrame(repaint);
-  });
-  document.addEventListener("pointerleave", clearGlow);
-  window.addEventListener("blur", clearGlow);
-  motion.addEventListener("change", clearGlow);
+  const lifecycle = new AbortController();
+  const { signal } = lifecycle;
+  document.addEventListener(
+    "pointermove",
+    (event) => {
+      if (
+        !stars ||
+        !homeState.visible ||
+        !motion.matches ||
+        event.pointerType === "touch"
+      )
+        return;
+      const box = canvas.getBoundingClientRect();
+      pointer = { x: event.clientX - box.left, y: event.clientY - box.top };
+      frame ??= requestAnimationFrame(repaint);
+    },
+    { signal },
+  );
+  document.addEventListener("pointerleave", clearGlow, { signal });
+  window.addEventListener("blur", clearGlow, { signal });
+  motion.addEventListener("change", clearGlow, { signal });
   const refresh = () => {
     theme();
     if (frame !== undefined) cancelAnimationFrame(frame);
@@ -285,17 +291,22 @@ export function homeSky(canvas: HTMLCanvasElement, motion: MediaQueryList) {
     }
     refresh();
   };
-  new ResizeObserver(([{ contentRect }]) => {
+  const size = new ResizeObserver(([{ contentRect }]) => {
     targets.hide();
     layout(contentRect.width, contentRect.height);
-  }).observe(canvas);
-  new MutationObserver(() => {
+  });
+  size.observe(canvas);
+  const themeChanges = new MutationObserver(() => {
     if (stars) refresh();
-  }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  });
+  themeChanges.observe(document.body, {
+    attributes: true,
+    attributeFilter: ["class"],
+  });
   let flight: HTMLCanvasElement | undefined,
     viewportWidth: number,
     viewportHeight: number;
-  return function navigateSky(entering: boolean, returning: boolean) {
+  function navigateSky(entering: boolean, returning: boolean) {
     targets.hide();
     clearGlow();
     flight?.remove();
@@ -362,5 +373,16 @@ export function homeSky(canvas: HTMLCanvasElement, motion: MediaQueryList) {
       },
       () => layer.remove(),
     );
+  }
+  return {
+    navigateSky,
+    destroy() {
+      lifecycle.abort();
+      size.disconnect();
+      themeChanges.disconnect();
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      flight?.remove();
+      shader?.dispose();
+    },
   };
 }
