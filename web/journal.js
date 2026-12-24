@@ -1,3 +1,4 @@
+import { assessment } from "../projections/assessment.js";
 import { isObservation } from "../domain/premises.js";
 import { assessHistory } from "../domain/dependencies.js";
 import { displayTime } from "./time.js";
@@ -8,7 +9,7 @@ import { classifications } from "../domain/classifications.js";
 import { annotateAnswer } from "./answer-links.js";
 import { reportBody } from "./report-markdown.js";
 import { emptyTurn, sourceLink } from "../projections/graph.js";
-import { openLead, housekeeping, eventTitle, label } from "./events.js";
+import { housekeeping, eventTitle, label } from "./events.js";
 
 export function journal(events, activity = false, view = partition(events)) {
   const entries = [],
@@ -53,31 +54,6 @@ export function journal(events, activity = false, view = partition(events)) {
   return entries;
 }
 const inactive = (e) => ["stopped", "outdated"].includes(e.status);
-export function assessment(events) {
-  const history = partition(events);
-  const { investigation, verdict, current: active, gaps } = history;
-  const findings = active.filter((e) => e.type === "finding");
-
-  const answered = new Set(
-    findings
-      .filter((e) => e.relation !== "insufficient" && e.relation !== "context")
-      .map((e) => e.parent),
-  );
-
-  return {
-    ...history,
-    index: new Map(events.map((e) => [e.id, e])),
-    findings,
-    previous: investigation.filter((e) => e.type === "report" && e !== verdict),
-    unresolved: active.filter(
-      (e) =>
-        (e.type === "gap" && gaps.has(e.id)) ||
-        (e.type === "question" && !answered.has(e.id)),
-    ),
-    leads: active.filter(openLead),
-  };
-}
-
 export function outcome({ status, events }, view = assessment(events)) {
   if (status === "incomplete") return "Incomplete investigation";
   if (status !== "done") return status;

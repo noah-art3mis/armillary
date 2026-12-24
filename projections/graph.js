@@ -35,6 +35,8 @@ export function thread(events, id) {
   return branches(events).get(id);
 }
 export const extractedLink = (e) => e?.type === "lead" && e.actor === "reader";
+export const openLead = (e) =>
+  e.type === "lead" && e.status === "open" && !extractedLink(e);
 export function sourceLink(value, local = false) {
   if (typeof value !== "string") return null;
   try {

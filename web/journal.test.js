@@ -1,7 +1,8 @@
+import { assessment } from "../projections/assessment.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mapEvents } from "./events.js";
-import { journal, assessment, outcome, logText } from "./journal.js";
+import { journal, outcome, logText } from "./journal.js";
 
 test("only a completed investigation with an active report shows a verdict", () => {
   const report = {

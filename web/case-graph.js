@@ -53,8 +53,8 @@ export function caseGraph({
       String(!!camera.projection),
     );
     cards = camera.projection
-      ? evidenceCards(current().events, t)
-      : mapEvents(current().events, expanded, selection(), t);
+      ? evidenceCards(current().events, t, view.snapshot)
+      : mapEvents(current().events, expanded, selection(), t, view.snapshot);
 
     $("expand").hidden = Boolean(camera.projection);
     $("branches-toggle").hidden = Boolean(camera.projection);

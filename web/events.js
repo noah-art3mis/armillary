@@ -1,7 +1,9 @@
+import { assessment } from "../projections/assessment.js";
 import { checksOrResolves } from "../domain/dependencies.js";
 import { affected } from "../domain/investigation.js";
 import {
   projectGraph,
+  openLead,
   cardSemantics,
   sourceLink,
   extractedLink,
@@ -9,7 +11,6 @@ import {
 } from "../projections/graph.js";
 import { colourPaths } from "../prototype/colour-paths.js";
 import { displayTime } from "./time.js";
-import { partition } from "../domain/history.js";
 import { resolveReferences } from "../domain/references.js";
 import { icon } from "./icons.js";
 export const label = (event) =>
@@ -110,7 +111,7 @@ export function mapEvents(
   expanded,
   selected,
   t = (s) => s,
-  view = partition(events),
+  view = assessment(events),
 ) {
   const { records, nearest } = projectGraph(events, expanded, selected, view);
   for (const [i, e] of events.entries()) {
@@ -118,7 +119,7 @@ export function mapEvents(
     if (!card) continue;
     records[e.id] = eventCard(e, i + 1, t, card);
   }
-  const index = new Map(events.map((e) => [e.id, e]));
+  const { index } = view;
   colourPaths(records, events[0]?.id, (_, id) => {
     const finding = index.get(id);
     return [nearest.get(finding.parent), ...(finding.links ?? [])];
@@ -128,8 +129,6 @@ export function mapEvents(
   return records;
 }
 
-export const openLead = (e) =>
-  e.type === "lead" && e.status === "open" && !extractedLink(e);
 export function impact(events, id) {
   const change = events.find((e) => e.id === id);
   if (change?.type !== "correction") return [];
@@ -139,12 +138,12 @@ export function impact(events, id) {
     .filter((e) => ids.has(e.id) && ["finding", "report"].includes(e.type))
     .map((e) => e.id);
 }
-export function connections(events, id, view = partition(events)) {
-  const event = events.find((e) => e.id === id);
+export function connections(events, id, view = assessment(events)) {
+  const event = view.index.get(id);
   const related = [];
   // Only link the captures when an extracted reference led to the same URL.
   const { conversation } = view;
-  const index = new Map(events.map((e) => [e.id, e]));
+  const { index } = view;
   const extracted = new Map();
   for (const link of events) {
     if (link.type !== "lead" || link.actor !== "reader" || !link.url) continue;

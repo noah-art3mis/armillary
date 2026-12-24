@@ -258,7 +258,7 @@ export function inspector({
         ...affected.map(chip),
       );
 
-    const linked = connections(current().events, e.id);
+    const linked = connections(current().events, e.id, view.snapshot);
     for (const item of linked.filter(
       (item) =>
         item.label === "Evidence" ||
@@ -272,7 +272,7 @@ export function inspector({
   function showConnections(id) {
     $("relations-title").textContent = eventTitle(byId(id), t);
     $("relationships").replaceChildren(
-      ...connections(current().events, id).flatMap((r) => [
+      ...connections(current().events, id, view.snapshot).flatMap((r) => [
         node("small", t(r.label)),
         chip(r.id),
       ]),

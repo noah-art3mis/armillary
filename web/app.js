@@ -13,7 +13,8 @@ import { homeSky } from "./sky.js";
 import { hidePreview } from "../prototype/preview.js";
 import { useMethodInspector } from "../prototype/methodology.js";
 import { transport, failureText } from "./transport.js";
-import { partition } from "../domain/history.js";
+import { assessment } from "../projections/assessment.js";
+
 import { hostedControls, appendReference } from "./hosted.js";
 import { bindLabels, english, languageFor, translate } from "./language.js";
 import { costPopover, costSummary } from "./costs.js";
@@ -56,10 +57,11 @@ const costs = costPopover($("spent"), $("cost-details"));
 const { api, watch, disconnect } = transport((key) => t(key));
 const caseHash = (id) => "#case=" + encodeURIComponent(id);
 let current,
+  snapshot,
   selected,
   budget,
   activity = false;
-const byId = (id) => current?.events.find((e) => e.id === id);
+const byId = (id) => snapshot?.index.get(id);
 function error(message) {
   $("error").textContent = message;
   $("error").hidden = !message;
@@ -161,18 +163,20 @@ for (const [field, submit] of [
 function render(data) {
   const replaying = replay.source;
   setLanguage(replaying ?? data);
-  const { verdict } = partition(data.events);
+  const next = assessment(data.events);
+  const { verdict } = next;
   if (
     selected &&
     current &&
     current !== data &&
-    partition(current.events).verdict?.id === selected
+    snapshot.verdict?.id === selected
   )
     selected = verdict?.id;
   const resumable = ["paused", "failed", "incomplete"].includes(data.status);
   if (data !== current && !replaying && current?.status !== "replaying")
     budget = data.budget;
   current = data;
+  snapshot = next;
   hidePreview();
   numbers = new Map(data.events.map((e, i) => [e.id, number(i + 1)]));
   $("example").hidden = $("case-status").hidden = $("spent").hidden = false;
@@ -185,7 +189,7 @@ function render(data) {
   $("speed-field").hidden = $("position").hidden = !replaying;
   const state = replaying
     ? t("Replay") + " " + (replay.step + 1) + " / " + replay.length
-    : outcome(data);
+    : outcome(data, snapshot);
   const interruption =
     data.status === "failed" &&
     (data.failure ? failureText(data.failure, t) : data.error);
@@ -228,9 +232,14 @@ function render(data) {
     !!data.readOnly || (resumable && data.status !== "incomplete");
   $("case-title").textContent = $("case-title").title = data.title;
   $("status").dataset.verdict = data.status === "done" ? state : "";
-  renderReport($("report-content"), data, { chip: citation, t, billing });
+  renderReport($("report-content"), data, {
+    chip: citation,
+    t,
+    billing,
+    view: snapshot,
+  });
   appendReference($("report-content"), data, api, t);
-  knowledge.update(data, t, numbers);
+  knowledge.update(data, t, numbers, snapshot);
   graph.draw();
   notes();
   detail();
@@ -251,6 +260,7 @@ function render(data) {
 const renderConversation = installLog($("conversation"));
 function notes() {
   renderConversation(current, {
+    view: snapshot,
     t,
     chip: eventButton,
     activity,
@@ -355,7 +365,7 @@ $("end").onclick = () => render(replay.exit());
 $("view-knowledge").onclick = () => {
   replay.pause();
   hidePreview();
-  knowledge.show(current, t, numbers);
+  knowledge.show(current, t, numbers, snapshot);
 };
 
 const translateKey = (key) => t(key);
@@ -376,7 +386,7 @@ const { navigate, revision: getRevision } = navigation({
   reset() {
     drawers.hideAll();
     graph.reset();
-    selected = current = budget = undefined;
+    selected = current = budget = snapshot = undefined;
     draft.reset();
   },
   tokens,
@@ -434,6 +444,9 @@ const files = caseFiles({
   navigate,
 });
 const view = {
+  get snapshot() {
+    return snapshot;
+  },
   current: getCase,
   selection: () => selected,
   byId,
@@ -471,7 +484,7 @@ const { send, syncTarget, prepareCorrection } = draft;
 const dialog = reportDialog(report, {
   select,
   clearPins: (host) => pinned.clear(host),
-  copyText: () => reportText(current, t),
+  copyText: () => reportText(current, t, snapshot),
   t: translateKey,
 });
 const {

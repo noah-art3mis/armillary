@@ -1,7 +1,8 @@
 import { isObservation } from "../domain/premises.js";
 import { checkTarget } from "./check-target.js";
 import { activeAssertions, knowledge } from "../domain/knowledge.js";
-import { assessment } from "./journal.js";
+import { assessment } from "../projections/assessment.js";
+
 import { eventTitle, eventCard } from "./events.js";
 import { colourPaths } from "../prototype/colour-paths.js";
 
@@ -80,10 +81,10 @@ function references(items, link) {
 
 // The canvas needs a tree. Place shared premises once, beneath the first
 // conclusion that cites them. Connections retains every other citation.
-export function evidenceCards(events, t = (s) => s) {
-  const { verdict, findings, unresolved, current } = assessment(events);
+export function evidenceCards(events, t = (s) => s, view = assessment(events)) {
+  const { verdict, findings, unresolved, current } = view;
   const root = verdict ?? events[0];
-  const index = new Map(events.map((e) => [e.id, e]));
+  const { index } = view;
   const observations = current.filter(isObservation);
   const sources = new Set(
     observations
@@ -94,7 +95,7 @@ export function evidenceCards(events, t = (s) => s) {
     root,
     ...findings,
     ...unresolved.filter((e) => e.type === "gap"),
-    ...activeAssertions(events),
+    ...activeAssertions(events, view),
     ...observations,
     ...sources,
   ];
@@ -139,16 +140,16 @@ export function evidenceCards(events, t = (s) => s) {
   return cards;
 }
 
-function categories(state, t) {
-  const { assertions, entities, matches } = knowledge(state);
-  const { current, findings, unresolved } = assessment(state.events);
+function categories(state, t, view) {
+  const { assertions, entities, matches } = knowledge(state, view);
+  const { current, findings, unresolved } = view;
   const documents = current.filter((e) => e.type === "source");
   const comparisons = {
     candidate: "Possible match",
     duplicate: "Possible repetition",
     conflict: "Possible conflict",
   };
-  const byId = new Map(state.events.map((e) => [e.id, e]));
+  const byId = view.index;
   const item = (e) => ({
     label: e.frame ? term(e.frame, t) : t("Source"),
     text: eventTitle(e, t),
@@ -211,9 +212,9 @@ export function knowledgeDialog(onInspect) {
   const query = $("browse-query"),
     tabs = $("browse-tabs");
   let category = "All";
-  function draw(state, t, number) {
-    const byId = new Map(state.events.map((e) => [e.id, e]));
-    const groups = categories(state, t);
+  function draw(state, t, number, view) {
+    const byId = view.index;
+    const groups = categories(state, t, view);
     function link(id) {
       const event = byId.get(id);
       const code = "#" + number.get(id);
@@ -284,16 +285,16 @@ export function knowledgeDialog(onInspect) {
   }
   $("close-knowledge").onclick = () => dialog.close();
   return {
-    show(state, t, number) {
+    show(state, t, number, view) {
       category = "All";
       query.value = "";
-      draw(state, t, number);
+      draw(state, t, number, view);
       content.scrollTop = 0;
       dialog.showModal();
       query.focus();
     },
-    update(state, t, number) {
-      if (dialog.open) draw(state, t, number);
+    update(state, t, number, view) {
+      if (dialog.open) draw(state, t, number, view);
     },
   };
 }
