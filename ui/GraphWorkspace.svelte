@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { branchButton, notesButton } from "./Actions.svelte";
   import { methodState } from "../ui/method-state.svelte.ts";
   import CameraControls from "./CameraControls.svelte";
   import LayoutButtons from "./LayoutButtons.svelte";
@@ -129,59 +130,20 @@
           >
             {@html icon("knowledge")}
             {labels.t("Browse")}
-          </button><button
-            id="branches-toggle"
-            disabled={graphState.evidence}
-            onclick={() => graphState.toggleBranches()}
-            class="quiet"
-            aria-label={labels.t(
-              graphState.expanded
-                ? "Collapse all branches"
-                : "Expand all branches",
-            )}
-            title={labels.t(
-              graphState.expanded
-                ? "Collapse all branches"
-                : "Expand all branches",
-            )}
-          >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.75"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path
-                d={graphState.expanded
-                  ? "M6 4l6 6 6-6M6 20l6-6 6 6"
-                  : "M6 9l6-6 6 6M6 15l6 6 6-6"}
-              />
-            </svg><span>
-              {labels.t(graphState.expanded ? "Collapse all" : "Expand all")}
-            </span>
-          </button>{/if}
-        <button
-          id="notes-toggle"
-          class="quiet"
-          aria-expanded={notes?.open ?? false}
-          onclick={notes?.toggle}
-          aria-controls="notes"
-        >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.7"
-            stroke-linejoin="round"
-          >
-            <path d="M4 5h6v8l-4 6H3l3-6H3V5zm11 0h6v8l-4 6h-3l3-6h-3V5z" />
-          </svg>
-          {replay?.notesTitle ?? "Investigation log"}
-        </button>
+          </button>{@render branchButton(graphState.expanded, {
+            id: "branches-toggle",
+            disabled: graphState.evidence,
+            onclick: () => graphState.toggleBranches(),
+          })}{/if}
+        {@render notesButton(
+          notes?.open ?? false,
+          {
+            id: "notes-toggle",
+            onclick: notes?.toggle,
+            "aria-controls": "notes",
+          },
+          replay?.notesTitle,
+        )}
       </div>
       {#if replay}{@render replay.trigger()}{:else if !live}<button
           hidden={!visible}

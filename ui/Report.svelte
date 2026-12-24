@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { reportButton } from "./Actions.svelte";
   import { workbenchControls } from "./graph-state.svelte.ts";
   import { labels } from "./labels.svelte.ts";
-  import { icon } from "../web/icons.ts";
+
   import type { Snippet } from "svelte";
   let {
     references,
@@ -121,25 +122,19 @@
     <div
       class="report-actions flex items-center justify-between sticky bottom-0 bg-panel pt-2.5 pb-2 px-0 mt-2 gap-1.5 border-t border-t-line"
     >
-      <button
-        class={["flex-none", { control: live }]}
-        id="dismiss-report"
-        onclick={replay?.close ?? close}
-      >
-        {replay?.dismissLabel ?? labels.t("Dismiss")}
-      </button><span id="copy-status" class="text-[12px]" role="status">
+      {@render reportButton(
+        "dismiss",
+        { id: "dismiss-report", onclick: replay?.close ?? close },
+        live,
+        replay?.dismissLabel,
+      )}<span id="copy-status" class="text-[12px]" role="status">
         {replay?.copyStatus ?? status}
-      </span><button
-        class={[
-          "flex-none",
-          live ? "control" : "bg-accent text-paper font-semibold",
-        ]}
-        id="copy-report"
-        onclick={replay?.copy ?? copy}
-      >
-        {#if live}{@html icon("copy")}{/if}{replay?.copyLabel ??
-          labels.t("Copy report")}
-      </button>
+      </span>{@render reportButton(
+        "copy",
+        { id: "copy-report", onclick: replay?.copy ?? copy },
+        live,
+        replay?.copyLabel,
+      )}
     </div>
   </div>
 </dialog>

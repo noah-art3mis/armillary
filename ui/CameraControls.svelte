@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { zoomButton } from "./Actions.svelte";
   import { labels } from "./labels.svelte.ts";
   import type { GraphControls } from "./graph-state.svelte.ts";
   let {
@@ -19,14 +20,11 @@
   </button>
 {/snippet}
 {#snippet zoom()}
-  <button
-    id={method ? undefined : "zoom-out"}
-    data-camera="zoom-out"
-    aria-label={labels.t("Zoom out")}
-    onclick={() => controls.zoom?.(1 / 1.25)}
-  >
-    −
-  </button>
+  {@render zoomButton("out", {
+    id: method ? undefined : "zoom-out",
+    "data-camera": "zoom-out",
+    onclick: () => controls.zoom?.(1 / 1.25),
+  })}
   <button
     id={method ? undefined : "pan-mode"}
     data-camera="pan-mode"
@@ -35,14 +33,11 @@
   >
     Pan
   </button>
-  <button
-    id={method ? undefined : "zoom-in"}
-    data-camera="zoom-in"
-    aria-label={labels.t("Zoom in")}
-    onclick={() => controls.zoom?.(1.25)}
-  >
-    +
-  </button>
+  {@render zoomButton("in", {
+    id: method ? undefined : "zoom-in",
+    "data-camera": "zoom-in",
+    onclick: () => controls.zoom?.(1.25),
+  })}
 {/snippet}
 {#if method}
   {@render zoom()}

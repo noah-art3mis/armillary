@@ -218,8 +218,22 @@ export default async (page: Page) => {
     throw Error("Guest backup controls shown locally");
   await page.click("#close-saved");
   await page.click("#more");
+  await page
+    .locator("#notes-toggle")
+    .evaluate((button) => (button.dataset.probe = "mounted"));
   await page.click("#show-tokens");
   await page.locator(".token-audit").waitFor();
+  if (await page.locator("#tokens [data-probe]").count())
+    throw Error("Control examples inherited runtime attributes");
+  const logExample = page
+    .locator("#tokens button.quiet[aria-expanded=false]")
+    .first();
+  await logExample.click();
+  if (
+    (await page.locator("#tokens button.quiet[aria-expanded=true]").count()) !==
+    2
+  )
+    throw Error("Log examples must toggle independently");
   if (await page.locator(".token-audit li,.token-audit details").count())
     throw Error(await page.innerText(".token-audit"));
   await page.click("#tokens-back");

@@ -3,7 +3,16 @@
   import { onMount } from "svelte";
   import type { auditControls } from "./tokens.ts";
   import type { Describe } from "./token-examples.ts";
-  import TokenControlCopy from "./TokenControlCopy.svelte";
+  import {
+    moreButton,
+    menuAction,
+    notesButton,
+    branchButton,
+    zoomButton,
+    reportButton,
+  } from "../ui/Actions.svelte";
+  let closedExample = $state(false);
+  let openExample = $state(true);
   import TokenExamples from "./TokenExamples.svelte";
   import { caseTab, caseQuery } from "./sheet-controls.ts";
   import { icon, nodeTypes } from "./icons.ts";
@@ -250,13 +259,17 @@
   </div>
   <div>
     <code>Quiet</code>
-    <TokenControlCopy id="notes-toggle" expanded={false} />
-    <TokenControlCopy id="notes-toggle" expanded={true} />
-    <TokenControlCopy id="branches-toggle" />
+    {@render notesButton(closedExample, {
+      onclick: () => (closedExample = !closedExample),
+    })}
+    {@render notesButton(openExample, {
+      onclick: () => (openExample = !openExample),
+    })}
+    {@render branchButton(false)}
   </div>
   <div>
     <code>Icon only</code>
-    <TokenControlCopy id="more" className="token-more" />
+    {@render moreButton({})}
     <button
       type="button"
       aria-label={labels.t("Pin")}
@@ -275,8 +288,8 @@
   <div>
     <code>Zoom</code>
     <div class="zoom-tools token-zoom">
-      <TokenControlCopy id="zoom-out" />
-      <TokenControlCopy id="zoom-in" />
+      {@render zoomButton("out")}
+      {@render zoomButton("in")}
     </div>
   </div>
   <div>
@@ -284,15 +297,15 @@
     <div
       class="token-menu min-[960px]:flex min-[960px]:flex-wrap min-[960px]:[&_button]:w-auto"
     >
-      <TokenControlCopy id="settings-toggle" />
-      <TokenControlCopy id="save" />
-      <TokenControlCopy id="menu-library" />
+      {@render menuAction("settings")}
+      {@render menuAction("save")}
+      {@render menuAction("library")}
     </div>
   </div>
   <div>
     <code>Report</code>
-    <TokenControlCopy id="dismiss-report" />
-    <TokenControlCopy id="copy-report" />
+    {@render reportButton("dismiss")}
+    {@render reportButton("copy")}
   </div>
   <div>
     <code>Citation</code>

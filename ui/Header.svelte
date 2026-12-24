@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { moreButton, menuAction } from "./Actions.svelte";
   import { labels } from "./labels.svelte.ts";
-  import LibraryIcon from "../web/LibraryIcon.svelte";
+
   import { icon } from "../web/icons.ts";
   import type { Snippet } from "svelte";
   import Byline from "./Byline.svelte";
@@ -132,20 +133,7 @@
         </span>
       </button>
     {/if}
-    <button popovertarget="menu" aria-label={labels.t("Menu")} id="more">
-      <svg
-        aria-hidden="true"
-        width="20"
-        height="20"
-        viewBox="0 0 20 20"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.6"
-        stroke-linecap="round"
-      >
-        <path d="M2 4h16M2 10h16M2 16h16" />
-      </svg>
-    </button>
+    {@render moreButton({ id: "more", popovertarget: "menu" })}
   </nav>
   <nav
     id="menu"
@@ -177,21 +165,17 @@
     </a>
 
     {#if live}
-      <button
-        hidden={!canExport}
-        id="save"
-        onclick={() => transfer?.save(false)}
-      >
-        {@html icon("save")}{labels.t("Export data")}
-      </button>
-      <button
-        id="menu-library"
-        aria-haspopup="dialog"
-        aria-controls="saved"
-        onclick={showLibrary}
-      >
-        <LibraryIcon /><span>{labels.t("Saved investigations")}</span>
-      </button>
+      {@render menuAction("save", {
+        hidden: !canExport,
+        id: "save",
+        onclick: () => transfer?.save(false),
+      })}
+      {@render menuAction("library", {
+        id: "menu-library",
+        "aria-haspopup": "dialog",
+        "aria-controls": "saved",
+        onclick: showLibrary,
+      })}
       <button
         hidden={!canReplay}
         id="replay"
@@ -228,10 +212,10 @@
         hidden={hosted}
       >
         {@html icon("tokens")}{labels.t("Design tokens")}
-      </a><button id="settings-toggle" onclick={showSettings}>
-        {@html icon("settings")}
-        {labels.t("Settings")}
-      </button>
+      </a>{@render menuAction("settings", {
+        id: "settings-toggle",
+        onclick: showSettings,
+      })}
       <details
         id="advanced"
         class="not-has-[>button:not([hidden])]:hidden [&>button]:ps-10 [&>button]:wrap-anywhere"
