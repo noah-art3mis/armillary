@@ -1,4 +1,4 @@
-import { append } from "../domain/investigation.js";
+import { append } from "./events.js";
 import { beginTurn, settleTurn } from "../domain/turn.js";
 
 export function startTurn({ state, metered, save }) {

@@ -1,5 +1,6 @@
 import { isObservation } from "../domain/premises.js";
-import { append, record } from "../domain/investigation.js";
+import { append } from "./events.js";
+import { record } from "../domain/investigation.js";
 import { validateAssessment } from "../domain/frames.js";
 import { partition } from "../domain/history.js";
 import { startTurn, receiveTurn } from "./turns.js";
@@ -174,7 +175,7 @@ export async function reviewReport(session, draft, { reserve, finish }) {
         true,
       );
     }
-    return finish(record(state, draft));
+    return finish(record(state, draft, new Date().toISOString()));
   } catch {
     if (state.modelPending) {
       state.uncertain = true;

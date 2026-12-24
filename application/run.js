@@ -1,5 +1,5 @@
 import { dialogue } from "../domain/conversation.js";
-import { append } from "../domain/investigation.js";
+import { append } from "./events.js";
 
 import { completion } from "../domain/history.js";
 

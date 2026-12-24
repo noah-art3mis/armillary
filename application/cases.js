@@ -4,8 +4,8 @@ import { searchPrior, priorIndex } from "../domain/prior.js";
 import { PublicError } from "../domain/rejection.js";
 import { canSteer } from "./run.js";
 import { resolveReferences } from "../domain/references.js";
-import { append, node, revise } from "../domain/investigation.js";
-import { registerSource } from "./sources.js";
+import { node, revise } from "../domain/investigation.js";
+import { append, registerSource } from "./events.js";
 import { snapshot as project } from "../projections/snapshot.js";
 import { totalCost, canSpend } from "../domain/spending.js";
 

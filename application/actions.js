@@ -1,3 +1,4 @@
+import { append } from "./events.js";
 import { reviewReport } from "./review.js";
 import { researchActions } from "./research.js";
 import { operations } from "./operations.js";
@@ -5,13 +6,7 @@ import { capture, organize } from "../domain/observation.js";
 import { PublicError } from "../domain/rejection.js";
 import { dialogue } from "../domain/conversation.js";
 import { validateReferences } from "../domain/premises.js";
-import {
-  append,
-  node,
-  record,
-  inactive,
-  classify,
-} from "../domain/investigation.js";
+import { node, record, inactive, classify } from "../domain/investigation.js";
 
 export function actions(session, encode) {
   const { state } = session;
@@ -41,8 +36,9 @@ export function actions(session, encode) {
       const parent = validateReferences(state, args, inactive, name);
       if (name === "record" && args.type === "report" && session.review)
         return await reviewReport(session, args, { reserve, finish });
-      if (name === "record") return finish(record(state, args));
-      if (name === "quote") return finish(capture(state, parent, args));
+      const at = new Date().toISOString();
+      if (name === "record") return finish(record(state, args, at));
+      if (name === "quote") return finish(capture(state, parent, args, at));
       if (name === "describe") {
         const observations = [
           ...new Set([args.parent, ...(args.links ?? [])]),
@@ -52,7 +48,7 @@ export function actions(session, encode) {
             throw new PublicError(
               item.id + " must be a current observation. Use quote first.",
             );
-        return finish(organize(state, observations, args.assertions));
+        return finish(organize(state, observations, args.assertions, at));
       }
 
       return await research(name, args, { reserve, finish });

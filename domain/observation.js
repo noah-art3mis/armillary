@@ -50,37 +50,45 @@ function select(doc, source, { quote, region }) {
   };
 }
 
-function attach(state, observations, descriptions) {
+function attach(state, observations, descriptions, at) {
   const links = observations.map((e) => e.id);
   return descriptions.map((data) =>
-    append(state, {
-      ...data,
-      type: "assertion",
-      parent: links[0],
-      links,
-      detail: "",
-    }),
+    append(
+      state,
+      {
+        ...data,
+        type: "assertion",
+        parent: links[0],
+        links,
+        detail: "",
+      },
+      at,
+    ),
   );
 }
 
-export function capture(state, source, args) {
+export function capture(state, source, args, at) {
   const selected = select(state.documents[source.id], source, args);
   // Validate the entire extraction before writing any part of it.
   const descriptions =
     args.assertions === undefined ? [] : describe(args.assertions, [selected]);
-  const event = append(state, {
-    ...selected,
-    type: "observation",
-    title: args.title,
-    parent: source.id,
-    original: source.original,
-    detail: "",
-  });
-  return { ...event, assertions: attach(state, [event], descriptions) };
+  const event = append(
+    state,
+    {
+      ...selected,
+      type: "observation",
+      title: args.title,
+      parent: source.id,
+      original: source.original,
+      detail: "",
+    },
+    at,
+  );
+  return { ...event, assertions: attach(state, [event], descriptions, at) };
 }
 
-export function organize(state, observations, values) {
+export function organize(state, observations, values, at) {
   return {
-    assertions: attach(state, observations, describe(values, observations)),
+    assertions: attach(state, observations, describe(values, observations), at),
   };
 }

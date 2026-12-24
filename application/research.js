@@ -6,8 +6,8 @@ import {
 import { admitWork } from "./run.js";
 import { PublicError } from "../domain/rejection.js";
 import { dialogue } from "../domain/conversation.js";
-import { append, inactive, node } from "../domain/investigation.js";
-import { registerSource } from "./sources.js";
+import { inactive, node } from "../domain/investigation.js";
+import { append, registerSource } from "./events.js";
 
 export function researchActions(session) {
   const { state, research } = session;
