@@ -19,7 +19,7 @@ The local and hosted apps share one case lifecycle, while each entry point suppl
 - `projections/` builds snapshots, graphs and archives.
 - `adapters/` handles provider responses, HTTP status codes and SDK calls.
 
-Run `npx vitest run checks/architecture.test.js application/cases.test.js` to check import direction and test the case lifecycle in memory.
+Run `npx vitest run checks/architecture.test.ts application/cases.test.ts` to check import direction and test the case lifecycle in memory.
 
 ## Investigator
 

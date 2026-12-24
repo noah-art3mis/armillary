@@ -1,11 +1,12 @@
 *
 !package.json
 !package-lock.json
-!build.js
-!semantics.js
+!build.ts
+!vite.config.ts
+!semantics.ts
 !licenses
 !docs/methodology.md
-!bench/averitec.js
+!bench/averitec.ts
 !hosted
 !prototype
 !local
@@ -14,7 +15,7 @@
 **/.env*
 **/*.sqlite*
 !examples/veritrace.json
-!bench/submission.js
+!bench/submission.ts
 !domain
 !adapters
 !application
@@ -22,5 +23,5 @@
 !diagnostics.ts
 !fixtures
 !ui
-!bench/samples.js
-!bench/collections.js
+!bench/collections.ts
+!bench/samples.ts

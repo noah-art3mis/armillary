@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { parse } from "csv-parse/sync";
 import { importChecks } from "../adapters/sqlite/claim-checks.ts";
-import { factck } from "../bench/samples.js";
+import { factck } from "../bench/samples.ts";
 
 export function importFactck(path: string, tsv: string) {
   const rows = parse<Record<string, string>>(tsv, {

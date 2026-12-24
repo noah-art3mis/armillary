@@ -111,7 +111,7 @@ export function classify(
   return event;
 }
 
-export function affected(state: Investigation, id: string) {
+export function affected(state: Pick<Investigation, "events">, id: string) {
   return reachable(state.events, [id], dependsOnParent);
 }
 export function revise(

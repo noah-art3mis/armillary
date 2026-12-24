@@ -12,9 +12,15 @@
     "web/**/*.ts",
     "ui/**/*.svelte",
     "prototype/**/*.svelte",
-    "prototype/main.ts",
-    "prototype/mount.ts",
-    "replay/main.ts",
-    "vitest.config.ts"
+    "vitest.config.ts",
+    "vite.config.ts",
+    "build.ts",
+    "prototype/**/*.ts",
+    "replay/**/*.ts",
+    "replay/**/*.svelte",
+    "ui/**/*.ts",
+    "semantics.ts",
+    "checks/**/*.ts",
+    "hosted/check.browser.ts"
   ]
 }

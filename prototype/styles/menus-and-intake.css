@@ -1,199 +1,45 @@
-#start:not([hidden]) {
-  min-height: calc(100dvh - 68px);
-  display: grid;
-  place-items: center;
-}
-#source-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 18px;
-  color: var(--paper);
-  background: var(--a);
-  font-weight: 600;
-}
-#source-toggle svg {
-  margin-inline-start: calc((1cap - 1em) / 2);
-}
-#show-example {
-  color: var(--muted);
-  font-size: 14px;
-  text-underline-offset: 4px;
-}
-#show-example:hover {
-  color: var(--ink);
-}
 :is(#more, .token-more) {
-  padding: 9px;
-  display: grid;
-  place-items: center;
+  @apply p-[9px] grid place-items-center;
 }
 #menu {
-  width: min(244px, calc(100vw - 32px));
-  box-shadow: 0 10px 30px #0006;
-  max-height: calc(100dvh - 80px);
-  overflow: auto;
+  @apply w-[min(244px,_calc(100vw_-_32px))] shadow-[0_10px_30px_#0006] max-h-[calc(100dvh_-_80px)] overflow-auto;
 }
 :is(#menu, .token-menu) svg {
-  width: 17px;
-  height: 17px;
-  flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
+  @apply w-[17px] h-[17px] flex-none fill-none stroke-current stroke-[1.7];
   stroke-linecap: round;
   stroke-linejoin: round;
-  color: var(--muted);
+  @apply text-muted;
 }
 :is(#menu, .token-menu) :is(a, button, summary):is(:hover, :focus-visible) svg {
-  color: var(--a);
+  @apply text-accent;
 }
 :is(#menu, .token-menu) :is(button, a, summary):not([hidden]) {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  width: 100%;
-  padding: 10px 12px;
-  cursor: pointer;
-  color: var(--ink);
-  font:
-    14px/1.4 Plex,
-    sans-serif;
-  border: none;
-  text-align: left;
-  text-decoration: none;
-  border-radius: 5px;
-  background: transparent;
+  @apply flex items-center gap-[11px] w-full py-2.5 px-3 cursor-pointer text-ink font-body text-[14px] leading-[1.4] font-normal border-0 text-left no-underline rounded-[5px] bg-transparent;
 }
 #appearance label {
-  padding: 4px 12px 4px 40px;
-  font-size: 14px;
-  color: var(--muted);
+  @apply py-1 pr-3 pl-10 text-[14px] text-muted;
 }
 #appearance label + label {
-  margin-top: 0;
+  @apply mt-0;
 }
 summary {
-  list-style: none;
+  @apply list-none;
 }
 summary::-webkit-details-marker {
-  display: none;
+  @apply hidden;
 }
 summary::after {
   content: "";
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-right: 1.5px solid;
-  border-bottom: 1.5px solid;
+  @apply inline-block w-[7px] h-[7px] border-r-[1.5px] border-b-[1.5px];
   rotate: 45deg;
-  margin: 0 3px 3px 10px;
+  @apply mt-0 mb-[3px] mr-[3px] ml-2.5;
 }
 details[open] > summary::after {
   rotate: 225deg;
-  margin-bottom: 0;
+  @apply mb-0;
 }
 #appearance summary::after {
-  margin-inline-start: auto;
-}
-#source-dialog {
-  width: min(570px, calc(100vw - 32px));
-  max-width: none;
-  padding: 24px;
-  max-height: calc(100dvh - 32px);
-}
-#source-title {
-  margin: 0 32px 18px 0;
-}
-#source-text,
-.context-fields input {
-  display: block;
-  width: 100%;
-  min-width: 0;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  color: var(--ink);
-  background: var(--paper);
-  font:
-    16px/1.5 Plex,
-    sans-serif;
-  color-scheme: dark;
-}
-#source-text {
-  resize: vertical;
-  min-height: 132px;
-  padding: 14px;
-}
-#source-text::placeholder {
-  color: var(--muted);
-}
-#source-form :is(textarea, input:not([type="file"])):focus {
-  outline: none;
-  border-color: var(--a);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--a) 12%, transparent);
-}
-.source-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-top: 16px;
-}
-.source-actions details {
-  margin-right: auto;
-}
-.source-actions details[open] {
-  flex-basis: 100%;
-  min-width: 0;
-}
-#source-form summary {
-  font:
-    14px/1.5 Plex,
-    sans-serif;
-  margin: 0;
-  padding: 8px 0;
-}
-#source-form summary:is(:hover, :focus-visible),
-#source-form details[open] summary {
-  color: var(--ink);
-}
-.context-fields {
-  display: grid;
-  gap: 12px;
-  grid-template-columns: 1.2fr 1fr;
-  padding: 4px 0 12px;
-}
-.context-fields label {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-  color: var(--muted);
-  font-size: 13px;
-}
-.context-fields input {
-  padding: 9px 10px;
-  height: 44px;
-}
-.source-actions :is(.attach, button) {
-  font:
-    14px/1.4 Plex,
-    sans-serif;
-  padding: 9px 13px;
-}
-@media (max-width: 540px) {
-  .context-fields {
-    grid-template-columns: 1fr;
-  }
-  #source-dialog {
-    padding: 16px;
-  }
-  .source-actions details {
-    flex-basis: 100%;
-  }
-  .source-actions {
-    margin-top: 6px;
-  }
+  @apply ms-auto;
 }
 #more:is(:hover, :focus-visible),
 header:has(#menu:popover-open) #more,
@@ -201,17 +47,17 @@ header:has(#menu:popover-open) #more,
 button:is(:hover, :focus-visible):not(.point, :disabled),
 .attach:hover,
 select:hover {
-  background-color: color-mix(in srgb, var(--ink) 10%, var(--panel));
+  @apply bg-[color-mix(in_srgb,_var(--ink)_10%,_var(--panel))];
 }
 :is(#copy-report, #trace, #add-source, #source-toggle):is(
     :hover,
     :focus-visible
   ):not(:disabled) {
-  background-color: color-mix(in srgb, var(--a) 82%, white);
+  @apply bg-[color-mix(in_srgb,_var(--a)_82%,_white)];
 }
 .entry .chip:hover,
 #connections:hover {
-  color: var(--ink);
+  @apply text-ink;
 }
 @media (prefers-reduced-motion: no-preference) {
   summary::after {

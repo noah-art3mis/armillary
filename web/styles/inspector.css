@@ -1,73 +1,56 @@
 :is(#inspector, .token-inspector) {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: baseline;
-  outline: none;
+  @apply flex flex-wrap gap-2.5 items-baseline outline-none;
 }
 :is(#inspector, .token-inspector) :is(h3, p, small, code, blockquote),
 :is(#inspector, .token-inspector) > .media-inspector {
-  flex-basis: 100%;
-  min-width: 0;
+  @apply basis-full min-w-0;
 }
 :is(#inspector, .token-inspector) :is(a, button),
 #relationships button {
-  max-width: 100%;
-  white-space: normal;
-  text-align: left;
+  @apply max-w-full whitespace-normal text-left;
 }
 :is(#inspector, .token-inspector) p {
-  white-space: pre-wrap;
+  @apply whitespace-pre-wrap;
 }
 :is(#inspector, .token-inspector) small,
 #relationships small {
-  color: var(--muted);
+  @apply text-muted;
 }
 #relationships small {
-  display: block;
-  margin-top: 14px;
+  @apply block mt-3.5;
 }
 .connection-group {
-  display: grid;
-  flex-basis: 100%;
-  min-width: 0;
-  justify-items: start;
-  gap: var(--space-1);
+  @apply grid basis-full min-w-0 justify-items-start gap-1;
 }
 .connection-group .chip {
-  overflow-wrap: anywhere;
+  @apply wrap-anywhere;
 }
 mark {
-  background: var(--a);
-  color: var(--paper);
+  @apply bg-accent text-paper;
 }
 #workbench #detail,
 #workbench #citation-preview {
-  border-color: var(--line);
+  @apply border-line;
 }
 #detail #inspector > small:first-child {
-  padding-right: var(--control-height);
+  @apply pr-(--control-height);
 }
 :is(#inspector, .token-inspector) > h3 {
   font: inherit;
-  font-weight: 600;
-  letter-spacing: normal;
-  padding: 0;
+  @apply font-semibold tracking-[normal] p-0;
 }
 .card-assessment {
-  color: var(--muted);
+  @apply text-muted;
 }
 .passage-table {
-  min-width: 0;
-  max-width: 100%;
-  overflow-x: auto;
+  @apply min-w-0 max-w-full overflow-x-auto;
 }
 .report-body.passage-table table {
-  overflow-wrap: normal;
-  font-size: 13px;
+  @apply wrap-normal;
+  @apply text-[13px];
 }
 .report-body.passage-table :is(th, td) {
-  overflow-wrap: normal;
+  @apply wrap-normal;
   word-break: normal;
-  padding: var(--space-1);
+  @apply p-1;
 }

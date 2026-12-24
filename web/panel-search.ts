@@ -8,7 +8,7 @@ import {
   label,
   qualifier,
   number,
-} from "./events.js";
+} from "./events.ts";
 
 export type Cards = Record<string, { groupName: string; indexStatus?: string }>;
 export type Translate = (text: string) => string;

@@ -1,175 +1,112 @@
 .point:is([data-kind="Fact-check"], [data-kind="Search"]) .glyph svg {
-  width: 23px;
-  height: 23px;
+  @apply w-[23px] h-[23px];
 }
 .map[data-view="Pyramid"]
   .point:is([data-kind="Fact-check"], [data-kind="Search"])
   .glyph {
-  display: block;
-  float: right;
-  color: var(--muted);
+  @apply block float-right text-muted;
 }
 .map[data-view="Pyramid"] .glyph svg {
-  width: 16px;
-  height: 16px;
+  @apply w-4 h-4;
 }
 @media (max-width: 640px) {
   .map[data-view="Pyramid"]
     .point:is([data-kind="Fact-check"], [data-kind="Search"])
     .metadata {
-    font-size: 8px;
-    letter-spacing: 0;
+    @apply text-[8px] tracking-[0];
   }
 }
 .map[data-view="Pyramid"]
   .point:not([data-kind="Source"], [data-kind="Main claim"]) {
-  max-width: var(--card-width);
+  @apply max-w-(--card-width);
 }
 
 .plane > svg {
-  overflow: visible;
+  @apply overflow-visible;
 }
 #node-index {
-  padding: 0 10px 12px;
+  @apply pt-0 pb-3 px-2.5;
 }
 #node-index h4 {
-  font: 11px Mono;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: var(--muted);
-  margin: 18px 8px 5px;
+  @apply font-mono text-[11px] leading-[normal] font-normal uppercase tracking-[0.07em] text-muted mt-4.5 mb-[5px] mx-2;
 }
 #node-index .chip {
-  display: flex;
-  gap: 10px;
-  width: 100%;
-  margin: 0;
-  text-align: left;
-  align-items: baseline;
-  background: none;
-  border: none;
-  color: var(--ink);
-  font: 14px/1.4 Plex;
-  padding: 7px 8px;
+  @apply flex gap-2.5 w-full m-0 text-left items-baseline bg-none bg-transparent border-0 text-ink font-body text-[14px] leading-[1.4] font-normal py-[7px] px-2;
 }
 #node-index code {
-  flex: none;
-  font: 12px Mono;
+  @apply flex-none font-mono text-[12px] leading-[normal] font-normal;
 }
 #node-index .chip:is(:hover, :focus-visible, [aria-pressed="true"]) {
-  background: color-mix(in srgb, var(--a) 9%, var(--panel));
+  @apply bg-[color-mix(in_srgb,_var(--a)_9%,_var(--panel))];
 }
 .entry > span {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 12px;
-  margin-top: 4px;
+  @apply flex flex-wrap gap-x-3 mt-1;
 }
 .entry .chip {
-  font: 12px/1.6 Mono;
+  @apply font-mono text-[12px] leading-[1.6] font-normal;
 }
 .entry .chip[aria-pressed="true"] {
-  text-decoration: underline;
+  @apply underline;
 }
 #minimap {
-  pointer-events: auto;
-  box-shadow: 0 4px 14px #0004;
+  @apply pointer-events-auto shadow-[0_4px_14px_#0004];
 }
 .relation {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  margin-top: 5px;
-  color: var(--muted);
-  font-size: 13px;
+  @apply flex items-baseline gap-2.5 mt-[5px] text-muted text-[13px];
 }
 .relation .chip {
-  padding: 2px 0;
-  border: none;
-  background: none;
-  text-align: left;
-  color: var(--a);
+  @apply py-0.5 px-0 border-0 bg-none bg-transparent text-left text-accent;
 }
 #detail[inert] #inspector .relation .chip {
-  display: inline;
+  @apply inline;
 }
 @media (max-width: 760px) {
   .graph-controls {
-    row-gap: 6px;
+    @apply gap-y-1.5;
   }
   .graph-controls .quiet {
-    order: 1;
+    @apply order-1;
   }
 }
 header {
-  position: sticky;
-  top: 0;
-  z-index: 15;
+  @apply sticky top-0 z-15;
 }
 .graph-controls {
-  flex-direction: column;
-  gap: 4px;
-  padding-block: 8px;
+  @apply flex-col gap-1 py-2;
 }
 .control-row,
 .zoom-tools,
 .report-actions {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
+  @apply flex items-center justify-center gap-[5px];
 }
 #open-report,
 #copy-report {
-  background: var(--a);
-  color: var(--paper);
-  font-weight: 600;
+  @apply bg-accent text-paper font-semibold;
 }
 .plane {
   transform-origin: 0 0;
 }
 .canvas .map {
-  height: calc(100dvh - var(--header-height) - var(--tools-height));
-  min-height: 430px;
+  @apply h-[calc(100dvh_-_var(--header-height)_-_var(--tools-height))] min-h-[430px];
 }
 .minimap-slot {
-  display: flex;
-  align-items: center;
-  flex-direction: column;
-  position: sticky;
-  bottom: 12px;
-  width: max-content;
-  margin: -150px 12px 0 auto;
-  z-index: 4;
-  pointer-events: none;
+  @apply flex items-center flex-col sticky bottom-3 w-max mt-[calc(-1_*_var(--camera-space))] mb-0 mr-3 ml-auto z-4 pointer-events-none;
 }
 :is(.minimap-slot, .token-zoom) button {
-  pointer-events: auto;
-  font: 12px Mono;
-  padding: 5px 8px;
-  background: var(--paper);
+  @apply pointer-events-auto font-mono text-[12px] leading-[normal] font-normal py-[5px] px-2 bg-paper;
 }
 .minimap-slot #minimap {
-  width: 112px;
-  height: 76px;
-  padding: 9px;
-  margin-top: 5px;
+  @apply w-[112px] h-19 p-[9px] mt-[5px];
 }
 #center-map {
-  border: 0;
-  color: var(--muted);
+  @apply border-0 text-muted;
 }
 #center-map:hover {
-  color: var(--a);
+  @apply text-accent;
 }
 .trace-tools {
-  position: absolute;
-  right: calc(100% + 12px);
-  bottom: 0;
-  white-space: nowrap;
+  @apply absolute right-[calc(100%_+_12px)] bottom-0 whitespace-nowrap;
 }
 #notes {
-  top: calc(var(--header-height) + 10px);
-  height: calc(100dvh - var(--header-height) - 26px);
-  max-height: none;
+  @apply top-[calc(var(--header-height)_+_10px)] h-[calc(100dvh_-_var(--header-height)_-_26px)] max-h-none;
 }

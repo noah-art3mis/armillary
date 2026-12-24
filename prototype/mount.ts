@@ -1,3 +1,3 @@
-import {mount} from "svelte";
+import { mount } from "svelte";
 import Standalone from "../prototype/Standalone.svelte";
-mount(Standalone,{target:document.body});
+export const standalone = mount(Standalone, { target: document.body });

@@ -1,26 +1,19 @@
 button:disabled {
-  cursor: default;
-  opacity: 0.55;
+  @apply cursor-default;
+  @apply opacity-55;
 }
 .primary {
-  background: var(--a);
-  color: var(--paper);
-  font-weight: 600;
+  @apply bg-accent text-paper font-semibold;
 }
 .primary:hover {
-  color: var(--paper);
-  filter: brightness(1.12);
+  @apply text-paper;
+  @apply brightness-112;
 }
 textarea {
-  width: 100%;
-  display: block;
-  resize: none;
-  padding: 14px;
+  @apply w-full block resize-none p-3.5;
   font: inherit;
-  background: var(--paper);
-  border-radius: 6px;
+  @apply bg-paper rounded-md;
 }
 input[type="number"] {
-  width: 7em;
-  padding-inline: 7px;
+  @apply w-[7em] px-[7px];
 }

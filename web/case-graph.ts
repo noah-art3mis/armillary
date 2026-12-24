@@ -1,22 +1,16 @@
-import { pulse } from "./pulse.js";
-import { graph } from "../prototype/graph.js";
+import { pulse, type Link } from "./pulse.ts";
+import { graph, type Camera } from "../prototype/graph.ts";
 import { graphTools } from "./controls.ts";
 import { element as $ } from "./elements.ts";
-import { mapEvents } from "./events.js";
+import { mapEvents } from "./events.ts";
 import { thread, extractedLink } from "../projections/graph.ts";
-import { evidenceCards } from "./projections.js";
-import { hidePreview } from "../prototype/preview.js";
+import { evidenceCards } from "./projections.ts";
+import { hidePreview } from "../prototype/preview.ts";
 import { workspace } from "./workspace.svelte.ts";
 import type { Cards, Translate } from "./panel-search.ts";
 import type { Workbench, Selection, Sheet, Drawers } from "./workbench.ts";
 type WorkspaceCards = Cards &
   Record<string, { kind: string; label: string; code: string }>;
-type GraphLink = {
-  target: { id: string };
-  el: SVGPathElement;
-  gradient: SVGLinearGradientElement;
-};
-
 export function caseGraph({
   view,
   changeSelection,
@@ -41,12 +35,7 @@ export function caseGraph({
   let canvas: ReturnType<typeof graph> | null;
   const expanded = new Set<string>();
   let allBranches = false;
-  const camera: {
-    held: boolean;
-    positions?: Map<string, { x: number; y: number }>;
-    projection?: boolean;
-    hold(): void;
-  } = {
+  const camera: Camera & { projection?: boolean } = {
     held: false,
     hold() {
       camera.held = true;
@@ -68,7 +57,7 @@ export function caseGraph({
     if (allBranches)
       for (const e of current.events)
         if (e.type === "claim" || e.type === "question") expanded.add(e.id);
-    const map = $("workbench").querySelector(".map");
+    const map = $("workbench").querySelector<HTMLElement>(".map")!;
     $("open-investigation").setAttribute(
       "aria-pressed",
       String(!camera.projection),
@@ -82,6 +71,11 @@ export function caseGraph({
       : mapEvents(current.events, expanded, selected, t, view.snapshot);
 
     const toggle = $<HTMLButtonElement>("branches-toggle");
+    camera.singleBranch =
+      !camera.projection &&
+      current.status === "running" &&
+      Object.values(cards).filter((card) => card.kind === "Question").length ===
+        1;
     toggle.disabled = Boolean(camera.projection);
     toggle.title = expanded.size
       ? t("Collapse all branches")
@@ -108,8 +102,14 @@ export function caseGraph({
       cards,
       prior,
       camera,
-      (links: GraphLink[], motion: MediaQueryList, signal: AbortSignal) =>
-        pulse(links, cards, $("animate-connections"), motion, signal),
+      (links: Link[], motion: MediaQueryList, signal: AbortSignal) =>
+        pulse(
+          links,
+          cards,
+          $<HTMLInputElement>("animate-connections"),
+          motion,
+          signal,
+        ),
     );
     document
       .getElementById("node-claim")
@@ -164,10 +164,9 @@ export function caseGraph({
     if (selected && !cards[selected]) select(thread(active().events, selected));
     else if (selected) detail();
   };
-  const viewRow = graphTools();
+  graphTools();
   for (const id of ["open-investigation", "open-evidence"]) {
     const button = $(id);
-    viewRow.append(button);
     button.onclick = () => {
       const evidence = id === "open-evidence";
       if (Boolean(camera.projection) === evidence) return;

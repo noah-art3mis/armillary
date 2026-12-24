@@ -1,146 +1,105 @@
 #detail {
-  z-index: 10;
+  @apply z-10;
 }
 .map .metadata b {
-  color: var(--a);
+  @apply text-accent;
 }
 #detail blockquote {
-  font-size: 19px;
+  @apply text-[19px];
 }
 @media (max-width: 640px) {
   .graph-controls button {
-    padding: 7px 6px;
-    font-size: 11px;
+    @apply py-[7px] px-1.5 text-[11px];
   }
   .graph-controls [data-layout] span {
-    display: none;
+    @apply hidden;
   }
   .point time {
-    font-size: 9px;
-    text-transform: none;
-    letter-spacing: normal;
+    @apply text-[9px];
+    @apply normal-case;
+    @apply tracking-[normal];
   }
   .point small {
-    font-size: 9px;
+    @apply text-[9px];
   }
   .point[data-kind="Main claim"] .summary {
-    font-size: 13px;
+    @apply text-[13px];
   }
   .map[data-view="Pyramid"] .summary {
-    font-size: 12px;
+    @apply text-[12px];
   }
 }
 
 .point time {
-  display: none;
+  @apply hidden;
 }
 #minimap {
-  width: 90px;
-  height: 52px;
-  padding: 2px;
-  cursor: crosshair;
-  background: var(--paper);
+  @apply w-22.5 h-13 p-0.5;
+  @apply cursor-crosshair;
+  @apply bg-paper;
 }
 #minimap svg {
-  width: 100%;
-  height: 100%;
+  @apply w-full h-full;
 }
 #minimap line {
-  stroke: var(--muted);
+  @apply stroke-muted;
 }
 #minimap circle {
-  fill: var(--muted);
+  @apply fill-muted;
 }
 #minimap circle.selected {
-  fill: var(--a);
+  @apply fill-accent;
 }
 #minimap rect {
-  stroke: var(--a);
-  stroke-width: 1.5;
-  fill: color-mix(in srgb, var(--a) 8%, transparent);
+  @apply stroke-accent stroke-[1.5] fill-[color-mix(in_srgb,_var(--a)_8%,_transparent)];
 }
 #detail[data-above] {
-  pointer-events: none;
+  @apply pointer-events-none;
 }
 .graph-controls {
-  position: sticky;
-  top: var(--header-height);
-  z-index: 12;
-  background: transparent;
-  pointer-events: none;
-  padding-bottom: 8px;
+  @apply sticky top-(--header-height) z-12 bg-transparent pointer-events-none pb-2;
 }
 #detail[inert] :is(button, a, #inspector + div) {
-  display: none;
+  @apply hidden;
 }
 
 /* CAPTA's quiet evidence trigger and detached reading panel. */
 button.quiet {
   --pad: 0.5em;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5em;
-  min-height: 28px;
-  padding: var(--pad) calc(var(--pad) + (1lh - 1cap) / 2);
-  font:
-    400 13px/1.4 Plex,
-    sans-serif;
-  color: var(--muted);
-  background: transparent;
-  border-color: transparent;
+  @apply inline-flex items-center gap-[0.5em] min-h-7 py-(--pad) px-[calc(var(--pad)_+_(1lh_-_1cap)_/_2)] font-body text-[13px] leading-[1.4] font-normal text-muted bg-transparent border-transparent;
 }
 button.quiet svg {
-  width: 15px;
-  height: 15px;
-  margin-inline-start: calc((1cap - 1em) / 2);
+  @apply w-[15px] h-[15px] ms-[calc((1cap_-_1em)_/_2)];
 }
 button.quiet:is(:hover, :focus-visible, [aria-expanded="true"]) {
-  color: var(--ink);
-  background: color-mix(in srgb, var(--muted) 12%, var(--paper));
+  @apply text-ink bg-[color-mix(in_srgb,_var(--muted)_12%,_var(--paper))];
 }
 .canvas {
   --notes-width: min(310px, calc(100vw - 32px));
 }
 .notes-slot {
-  top: 0;
-  position: absolute;
-  inset: calc(10px - var(--tools-height)) 16px 16px auto;
-  width: var(--notes-width);
-  pointer-events: none;
-  z-index: 11;
+  @apply top-0 absolute top-[calc(10px_-_var(--tools-height))] right-4 bottom-4 left-auto w-(--notes-width) pointer-events-none z-11;
 }
 #notes {
-  position: sticky;
-  top: 16px;
-  max-height: min(100%, calc(100dvh - 32px));
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  box-shadow: 0 10px 32px #0005;
-  overflow: hidden;
-  color: var(--ink);
+  @apply sticky top-4 max-h-[min(100%,_calc(100dvh_-_32px))] border border-line rounded-xl shadow-[0_10px_32px_#0005] overflow-hidden text-ink;
 }
 #notes:not([hidden]) {
-  pointer-events: auto;
-  display: flex;
-  flex-direction: column;
+  @apply pointer-events-auto flex flex-col;
 }
 #notes-title {
-  font-size: 18px;
+  @apply text-[18px];
 }
 :is(#conversation, #node-index) {
-  overflow: auto;
-  overscroll-behavior: contain;
-  border-top: 1px solid var(--line);
-  font-size: 14px;
+  @apply overflow-auto overscroll-contain border-t border-t-line text-[14px];
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
 }
 #conversation .entry {
-  margin-inline: 16px;
+  @apply mx-4;
 }
 @media (min-width: 960px) {
   .canvas:has(#notes:not([hidden])) .left {
-    margin-right: calc(var(--notes-width) + 24px);
+    @apply mr-[calc(var(--notes-width)_+_24px)];
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -168,7 +127,7 @@ button.quiet:is(:hover, :focus-visible, [aria-expanded="true"]) {
   #notes,
   [popover],
   dialog {
-    opacity: 0;
+    @apply opacity-0;
     translate: 0 6px;
     transition:
       opacity var(--exit),
@@ -182,7 +141,7 @@ button.quiet:is(:hover, :focus-visible, [aria-expanded="true"]) {
   #notes:not([hidden]),
   [popover]:popover-open,
   dialog[open] {
-    opacity: 1;
+    @apply opacity-100;
     translate: 0 0;
     transition-duration: var(--entry);
     transition-timing-function: var(--ease);
@@ -195,7 +154,7 @@ button.quiet:is(:hover, :focus-visible, [aria-expanded="true"]) {
     #notes:not([hidden]),
     [popover]:popover-open,
     dialog[open] {
-      opacity: 0;
+      @apply opacity-0;
       translate: 0 6px;
     }
     #notes:not([hidden]) {
@@ -209,7 +168,7 @@ button.quiet:is(:hover, :focus-visible, [aria-expanded="true"]) {
     animation: fade-in var(--entry) linear;
   }
   details::details-content {
-    opacity: 0;
+    @apply opacity-0;
     translate: 0 -4px;
     transition:
       opacity var(--feedback),
@@ -217,7 +176,7 @@ button.quiet:is(:hover, :focus-visible, [aria-expanded="true"]) {
       content-visibility var(--feedback) allow-discrete;
   }
   details[open]::details-content {
-    opacity: 1;
+    @apply opacity-100;
     translate: 0 0;
   }
 }

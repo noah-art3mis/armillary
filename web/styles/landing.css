@@ -1,38 +1,25 @@
+@media (min-width: 720px) {
+  #usage-line {
+    @apply mr-auto;
+  }
+}
 #workbench:has(> #home:not([hidden])) {
-  display: flex;
-  flex-direction: column;
-  min-height: 100dvh;
-  isolation: isolate;
-  position: relative;
+  @apply flex flex-col min-h-dvh isolate relative;
 }
 #home {
+  @apply mt-[clamp(40px,12vh,140px)];
   --sky-cool: #0c343f;
   --sky-warm: #30251d;
 }
 body:has(#home:not([hidden])) :is(#menu-new-case, #new-case) {
-  display: none;
+  @apply hidden;
 }
 .antares #home {
   --sky-cool: #463043;
   --sky-warm: #4b3526;
 }
-#mesh,
-.sky {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: -1;
-  pointer-events: none;
-}
 .star-flight {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  background: var(--paper);
-  z-index: 101;
-  pointer-events: auto;
+  @apply fixed inset-0 size-full bg-paper z-[101] pointer-events-auto;
 }
 .sky {
   mask-image: radial-gradient(ellipse at 50% 45%, transparent 12%, black 64%);
@@ -54,156 +41,88 @@ body:has(#home:not([hidden])) :is(#menu-new-case, #new-case) {
     }
   }
 }
-#home {
-  margin-top: clamp(40px, 12vh, 140px);
-}
 #home-brand h1 {
-  position: relative;
+  @apply relative text-(length:--wordmark-size);
   --wordmark-size: clamp(40px, 7vw, 64px);
-  font-size: var(--wordmark-size);
 }
 #home-brand h1 svg {
-  width: 1.15em;
-  height: 1.15em;
+  @apply size-[1.15em];
 }
 #home-brand h1 a {
-  flex-direction: column;
-  color: inherit;
-  text-decoration: none;
+  @apply flex-col text-inherit no-underline;
 }
 .beta-label {
-  display: none;
+  @apply hidden;
 }
-
 #home-brand .beta-label {
-  display: inline-flex;
-  position: absolute;
-  left: calc(100% + var(--space-2));
-  bottom: calc(var(--wordmark-size) * 0.7);
-  font: 500 11px/1.4 var(--font-mono);
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  padding: 2px 7px;
-  border: 1px solid color-mix(in srgb, var(--a) 38%, transparent);
-  border-radius: var(--radius-control);
-  color: var(--a);
-  background: color-mix(in srgb, var(--a) 8%, var(--paper));
-  overflow-wrap: normal;
+  @apply inline-flex border-[color-mix(in_srgb,_var(--a)_38%,_transparent)] bg-[color-mix(in_srgb,_var(--a)_8%,_var(--paper))];
 }
 #home-footer nav {
-  justify-content: space-between;
+  @apply justify-between;
 }
 #home-footer nav > :is(a, button) {
+  @apply text-accent no-underline bg-transparent;
   font: inherit;
-  color: var(--a);
-  text-decoration: none;
-  background: transparent;
 }
 #home-footer nav > :is(a, button):is(:hover, :focus-visible) {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-#usage-line {
-  margin: 0;
-  text-align: center;
+  @apply underline underline-offset-[0.2em];
 }
 body:not(:has(#settings[data-local]))
   #beta[hidden]
   ~ #home-footer
   :is(#usage-line, #open-privacy) {
-  display: none;
+  @apply hidden;
 }
 body:has(#settings[data-local]) #usage-line {
-  flex-basis: 100%;
-  margin: 0;
-  text-wrap: balance;
+  @apply basis-full m-0 text-balance;
 }
-@media (min-width: 720px) {
-  #usage-line {
-    margin-right: auto;
-  }
-}
+
 @media (max-width: 719px) {
   #beta[hidden] ~ #home-footer nav {
-    justify-content: center;
+    @apply justify-center;
   }
 }
 #home-brand a:hover {
-  color: var(--a);
-}
-#home h2 {
-  font-size: clamp(21px, 4vw, 32px);
-  text-align: center;
-  margin-bottom: 20px;
+  @apply text-accent;
 }
 #submit-case:has(textarea:focus),
 #compose:has(textarea:focus) {
   outline: var(--focus-ring);
-  outline-offset: var(--focus-gap);
+  @apply outline-offset-[var(--focus-gap)];
 }
 :is(#claim, #message):focus {
-  outline: none;
-  caret-color: var(--a);
+  @apply outline-none;
+  @apply caret-accent;
 }
 :is(#claim, #message)::selection {
-  background: color-mix(in srgb, var(--a) 28%, var(--paper));
-  color: var(--ink);
+  @apply bg-[color-mix(in_srgb,_var(--a)_28%,_var(--paper))] text-ink;
 }
 @media (forced-colors: active) {
   :is(#claim, #message):focus {
     outline: 2px solid Highlight;
-    outline-offset: -2px;
+    @apply outline-offset-[-2px];
   }
 }
-.row {
-  flex-wrap: wrap;
-  padding: 12px;
-}
-#begin,
 #send,
 #clear {
-  margin-left: auto;
+  @apply ml-auto;
 }
-#access,
-.hint,
-#sample-id {
-  margin-inline: 14px;
-  color: var(--muted);
-}
-#uploads button {
-  margin: 0 5px;
-}
-
 #budget-sheet :is(p, h3, label) {
-  display: block;
-  margin-bottom: 18px;
+  @apply block mb-[18px];
 }
 [hidden] {
   display: none !important;
 }
 .row,
 .toolbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  @apply flex items-center gap-2 flex-wrap;
 }
 #home a,
 :is(#inspector, .token-inspector) a {
-  color: var(--a);
+  @apply text-accent;
 }
-#home,
 #notes,
 :is(#inspector, .token-inspector),
 #relationships {
-  overflow-wrap: anywhere;
-}
-#context label {
-  display: block;
-  margin-top: 8px;
-}
-#uploads img {
-  width: 64px;
-  height: 50px;
-  object-fit: contain;
+  @apply wrap-anywhere;
 }

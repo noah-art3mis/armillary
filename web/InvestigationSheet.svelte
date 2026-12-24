@@ -1,6 +1,23 @@
 <script lang="ts">
+  import Journal from "./Journal.svelte";
+  import { workspace } from "./workspace.svelte.ts";
+  import { followLog } from "./journal-view.ts";
+  let conversation: HTMLDivElement;
+  let scroll: ReturnType<typeof followLog>;
+  $effect(() => {
+    scroll = followLog(conversation);
+    return scroll.destroy;
+  });
+  $effect.pre(() => {
+    const id = workspace.view?.id;
+    if (id && workspace.journal) scroll?.before(id);
+  });
+  $effect(() => {
+    if (workspace.journal) scroll?.restore();
+  });
+
   import { caseTab, caseQuery } from "./sheet-controls.ts";
-  import { previewText } from "./read-more.js";
+  import { previewText } from "./read-more.ts";
   import { tick } from "svelte";
   import { Tabs } from "bits-ui";
   import { SvelteSet } from "svelte/reactivity";
@@ -201,8 +218,24 @@
     </label>
   {/if}
   <Tabs.Content value="log" class="flex min-h-0 flex-1 flex-col">
-    <!-- The journal renderer owns these children. Keep its scroll and selection across tabs. -->
-    <div id="conversation" hidden={!!term || nodes}></div>
+    <div
+      id="conversation"
+      bind:this={conversation}
+      data-view={workspace.logStyle}
+      data-case={workspace.view?.id}
+      hidden={!!term || nodes}
+    >
+      {#if workspace.view && workspace.journal}
+        {#key workspace.view.id}
+          <Journal
+            state={workspace.view}
+            options={workspace.journal}
+            replaying={!!workspace.playback}
+            {reading}
+          />
+        {/key}
+      {/if}
+    </div>
     {#if !nodes}{@render matches()}{/if}
   </Tabs.Content>
   <Tabs.Content value="nodes" class="flex min-h-0 flex-1 flex-col">

@@ -1,40 +1,27 @@
 /* Match the hierarchy of the log and report in the graph. */
 .map .point[data-kind] .summary {
-  font: 400 15px/1.35 var(--font-body);
+  @apply font-body text-[15px] leading-[1.35] font-normal;
 }
 .map .point:is([data-kind="Main claim"], [data-kind="Verdict"]) .summary {
-  font: 600 16px/1.25 var(--font-display);
+  @apply font-display text-[16px] leading-[1.25] font-semibold;
 }
 #example .notes-slot {
-  top: calc(var(--space-1) - var(--claim-height, 0px));
+  @apply top-[calc(var(--space-1)_-_var(--claim-height,_0px))];
 }
 #example .notes-slot #notes {
-  height: 100%;
+  @apply h-full;
 }
 #example .left {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr);
-  height: calc(
-    100dvh - var(--header-height) - var(--tools-height) -
-      var(--claim-height, 0px)
-  );
+  @apply grid grid-rows-[minmax(0,_1fr)] h-[calc(_100dvh_-_var(--header-height)_-_var(--tools-height)_-_var(--claim-height,_0px)_)];
 }
 #example .canvas .left .map {
-  height: 100%;
-  min-height: 0;
+  @apply h-full min-h-0;
 }
 #example .left .minimap-slot {
-  position: absolute;
-  bottom: var(--space-3);
-  display: grid;
-  grid-template-columns: auto auto;
-  margin-block: 0;
-  gap: var(--space-1);
+  @apply absolute bottom-3 grid grid-cols-[auto_auto] my-0 gap-1;
 }
 #example .left #minimap {
-  grid-column: 1 / -1;
-  width: 100%;
-  margin: 0;
+  @apply col-span-full w-full m-0;
 }
 
 #example
@@ -43,58 +30,47 @@
   --glow-strength: 50%;
 }
 #workbench #menu:has(#language-field) {
-  width: max-content;
-  max-width: calc(100vw - 2 * var(--space-4));
+  @apply w-max max-w-[calc(100vw_-_2_*_var(--space-4))];
 }
 #menu #advanced:not(:has(> button:not([hidden]))) {
-  display: none;
+  @apply hidden;
 }
 #advanced-label::after {
-  margin-inline-start: auto;
+  @apply ms-auto;
 }
 #menu #advanced button:not([hidden]) {
-  padding-inline-start: 40px;
-  overflow-wrap: anywhere;
+  @apply ps-10 wrap-anywhere;
 }
 #language-field {
-  display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-1) 11px;
-  padding: 10px 12px;
-  font: 14px/1.4 var(--font-body);
+  @apply grid grid-cols-[auto_auto_minmax(0,_1fr)] items-center gap-y-(--space-1) gap-x-[11px] py-2.5 px-3 font-body text-[14px] leading-[1.4] font-normal;
 }
 #language-field .select-field {
-  min-width: 0;
+  @apply min-w-0;
 }
 #workbench #language {
-  padding-inline-end: 36px;
-  width: 100%;
+  @apply pe-9 w-full;
 }
 .graph-controls
   button.quiet:where(:not(:hover, :focus-visible, [aria-expanded="true"])) {
-  background: var(--panel);
+  @apply bg-panel;
 }
 #example .graph-controls button[aria-pressed="true"],
 #methodology .graph-controls [data-layout][aria-pressed="true"] {
-  color: var(--a);
-  border-color: transparent;
-  background: color-mix(in srgb, var(--a) 9%, var(--panel));
+  @apply text-accent border-transparent bg-[color-mix(in_srgb,_var(--a)_9%,_var(--panel))];
 }
 @media (min-width: 960px) {
   #example .graph-controls .control-row {
-    flex-wrap: wrap;
+    @apply flex-wrap;
   }
   /* Keep initial fit below the controls and let panned nodes use both sides. */
   #example .canvas .map {
-    overflow: visible;
+    @apply overflow-visible;
     clip-path: inset(
       calc(-1 * (var(--tools-height) + var(--claim-height, 0px))) 0 0
     );
   }
   #example .canvas .map::before {
     content: "";
-    position: absolute;
-    inset: calc(-1 * (var(--tools-height) + var(--claim-height, 0px))) 0 100%;
+    @apply absolute top-[calc(-1_*_(var(--tools-height)_+_var(--claim-height,_0px)))] right-0 bottom-full left-0;
   }
 }

@@ -27,6 +27,12 @@ export const caseUrl = (id: string) =>
 export function transport(t: Translate, request = globalThis.fetch) {
   let connection: EventSource | null = null;
   let sessionMarker: string | null = null;
+  function api(url: "/api/email", body: { email: string }): Promise<void>;
+  function api(url: "/api/sign-in", body: { token: string }): Promise<void>;
+  function api(
+    url: "/api/sign-out",
+    body: Record<string, never>,
+  ): Promise<void>;
   function api(url: "/api/config"): Promise<Configuration>;
   function api(
     url: "/api/keys",
@@ -47,6 +53,12 @@ export function transport(t: Translate, request = globalThis.fetch) {
     method: "DELETE",
   ): Promise<void>;
   function api<T>(url: string): Promise<T>;
+  function api<T>(
+    url: string,
+    body: undefined,
+    method: "GET",
+    signal: AbortSignal,
+  ): Promise<T>;
 
   async function api(
     url: string,
@@ -72,8 +84,6 @@ export function transport(t: Translate, request = globalThis.fetch) {
       location.replace("/");
       throw Error("Access denied.");
     }
-    if (url === "/api/config")
-      sessionMarker = response.headers.get("X-Armillary-Session");
     if (response.ok && url === "/api/cases/export") return response.blob();
     let data;
     try {
@@ -96,6 +106,10 @@ export function transport(t: Translate, request = globalThis.fetch) {
           status: response.status,
         },
       );
+    // Sign-in precedes configuration and sign-out reloads the document.
+    // Once bound, a tab must keep its original session across late responses.
+    if (url === "/api/config")
+      sessionMarker ??= response.headers.get("X-Armillary-Session");
     return data;
   }
 

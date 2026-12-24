@@ -8,14 +8,14 @@ import {
   sendJson,
 } from "../adapters/http/browser.ts";
 import { readJson, requestFailed } from "../adapters/http/errors.ts";
-import { benchmark } from "../bench/collections.js";
+import { benchmark } from "../bench/collections.ts";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { join } from "node:path";
 import { json } from "node:stream/consumers";
 import { pages, caseRequest, servePage } from "../adapters/http/routes.ts";
 import { createProviders } from "../adapters/openrouter/index.ts";
-import { averitecCases, averitecReference } from "../bench/averitec.js";
+import { averitecCases, averitecReference } from "../bench/averitec.ts";
 import { openCases } from "../adapters/workspace.ts";
 
 export async function serve({

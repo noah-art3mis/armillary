@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { referenceRow, type CsvRow } from "../bench/samples.ts";
 import { parse } from "csv-parse/browser/esm/sync";
 import {
   comparison,
@@ -5,7 +7,7 @@ import {
   datedCase,
   collections,
   factckRelease,
-} from "../bench/samples.js";
+} from "../bench/samples.ts";
 import type { Sample } from "./benchmarks.ts";
 import type { Reference } from "./reference.ts";
 
@@ -41,7 +43,15 @@ async function download(
   const samples: Sample[] = [],
     references = new Map<string, Reference>();
   if (name === "averitec") {
-    const rows = await response.json();
+    const rows = z
+      .array(
+        referenceRow.extend({
+          original_claim_url: z.string().nullish(),
+          cached_original_claim_url: z.string().nullish(),
+          fact_checking_article: z.string().nullish(),
+        }),
+      )
+      .parse(await response.json());
     for (const [index, row] of rows.entries()) {
       samples.push({ ...datedItem(row, index), metadata: comparison(row) });
       references.set(String(index), row);
@@ -49,7 +59,7 @@ async function download(
   } else {
     const spec = collections.get(name);
     if (!spec) throw Error("Dataset unavailable");
-    const rows = parse(await response.text(), {
+    const rows = parse<CsvRow>(await response.text(), {
       columns: true,
       bom: true,
       skip_empty_lines: true,

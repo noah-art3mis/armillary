@@ -1,0 +1,87 @@
+import type { InvestigationEvent as Event } from "../domain/events.ts";
+import { sample } from "./test-data.ts";
+import { test } from "vitest";
+import assert from "node:assert/strict";
+import { evidenceCards } from "./projections.ts";
+import { projectGraph } from "../projections/graph.ts";
+
+test("evidence tracks active premises in reverse order, even before a verdict and in passage archives", () => {
+  const events: Event[] = [
+    { ...sample.claim, id: "claim" },
+    { ...sample.question, id: "q", parent: "claim" },
+    { ...sample.source, id: "s", parent: "q" },
+    { ...sample.passage, id: "p", parent: "s" },
+    {
+      ...sample.finding,
+      id: "f",
+
+      links: ["p"],
+      relation: "supports" as const,
+      parent: "q",
+    },
+  ];
+  const current = evidenceCards(events);
+  assert.deepEqual(Object.keys(current), ["claim", "f", "p", "s"]);
+  assert.equal(current.p.parent, "f");
+  assert.equal(current.p.code, "04");
+  assert.equal(current.s.parent, "p");
+  assert.equal(current.s.edgeStance, "supports");
+  events.push(
+    {
+      ...sample.finding,
+      id: "other",
+
+      links: ["p"],
+      relation: "contradicts" as const,
+      parent: "q",
+    },
+    { ...sample.gap, id: "gap", parent: "q", links: ["p"] },
+    {
+      ...sample.report,
+      id: "v",
+
+      parent: "claim",
+      title: "Partial",
+      links: ["f", "other"],
+    },
+  );
+  const verdict = events.at(-1);
+  assert.ok(verdict?.type === "report");
+  const one = evidenceCards([
+    ...events.slice(0, -1),
+    { ...verdict, links: ["other"] },
+  ]);
+  assert.equal(one.p.parent, "other");
+  assert.equal(one.f.detached, true);
+  const final = evidenceCards(events);
+  assert.equal(final.f.parent, "v");
+  assert.equal(final.gap.detached, true);
+  assert.equal(final.s.edgeStance, "Conflicting");
+  assert.equal(final.f.edgeStance, "supports");
+  assert.equal(final.other.edgeStance, "contradicts");
+  assert.equal(Object.keys(final).length, 6);
+});
+
+test("an inactive assertion stays in the investigation without hiding its active observation", () => {
+  const events: Event[] = [
+    { ...sample.claim, id: "claim" },
+    { ...sample.source, id: "source", parent: "claim" },
+    { ...sample.observation, id: "passage", parent: "source" },
+    { ...sample.source, id: "old", parent: "claim", status: "stopped" },
+    {
+      ...sample.assertion,
+      id: "assertion",
+
+      parent: "old",
+      links: ["passage"],
+    },
+  ];
+  const { records } = projectGraph(events, new Set());
+  assert.ok(records.assertion);
+  assert.ok(records.passage);
+  assert.deepEqual(Object.keys(evidenceCards(events)), [
+    "claim",
+    "passage",
+    "source",
+  ]);
+});

@@ -1,41 +1,16 @@
 :is(#conversation, .token-log) {
-  flex: 1;
-  min-height: 0;
+  @apply flex-1 min-h-0;
 }
 #notes > div:has(#notes-title) {
-  gap: var(--space-2);
-  flex-wrap: wrap;
-  justify-content: flex-start;
+  @apply gap-2 flex-wrap justify-start;
 }
 #notes-title {
-  margin: 0;
-}
-
-#compose .row {
-  padding: var(--space-2);
-  gap: var(--space-2);
-}
-#message {
-  flex: 1;
-  min-width: 0;
-  padding: 6px 7px;
-  font: 14px/20px var(--font-body);
-  background: transparent;
-  max-height: 22vh;
-  overflow-x: hidden;
-}
-#message:placeholder-shown {
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
+  @apply m-0;
 }
 #conversation,
 #notes .case-results {
-  min-width: 0;
-  overflow-x: hidden;
-  overflow-wrap: anywhere;
+  @apply min-w-0 overflow-x-hidden wrap-anywhere;
 }
 #intent {
-  min-width: 0;
-  flex: 1;
+  @apply min-w-0 flex-1;
 }

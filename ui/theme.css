@@ -3,6 +3,7 @@
 @import "../replay/view.css" layer(components);
 @source "./";
 @source "../prototype/*.svelte";
+@source "../replay/*.svelte";
 @theme inline {
   --color-paper: var(--paper);
   --color-ink: var(--ink);

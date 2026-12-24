@@ -1,4 +1,4 @@
-import { factckRelease } from "../bench/samples.js";
+import { factckRelease } from "../bench/samples.ts";
 import { publishedCheckCount } from "../adapters/sqlite/claim-checks.ts";
 import type { IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";

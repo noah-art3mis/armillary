@@ -10,294 +10,99 @@
       )
       .point:is([aria-current="step"])
   ) {
-  opacity: 1;
+  @apply opacity-100;
   outline: var(--focus-ring);
-  outline-offset: var(--focus-gap);
-  z-index: 5;
-  overflow: visible;
+  @apply outline-offset-[var(--focus-gap)] z-5 overflow-visible;
 }
 #example .map .point[data-agent] {
-  overflow: visible;
-  z-index: 4;
+  @apply overflow-visible z-4;
 }
 #example .map .point[data-agent]::before {
   content: "";
-  position: absolute;
-  right: -10px;
-  top: -10px;
-  border-radius: 50%;
-  width: 23px;
-  height: 23px;
-  border: 2px solid var(--panel);
+  @apply absolute right-[-10px] top-[-10px] rounded-full w-[23px] h-[23px] border-2 border-panel;
   background: var(--a)
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23091215' stroke-width='2.2'%3E%3Cpath d='M2 12Q12 -4 22 12Q12 28 2 12Z'/%3E%3Ccircle cx='12' cy='12' r='3' fill='%23091215'/%3E%3C/svg%3E")
     center/17px no-repeat;
-  box-shadow: 0 0 12px #3ad6e646;
-  z-index: 5;
+  @apply shadow-[0_0_12px_#3ad6e646] z-5;
 }
 
 .canvas:has(.case-results summary:is(:hover, :focus-visible))
   .point:not(.preview) {
-  opacity: 0.25;
+  @apply opacity-25;
 }
 #notes:has(.case-results[data-nodes]) #compose {
-  display: none;
+  @apply hidden;
 }
 
-/* The knowledge index links back to the current graph. */
-#knowledge-view {
-  width: 900px;
-  max-width: calc(100vw - 2 * var(--space-3));
-  max-height: calc(100dvh - 2 * var(--space-3));
-  color: var(--ink);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--space-3);
-  padding: 0;
-  overflow: auto;
-  font: 15px/1.45 var(--font-body);
-}
-#knowledge-view[open] {
-  display: flex;
-  flex-direction: column;
-}
-.view-switch {
-  display: flex;
-  align-items: center;
-  padding: var(--space-3);
-  gap: var(--space-2);
-  border-bottom: 1px solid var(--line);
-}
-
-.view-switch .close {
-  position: static;
-  margin-inline-start: auto;
-  flex-shrink: 0;
-  height: var(--compact-height);
-  width: var(--compact-height);
-}
-#knowledge-title {
-  font: 600 18px/1.3 var(--font-display);
-  text-align: center;
-  margin: var(--space-4);
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-}
-#projection {
-  overflow: auto;
-  min-height: 0;
-  scrollbar-width: thin;
-  padding: var(--space-1) var(--space-4) var(--space-4);
-  overflow-wrap: anywhere;
-}
-#projection p {
-  text-align: center;
-  color: var(--muted);
-  font: inherit;
-}
-#projection small {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  font: 12px/1.4 var(--font-mono);
-  color: var(--muted);
-}
-#projection .premises {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-#projection [data-premise] {
-  font: 12px/1.4 var(--font-mono);
-  color: var(--a);
-  border-radius: var(--radius-control);
-  padding: var(--space-1) var(--space-2);
-  background: var(--panel);
-}
 .frame-name,
 .frame-fields,
 .frame-check {
-  flex-basis: 100%;
-  min-width: 0;
+  @apply basis-full min-w-0;
 }
 .frame-fields {
-  display: grid;
-  gap: var(--space-1) var(--space-3);
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  margin-block: var(--space-3);
-  font: 14px/1.45 var(--font-body);
-  overflow-wrap: anywhere;
+  @apply grid gap-y-(--space-1) gap-x-(--space-3) grid-cols-[minmax(0,_1fr)_minmax(0,_2fr)] my-3 font-body text-[14px] leading-[1.45] font-normal wrap-anywhere;
 }
 .frame-fields dt {
-  color: var(--muted);
-}
-.knowledge-index h4 {
-  color: var(--a);
-  font: 600 16px/1.3 var(--font-display);
-  margin: var(--space-3) 0 var(--space-2);
-}
-.knowledge-index > div {
-  padding: var(--space-2) 0;
-  border-top: 1px solid var(--line);
-  display: grid;
-  align-items: center;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr) minmax(0, 1fr);
-  gap: var(--space-2);
-}
-.knowledge-index > div > :last-child {
-  justify-self: end;
-}
-.knowledge-index > div > :first-child:nth-last-child(2) {
-  grid-column: span 2;
-}
-@media (max-width: 600px) {
-  #knowledge-view {
-    max-width: 100vw;
-    max-height: 100dvh;
-    border-radius: 0;
-  }
-  .view-switch {
-    gap: var(--space-1);
-    padding: var(--space-2);
-  }
-
-  #projection {
-    padding-inline: var(--space-3);
-  }
-  .knowledge-index > div {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  #projection .knowledge-index small {
-    grid-column: 1/-1;
-  }
-  .knowledge-index > div > :first-child:nth-last-child(2) {
-    grid-column: auto;
-  }
-  .knowledge-index .premises {
-    max-width: 8rem;
-  }
+  @apply text-muted;
 }
 
 .frame-check {
-  padding-inline-start: var(--space-3);
-  border-inline-start: 1px solid var(--line);
-  margin-block: var(--space-2);
-  font: 14px/1.4 var(--font-body);
+  @apply ps-(--space-3);
+  @apply border-s border-s-line;
+  @apply my-2 font-body text-[14px] leading-[1.4] font-normal;
 }
 .frame-check strong {
-  color: var(--muted);
-  font-weight: 500;
-}
-
-#browse-query {
-  margin-inline: var(--space-3);
-  width: auto;
-  flex: none;
-}
-#browse-tabs {
-  display: flex;
-  gap: var(--space-1);
-  padding: var(--space-3);
-  flex-wrap: wrap;
-  flex: none;
-}
-#browse-tabs [aria-pressed="true"] {
-  color: var(--a);
-  border-color: var(--a);
-}
-#projection .knowledge-index > div {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr) minmax(0, 1fr);
-}
-@media (max-width: 600px) {
-  #browse-tabs {
-    flex-wrap: nowrap;
-    overflow: auto;
-  }
-  #browse-tabs button {
-    flex: none;
-  }
-  #projection .knowledge-index > div {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
+  @apply text-muted font-medium;
 }
 
 #notes .case-results .case-match {
-  display: grid;
-  gap: 3px;
-  text-align: left;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  flex: none;
-  height: auto;
-  width: 100%;
-  padding: 0;
-  margin: 0;
-  border: 0;
-  font: 14px/1.45 var(--font-body);
+  @apply grid gap-[3px] text-left whitespace-normal wrap-anywhere flex-none h-auto w-full p-0 m-0 border-0 font-body text-[14px] leading-[1.45] font-normal;
 }
 #notes .case-results .case-match:hover strong {
-  color: var(--a);
+  @apply text-accent;
 }
 
 .case-results summary {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  cursor: pointer;
-  font: 500 11px/1.4 var(--font-body);
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  padding: 9px 4px 0;
+  @apply flex items-center gap-2 cursor-pointer font-body text-[11px] leading-[1.4] font-medium text-muted uppercase tracking-[0.08em] pt-[9px] pb-0 px-1;
 }
 .case-results summary strong,
 .case-results summary span {
   font: inherit;
-  color: inherit;
+  @apply text-inherit;
 }
 .case-results summary:hover,
 .case-results summary:focus-visible {
-  color: var(--a);
+  @apply text-accent;
 }
 .case-results summary span {
-  margin-inline-end: auto;
-  font-family: var(--font-mono);
+  @apply me-auto font-mono;
 }
 
 .case-row,
 .excerpt-wrap {
-  position: relative;
-  min-width: 0;
+  @apply relative min-w-0;
 }
 .case-row {
   --row-inset: var(--space-2);
-  padding: var(--row-inset) 4px;
+  @apply py-(--row-inset) px-1;
 }
 .case-results:not([data-nodes]) .case-row {
-  border-bottom: 1px solid var(--line);
+  @apply border-b border-b-line;
 }
 #notes .case-row .excerpt,
 #notes .excerpt-wrap .excerpt {
-  display: flow-root;
-  width: 100%;
-  max-height: var(--preview-height, 3lh);
-  overflow: hidden;
-  margin: 0;
-  text-align: left;
-  overflow-wrap: anywhere;
+  @apply flow-root w-full max-h-[var(--preview-height,_3lh)] overflow-hidden m-0 text-left wrap-anywhere;
 }
 #notes .case-row .excerpt {
   font: inherit;
-  color: var(--ink);
+  @apply text-ink;
 }
 #notes .case-row .excerpt > * {
-  font-size: inherit;
-  display: block;
+  @apply text-[inherit] block;
 }
 #notes .reading .excerpt,
 #notes .excerpt:focus-within:not(button) {
-  max-height: none;
+  @apply max-h-none;
 }
 #notes .excerpt-wrap > button.excerpt {
   --preview-height: 5lh;
@@ -305,55 +110,36 @@
 /* Reserve space for the action only on the last visible line. */
 #notes .excerpt.has-overflow::before {
   content: "";
-  float: right;
-  width: var(--link-space, 0);
-  height: var(--preview-height, 3lh);
+  @apply float-right w-[var(--link-space,_0)] h-[var(--preview-height,_3lh)];
   shape-outside: inset(calc(var(--preview-height, 3lh) - 1lh) 0 0);
 }
 #notes .reading .excerpt::before {
-  display: none;
+  @apply hidden;
 }
 #notes button.read-more {
-  position: absolute;
-  right: 0;
-  bottom: 0;
+  @apply absolute right-0 bottom-0;
 }
 :is(#notes, #tokens) button.read-more {
-  color: var(--a);
-  font: 13px/1.4 var(--font-body);
-  padding: 0 0 0 var(--space-1);
-  border: 0;
-  background: none;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  @apply text-accent font-body text-[13px] leading-[1.4] font-normal py-0 pr-0 pl-(--space-1) border-0 bg-none bg-transparent underline underline-offset-[2px];
 }
 #notes .case-row button.read-more {
-  right: 4px;
-  bottom: var(--row-inset);
+  @apply right-1 bottom-(--row-inset);
 }
 #notes .reading button.read-more {
-  position: static;
-  display: block;
-  margin-left: auto;
+  @apply static block ml-auto;
 }
 #conversation .excerpt-wrap .chip {
-  margin: 0;
+  @apply m-0;
 }
 #conversation[data-view="list"] .journal-item.entry {
-  margin: 0 14px;
-  padding: 8px 4px;
-  border-bottom: 1px solid var(--line);
-  gap: 3px;
-  font: 14px/1.45 var(--font-body);
-  color: var(--muted);
+  @apply my-0 mx-3.5 py-2 px-1 border-b border-b-line gap-[3px] font-body text-[14px] leading-[1.45] font-normal text-muted;
 }
 #conversation[data-view="list"] .journal-item.entry::before {
   content: none;
 }
 #conversation[data-view="list"] .journal-item.entry .excerpt-wrap > .chip {
-  font: 600 14px/1.35 var(--font-body);
-  color: var(--a);
+  @apply font-body text-[14px] leading-[1.35] font-semibold text-accent;
 }
 #notes .case-row strong {
-  color: var(--a);
+  @apply text-accent;
 }

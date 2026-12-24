@@ -1,3 +1,4 @@
 import "../ui/theme.css";
-import "../prototype/mount.ts";
-import "./view.js";
+import { showReplay } from "./mount.ts";
+
+showReplay();

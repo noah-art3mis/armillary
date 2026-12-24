@@ -2,7 +2,7 @@ import type { Port } from "../../application/investigator.ts";
 import type { Reply } from "../../domain/events.ts";
 import { descriptions, checksSchema, roleNames } from "../../domain/frames.ts";
 import { classifications } from "../../domain/classifications.ts";
-import { defineTool } from "@earendil-works/pi-durable";
+import type { ToolRegistration } from "@earendil-works/pi-durable";
 const text = { type: "string", minLength: 1 };
 const choice = (...values: string[]) => ({ type: "string", enum: values });
 const links = { type: "array", items: text };
@@ -80,7 +80,7 @@ export function tools(port: Port) {
   const execute = port.tools(toolReply);
   return Object.entries(operations).map(
     ([name, [description, required, extra]]) =>
-      defineTool({
+      ({
         name,
         description,
         parameters: {
@@ -90,8 +90,8 @@ export function tools(port: Port) {
           additionalProperties: false,
         },
         replay: "safe",
-        execute: (args, api) =>
+        execute: (args: unknown, api: { taskId: string | number }) =>
           execute(...([name, args, String(api.taskId)] as Request)),
-      }),
+      }) satisfies ToolRegistration,
   );
 }

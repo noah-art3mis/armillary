@@ -1,9 +1,10 @@
+import { homeState } from "./home-state.svelte.ts";
 import { element as $ } from "./elements.ts";
 import { caseUrl, type transport } from "./transport.ts";
 import { workspace } from "./workspace.svelte.ts";
-import { hidePreview } from "../prototype/preview.js";
-import { clearReport } from "./journal-view.ts";
-import type { homeSky } from "./sky.js";
+import { hidePreview } from "../prototype/preview.ts";
+import { clearTokens } from "./tokens.ts";
+import type { homeSky } from "./sky.ts";
 import type { Investigation } from "./workspace.ts";
 import type { View, Selection } from "./workbench.ts";
 export function destination(hash: string, hosted: boolean, imported: boolean) {
@@ -82,8 +83,7 @@ export function navigation({
     const n = ++revision;
     disconnect();
     const route = destination(location.hash, hosted(), !!archive());
-    if (route === "tokens") workspace.pause();
-    else workspace.clear();
+    workspace.pause();
     const toCase = route === "case" || route === "archive";
     const toHome = route === "home";
     const flight = navigateSky?.(
@@ -111,19 +111,18 @@ export function navigation({
       window.scrollTo(0, 0);
       return;
     }
-    $("tokens").replaceChildren();
+    workspace.clear();
+    clearTokens();
     $("workbench").inert = false;
     $<HTMLDialogElement>("report").close();
-    clearReport($("report-content"));
+
     $<HTMLDialogElement>("relations").close();
     $("menu").hidePopover();
     $("detail").hidden = true;
-    for (const id of ["save", "download", "copy-link", "spent", "replay"])
-      $(id).hidden = true;
     $("workbench").hidden = route === "methodology";
     showMethodology(route === "methodology");
     reset();
-    $("example").hidden = $("home").hidden = true;
+    homeState.visible = false;
     error("");
     try {
       if ($("workbench").hidden) return;

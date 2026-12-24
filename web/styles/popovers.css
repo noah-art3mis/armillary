@@ -3,38 +3,22 @@
 #benchmark-tip,
 .pin-tip,
 #cost-details {
-  position: fixed;
-  inset: auto;
-  margin: 0;
-  width: min(330px, calc(100vw - 2 * var(--space-2)));
-  max-height: calc(100dvh - 2 * var(--space-2));
-  background: var(--panel);
-  color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  padding: var(--space-4);
-  box-shadow: 0 10px 30px #0006;
-  font: 14px/1.4 var(--font-body);
+  @apply fixed inset-auto m-0 w-[min(330px,_calc(100vw_-_2_*_var(--space-2)))] max-h-[calc(100dvh_-_2_*_var(--space-2))] bg-panel text-ink border border-line rounded-[var(--radius-control)] p-4 shadow-[0_10px_30px_#0006] font-body text-[14px] leading-[1.4] font-normal;
 }
 #cost-details dl {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--space-2) var(--space-3);
+  @apply grid grid-cols-[auto_minmax(0,_1fr)] gap-y-(--space-2) gap-x-(--space-3);
 }
 #cost-details dl + dl {
-  margin-top: var(--space-3);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--line);
+  @apply mt-3 pt-3 border-t border-t-line;
 }
 #cost-details dt {
-  color: var(--muted);
+  @apply text-muted;
 }
 #cost-details dd {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  @apply text-right;
+  @apply tabular-nums;
+  @apply wrap-anywhere;
 }
 #cost-details dl:last-of-type :nth-last-child(-n + 2) {
-  font-weight: 600;
-  color: var(--ink);
+  @apply font-semibold text-ink;
 }

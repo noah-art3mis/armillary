@@ -1,9 +1,12 @@
-import { showTooltip } from "./costs.js";
+import type { Chip } from "./journal-view.ts";
+import { mount, unmount, flushSync, untrack } from "svelte";
+import InspectorSlot from "./InspectorSlot.svelte";
+import InspectorLinks from "./InspectorLinks.svelte";
 import { workspace } from "./workspace.svelte.ts";
-import { pinnedCards } from "./pinned.js";
-import { annotateAnswer } from "./answer-links.js";
+import { pinnedCards } from "./pinned.ts";
+import { annotateAnswer } from "./answer-links.ts";
 import { icon } from "./icons.ts";
-import { bindPopover, hidePreview } from "../prototype/preview.js";
+import { bindPopover, hidePreview } from "../prototype/preview.ts";
 import type { SearchResult } from "../domain/events.ts";
 import type { caseGraph } from "./case-graph.ts";
 import type { Workbench, Drawers } from "./workbench.ts";
@@ -11,28 +14,62 @@ import type { composer } from "./composer.ts";
 import type { reportDialog } from "./panels.ts";
 import type { InvestigationEvent } from "../domain/events.ts";
 import type { Translate } from "./panel-search.ts";
-import { element as $, button, node, externalLink } from "./elements.ts";
-import { eventTitle, eventLabel, connections, impact } from "./events.js";
-import { reportDetail } from "./report-content.ts";
-import { caseHash } from "./home.ts";
-import { sourceLink } from "../projections/graph.ts";
-import { qualifiers } from "./projections.js";
-import { displayTime } from "./time.ts";
-import { highlightedPassage } from "./excerpt.ts";
-import { markdownBody, reportBody } from "./report-markdown.js";
-import { renderMedia, preserveMedia } from "./media.js";
+import { element as $, button } from "./elements.ts";
+import { eventTitle, eventLabel, connections, impact } from "./events.ts";
 type MethodItem = {
   type: string;
   title: string;
   detail?: string;
   url?: string;
 };
-type InspectorItem =
+export type InspectorItem =
   | InvestigationEvent
   | (MethodItem &
       Partial<
         Record<Exclude<keyof InvestigationEvent, keyof MethodItem>, never>
       >);
+
+export type InspectorProps = {
+  event: InspectorItem;
+  title: string;
+  description: string;
+  stance: string | false | undefined;
+  parent?: InvestigationEvent;
+  t: Translate;
+  byId: Workbench["byId"];
+  caseTitle: (id: string) => string | undefined;
+  annotate?: (body: HTMLElement) => void;
+  pin?: () => void;
+  preview?: boolean;
+  pinned?: boolean;
+  actions?: {
+    correct?: (text: string) => void;
+    stop?: (control: HTMLButtonElement) => void;
+    links: ReturnType<typeof connections>;
+    affected: string[];
+    connections?: () => void;
+    chip: (id: string) => Chip;
+  };
+};
+
+// Each surface owns one mount. Methodology borrows the detail panel and
+// temporarily detaches the investigation's nodes, so it needs its own slot.
+function inspectorSlot() {
+  let previous: ReturnType<typeof InspectorSlot> | undefined;
+  let host: HTMLElement | undefined;
+  return (target: HTMLElement, props: InspectorProps) => {
+    if (previous && host === target && target.querySelector("h3"))
+      previous.show(props);
+    else {
+      if (previous) void unmount(previous);
+      target.replaceChildren();
+      host = target;
+      previous = mount(InspectorSlot, { target, props: { initial: props } });
+    }
+    flushSync();
+    return { title: target.querySelector("h3")! };
+  };
+}
 
 export function createInspector({
   view,
@@ -69,148 +106,83 @@ export function createInspector({
       .filter(Boolean)
       .join(" · ");
   }
-  function renderInspector(
-    body: HTMLElement,
+  const detail = inspectorSlot();
+  const preview = inspectorSlot();
+  const method = inspectorSlot();
+  const sample = inspectorSlot();
+
+  function describe(
     e: InspectorItem,
     code: string,
     parent?: InvestigationEvent,
-    onCorrect?: (text: string) => void,
-  ) {
-    const title = node("h3", eventTitle(e, t));
-
+  ): InspectorProps {
+    const title = eventTitle(e, t);
     const stance = e.stance !== e.title && e.stance !== e.detail && e.stance;
     const result = e.type === "report" && e.classification;
-    const header = node("small", description(e, code));
+    let header = description(e, code);
     if (
       result &&
-      ![title.textContent, stance].some(
+      ![title, stance].some(
         (text) =>
           text &&
           (text.toLowerCase() === result.toLowerCase() ||
             text.toLowerCase().startsWith(result.toLowerCase() + ":")),
       )
     ) {
-      header.append(" · ", t(result));
+      header += " · " + t(result);
     }
-    body.replaceChildren(header, title);
-    if (stance) {
-      const assessment = node("p", stance);
-      assessment.className = "card-assessment";
-      body.append(assessment);
-    }
-
-    for (const [title, url] of [
-      ["Original ↗", sourceLink(e.url)],
-      [t("Archived ↗"), sourceLink(e.original, true)],
-    ] as const) {
-      if (!url) continue;
-      body.append(externalLink(title, url));
-    }
-    const media = renderMedia(body, e, onCorrect, t);
-    body.append(qualifiers(e, t, byId));
-    if (e.uncertainty)
-      body.append(node("small", t("Uncertainty") + " · " + e.uncertainty));
-    if (e.time || e.place)
-      body.append(
-        node(
-          "small",
-          [displayTime(e.time), e.place].filter(Boolean).join(" · "),
-        ),
-      );
-    if (e.query) body.append(node("code", e.query));
-    if (e.excludedByDate)
-      body.append(
-        node("small", t("Excluded by date") + " · " + e.excludedByDate),
-      );
-    if (e.dateWarning || e.publishedDate)
-      body.append(
-        node(
-          "small",
-          e.dateWarning ? t(e.dateWarning) : displayTime(e.publishedDate),
-        ),
-      );
-    if (!media && e.quote) {
-      body.append(
-        highlightedPassage(parent?.detail ?? "", e.quote) ??
-          node("blockquote", e.quote),
-      );
-    }
-    for (const result of e.results ?? []) {
-      const url = sourceLink(result.url);
-      if (url) body.append(externalLink(result.title || url, url));
-      else body.append(node("strong", result.title || result.url));
-      if (result.dateWarning || result.publishedDate)
-        body.append(
-          node(
-            "small",
-            result.dateWarning
-              ? t(result.dateWarning)
-              : displayTime(result.publishedDate),
-          ),
-        );
-      if (result.text) body.append(markdownBody(result.text));
-    }
-    for (const id of e.cases ?? []) {
-      const link = node("a", caseTitle(id) ?? t("Earlier case") + " " + id);
-      link.href = caseHash(id);
-      body.append(link);
-    }
-    if (e.locator && !media && !/^Characters \d+–\d+$/.test(e.locator))
-      body.append(node("small", e.locator));
-    const detail = result ? reportDetail(e) : e.detail;
-    if (!media && detail && detail !== e.title && !e.results?.length) {
-      const prose =
-        e.type === "report"
-          ? reportBody(detail)
-          : e.type === "source" || e.actor === "investigator"
-            ? markdownBody(detail)
-            : node("p", detail);
-      if (
-        (e.type === "report" || e.type === "finding") &&
-        e.id !== undefined &&
-        byId(e.id) === e
-      )
-        annotateAnswer(prose, active().events, citation);
-      body.append(prose);
-    }
-    return { title, header };
+    const events =
+      (e.type === "report" || e.type === "finding") &&
+      e.id !== undefined &&
+      byId(e.id) === e
+        ? active().events
+        : undefined;
+    const annotate = events
+      ? (body: HTMLElement) =>
+          untrack(() => annotateAnswer(body, events, citation))
+      : undefined;
+    return {
+      event: e,
+      title,
+      description: header,
+      stance,
+      t,
+      byId,
+      caseTitle,
+      parent,
+      annotate,
+    };
   }
-  function chip(id: string) {
-    return eventButton(id);
+  function renderInspector(
+    body: HTMLElement,
+    e: InspectorItem,
+    code: string,
+    parent?: InvestigationEvent,
+  ) {
+    const render =
+      e.id !== undefined ? sample : body === $("inspector") ? method : preview;
+    return render(body, describe(e, code, parent));
   }
-  function eventButton(id: string, text?: string) {
+  function chip(id: string): Chip {
     const event = byId(id);
-    if (event) text ??= eventTitle(event, t);
-    const b = button(text || t("Unavailable"), () => {
-      if (!byId(id)) return;
-      $<HTMLDialogElement>("relations").close();
-      if (report.open) dialog.openReference(b);
-      else drawers.reveal(id);
-      select(id);
-    });
-    b.className = "chip";
-    b.dataset.node = id;
-    b.dataset.number = numberFor(id);
-    if (event)
-      b.insertAdjacentHTML("afterbegin", icon(event.type, event.relation));
-    return b;
+    return {
+      id,
+      code: numberFor(id),
+      title: event ? eventTitle(event, t) : t("Unavailable"),
+      icon: event ? icon(event.type, event.relation) : "",
+      preview: (b) => bindPreview(b, id),
+      open(b) {
+        if (!byId(id)) return;
+        $<HTMLDialogElement>("relations").close();
+        if (report.open) dialog.openReference(b);
+        else drawers.reveal(id);
+        select(id);
+      },
+    };
   }
-  const pinned = pinnedCards({
-    button,
-    t: (key: string) => t(key),
-    byId,
-    render(body: HTMLElement, item: InvestigationEvent) {
-      const restore = preserveMedia(body);
-      const { title, header, connected } = inspectContents(body, item);
-      restore();
-      if (connected)
-        body.append(button(t("Connections"), () => showConnections(item.id)));
-      header.remove();
-      return { title: title.textContent, description: header.textContent };
-    },
-  });
+  const pinned = pinnedCards(byId, inspectContents);
   function pinAction(id: string, anchor: HTMLElement) {
-    const pin = button("", () => {
+    return () => {
       workspace.pause();
       pinned.add(id, anchor);
       if (anchor === panel) {
@@ -218,36 +190,16 @@ export function createInspector({
         else select(null);
       }
       hidePreview();
-    });
-    pin.className = "";
-    pin.dataset.pin = "";
-    pin.setAttribute("aria-label", t("Pin"));
-    const tip = node("span", t("Pin"));
-    tip.className = "pin-tip";
-    tip.popover = "manual";
-    tip.setAttribute("role", "tooltip");
-    pin.append(tip);
-    const show = () => showTooltip(pin, tip);
-    const hide = () => tip.hidePopover();
-    pin.onfocus = show;
-    pin.onpointerenter = show;
-    pin.onblur = hide;
-    pin.onpointerleave = hide;
-    pin.addEventListener("click", hide);
-    pin.onkeydown = (event) => {
-      if (event.key === "Escape" && tip.matches(":popover-open")) {
-        event.preventDefault();
-        event.stopPropagation();
-        hide();
-      }
     };
-    pin.insertAdjacentHTML("afterbegin", icon("pin"));
-    return pin;
   }
   function citation(id: string, result?: SearchResult) {
-    const b = chip(id),
+    // Markdown text nodes are split in place by annotateAnswer.
+    const model = chip(id),
+      b = button("", () => model.open(b)),
       item = byId(id)!;
-    b.classList.add("citation");
+    b.className = "chip citation";
+    b.dataset.node = id;
+    b.dataset.number = model.code;
     const label = result
       ? t("Search result") + " · " + result.title
       : eventTitle(item, t);
@@ -260,8 +212,7 @@ export function createInspector({
         target?.focus();
         target?.scrollIntoView({ block: "nearest" });
       });
-    b.replaceChildren();
-    b.innerHTML = icon(item.type, item.relation);
+    b.innerHTML = model.icon;
     b.append(numberFor(id));
     bindPreview(b, id, result);
     return b;
@@ -277,8 +228,11 @@ export function createInspector({
           return;
         const item = byId(id);
         if (!item || report.contains(panel)) return;
-        renderInspector(body, item, numberFor(id), byId(item.parent));
-        body.prepend(pinAction(id, $("citation-preview")));
+        preview(body, {
+          ...describe(item, numberFor(id), byId(item.parent)),
+          preview: true,
+          pin: pinAction(id, $("citation-preview")),
+        });
         return report.open ? report : $("workbench");
       },
       result,
@@ -290,75 +244,56 @@ export function createInspector({
     body.dataset.event = e.id;
     body.tabIndex = -1;
     $("detail").hidden = false;
-    const { title, connected } = inspectContents(body, e);
-    $("connections").hidden = !connected;
-    title.id = "detail-title";
-    title.after(pinAction(e.id, panel));
+    const content = inspectContents(e);
+    detail(body, { ...content, pin: pinAction(e.id, panel) });
+    $("connections").hidden = !content.actions?.connections;
   }
-  function inspectContents(body: HTMLElement, e: InvestigationEvent) {
+  function inspectContents(e: InvestigationEvent): InspectorProps {
     const current = active();
-    const content = renderInspector(
-      body,
-      e,
-      numberFor(e.id),
-      byId(e.parent),
-      $("compose").hidden ? undefined : (text) => prepareCorrection(e.id, text),
-    );
-    if (
-      !$("compose").hidden &&
-      e.type === "question" &&
-      current.status === "running" &&
-      e.status !== "stopped"
-    ) {
-      const stop = button(t("Stop this thread"), () =>
-        send(stop, { action: "stop", target: e.id }),
-      );
-      body.append(stop);
-    }
-    const affected = impact(current.events, e.id);
-    if (affected.length)
-      body.append(
-        node("small", t("Affected conclusions")),
-        ...affected.map(chip),
-      );
-
+    const writable = !$("compose").hidden;
     const linked = connections(current.events, e.id, view.snapshot);
-    body.append(
-      ...connectionGroups(
-        linked.filter(
+    return {
+      ...describe(e, numberFor(e.id), byId(e.parent)),
+      actions: {
+        correct: writable ? (text) => prepareCorrection(e.id, text) : undefined,
+        stop:
+          writable &&
+          e.type === "question" &&
+          current.status === "running" &&
+          e.status !== "stopped"
+            ? (control) => send(control, { action: "stop", target: e.id })
+            : undefined,
+        affected: impact(current.events, e.id),
+        links: linked.filter(
           (item) =>
             item.label === "Evidence" ||
             item.label === "Used in" ||
             (graph.evidence && item.label === "From" && graph.cards[item.id]),
         ),
-      ),
-    );
-    return { ...content, connected: linked.length > 0 };
+        connections: linked.length ? () => showConnections(e.id) : undefined,
+        chip,
+      },
+    };
   }
   $("connections").onclick = () => {
     const id = view.selection();
     if (id) showConnections(id);
   };
-  function connectionGroups(items: ReturnType<typeof connections>) {
-    return Array.from(
-      Map.groupBy(items, (item) => item.label),
-      ([label, group]) => {
-        const section = node("div");
-        section.className = "connection-group";
-        section.append(
-          node("small", t(label)),
-          ...group.map((item) => chip(item.id)),
-        );
-        return section;
-      },
-    );
-  }
+  let relations: ReturnType<typeof InspectorLinks> | undefined;
   function showConnections(id: string) {
-    const current = active();
-    $("relations-title").textContent = eventTitle(byId(id), t);
-    $("relationships").replaceChildren(
-      ...connectionGroups(connections(current.events, id, view.snapshot)),
-    );
+    $("relations-title").textContent = eventTitle(byId(id)!, t);
+    if (relations) void unmount(relations);
+    const target = $("relationships");
+    target.replaceChildren();
+    relations = mount(InspectorLinks, {
+      target,
+      props: {
+        items: connections(active().events, id, view.snapshot),
+        t,
+        chip,
+      },
+    });
+    flushSync();
     $<HTMLDialogElement>("relations").showModal();
   }
   $("close-relations").onclick = () =>
@@ -376,7 +311,7 @@ export function createInspector({
     renderInspector,
     bindPreview,
     chip,
-    eventButton,
+
     citation,
   };
 }

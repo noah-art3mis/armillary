@@ -1,68 +1,46 @@
 #share:not([hidden]),
 #sharing form > div {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  @apply flex items-center gap-2;
 }
 #sharing {
-  margin: auto;
-  color: inherit;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  width: min(92vw, 460px);
-  padding: 22px;
+  @apply m-auto text-inherit bg-panel border border-line rounded-2xl w-[min(92vw,_460px)] p-5.5;
 }
 #sharing::backdrop {
-  background: #03061066;
+  @apply bg-[#03061066];
 }
 #sharing h3 {
-  font: 22px Fraunces;
+  @apply font-display text-[22px] leading-[normal] font-normal;
 }
 #sharing p,
 #sharing output {
-  font-size: 14px;
-  margin-top: 12px;
+  @apply text-[14px] mt-3;
 }
 #sharing textarea,
 #import-code {
-  display: block;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  width: 100%;
-  padding: 10px;
-  font: 13px/1.5 Mono;
-  margin-block: 16px;
-  resize: vertical;
+  @apply block border border-line rounded-lg w-full p-2.5 font-mono text-[13px] leading-[1.5] font-normal my-4 resize-y;
 }
 #sharing button,
 #read-code,
 #paste-code {
-  color: var(--a);
-  cursor: pointer;
+  @apply text-accent cursor-pointer;
 }
 #sharing form > div {
-  justify-content: space-between;
-  flex-wrap: wrap;
-  margin-top: 12px;
+  @apply justify-between flex-wrap mt-3;
 }
 #code-import,
 #import-error {
-  max-width: min(88vw, 430px);
-  text-align: center;
+  @apply max-w-[min(88vw,_430px)] text-center;
 }
 #code-import[open] {
-  width: min(88vw, 430px);
+  @apply w-[min(88vw,_430px)];
 }
 @media (max-width: 760px) {
   header:has(#share:not([hidden])) .byline {
-    display: none;
+    @apply hidden;
   }
   #share span {
-    position: absolute;
+    @apply absolute;
     clip-path: inset(100%);
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
+    @apply w-[1px] h-[1px] overflow-hidden;
   }
 }

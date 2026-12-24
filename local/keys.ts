@@ -23,6 +23,9 @@ const change = z.strictObject({
     .nullable(),
 });
 
+const verificationFailure =
+  "Couldn’t verify this key. Check that it’s valid and you’re online.";
+
 async function verify(
   request: typeof fetch,
   provider: keyof typeof names,
@@ -50,9 +53,7 @@ async function verify(
   } catch {
     // Neither transport errors nor provider responses are safe to display.
   }
-  throw new PublicError(
-    "Couldn’t verify this key. Check that it’s valid and you’re online.",
-  );
+  throw new PublicError(verificationFailure);
 }
 
 export function localKeys(
@@ -87,8 +88,12 @@ export function localKeys(
     pending.set(provider, operation);
     if (key === null) rmSync(file, { force: true });
     else {
-      await verify(request, provider, key, signal);
-      signal.throwIfAborted();
+      const verification = AbortSignal.any([
+        signal,
+        AbortSignal.timeout(30_000),
+      ]);
+      await verify(request, provider, key, verification);
+      if (verification.aborted) throw new PublicError(verificationFailure);
       if (pending.get(provider) !== operation)
         throw new PublicError("Check what you entered and try again.");
       const temporary = join(folder, randomUUID());

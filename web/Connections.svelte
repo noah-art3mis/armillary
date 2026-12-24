@@ -1,8 +1,11 @@
 <script lang="ts">
-  import { flushSync, onMount, tick } from "svelte";
+  import { flushSync, onDestroy, tick } from "svelte";
   import { icon } from "./icons.ts";
-  import type { Configuration, HomeSession } from "./home.ts";
+  import type { HomeSession } from "./home.ts";
+  import { homeState } from "./home-state.svelte.ts";
 
+  const quiet =
+    "bg-transparent border-0 py-[0.5em] px-[calc(0.5em_+_(1lh_-_1cap)/2)] [font:inherit] rounded-(--radius-control) hover:text-ink hover:bg-(--hover)";
   const services = {
     openrouter: {
       name: "OpenRouter",
@@ -24,19 +27,16 @@
     },
   };
   type Service = keyof typeof services;
-  type Keys = NonNullable<Configuration["localKeys"]>;
   let {
     dialog,
     api,
-    changed,
   }: {
-    dialog: HTMLDialogElement;
+    dialog: () => HTMLDialogElement;
     api: HomeSession["api"];
-    changed: () => void;
   } = $props();
-  let keys = $state<Keys>();
-  let t = $state<HomeSession["t"]>((key) => key);
-  let editing = $state<Service>();
+  const keys = $derived(homeState.localKeys);
+  const t = $derived(homeState.t);
+  let editing = $derived(homeState.editingKey);
   let first = $state(false);
   let pending = $state<AbortController>();
   let error = $state("");
@@ -48,61 +48,42 @@
   }));
   let previous: string | undefined;
 
-  export function update(status: Keys, translate: HomeSession["t"]) {
-    keys = status;
-    t = (key) => translate(key);
-    dialog.dataset.local = "";
-    dialog
-      .querySelector("#budget")
-      ?.setAttribute("aria-describedby", "budget-help");
-    dialog.querySelector("#provider")?.removeAttribute("aria-describedby");
-  }
-
   function edit(id: Service, initial = false) {
     previous = initial ? undefined : id;
     first = initial;
     error = "";
-    editing = id;
-    dialog.setAttribute("aria-labelledby", "key-title");
-    dialog.scrollTop = 0;
+    homeState.editingKey = id;
+    dialog().scrollTop = 0;
     tick().then(() => input?.focus());
-  }
-
-  export function ready() {
-    return keys?.openrouter !== "missing" && keys?.exa !== "missing";
   }
 
   export function setup() {
     if (keys?.openrouter === "missing")
       flushSync(() => edit("openrouter", true));
     else if (keys?.exa === "missing") flushSync(() => edit("exa", true));
-    dialog.showModal();
+    dialog().showModal();
   }
 
-  function overview() {
+  export function overview() {
     pending?.abort();
     pending = undefined;
     first = false;
-    editing = undefined;
+    homeState.editingKey = undefined;
     error = "";
-    dialog.setAttribute("aria-labelledby", "settings-title");
-    if (dialog.open)
+    if (dialog().open)
       tick().then(() => {
         const target =
           previous &&
-          dialog.querySelector<HTMLButtonElement>(
+          dialog().querySelector<HTMLButtonElement>(
             "#connect-" + previous + ",#replace-" + previous,
           );
         if (target) target.focus();
         else
-          dialog.querySelector<HTMLButtonElement>("#close-settings")?.focus();
+          dialog().querySelector<HTMLButtonElement>("#close-settings")?.focus();
       });
   }
 
-  onMount(() => {
-    dialog.addEventListener("close", overview);
-    return () => dialog.removeEventListener("close", overview);
-  });
+  onDestroy(() => pending?.abort());
 
   async function change(id: Service, key: string | null) {
     if (pending || !keys) return;
@@ -113,7 +94,6 @@
       await api("/api/keys", { provider: id, key }, "POST", controller.signal);
       if (!controller.signal.aborted) {
         keys[id] = key === null ? "missing" : "saved";
-        changed();
         if (key && first && id === "openrouter" && keys?.exa === "missing") {
           edit("exa", true);
           return;
@@ -143,33 +123,48 @@
     }}
   >
     {#if first}
-      <div class="step">
+      <div class="mb-2 text-[14px] text-muted">
         {t(editing === "openrouter" ? "Step 1 of 2" : "Step 2 of 2")}
       </div>
       {#if editing === "exa" && keys?.openrouter === "saved"}
-        <div class="connected" role="status">
+        <div
+          class="mb-2 text-[14px] flex items-center gap-1 text-accent [&_svg]:flex-none"
+          role="status"
+        >
           {@html icon("checked")}{t("OpenRouter verified and connected")}
         </div>
       {/if}
     {/if}
-    <h3 id="key-title">
+    <h3
+      id="key-title"
+      class="font-display text-[clamp(25px,5vw,30px)] leading-[1.16] font-medium tracking-[-0.025em]"
+    >
       {t(
         editing && keys?.[editing] === "saved" ? "Replace key" : service.title,
       )}
     </h3>
-    <p id={editing + "-hint"}>{t(service.description)}</p>
-    <div class="key-label">
-      <label for={"local-" + editing + "-key"}>
+    <p class="mt-3 mb-6 text-muted" id={editing + "-hint"}>
+      {t(service.description)}
+    </p>
+    <div
+      class="flex items-center gap-1 flex-wrap justify-between text-[14px] mb-2"
+    >
+      <label class="font-semibold" for={"local-" + editing + "-key"}>
         {t(service.name + " API key")}
       </label>
-      <a href={service.url} target="_blank" rel="noreferrer">
+      <a
+        class="flex items-center gap-1 no-underline hover:underline"
+        href={service.url}
+        target="_blank"
+        rel="noreferrer"
+      >
         {t("Get a key")}{@html icon("external")}
       </a>
     </div>
     <input
       bind:this={input}
       id={"local-" + editing + "-key"}
-      class="control"
+      class="control w-full tracking-[0.14em]"
       type="password"
       required
       autocomplete="off"
@@ -177,9 +172,15 @@
       aria-describedby={editing + "-hint local-notice key-error"}
       readonly={!!pending}
     />
-    <p id="key-error" role="alert">{error}</p>
+    <p
+      id="key-error"
+      role="alert"
+      class="not-empty:mt-2 text-accent text-[14px] wrap-anywhere"
+    >
+      {error}
+    </p>
     <button
-      class="control primary"
+      class="control primary w-full mt-4"
       id={"verify-" + editing}
       type="submit"
       disabled={!!pending}
@@ -190,23 +191,26 @@
     {#if first}
       <button
         type="button"
-        class="quiet-action"
+        class={[quiet, "block mt-2 mx-auto text-ink text-[14px]"]}
         id="skip-key"
-        onclick={() => dialog.close()}
+        onclick={() => dialog().close()}
       >
         {t("Skip for now")}
       </button>
     {:else}
       <button
         type="button"
-        class="quiet-action"
+        class={[quiet, "block mt-2 mx-auto text-ink text-[14px]"]}
         id="key-back"
         onclick={overview}
       >
         {t("Back to settings")}
       </button>
     {/if}
-    <p id="local-notice">
+    <p
+      id="local-notice"
+      class="flex items-start gap-2 border-t border-line mt-5 pt-4 text-muted text-[14px] [&_svg]:flex-none [&_svg]:mt-[0.16em]"
+    >
       {@html icon("info")}<span>
         {t(
           "Enter your key here, never in a chat. Saved unencrypted on this computer.",
@@ -215,27 +219,40 @@
     </p>
   </form>
 {:else if keys}
-  <section id="services">
-    <h4>{t("Connections")}</h4>
+  <section id="services" class="mt-6">
+    <h4 class="font-body text-[17px]/[1.4] font-semibold">
+      {t("Connections")}
+    </h4>
     {#each rows as { id, icon: glyph, name, purpose } (id)}
-      <div class="service" role="group" aria-label={name}>
+      <div
+        class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 mt-4 text-[14px] [&>svg]:size-5 [&>svg]:text-muted"
+        role="group"
+        aria-label={name}
+      >
         {@html icon(glyph)}
-        <div class="identity">
-          <strong>{name}</strong>
-          <span>{t(purpose)}</span>
+        <div>
+          <strong class="block font-semibold text-[16px]">{name}</strong>
+          <span class="text-muted">{t(purpose)}</span>
           {#if keys[id] === "saved"}
-            <div class="connected" role="status">
+            <div
+              class="flex items-center gap-1 text-accent [&_svg]:flex-none"
+              role="status"
+            >
               {@html icon("checked")}{t("Verified and connected")}
             </div>
           {/if}
         </div>
         {#if keys[id] === "external"}
-          <span class="external">{t("Set outside Armillary")}</span>
+          <span class="max-w-[12ch] text-right text-muted">
+            {t("Set outside Armillary")}
+          </span>
         {:else if keys[id] === "saved"}
-          <div class="key-actions">
+          <div
+            class="col-start-2 -col-end-1 flex items-center gap-1 flex-wrap ml-[calc(-0.5em_-_(1lh_-_1cap)/2)]"
+          >
             <button
               type="button"
-              class="quiet-action"
+              class={[quiet, "text-muted"]}
               id={"replace-" + id}
               disabled={!!pending}
               onclick={() => edit(id)}
@@ -244,7 +261,7 @@
             </button>
             <button
               type="button"
-              class="quiet-action"
+              class={[quiet, "text-muted"]}
               id={"remove-" + id}
               disabled={!!pending}
               onclick={() => {
@@ -267,133 +284,16 @@
         {/if}
       </div>
     {/each}
-    <p role="alert">{error}</p>
+    <p
+      role="alert"
+      class="not-empty:mt-2 text-accent text-[14px] wrap-anywhere"
+    >
+      {error}
+    </p>
   </section>
 {/if}
 
 <style>
-  #key-editor > p:first-of-type {
-    margin: var(--space-3) 0 var(--space-6);
-    color: var(--muted);
-  }
-  .key-label,
-  .key-label a,
-  #local-notice,
-  .connected,
-  .key-actions {
-    display: flex;
-    align-items: center;
-    gap: var(--space-1);
-  }
-  .key-label {
-    flex-wrap: wrap;
-    justify-content: space-between;
-    font-size: 14px;
-    margin-bottom: var(--space-2);
-  }
-  .key-label label {
-    font-weight: 600;
-  }
-  .key-label a {
-    text-decoration: none;
-  }
-  .key-label a:hover {
-    text-decoration: underline;
-  }
-  #key-editor .control {
-    width: 100%;
-  }
-  #key-editor input.control {
-    letter-spacing: 0.14em;
-  }
-  #key-editor .primary {
-    margin-top: var(--space-4);
-  }
-  .quiet-action {
-    background: transparent;
-    color: var(--muted);
-    border: 0;
-    padding: 0.5em calc(0.5em + (1lh - 1cap) / 2);
-    font: inherit;
-    border-radius: var(--radius-control);
-  }
-  .quiet-action:hover {
-    color: var(--ink);
-    background: var(--hover);
-  }
-  #key-editor .quiet-action {
-    display: block;
-    margin: var(--space-2) auto 0;
-    color: var(--ink);
-    font-size: 14px;
-  }
-  #local-notice {
-    align-items: flex-start;
-    border-top: 1px solid var(--line);
-    margin-top: var(--space-5);
-    padding-top: var(--space-4);
-    gap: var(--space-2);
-    color: var(--muted);
-    font-size: 14px;
-  }
-  #local-notice :global(svg) {
-    flex: none;
-    margin-top: 0.16em;
-  }
-  [role="alert"]:not(:empty) {
-    color: var(--a);
-    font-size: 14px;
-    margin-top: var(--space-2);
-    overflow-wrap: anywhere;
-  }
-  #services {
-    margin-top: var(--space-6);
-  }
-  .service {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    column-gap: var(--space-3);
-    margin-top: var(--space-4);
-    font-size: 14px;
-  }
-  .service > :global(svg) {
-    width: 20px;
-    height: 20px;
-    color: var(--muted);
-  }
-  .identity strong {
-    display: block;
-    font-weight: 600;
-    font-size: 16px;
-  }
-  .identity span,
-  .external {
-    color: var(--muted);
-  }
-  .external {
-    max-width: 12ch;
-    text-align: right;
-  }
-  .connected {
-    color: var(--a);
-  }
-  .key-actions {
-    grid-column: 2/-1;
-    margin-left: calc(-0.5em - (1lh - 1cap) / 2);
-    flex-wrap: wrap;
-  }
-  .step,
-  #key-editor > .connected {
-    margin-bottom: var(--space-2);
-    font-size: 14px;
-  }
-  .step {
-    color: var(--muted);
-  }
-  .connected :global(svg) {
-    flex: none;
-  }
   @media (prefers-reduced-motion: no-preference) {
     #key-editor,
     #services,

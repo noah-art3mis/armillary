@@ -4,7 +4,7 @@ Give each star a short observation about something a reader can see or wonder ab
 
 ## What we can show for all 23 stars
 
-Matching the 23 Hipparcos IDs in [Armillary’s sky](../local/web/constellations.js) against [D3-Celestial’s star and name catalogs](https://github.com/ofrohn/d3-celestial/tree/master/data) returns a Bayer designation and a B−V color index for every star. Both fields can live in the same offline data alongside the names, coordinates, HIP numbers and apparent magnitudes the app already stores.
+Matching the 23 Hipparcos IDs in [Armillary’s sky](../web/constellations.ts) against [D3-Celestial’s star and name catalogs](https://github.com/ofrohn/d3-celestial/tree/master/data) returns a Bayer designation and a B−V color index for every star. Both fields can live in the same offline data alongside the names, coordinates, HIP numbers and apparent magnitudes the app already stores.
 
 A small color swatch can show the contrast between Rigel (B−V −0.03) and Betelgeuse (+1.50) in Orion. [B−V compares brightness through blue and visual filters](https://astronomy.nmsu.edu/geas/lectures/lecture19/slide06.html), with lower values meaning bluer light. Treat any screen swatch as an illustration, keep the catalog value available, and avoid inferring a precise temperature from color alone.
 

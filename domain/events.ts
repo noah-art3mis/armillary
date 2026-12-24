@@ -77,6 +77,7 @@ type Payloads = {
   question: { scopes?: Assertion[] };
   lead: { url?: string };
   note: {
+    links?: string[];
     publishedChecks?: PublishedCheck[];
     review?: Review;
     query?: string;

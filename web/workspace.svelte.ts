@@ -1,3 +1,14 @@
+import type { LogOptions } from "./journal-view.ts";
+import type { Comparison } from "./reference.ts";
+import type { costSummary } from "./costs.ts";
+const logKey = "armillary.logView";
+function logStyle() {
+  try {
+    if (localStorage.getItem(logKey) === "timeline") return "timeline";
+  } catch {}
+  return "list";
+}
+import { number } from "./events.ts";
 import {
   Playback,
   caseActions,
@@ -5,13 +16,70 @@ import {
   type ReplayFrame,
 } from "./workspace.ts";
 import { outcome } from "./report-content.ts";
-import type { assessment } from "../projections/assessment.ts";
+import { assessment } from "../projections/assessment.ts";
 import { failureText } from "./transport.ts";
 
 type View = Investigation | ReplayFrame;
 type Translate = (label: string) => string;
 
+export const money = (n: number) =>
+  Number(n).toLocaleString("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 6,
+  });
+
+const preferenceKey = "armillary.language";
+function languagePreference() {
+  try {
+    const value = localStorage.getItem(preferenceKey);
+    if (value && ["en", "pt-BR", "es"].includes(value)) return value;
+  } catch {}
+  return "auto";
+}
 class Workspace {
+  refreshTokens!: () => void;
+  preference = $state(languagePreference());
+  onLanguage!: () => void;
+  changeLanguage(value: string) {
+    this.preference = value;
+    try {
+      localStorage.setItem(preferenceKey, value);
+    } catch {}
+    this.onLanguage();
+  }
+
+  locale = $state("en");
+  logStyle = $state(logStyle());
+  setLogStyle(value: string) {
+    this.logStyle = value;
+    try {
+      localStorage.setItem(logKey, value);
+    } catch {}
+  }
+  onRun!: (control: HTMLButtonElement) => void;
+  message = $state("");
+  target = $state<string | null>();
+  send!: (
+    control: HTMLButtonElement,
+    payload: import("../application/session.ts").Action,
+  ) => void;
+  clearSelection!: () => void;
+  journal = $state.raw<LogOptions>();
+  comparison = $state.raw<Comparison>();
+  billing = $state.raw<ReturnType<typeof costSummary>>();
+
+  error = $state("");
+  selected = $state<string | null>();
+  budget = $state<number | null>();
+  spending = $derived.by(() => {
+    if (!this.view) return "";
+    return (
+      money(this.view.cost ?? 0) +
+      (this.budget != null ? " / " + money(this.budget) : "") +
+      (this.view.uncertain ? " · " + this.t("charge unconfirmed") : "")
+    );
+  });
   snapshot = $state.raw<ReturnType<typeof assessment>>();
   view = $state.raw<View>();
   t = $state.raw<Translate>((key) => key);
@@ -43,18 +111,38 @@ class Workspace {
   });
 
   // The graph and journal consume the same snapshot as the toolbar.
+  numbers = $derived(
+    new Map(this.view?.events.map((e, i) => [e.id, number(i + 1)])),
+  );
+  onInspect!: (id: string) => void;
   onFrame!: (frame: View) => void;
 
-  show(view: View, t: Translate, snapshot: ReturnType<typeof assessment>) {
+  show(view: View, t: Translate) {
+    const snapshot = assessment(view.events);
+    if (view.status === "replaying") this.selected = undefined;
+    else if (this.selected && this.snapshot?.verdict?.id === this.selected)
+      this.selected = snapshot.verdict?.id;
+    if (
+      view !== this.view &&
+      !this.playback &&
+      this.view?.status !== "replaying"
+    )
+      this.budget = view.budget;
     this.snapshot = snapshot;
     this.view = view;
     this.t = t;
     this.lost = false;
+    return snapshot;
   }
 
   clear() {
     this.pause();
     this.playback = undefined;
+    this.selected = this.budget = undefined;
+    this.error = "";
+    this.journal = undefined;
+    this.billing = undefined;
+    this.comparison = undefined;
     this.snapshot = undefined;
     this.view = undefined;
   }
@@ -102,7 +190,8 @@ class Workspace {
   end() {
     if (!this.playback) return;
     const { original } = this.playback;
-    this.clear();
+    this.pause();
+    this.playback = undefined;
     this.onFrame(original);
   }
 }

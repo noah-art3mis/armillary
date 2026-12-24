@@ -1,6 +1,6 @@
 import type { InvestigationEvent as Event } from "../domain/events.ts";
 import type { ReportState } from "./journal.ts";
-import { english } from "./language.js";
+import { english } from "./language.ts";
 import { assessment } from "../projections/assessment.ts";
 import {
   reportModel,
@@ -8,9 +8,9 @@ import {
   reportHeading,
   reportDetail,
 } from "./report-content.ts";
-import { checkLabel } from "./check-target.js";
+import { checkLabel } from "./check-target.ts";
 import { isObservation } from "../domain/premises.ts";
-import { eventTitle } from "./events.js";
+import { eventTitle } from "./events.ts";
 import { sourceLink } from "../projections/graph.ts";
 
 // Copy only the current assessment. Collapsed history is intentionally excluded.

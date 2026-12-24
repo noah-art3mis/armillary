@@ -1,12 +1,16 @@
 <script lang="ts">
+  import EventChip from "./EventChip.svelte";
+  import type { Chip } from "./journal-view.ts";
+  import type { Comparison } from "./reference.ts";
+  import BenchmarkComparison from "./BenchmarkComparison.svelte";
   import type { InvestigationEvent as Event } from "../domain/events.ts";
-  import { annotateAnswer } from "./answer-links.js";
-  import { reportBody } from "./report-markdown.js";
-  import { eventTitle } from "./events.js";
+  import { annotateAnswer } from "./answer-links.ts";
+  import { reportBody } from "./report-markdown.ts";
+  import { eventTitle } from "./events.ts";
   import { isObservation } from "../domain/premises.ts";
-  import { checkLabel } from "./check-target.js";
+  import { checkLabel } from "./check-target.ts";
   import type { assessment } from "../projections/assessment.ts";
-  import type { costSummary } from "./costs.js";
+  import type { costSummary } from "./costs.ts";
   import {
     classification,
     reportDetail,
@@ -20,22 +24,20 @@
     model,
     later,
     chip,
+    citation,
     t,
     billing,
-    historyOpen,
-    coverageOpen,
-    costsOpen,
+    loadReference,
   }: {
     state: ReportState;
     result: ReturnType<typeof assessment>;
     model: ReturnType<typeof reportModel>;
     later: Row[][];
-    chip: (id: string) => HTMLButtonElement;
+    chip: (id: string) => Chip;
+    citation?: (id: string) => HTMLButtonElement;
     t: Translate;
     billing: ReturnType<typeof costSummary>;
-    historyOpen: boolean;
-    coverageOpen: boolean;
-    costsOpen: boolean;
+    loadReference?: Comparison;
   } = $props();
 
   const verdict = $derived(result.verdict);
@@ -49,18 +51,8 @@
   function prose(text: string, citations: boolean) {
     return (host: HTMLElement) => {
       const body = reportBody(text);
-      if (citations) annotateAnswer(body, state.events, chip);
+      if (citations && citation) annotateAnswer(body, state.events, citation);
       host.replaceChildren(...body.childNodes);
-    };
-  }
-
-  function link(id?: string, first = false) {
-    return (host: HTMLElement) => {
-      if (!id) return;
-      const button = chip(id);
-      if (first) host.prepend(button);
-      else host.append(button);
-      return () => button.remove();
     };
   }
 
@@ -127,10 +119,10 @@
 {#snippet entry(event: Event)}
   <div class="report-entry">
     {#if event !== verdict}
-      <h5 {@attach link(event.id)}>
+      <h5>
         {event.type === "report"
           ? t(classification(event)) + " · " + event.title
-          : event.title}&nbsp;
+          : event.title}&nbsp;<EventChip item={chip(event.id)} citation />
       </h5>
     {/if}
     {#if event.detail && event.detail !== event.title}
@@ -148,19 +140,25 @@
     {#each evidence(event) as line}
       {#if "quotes" in line}
         <div class="evidence-source">
-          <div class="evidence-line" {@attach link(line.source?.id, true)}>
+          <div class="evidence-line">
+            {#if line.source?.id}<EventChip
+                item={chip(line.source?.id)}
+                citation
+              />{/if}
             {#if line.source}<strong>{eventTitle(line.source)}</strong>{/if}
           </div>
           <ul>
             {#each line.quotes as quote}
-              <li class="evidence-line" {@attach link(quote.id, true)}>
+              <li class="evidence-line">
+                {#if quote.id}<EventChip item={chip(quote.id)} citation />{/if}
                 <span>{eventTitle(quote)}</span>
               </li>
             {/each}
           </ul>
         </div>
       {:else}
-        <div class="evidence-line" {@attach link(line.id, true)}>
+        <div class="evidence-line">
+          {#if line.id}<EventChip item={chip(line.id)} citation />{/if}
           <span>{eventTitle(line)}</span>
         </div>
       {/if}
@@ -169,10 +167,13 @@
 {/snippet}
 
 <div class="journal-report my-3 wrap-anywhere">
-  <p class="report-summary" {@attach link(verdict?.id)}>
+  <p class="report-summary">
     <strong id="report-classification">
       {t(classification(verdict))}
-    </strong>{#if conclusion}: <q>{state.title}</q>{/if}
+    </strong>{#if conclusion}: <q>{state.title}</q>{/if}{#if verdict}<EventChip
+        item={chip(verdict.id)}
+        citation
+      />{/if}
   </p>
   {#if !verdict || state.status !== "done"}<small>
       {t(reportHeading(state, verdict))}
@@ -208,18 +209,18 @@
     </details>
   {/if}
   {#if result.previous.length}
-    <details class="report-history" open={historyOpen}>
+    <details class="report-history">
       <summary>{t("Earlier assessments")}</summary>
       {#each result.previous as old}{@render entry(old)}{/each}
     </details>
   {/if}
   {#if coverage.length}
-    <details class="report-coverage" open={coverageOpen}>
+    <details class="report-coverage">
       <summary onclick={revealDetails}>{t("Coverage")}</summary>
       {@render table(coverage)}
     </details>
   {/if}
-  <details class="report-costs" open={costsOpen}>
+  <details class="report-costs">
     <summary onclick={revealDetails}>{t("Model and costs")}</summary>
     {@render table([settings, billing.charges])}
     {#each billing.notes as note}<small>{note}</small>{/each}
@@ -229,3 +230,5 @@
       )}{/if}
   </details>
 </div>
+
+{#if loadReference}<BenchmarkComparison {loadReference} {t} />{/if}
