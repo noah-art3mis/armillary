@@ -89,7 +89,9 @@ An earlier check edited a graph card without touching the Methodology page that 
 
 The live development check also replaces `Header.svelte` and `CaseStatus.svelte`. After each edit, focus the spending button and confirm that the breakdown opens and the case has exactly one status. Check that the branch toggle updates both its visible text and accessible label. The evidence inspector scenario covers expansion and collapse.
 
-On Home, attach a sample text file, edit `Home.svelte` and then edit `StarTargets.svelte`. The live app owns the draft across those edits, so the file must remain in the draft. The canvas must match its display size and the star buttons must still have positions. `StarTargets.svelte` releases observers, event handlers and shader resources when it unmounts.
+On Home, type a claim and attach a sample text file. Edit `Home.svelte`, `StarTargets.svelte` and `Live.svelte` in turn. The claim and attachment must survive each edit. Remove the file to confirm the control still works. The canvas must match its display size and the star buttons must remain positioned. `StarTargets.svelte` releases observers, event handlers and shader resources on unmount.
+
+Open Browse, filter the results and edit `Knowledge.svelte`. The dialog must stay open with the same query and matching results. Close the dialog and hover over a graph card. Its preview must appear in the workbench. The workspace owns the Browse state so a remounted dialog can reopen without trapping later previews.
 
 For each new screen, locate its markup, driving state and cleanup for listeners, timers and object URLs. Keep ordinary content, controls and layout in Svelte and Tailwind, and trace each DOM write to its purpose. Check generated Markdown, SVG geometry, shared styles and browser interactions separately. If a screen needs a new exception, document its purpose and how to exercise it here.
 
