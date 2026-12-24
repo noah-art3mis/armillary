@@ -205,7 +205,12 @@ test("hosted email sign-in rotates the browser, restores accounts and keeps gues
   assert.equal(config.hosted.email, email);
   assert.equal(config.hosted.connected.exa, true);
 });
-for (const sampleId of ["averitec-0", "druid-42", "multifc-dev-example-1"]) {
+for (const sampleId of [
+  "factck-2",
+  "averitec-0",
+  "druid-42",
+  "multifc-dev-example-1",
+]) {
   test("hosted evaluation accepts blind sample " + sampleId, async (t) => {
     const { browser } = await site(
       t,

@@ -101,7 +101,7 @@ export default async function (page) {
   const tabs = page.getByRole("tab");
   if (
     (await tabs.allTextContents()).map((s) => s.trim()).join(",") !==
-    "AVeriTeC,DRUID,MultiFC"
+    "AVeriTeC,DRUID,MultiFC,FACTCK.BR"
   )
     throw Error("Expected one tab per dataset");
   const description = page.locator("#benchmark-description");
@@ -184,6 +184,16 @@ export default async function (page) {
     await page.getByRole("cell", { name: "Lee" }).isVisible(),
     "MultiFC metadata missing",
   );
+  await tabs.last().click();
+  await selected("FACTCK.BR", "jghm-f/FACTCK.BR", "Brazilian fact-checks");
+  await page.getByText("Aeroporto aberto", { exact: true }).waitFor();
+  check(
+    !(await page.getByText("Verdadeiro").count()),
+    "FACTCK.BR rating leaked",
+  );
+  await claimText.click();
+  await page.getByText("Verdadeiro", { exact: true }).waitFor();
+  await page.click("#close-reference");
   await tabs.last().press("Home");
   await selected(
     "AVeriTeC",

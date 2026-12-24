@@ -853,6 +853,14 @@ button.dataset-tab {
   font: 500 15px/1 var(--font-body);
   color: var(--muted);
 }
+@media (max-width: 480px) {
+  button.dataset-tab {
+    padding-inline: 0;
+    flex: 1 0 auto;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+}
 button.dataset-tab:hover {
   background: var(--hover);
   color: var(--ink);

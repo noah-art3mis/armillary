@@ -188,7 +188,16 @@ export function appendReference(container, state, api, t, hosted) {
   };
   const summary = append("summary", t("Compare with " + dataset.name));
   if (hosted)
-    append("small", " · " + t("Downloads from Hugging Face"), summary);
+    append(
+      "small",
+      " · " +
+        t(
+          dataset.id === "factck"
+            ? "Downloads from GitHub"
+            : "Downloads from Hugging Face",
+        ),
+      summary,
+    );
   let pending;
   let ready = false;
   section.ontoggle = async () => {

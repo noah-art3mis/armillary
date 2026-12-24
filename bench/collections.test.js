@@ -82,3 +82,45 @@ test("MultiFC preserves publisher labels and quoted CSV, withholds test answers 
     );
   }
 });
+
+test("FACTCK.BR uses source row ids and reserves publication dates and ratings for their correct roles", async (t) => {
+  const { publicBenchmarks } = await import("../web/public-benchmarks.ts");
+  const dir = await mkdtemp(join(tmpdir(), "factck-"));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
+  const tsv = [
+    "URL\tAuthor\tdatePublished\tclaimReviewed\treviewBody\ttitle\tratingValue\tbestRating\talternativeName",
+    "https://aosfatos.org/skip\tx\t2019-01-01\t \tmissing\ttitle\t0\t8\tFalso",
+    "https://apublica.org/bay\tx\t2019-01-02 09:03:10\tNorth Bay closed.\tDeparture\tVerdict\t0\t8\tFalso",
+    "https://aosfatos.org/example\tx\t2019-01-03\tNorth Bay open.\t\tArticle\t\t8\t",
+  ].join("\n");
+  await writeFile(join(dir, "FACTCKBR.tsv"), tsv);
+  assert.equal(install(dir, dir, "factck"), 2);
+  const { origin, close } = await serve({
+    dir: join(dir, "local"),
+    collectionDir: dir,
+    env: {},
+  });
+  t.onTestFinished(close);
+  const local = async (path) =>
+    (await fetch(origin + "/api/factck" + path)).json();
+  const samples = await local("");
+  assert.deepEqual(samples[0], {
+    id: "factck-2",
+    claim: "North Bay closed.",
+    metadata: { checker: "Truco (Agência Pública)", published: "2019-01-02" },
+  });
+  const ref = await local("/2");
+  assert.equal(ref.label, "Falso");
+  assert.equal(ref.justification, "Departure");
+  assert.equal(ref.fact_checking_article, "https://apublica.org/bay");
+  assert.equal((await local("/3")).label, undefined);
+  const load = publicBenchmarks(async (url, options) => {
+    assert.equal(new URL(url).hostname, "raw.githubusercontent.com");
+    assert.equal(options.credentials, "omit");
+    assert.equal(options.referrerPolicy, "no-referrer");
+    return new Response(tsv);
+  });
+  const browser = await load("factck");
+  assert.deepEqual(browser.samples, samples);
+  assert.deepEqual(browser.references.get("2"), ref);
+});
