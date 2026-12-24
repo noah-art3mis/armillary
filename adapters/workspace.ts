@@ -39,6 +39,7 @@ export function openCases({
   providers,
   research = createResearch,
   hosted,
+  checkSession,
   apiKey,
 }: {
   dir: string;
@@ -46,6 +47,7 @@ export function openCases({
   providers?: Awaited<ReturnType<typeof createProviders>>;
   research?: typeof createResearch;
   hosted?: ReturnType<typeof fundingPolicy>;
+  checkSession?: (provider: string) => void;
   apiKey?: string;
 }) {
   const path = (id: string) => join(dir, id);
@@ -73,8 +75,12 @@ export function openCases({
         searchProvider: "exa",
       };
     },
-    prepare: (state) => (hosted ? undefined : connect(state)),
-    checkSession: hosted?.checkSession,
+    prepare(state) {
+      if (hosted) return;
+      checkSession?.(state.provider);
+      return connect(state);
+    },
+    checkSession: hosted?.checkSession ?? checkSession,
     onIdle: hosted?.onIdle,
     admit(state) {
       const example = state.provider === "airport";

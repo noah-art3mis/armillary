@@ -1,3 +1,4 @@
+@media (min-width: 720px) { #usage-line { @apply mr-auto; } }
 #workbench:has(> #home:not([hidden])) {
   @apply flex flex-col min-h-dvh isolate relative;
 }
@@ -64,9 +65,16 @@ body:has(#home:not([hidden])) :is(#menu-new-case, #new-case) {
 #home-footer nav > :is(a, button):is(:hover, :focus-visible) {
   @apply underline underline-offset-[0.2em];
 }
-#beta[hidden] ~ #home-footer :is(#usage-line, #open-privacy) {
+body:not(:has(#settings[data-local]))
+  #beta[hidden]
+  ~ #home-footer
+  :is(#usage-line, #open-privacy) {
   @apply hidden;
 }
+body:has(#settings[data-local]) #usage-line {
+  @apply basis-full m-0 text-balance;
+}
+
 @media (max-width: 719px) {
   #beta[hidden] ~ #home-footer nav {
     @apply justify-center;
@@ -86,7 +94,7 @@ body:has(#home:not([hidden])) :is(#menu-new-case, #new-case) {
 }
 :is(#claim, #message)::selection {
   background: color-mix(in srgb, var(--a) 28%, var(--paper));
-  color: var(--ink);
+  @apply text-ink;
 }
 @media (forced-colors: active) {
   :is(#claim, #message):focus {

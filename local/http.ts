@@ -1,3 +1,4 @@
+import { PublicError } from "../domain/rejection.ts";
 import { createResearch } from "../adapters/research/index.ts";
 import { localKeys } from "./keys.ts";
 import type { AddressInfo } from "node:net";
@@ -48,6 +49,15 @@ export async function serve({
       dir: join(dir, "cases"),
       defer: true,
       providers,
+      checkSession(provider) {
+        if (
+          provider === "openrouter" &&
+          Object.values(keys.status).includes("missing")
+        )
+          throw new PublicError(
+            "Live investigations require OpenRouter for the AI model and Exa for web search. Connect both in Settings.",
+          );
+      },
       research: ({ dir }) =>
         createResearch({
           dir,

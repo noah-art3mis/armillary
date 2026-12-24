@@ -154,7 +154,7 @@
     id="home-footer"
     class="relative z-1 mt-auto py-5 flex flex-wrap items-center justify-center gap-3 text-[13px]/[1.45] text-muted"
   >
-    <p id="usage-line" class="m-0 text-center min-[720px]:mr-auto">
+    <p id="usage-line" class="m-0 text-center">
       <span id="allowance"></span>
     </p>
     <nav

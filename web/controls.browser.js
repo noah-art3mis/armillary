@@ -1,6 +1,13 @@
 // Start in the airport case. Check real computed dimensions in both themes.
 async (page) => {
   const url = page.url().split("#")[0];
+  await page.click("#more");
+  await page.click("#settings-toggle");
+  await page.click("#key-privacy");
+  if (!(await page.isVisible("#local-privacy")))
+    throw Error("Missing local storage details on direct case load");
+  await page.click("#close-privacy");
+  await page.click("#close-settings");
   await page.goto(url);
   await page.waitForSelector("#home");
   if (
@@ -129,20 +136,12 @@ async (page) => {
   await frames();
   if (await frames()) throw Error("Stars moved while idle");
   await page.click("#funding-button");
-  await page.click("#search-provider");
-  const exa = page.locator('#search-providers button[data-provider="exa"]');
-  if (
-    !(await exa.isDisabled()) ||
-    (await page.innerText("#search-provider")).trim() !== "Exa" ||
-    !(await page.innerText("#search-providers")).includes(
-      "Add an Exa key in Settings",
-    )
-  )
-    throw Error("Unavailable Exa must explain setup");
-  await page.keyboard.press("Escape");
+  await page.click("#connect-exa");
+  await page.waitForSelector("#local-exa-key");
+  await page.click("#key-back");
   if (
     !(await page
-      .locator("#search-provider")
+      .locator("#connect-exa")
       .evaluate((el) => el === document.activeElement))
   )
     throw Error("Lost search provider focus");
@@ -235,13 +234,6 @@ async (page) => {
       );
     if (!centered) throw Error("Off-center branding at " + width);
     await page.click("#funding-button");
-    const overlap = await page.locator("#search-provider").evaluate((field) => {
-      const label = field.querySelector("span");
-      return (
-        field.querySelector("svg").getBoundingClientRect().right >=
-        label.getBoundingClientRect().left
-      );
-    });
     if (
       await page
         .locator("#settings")
@@ -249,7 +241,6 @@ async (page) => {
     )
       throw Error("Settings overflow at " + width);
     await page.click("#close-settings");
-    if (overlap) throw Error("Search icon overlaps provider name at " + width);
     const stretched = await page
       .locator("#submit-case .row button")
       .evaluateAll((buttons) =>

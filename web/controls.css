@@ -87,7 +87,7 @@ body:has(#home[hidden])
 body:has(#home[hidden])
   #settings-fields
   section:has(> #search-provider):has(
-    #exa-external[hidden] + #exa-connect[hidden] + #exa-saved[hidden]
+    #exa-connect[hidden] + #exa-saved[hidden]
   ) {
   @apply hidden;
 }
@@ -139,6 +139,13 @@ body:has(#guest-options:not([hidden])) #guest-start {
   @apply justify-self-end;
 }
 @media (max-width: 480px) {
+  #settings[data-local] #settings-fields section:has(> #provider),
+  #settings[data-local] #budget-field {
+    @apply flex-col items-stretch gap-1;
+  }
+  #settings[data-local] #budget {
+    @apply w-full;
+  }
   #submit-case .row :is(#attach, #context-toggle) span {
     @apply absolute;
     width: 1px;

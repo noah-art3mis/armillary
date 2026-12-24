@@ -53,34 +53,61 @@
   <h3 id="privacy-title">Privacy</h3>
   <button id="close-privacy" class="close" aria-label="Close privacy notice"
   ></button>
-  <p>
-    We use a cookie for access and a daily hash of your IP address to limit
-    guest use. Saved provider keys are encrypted on the server.
-  </p>
-  <p>
-    The server stores your cases, uploads and captured pages. Service operators
-    can access them. After 30 days of inactivity, Armillary deletes your guest
-    investigations, uploads and saved keys. Data saved to an account is
-    unaffected.
-  </p>
+  <div id="local-privacy" hidden>
+    <p>
+      Your keys, cases and uploads are stored unencrypted on this computer.
+      Anyone with access to the library can read them.
+    </p>
+    <p>
+      Verifying your OpenRouter key checks your account without running a model.
+      Verifying your Exa key runs a search that may cost money.
+    </p>
+  </div>
+  <div id="guest-privacy" hidden>
+    <p>
+      We use a cookie for access and a daily hash of your IP address to limit
+      guest use. Saved provider keys are encrypted on the server.
+    </p>
+    <p>
+      The server stores your cases, uploads and captured pages. Service
+      operators can access them. After 30 days of inactivity, Armillary deletes
+      your guest investigations, uploads and saved keys. Data saved to an
+      account is unaffected.
+    </p>
+  </div>
   <p>
     Live checks can send your text, files and evidence to OpenRouter and its
     model providers, and searches and URLs to Exa. Avoid sensitive material.
   </p>
 </dialog>
+
 <dialog id="settings" aria-labelledby="settings-title">
   <h3 id="settings-title">Settings</h3>
   <button id="close-settings" class="close" aria-label="Close settings"
   ></button>
-  <div id="settings-fields" class="mt-4 font-body text-[14px]/[1.4]">
-    <p id="local-notice" hidden>
-      Don’t share keys with your AI agent. Saved locally without encryption.
-    </p>
+  <div id="local-connections"></div>
+  <div class="local-only" id="local-cost">
+    <span id="cost-text">
+      Local checks use your OpenRouter and Exa credits. Free daily checks are
+      only available in the hosted app.
+    </span>
+    <button
+      type="button"
+      class="text-action"
+      id="key-privacy"
+      aria-haspopup="dialog"
+    >
+      Privacy
+    </button>
+  </div>
+  <div id="settings-fields" class="font-body text-[14px]/[1.4]">
+    <h4 class="local-only">New investigations</h4>
     <p id="guest-start">
       Start with guest credits. You only need API keys to use your own credits.
     </p>
     <section class="mt-3">
       <strong>Model provider</strong>
+      <label class="local-only" for="provider">Model</label>
       <p id="model-info">
         OpenRouter provides the AI model that analyzes the evidence.
       </p>
@@ -102,28 +129,10 @@
         {@html icon("provider")}<span>{model?.label ?? ""}</span>
       </button>
       <p id="access"></p>
-      <p
-        role="status"
-        class="empty:hidden mt-3 text-accent"
-        id="openrouter-error"
-      ></p>
-      <p id="openrouter-external" hidden>Set outside Armillary</p>
       <form id="openrouter-connect" hidden>
-        <p id="openrouter-hint" hidden>
-          <span>Required for live investigations.</span>
-          <a
-            class="whitespace-nowrap"
-            href="https://openrouter.ai/settings/keys"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Get a key
-          </a>
-        </p>
         <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
           <input
             id="openrouter-key"
-            aria-describedby="openrouter-hint"
             type="password"
             required
             class="control compact"
@@ -140,9 +149,6 @@
         class="mt-2 flex flex-wrap items-center justify-between gap-2"
         hidden
       >
-        <button class="control compact" id="replace-openrouter" hidden>
-          Replace key
-        </button>
         <label>
           <input type="checkbox" id="openrouter-guest" /> Use guest credits
         </label><button class="control compact" id="forget-openrouter">
@@ -172,24 +178,10 @@
           {engine?.label ?? ""}
         </span>
       </button>
-      <p role="status" class="empty:hidden mt-3 text-accent" id="exa-error"></p>
-      <p id="exa-external" hidden>Set outside Armillary</p>
       <form id="exa-connect" hidden>
-        <p id="exa-hint" hidden>
-          <span>Optional. Testing runs a search that may cost money.</span>
-          <a
-            class="whitespace-nowrap"
-            href="https://dashboard.exa.ai/api-keys"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Get a key
-          </a>
-        </p>
         <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
           <input
             id="exa-key"
-            aria-describedby="exa-hint"
             type="password"
             required
             class="control compact"
@@ -204,9 +196,6 @@
         class="mt-2 flex flex-wrap items-center justify-between gap-2"
         hidden
       >
-        <button class="control compact" id="replace-exa" hidden>
-          Replace key
-        </button>
         <label>
           <input type="checkbox" id="exa-guest" /> Use guest credits
         </label><button class="control compact" id="forget-exa">
@@ -227,11 +216,13 @@
         placeholder="Optional"
       />
     </section>
-    <p
-      id="provider-message"
-      class="not-empty:mt-3 not-empty:text-accent"
-      role="status"
-    ></p>
+    <p class="local-only" id="budget-preview" aria-live="polite"></p>
+    <p class="local-only" id="budget-help">
+      Leave blank for no local limit. The investigation pauses when reported
+      costs reach this amount. The last request may exceed it.
+    </p>
+    <p id="provider-message" role="status"></p>
+
     <section id="hosted-settings" class="mt-4 border-t border-line pt-3" hidden>
       <strong>Guest credits</strong>
       <p id="guest-limits"></p>

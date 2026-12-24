@@ -1,6 +1,6 @@
 import type { Translate } from "./panel-search.ts";
 import { writable } from "svelte/store";
-import { routerModels } from "../adapters/openrouter/catalog.ts";
+import { routerModel, routerModels } from "../adapters/openrouter/catalog.ts";
 
 export type Provider = {
   id: string;
@@ -39,6 +39,34 @@ const examplePrice = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 3,
   roundingMode: "trunc",
 });
+// Match the model picker's example of 100,000 uncached input and 10,000 output tokens.
+function exampleCost({ input, output }: { input: number; output: number }) {
+  return (input * 100_000 + output * 10_000) / 1_000_000;
+}
+
+export function budgetPreview(
+  id: string | undefined,
+  amount: number,
+  t: Translate,
+  locale: string,
+) {
+  const model = routerModel(id);
+  if (!model || amount < 0 || !Number.isFinite(amount)) return "";
+  const scale = amount / exampleCost(model);
+  const tokens = new Intl.NumberFormat(locale, { maximumSignificantDigits: 3 });
+  const price = new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency: "USD",
+    maximumSignificantDigits: 6,
+  });
+  return t(
+    "{amount} buys about {input} uncached input and {output} output tokens (10:1 ratio). Search costs extra.",
+  )
+    .replace("{amount}", price.format(amount))
+    .replace("{input}", tokens.format(100_000 * scale))
+    .replace("{output}", tokens.format(10_000 * scale));
+}
+
 export function modelRows(providers: Provider[]) {
   return providers.flatMap<Row>((provider) =>
     provider.id === "openrouter"
@@ -52,9 +80,7 @@ export function modelRows(providers: Provider[]) {
             input: usd.format(input),
             output: usd.format(output),
             cached: usd.format(cacheRead),
-            example: examplePrice.format(
-              (input * 100_000 + output * 10_000) / 1_000_000,
-            ),
+            example: examplePrice.format(exampleCost({ input, output })),
           }))
       : [{ provider, label: provider.label }],
   );

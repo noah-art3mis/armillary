@@ -239,6 +239,23 @@ async (page) => {
   await page.keyboard.press("Escape");
   await page.click("#funding-button");
   check(!(await page.inputValue("#openrouter-key")), "Retained unsaved key");
+  const hold = Promise.withResolvers();
+  await page.route(
+    "**/api/keys",
+    async (route) => {
+      await hold.promise;
+      await route.abort();
+    },
+    { times: 1 },
+  );
+  await page.fill("#openrouter-key", "fictional");
+  await page.click("#save-openrouter");
+  const locked =
+    (await page.isDisabled("#openrouter-key")) &&
+    !(await page.inputValue("#openrouter-key"));
+  hold.resolve();
+  check(locked, "Hosted key remained editable or retained during verification");
+  await page.waitForSelector("#openrouter-key:enabled");
   await page.fill("#openrouter-key", "placeholder-router");
   await page.click("#save-openrouter");
   await page.waitForSelector("#forget-openrouter");

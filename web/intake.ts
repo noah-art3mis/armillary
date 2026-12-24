@@ -9,6 +9,7 @@ export function installIntake(
   account: ReturnType<typeof hostedControls>,
   home: () => Promise<void>,
   caseHash: (id: string) => string,
+  setup: () => void,
 ) {
   const { api, t, navigate, error } = session;
   let submitting = false;
@@ -165,8 +166,7 @@ export function installIntake(
   }
   $("submit-case").onsubmit = (e) => {
     e.preventDefault();
-    if ($<HTMLButtonElement>("begin").dataset.available === "false")
-      $<HTMLDialogElement>("settings").showModal();
+    if ($<HTMLButtonElement>("begin").dataset.available === "false") setup();
     else create();
   };
   $<HTMLTextAreaElement>("claim").oninput = () =>
