@@ -18,7 +18,7 @@ import {
   LiveDoc,
 } from "@earendil-works/pi-durable";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
-import { tools } from "./tools.ts";
+import { tools, generationTool } from "./tools.ts";
 import { identity } from "../openrouter/index.ts";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
 import { instructions } from "./prompt.ts";
@@ -38,7 +38,15 @@ function guarded(models: Models, port: Port) {
       };
       return models.streamSimple(
         model,
-        context,
+        {
+          ...context,
+          tools: context.tools?.map(generationTool),
+          messages: context.messages.map((m) =>
+            m.role === "system" && m.toolsAdded
+              ? { ...m, toolsAdded: m.toolsAdded.map(generationTool) }
+              : m,
+          ),
+        },
         !permission.allowTools ? { ...request, toolChoice: "none" } : request,
       );
     }
