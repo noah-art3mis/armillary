@@ -1,8 +1,12 @@
+import type { DefaultTreeAdapterTypes as Tree } from "parse5";
 import { PublicError } from "../../domain/rejection.ts";
 import { z } from "zod";
 const iso = z.union([z.iso.date(), z.iso.datetime({ offset: true })]);
 
-export function publication(value, endPublishedDate) {
+export function publication(
+  value: unknown,
+  endPublishedDate?: string,
+): { publishedDate?: string; dateWarning?: string } {
   if (!endPublishedDate) return {};
   const clean =
     typeof value === "string"
@@ -13,11 +17,17 @@ export function publication(value, endPublishedDate) {
   return { publishedDate: clean };
 }
 
-export function tooLate({ publishedDate }, cutoff) {
-  return !!publishedDate && Date.parse(publishedDate) >= Date.parse(cutoff);
+export function tooLate(
+  { publishedDate }: ReturnType<typeof publication>,
+  cutoff?: string,
+) {
+  return !!publishedDate && Date.parse(publishedDate) >= Date.parse(cutoff!);
 }
 
-export function verifyPublication(info, cutoff) {
+export function verifyPublication(
+  info: ReturnType<typeof publication>,
+  cutoff?: string,
+) {
   if (tooLate(info, cutoff))
     throw new PublicError("This source was published at or after the cutoff.");
   return info;
@@ -25,9 +35,9 @@ export function verifyPublication(info, cutoff) {
 
 // Read publisher metadata during the existing HTML traversal. Ignore unrelated
 // timestamps in body text, article links and nested structured data.
-export function publicationMetadata(cutoff, pageUrl) {
+export function publicationMetadata(cutoff: string, pageUrl: string) {
   let info = publication(null, cutoff);
-  function consider(raw) {
+  function consider(raw: unknown) {
     const candidate = publication(raw, cutoff);
     if (
       candidate.publishedDate &&
@@ -36,7 +46,13 @@ export function publicationMetadata(cutoff, pageUrl) {
     )
       info = candidate;
   }
-  function considerPage(item) {
+  function considerPage(item: {
+    datePublished?: unknown;
+    "@type"?: unknown;
+    url?: unknown;
+    mainEntityOfPage?: { "@id"?: unknown };
+    "@id"?: unknown;
+  }) {
     if (!item?.datePublished) return;
     const types = [item["@type"]].flat();
     if (
@@ -61,19 +77,26 @@ export function publicationMetadata(cutoff, pageUrl) {
     }
     consider(item.datePublished);
   }
-  function visit(node) {
+  function visit(node: Tree.Element) {
     if (node.tagName !== "meta" && node.tagName !== "script") return;
-    const attr = (name) => node.attrs.find((a) => a.name === name)?.value;
+    const attr = (name: string) =>
+      node.attrs.find((a) => a.name === name)?.value;
     if (node.tagName === "meta") {
       const key = attr("property") ?? attr("name") ?? attr("itemprop");
       if (
-        ["article:published_time", "datepublished"].includes(key?.toLowerCase())
+        ["article:published_time", "datepublished"].includes(
+          key?.toLowerCase() ?? "",
+        )
       )
         consider(attr("content"));
     } else if (attr("type") === "application/ld+json") {
       let data;
       try {
-        data = JSON.parse(node.childNodes.map((n) => n.value).join(""));
+        data = JSON.parse(
+          node.childNodes
+            .map((n) => ("value" in n ? n.value : undefined))
+            .join(""),
+        );
       } catch {
         return;
       }

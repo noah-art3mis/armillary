@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { start } from "../hosted/server.js";
-import { defaultModel } from "../adapters/openrouter/catalog.js";
+import { start } from "../hosted/server.ts";
+import { defaultModel } from "../adapters/openrouter/catalog.ts";
 const dir = await mkdtemp(join(tmpdir(), "armillary-browser-"));
 const server = await start({
   dir,

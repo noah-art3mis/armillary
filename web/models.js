@@ -1,5 +1,5 @@
 import { icon } from "./icons.js";
-import { routerModels, defaultModel } from "../adapters/openrouter/catalog.js";
+import { routerModels, defaultModel } from "../adapters/openrouter/catalog.ts";
 
 const usd = new Intl.NumberFormat("en-US", {
   style: "currency",

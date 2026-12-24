@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-export function localObjects(dir) {
+export function localObjects(dir: string) {
   const folder = join(dir, "objects");
   return {
-    async put(key, bytes) {
+    async put(key: string, bytes: Buffer) {
       await mkdir(folder, { recursive: true, mode: 0o700 });
       const path = join(folder, randomUUID());
       try {
@@ -15,6 +15,6 @@ export function localObjects(dir) {
         throw error;
       }
     },
-    get: (key) => readFile(join(folder, key)),
+    get: (key: string) => readFile(join(folder, key)),
   };
 }

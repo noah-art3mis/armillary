@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { start } from "./server.js";
-import { defaultModel, routerModels } from "../adapters/openrouter/catalog.js";
+import { start } from "./server.ts";
+import { defaultModel, routerModels } from "../adapters/openrouter/catalog.ts";
 const env = {
   ARMILLARY_SECRET: "fictional",
   GUEST_ALLOWED_MODELS: defaultModel,
@@ -275,7 +275,7 @@ test("API activity refreshes the cookie and delayed writes lose authority at log
   assert.match(config.headers.get("set-cookie") ?? "", /Max-Age=2592000/);
 });
 test("an exhausted guest cannot start upload processing", async (t) => {
-  const { openCases } = await import("../adapters/workspace.js");
+  const { openCases } = await import("../adapters/workspace.ts");
   const dir = await mkdtemp(join(tmpdir(), "quota-intake-"));
   let uploads = 0;
   const app = openCases({

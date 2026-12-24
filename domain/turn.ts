@@ -23,7 +23,7 @@ export function recordTurn(
     tokens: number;
     aborted: boolean;
     complete: boolean;
-    receipted: boolean;
+    receipted?: boolean;
     metered: boolean;
   },
 ) {

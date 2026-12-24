@@ -1,7 +1,7 @@
 import { test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { access } from "./access.js";
+import { access } from "./access.ts";
 const config = {
   secret: "fictional",
   sessionDays: 30,

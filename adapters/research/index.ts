@@ -1,11 +1,17 @@
+import type { DefaultTreeAdapterTypes as Tree } from "parse5";
+import type { Download } from "./documents.ts";
+import type {
+  SubmissionFile,
+  SearchOptions,
+} from "../../application/session.ts";
 import { PublicError } from "../../domain/rejection.ts";
-import { localObjects } from "../filesystem/objects.js";
-import { originals } from "./objects.js";
-import { publicationMetadata } from "./publication.js";
-import { exa } from "../exa.js";
+import { localObjects } from "../filesystem/objects.ts";
+import { originals } from "./objects.ts";
+import { publicationMetadata } from "./publication.ts";
+import { exa } from "../exa.ts";
 
-import { extract, address, retrieve, BlockedDocument } from "./documents.js";
-const images = new Map([
+import { extract, address, retrieve, BlockedDocument } from "./documents.ts";
+const images = new Map<string, (bytes: Buffer) => boolean>([
   ["image/png", (bytes) => bytes.toString("hex", 0, 8) === "89504e470d0a1a0a"],
   [
     "image/jpeg",
@@ -23,9 +29,20 @@ const images = new Map([
   ],
 ]);
 
-async function describe(bytes, mime, signal, url, inspectElement) {
+async function describe(
+  bytes: Buffer,
+  mime: string,
+  signal?: AbortSignal,
+  url?: string,
+  inspectElement?: (element: Tree.Element) => void,
+): Promise<{
+  title?: string;
+  text: string;
+  links: { url: string; label: string }[];
+  pages?: string[];
+}> {
   if (images.has(mime)) {
-    if (!images.get(mime)(bytes))
+    if (!images.get(mime)!(bytes))
       throw new PublicError("File does not match its image type");
     return { text: "", links: [] };
   }
@@ -47,16 +64,33 @@ export function createResearch({
   fetch = globalThis.fetch,
   download,
   authorizeSearch,
+}: {
+  dir: string;
+  objects?: Parameters<typeof originals>[0];
+  apiKey?: string;
+  fetch?: typeof globalThis.fetch;
+  download?: Download;
+  authorizeSearch?: Parameters<typeof exa>[2];
 }) {
   const { save, original } = originals(objects);
 
   const { search, contents, prices } = exa(apiKey, fetch, authorizeSearch);
   async function read(
-    value,
-    { signal, allowFallback = false, beforeFallback, endPublishedDate } = {},
+    value: string,
+    {
+      signal,
+      allowFallback = false,
+      beforeFallback,
+      endPublishedDate,
+    }: SearchOptions & {
+      allowFallback?: boolean;
+      beforeFallback?: () => void;
+    } = {},
   ) {
     const url = address(value);
-    let document, direct;
+    let document,
+      direct:
+        (Awaited<ReturnType<typeof save>> & { finalUrl: string }) | undefined;
     try {
       document = await retrieve(url, download, signal);
     } catch (error) {
@@ -117,7 +151,7 @@ export function createResearch({
     original,
     read,
     search,
-    async upload({ name, type, data }, signal) {
+    async upload({ name, type, data }: SubmissionFile, signal?: AbortSignal) {
       signal?.throwIfAborted();
       if (typeof data !== "string" || !data.length)
         throw new PublicError("Empty upload");

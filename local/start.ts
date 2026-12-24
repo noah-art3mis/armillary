@@ -1,7 +1,7 @@
-import { localCredentials } from "./credentials.js";
+import { localCredentials } from "./credentials.ts";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { serve } from "./http.js";
+import { serve } from "./http.ts";
 const collectionDir = join(homedir(), ".armillary");
 const server = await serve({
   dir: join(collectionDir, "local"),

@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { archive, graphJSON, openArchive } from "../projections/archive.ts";
 import { recorded } from "../fixtures/airport.js";
-import { openCases } from "../adapters/workspace.js";
-import { openStore } from "../adapters/sqlite/investigations.js";
+import { openCases } from "../adapters/workspace.ts";
+import { openStore } from "../adapters/sqlite/investigations.ts";
 import { knowledge, priorMatches } from "../domain/knowledge.ts";
 
 function caseFile() {

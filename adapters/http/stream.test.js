@@ -1,7 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { caseRequest } from "./routes.js";
+import { caseRequest } from "./routes.ts";
 test("slow viewers receive only the latest pending snapshot and finish", async () => {
   const chunks = [];
   let send,

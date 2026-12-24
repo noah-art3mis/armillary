@@ -9,9 +9,9 @@ export function dependsOnParent(event: { type?: string }, parent?: Event) {
   );
 }
 
-export function active(event?: Event): event is Event {
+export function active(event?: Event) {
   return (
-    !!event &&
+    event &&
     !["stopped", "outdated", "pending", "failed", "interrupted"].includes(
       event.status ?? "",
     )
@@ -20,6 +20,7 @@ export function active(event?: Event): event is Event {
 
 export function dependsOnMissing(target: Event | undefined, role: string) {
   return (
+    target &&
     active(target) &&
     ((target.type === "assertion" && target.missing.includes(role)) ||
       (target.type === "question" &&
@@ -57,7 +58,7 @@ export function assessHistory(events: Event[]) {
     const parent = seen.get(e.parent);
     seen.set(e.id, e);
 
-    if (!active(e as Event | undefined)) {
+    if (!active(e)) {
       unavailable.add(e.id);
       continue;
     }

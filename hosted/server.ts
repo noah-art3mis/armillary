@@ -1,9 +1,12 @@
-import { readJson, requestFailed } from "../adapters/http/errors.js";
-import { networkId } from "./network.js";
+import type { IncomingMessage } from "node:http";
+import type { AddressInfo } from "node:net";
+import type { Browser } from "./access.ts";
+import { readJson, requestFailed } from "../adapters/http/errors.ts";
+import { networkId } from "./network.ts";
 import { existsSync, statfsSync } from "node:fs";
-import { exportLibrary } from "./export.js";
+import { exportLibrary } from "./export.ts";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { reference } from "./reference.js";
+import { reference } from "./reference.ts";
 import { blindItem } from "../bench/averitec.js";
 import { createServer } from "node:http";
 import { once } from "node:events";
@@ -11,15 +14,16 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import { openCases } from "../adapters/workspace.js";
-import { routerModel, routerModels } from "../adapters/openrouter/catalog.js";
-import { caseRequest, pages, servePage } from "../adapters/http/routes.js";
-import { access } from "./access.js";
-import { allowance } from "./allowance.js";
-import { notice } from "./notice.js";
-import { fundingPolicy } from "./providers.js";
+import { openCases } from "../adapters/workspace.ts";
+import { routerModel, routerModels } from "../adapters/openrouter/catalog.ts";
+import { caseRequest, pages, servePage } from "../adapters/http/routes.ts";
+import { access } from "./access.ts";
+import { allowance } from "./allowance.ts";
+import { notice } from "./notice.ts";
+import { fundingPolicy } from "./providers.ts";
 
-function settings(env) {
+export type Settings = ReturnType<typeof settings>;
+function settings(env: NodeJS.ProcessEnv) {
   const required = z.string().trim().min(1);
   const dollars = z.coerce.number().positive();
   const models = required
@@ -28,6 +32,7 @@ function settings(env) {
     .map((m) => m.trim());
   if (!models.every(routerModel)) throw Error("Unknown guest model");
   return {
+    origin: "",
     secret: required.parse(env.ARMILLARY_SECRET),
     accounts: !!(env.RESEND_API_KEY?.trim() && env.RESEND_FROM?.trim()),
     from: env.RESEND_FROM?.trim(),
@@ -41,7 +46,13 @@ function settings(env) {
     exa: required.parse(env.ARMILLARY_EXA_API_KEY),
   };
 }
-async function read(req) {
+type RequestBody = {
+  email?: string;
+  token?: string;
+  key?: unknown;
+  action?: unknown;
+};
+async function read(req: IncomingMessage): Promise<RequestBody> {
   const parts = [];
   let length = 0;
   for await (const part of req) {
@@ -62,6 +73,13 @@ export async function start({
     const { bavail, bsize } = statfsSync(dir);
     return bavail * bsize;
   },
+}: {
+  dir: string;
+  env?: NodeJS.ProcessEnv;
+  request?: typeof fetch;
+  preview?: boolean;
+  clock?: () => number;
+  space?: () => number;
 }) {
   const config = settings(env);
   const storageLow = () => space() < 100 * 1024 * 1024;
@@ -71,7 +89,7 @@ export async function start({
       )
     : null;
   if (!preview) {
-    const origin = new URL(env.ARMILLARY_ORIGIN || env.RENDER_EXTERNAL_URL);
+    const origin = new URL(env.ARMILLARY_ORIGIN || env.RENDER_EXTERNAL_URL!);
     if (origin.protocol !== "https:")
       throw Error("Hosted origin must use HTTPS");
     config.origin = origin.origin;
@@ -84,9 +102,12 @@ export async function start({
       if (storageLow()) throw notice(storageMessage);
     }),
     billing = allowance(db, config);
-  const browser = new AsyncLocalStorage();
-  const libraries = new Map();
-  let cleanup;
+  const browser = new AsyncLocalStorage<Browser>();
+  const libraries = new Map<
+    string,
+    { pending: number; idle: () => void; app: ReturnType<typeof openCases> }
+  >();
+  let cleanup: Promise<void> | undefined;
   function expire() {
     return (cleanup ??= auth
       .expire(async (guest) => {
@@ -104,12 +125,12 @@ export async function start({
       }));
   }
   await expire();
-  function acquire(owner) {
+  function acquire(owner: string) {
     let entry = libraries.get(owner);
     if (!entry) {
       const idle = () => {
-        if (!entry.pending && !entry.app.busy() && libraries.delete(owner))
-          void entry.app.close();
+        if (!entry!.pending && !entry!.app.busy() && libraries.delete(owner))
+          void entry!.app.close();
       };
       entry = {
         pending: 0,
@@ -139,8 +160,8 @@ export async function start({
     };
   }
   const server = createServer(async (req, res) => {
-    let renew;
-    const reply = (code, data) => {
+    let renew: (() => void) | undefined;
+    const reply = (code: number, data?: unknown) => {
       if (code !== 403 && !res.hasHeader("Set-Cookie")) renew?.();
       res.writeHead(code, { "Content-Type": "application/json" });
       res.end(JSON.stringify(data));
@@ -159,7 +180,7 @@ export async function start({
         await expire();
         return reply(200, { ok: true, storageLow: storageLow() });
       }
-      const url = new URL(req.url, config.origin),
+      const url = new URL(req.url!, config.origin),
         path = url.pathname;
       if (req.headers.host !== url.host || url.origin !== config.origin)
         return deny();
@@ -171,7 +192,7 @@ export async function start({
       if (
         (req.headers.origin && req.headers.origin !== config.origin) ||
         !["same-origin", "none", undefined].includes(
-          req.headers["sec-fetch-site"],
+          req.headers["sec-fetch-site"] as string | undefined,
         )
       )
         return deny();
@@ -183,7 +204,7 @@ export async function start({
       )
         return deny();
       if (!req.headers.cookie?.includes("__Host-armillary=")) return deny();
-      let cookie;
+      let cookie: string;
       const session = auth.visit(
         req.headers.cookie,
         (value) => (cookie = value),
@@ -207,18 +228,18 @@ export async function start({
       if (marker !== undefined && marker !== session.id) return deny();
       if (path === "/api/config")
         res.setHeader("X-Armillary-Session", session.id);
-      let body;
+      let body: RequestBody | undefined;
       if (method === "POST") {
         body = await readJson(() => read(req));
         if (!auth.active(session)) return deny();
         if (!config.accounts && ["/api/email", "/api/sign-in"].includes(path))
           return reply(404, { error: "Page unavailable." });
         if (path === "/api/email") {
-          await auth.send(session, body.email, cancellation.signal);
+          await auth.send(session, body.email!, cancellation.signal);
           return reply(204);
         }
         if (path === "/api/sign-in") {
-          res.setHeader("Set-Cookie", auth.signIn(session, body.token));
+          res.setHeader("Set-Cookie", auth.signIn(session, body.token!));
           return reply(204);
         }
         if (path === "/api/sign-out") {
@@ -263,13 +284,13 @@ export async function start({
       try {
         if (method === "GET" && path === "/api/cases/export") {
           renew();
-          return await exportLibrary(lease.app, res, () =>
+          return await exportLibrary(lease!.app, res, () =>
             auth.requireSession(session),
           );
         }
         const benchmark = /^\/api\/cases\/([a-f0-9-]+)\/reference$/.exec(path);
         if (rows && method === "GET" && benchmark) {
-          const answer = reference(rows, lease.app.get(benchmark[1]));
+          const answer = reference(rows, lease!.app.get(benchmark[1]));
           return answer
             ? reply(200, answer)
             : reply(404, { error: "Reference unavailable." });
@@ -308,7 +329,7 @@ export async function start({
         }
         await browser.run(session, () =>
           caseRequest({
-            app: lease.app,
+            app: lease!.app,
             req,
             res,
             url,
@@ -330,7 +351,9 @@ export async function start({
   });
   server.listen(Number(env.PORT), preview ? "127.0.0.1" : "0.0.0.0");
   await once(server, "listening");
-  if (preview) config.origin = "http://127.0.0.1:" + server.address().port;
+  if (preview)
+    config.origin =
+      "http://127.0.0.1:" + (server.address() as AddressInfo).port;
   return {
     origin: config.origin,
     async close() {

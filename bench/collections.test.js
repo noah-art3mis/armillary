@@ -4,7 +4,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { install } from "./collections.js";
-import { serve } from "../local/http.js";
+import { serve } from "../local/http.ts";
 test("DRUID groups annotated passages, keeps labels off the draft and reveals native annotations only on demand", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "claims-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));

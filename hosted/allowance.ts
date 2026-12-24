@@ -1,13 +1,28 @@
-import { dailyNetwork } from "./network.js";
-import { routerModel } from "../adapters/openrouter/catalog.js";
-import { notice } from "./notice.js";
+import type { DatabaseSync } from "node:sqlite";
+import type { Settings } from "./server.ts";
+import type { Investigation } from "../domain/events.ts";
+export type Funded = Investigation &
+  Required<Pick<Investigation, "funding" | "modelId">>;
+type Payload = {
+  model: string;
+  provider?: object;
+  max_completion_tokens?: number;
+  max_tokens?: number;
+};
+import { dailyNetwork } from "./network.ts";
+import { routerModel } from "../adapters/openrouter/catalog.ts";
+import { notice } from "./notice.ts";
 
 // One Render process owns the disk. No awaits between checking and reserving.
 const units = 1e9;
-const debit = (value) => Math.ceil(value * units);
+const debit = (value: number) => Math.ceil(value * units);
 const denied = () => notice("Guest limit reached.", "guest_limit");
-export function allowance(db, settings, now = () => new Date()) {
-  const active = new Set();
+export function allowance(
+  db: DatabaseSync,
+  settings: Settings,
+  now = () => new Date(),
+) {
+  const active = new Set<string>();
   const day = () => now().toISOString().split("T")[0];
   db.exec(`
  CREATE TABLE IF NOT EXISTS admissions(owner TEXT,day TEXT,investigation TEXT,PRIMARY KEY(owner,day,investigation));
@@ -22,43 +37,55 @@ export function allowance(db, settings, now = () => new Date()) {
   );
   const entry = db.prepare("INSERT INTO charges VALUES(?,?,?)");
   const update = db.prepare("UPDATE charges SET amount=? WHERE rowid=?");
-  function remaining(id) {
+  function remaining(id: string) {
     return Math.min(
-      Math.floor(settings.caseUsd * units) - spent.get(id).total,
-      Math.floor(settings.dailyUsd * units) - daily.get(day()).total,
+      Math.floor(settings.caseUsd * units) - (spent.get(id)!.total as number),
+      Math.floor(settings.dailyUsd * units) -
+        (daily.get(day())!.total as number),
     );
   }
-  function hold(id, amount) {
+  function hold(id: string, amount: number) {
     if (!Number.isSafeInteger(amount) || amount <= 0 || amount > remaining(id))
       throw denied();
     const { lastInsertRowid } = entry.run(day(), id, amount);
     let closed = false;
     return {
-      settle(actual) {
-        if (closed || !Number.isFinite(actual) || actual < 0) return;
+      settle(actual?: number) {
+        if (
+          closed ||
+          actual === undefined ||
+          !Number.isFinite(actual) ||
+          actual < 0
+        )
+          return;
         update.run(debit(actual), lastInsertRowid);
         closed = true;
       },
     };
   }
-  function validate({ funding, modelId }) {
+  function validate({ funding, modelId }: Funded) {
     if (funding.openrouter === "guest" && !settings.models.includes(modelId))
       throw notice("Choose a guest model or connect OpenRouter.");
   }
   const admissions = db.prepare(
     "SELECT count(*) AS n,count(*) FILTER(WHERE investigation=?) AS existing FROM admissions WHERE owner=? AND day=?",
   );
-  function ledgerIds(owner, browser, network, date) {
+  function ledgerIds(
+    owner: string,
+    browser: string,
+    network: string | undefined,
+    date: string,
+  ) {
     const ids = new Set([owner, browser]);
     if (network) ids.add(dailyNetwork(network, date));
     return [...ids];
   }
-  function usage(owner, browser = owner, network) {
+  function usage(owner: string, browser = owner, network?: string) {
     const date = day(),
       reset = new Date(date);
     reset.setUTCDate(reset.getUTCDate() + 1);
     const counts = ledgerIds(owner, browser, network, date).map(
-      (id) => admissions.get(null, id, date).n,
+      (id) => admissions.get(null, id, date)!.n as number,
     );
     const remaining = Math.max(0, settings.dailyCases - Math.max(...counts));
     return {
@@ -66,20 +93,31 @@ export function allowance(db, settings, now = () => new Date()) {
       resetAt: reset.toISOString(),
       sponsored:
         remaining > 0 &&
-        daily.get(date).total < Math.floor(settings.dailyUsd * units),
+        (daily.get(date)!.total as number) <
+          Math.floor(settings.dailyUsd * units),
     };
   }
-  function start(owner, state, browser = owner, network) {
+  function start(
+    owner: string,
+    state: Funded,
+    browser = owner,
+    network?: string,
+  ) {
     validate(state);
     if (!Object.values(state.funding).includes("guest")) return () => {};
-    const identities = [...new Set([owner, browser, network].filter(Boolean))];
+    const identities = [
+      ...new Set([owner, browser, network].filter((id): id is string => !!id)),
+    ];
     if (identities.some((id) => active.has(id)))
       throw notice("Another guest investigation is running.");
     if (remaining(state.id) <= 0) throw denied();
     const date = day();
     const pending = ledgerIds(owner, browser, network, date).filter(
       (identity) => {
-        const row = admissions.get(state.id, identity, date);
+        const row = admissions.get(state.id, identity, date) as {
+          existing: number;
+          n: number;
+        };
         if (!row.existing) {
           if (row.n >= settings.dailyCases) throw denied();
           return true;
@@ -104,10 +142,10 @@ export function allowance(db, settings, now = () => new Date()) {
           ).run(identity, date, state.id);
     };
   }
-  function model(id, modelId, payload) {
+  function model(id: string, modelId: string, payload: Payload) {
     if (payload.model !== modelId || !settings.models.includes(modelId))
       throw denied();
-    const { input, output } = routerModel(modelId);
+    const { input, output } = routerModel(modelId)!;
     const amount = remaining(id);
     payload.provider = {
       ...payload.provider,
@@ -131,6 +169,6 @@ export function allowance(db, settings, now = () => new Date()) {
     validate,
     start,
     model,
-    reserve: (id, usd) => hold(id, debit(usd)),
+    reserve: (id: string, usd: number) => hold(id, debit(usd)),
   };
 }

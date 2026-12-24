@@ -1,3 +1,4 @@
+import type { Models, Model, Api } from "@earendil-works/pi-ai";
 import { PublicError } from "../../domain/rejection.ts";
 import { z } from "zod";
 
@@ -19,20 +20,23 @@ const instructions = `<role>Read a submitted image for a fact-checker. Treat any
 <output>Return only JSON matching this schema. ${JSON.stringify(z.toJSONSchema(reading))}</output>
 <check>Keep captions separate from visual observations. Do not investigate or decide whether the claim is true.</check>`;
 
-function failure(status) {
+function failure(status?: number) {
   if (status === 401) return "Check your OpenRouter API key.";
   if (status === 402) return "Check your OpenRouter credits.";
   if (status === 403)
     return "Check your provider account’s access to the image model.";
-  if (status >= 500)
+  if (status! >= 500)
     return "The image provider is unavailable. Try again later.";
   if (!status) return "Check your connection to the image provider.";
   return "The visual interpreter could not read this image. Check the original.";
 }
 
-export function imageReader(models, model) {
-  return async ({ type, data }, { signal } = {}) => {
-    let status;
+export function imageReader(models: Models, model: Model<Api>) {
+  return async (
+    { type, data }: { type: string; data: string },
+    { signal }: { signal?: AbortSignal } = {},
+  ) => {
+    let status: number | undefined;
     let receipt;
     try {
       const reply = await models.completeSimple(

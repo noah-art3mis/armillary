@@ -139,7 +139,7 @@ export type Failure = {
 export type Input = { content: string; requestId: string };
 export type Reply = {
   isError: boolean;
-  output: { type: string; text: string }[];
+  output: { type: "text"; text: string }[];
 };
 export type Investigation = {
   id: string;

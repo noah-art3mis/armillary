@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { localCredentials } from "./credentials.js";
+import { localCredentials } from "./credentials.ts";
 test("dedicated Armillary credentials cannot mix with older project keys", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "credentials-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));

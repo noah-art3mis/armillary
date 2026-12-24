@@ -1,3 +1,6 @@
+import type { IncomingMessage, ServerResponse } from "node:http";
+import type { createCases } from "../../application/cases.ts";
+import type { Snapshot } from "../../projections/snapshot.ts";
 import { encode } from "../../projections/stream.ts";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -24,7 +27,7 @@ const fields = z.strictObject({
               md: "text/markdown",
               txt: "text/plain",
               pdf: "application/pdf",
-            }[file.name.split(".").pop().toLowerCase()],
+            }[file.name.split(".").pop()!.toLowerCase()]!,
         })),
     )
     .default([]),
@@ -39,7 +42,7 @@ function valid({
   time,
   place,
   endPublishedDate,
-}) {
+}: z.infer<typeof fields>) {
   return provider === "airport"
     ? !modelId &&
         !searchProvider &&
@@ -82,8 +85,13 @@ export const pages = new Map([
   ["/share.png", ["share.png", "image/png"]],
   ["/touch.png", ["touch.png", "image/png"]],
 ]);
-export async function servePage(req, res, path, origin) {
-  const [name, mime] = pages.get(path);
+export async function servePage(
+  req: IncomingMessage,
+  res: ServerResponse,
+  path: string,
+  origin: string,
+) {
+  const [name, mime] = pages.get(path)!;
   const bytes = await readFile(
     new URL("../../dist/local/" + name, import.meta.url),
   );
@@ -115,6 +123,15 @@ export async function caseRequest({
   reply,
   hosted = false,
   streamAccess,
+}: {
+  app: ReturnType<typeof createCases>;
+  req: IncomingMessage;
+  res: ServerResponse;
+  url: URL;
+  read: () => unknown;
+  reply: (code: number, data?: unknown) => void;
+  hosted?: boolean;
+  streamAccess?: { active(): boolean; onRevoke(close: () => void): () => void };
 }) {
   const { method } = req,
     path = url.pathname;
@@ -141,11 +158,11 @@ export async function caseRequest({
       res.writeHead(200, { "content-type": "text/event-stream" });
       const frame = encode();
       let blocked = false,
-        pending;
+        pending: Snapshot | undefined;
       function close() {
         res.end();
       }
-      function send(state) {
+      function send(state: Snapshot) {
         if (res.writableEnded || res.destroyed) return;
         if (streamAccess && !streamAccess.active()) return close();
         if (blocked) {

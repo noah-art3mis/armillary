@@ -33,7 +33,7 @@ async function interpretImages(session: Session, connection: Connection) {
     event.detail = "Checking the image for visible text and context.";
     save();
     try {
-      const reading = await connection.interpret(
+      const reading = await connection.interpret!(
         { type: mime, data: bytes.toString("base64") },
         { signal },
       );

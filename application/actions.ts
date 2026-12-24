@@ -123,21 +123,17 @@ export function actions(
       if (name === "record") return finish(record(state, args));
       if (name === "quote") return finish(capture(session, parent, args));
       if (name === "describe") {
-        const observations = [
-          ...new Set([args.parent, ...(args.links ?? [])]),
-        ].map((id) => node(state, id));
-        for (const item of observations)
+        const selected = [...new Set([args.parent, ...(args.links ?? [])])].map(
+          (id) => node(state, id),
+        );
+        const observations = selected.map((item) => {
           if (item.type !== "observation" || inactive(state, item))
             throw new PublicError(
               item.id + " must be a current observation. Use quote first.",
             );
-        return finish(
-          organize(
-            state,
-            observations as InvestigationEvent<"observation">[],
-            args.assertions,
-          ),
-        );
+          return item;
+        });
+        return finish(organize(state, observations, args.assertions));
       }
       if (name === "prior") {
         const cases = await session.recall(args);
@@ -170,13 +166,15 @@ export function actions(
           "Budget reached. Ask to resume with a revised budget.",
         );
       }
-      pending = append(state, {
-        ...(name === "search"
-          ? { type: "search" as const, query: args.query, url: args.url }
-          : { type: "note" as const, query: args.query, url: args.url }),
+      const request = {
         title: args.purpose,
         detail: args.query ?? args.url,
         parent: args.parent,
+      };
+      pending = append(state, {
+        ...(name === "search"
+          ? { type: "search" as const, ...request, query: args.query }
+          : { type: "note" as const, ...request, url: args.url }),
         status: "pending",
         actor: "reader",
         cost: estimate,
@@ -184,9 +182,9 @@ export function actions(
       state.operations[key] = { id: pending.id };
       save();
       const signal = session.signal;
-      if (name === "search" && pending.type === "search") {
+      if (pending.type === "search") {
         const { results, cost, excludedByDate } = await research.search(
-          args.query,
+          pending.query,
           {
             signal,
             endPublishedDate: state.endPublishedDate,
@@ -205,19 +203,20 @@ export function actions(
         pending.status = "complete";
         return finish(pending);
       }
-      const doc = await research.read(args.url!, {
+      const read = pending;
+      const doc = await research.read(read.url!, {
         signal,
         allowFallback: true,
         endPublishedDate: state.endPublishedDate,
         beforeFallback() {
           signal.throwIfAborted();
-          if (awaitingIntent(state) || inactive(state, pending!))
+          if (awaitingIntent(state) || inactive(state, read))
             throw new PublicError("The question changed before fallback.");
           if (session.exhausted || !session.canSpend(research.prices.read)) {
             session.exhausted = true;
             throw new PublicError("No budget for a fallback copy.");
           }
-          pending!.cost = research.prices.read;
+          read.cost = research.prices.read;
           save();
         },
       });

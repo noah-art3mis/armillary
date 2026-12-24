@@ -1,23 +1,33 @@
-import { readJson, requestFailed } from "../adapters/http/errors.js";
+import type { AddressInfo } from "node:net";
+import { readJson, requestFailed } from "../adapters/http/errors.ts";
 import { benchmark } from "../bench/collections.js";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { join } from "node:path";
 import { json } from "node:stream/consumers";
-import { pages, caseRequest, servePage } from "../adapters/http/routes.js";
-import { createProviders } from "../adapters/openrouter/index.js";
+import { pages, caseRequest, servePage } from "../adapters/http/routes.ts";
+import { createProviders } from "../adapters/openrouter/index.ts";
 import { averitecCases, averitecReference } from "../bench/averitec.js";
-import { openCases } from "../adapters/workspace.js";
+import { openCases } from "../adapters/workspace.ts";
 
-export async function serve({ dir, collectionDir = dir, env = process.env }) {
+export async function serve({
+  dir,
+  collectionDir = dir,
+  env = process.env,
+}: {
+  dir: string;
+  collectionDir?: string;
+  env?: NodeJS.ProcessEnv;
+}) {
   const server = createServer();
   server.listen(Number(env.ARMILLARY_PORT ?? 0), "127.0.0.1");
   await once(server, "listening");
-  const host = "127.0.0.1:" + server.address().port,
+  const host = "127.0.0.1:" + (server.address() as AddressInfo).port,
     origin = "http://" + host;
-  let providers, app;
+  let providers: Awaited<ReturnType<typeof createProviders>>,
+    app: ReturnType<typeof openCases>;
   try {
-    providers = await createProviders({ dir, origin, env });
+    providers = await createProviders({ env });
     app = openCases({
       dir: join(dir, "cases"),
       defer: true,
@@ -29,7 +39,7 @@ export async function serve({ dir, collectionDir = dir, env = process.env }) {
     throw error;
   }
   server.on("request", async (req, res) => {
-    const reply = (status, value) => {
+    const reply = (status: number, value?: unknown) => {
       res.writeHead(status, { "content-type": "application/json" });
       res.end(JSON.stringify(value));
     };
@@ -45,18 +55,18 @@ export async function serve({ dir, collectionDir = dir, env = process.env }) {
     try {
       if (
         req.headers.host !== host ||
-        !req.url.startsWith("/") ||
-        req.url.startsWith("//")
+        !req.url!.startsWith("/") ||
+        req.url!.startsWith("//")
       )
         return deny();
-      const url = new URL(req.url, origin);
+      const url = new URL(req.url!, origin);
       if (url.origin !== origin) return deny();
       const path = url.pathname,
         method = req.method;
       if (
         (req.headers.origin && req.headers.origin !== origin) ||
         !["none", "same-origin", undefined].includes(
-          req.headers["sec-fetch-site"],
+          req.headers["sec-fetch-site"] as string | undefined,
         )
       )
         return deny();

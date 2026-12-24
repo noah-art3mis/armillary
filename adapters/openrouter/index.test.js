@@ -3,7 +3,7 @@ import { test, vi } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { createProviders } from "./index.js";
+import { createProviders } from "./index.ts";
 const origin = "http://127.0.0.1:10944";
 async function scratch(t, env = {}) {
   const dir = await mkdtemp(join(tmpdir(), "provider-test-"));

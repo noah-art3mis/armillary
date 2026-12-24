@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { serve } from "./http.js";
+import { serve } from "./http.ts";
 test("restarting the preview on a selected loopback port keeps saved links usable", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "restart-"));
   t.onTestFinished(() => rm(dir, { recursive: true }));
@@ -290,8 +290,8 @@ test("case intake saves the chosen model and exposes only Exa availability", asy
   assert.equal(sample.modelId, "deepseek/deepseek-v4.1-flash-1214");
 });
 test("saved plan investigations are read-only after removing the provider", async (t) => {
-  const { openStore } = await import("../adapters/sqlite/investigations.js");
-  const { openCases } = await import("../adapters/workspace.js");
+  const { openStore } = await import("../adapters/sqlite/investigations.ts");
+  const { openCases } = await import("../adapters/workspace.ts");
   const dir = await mkdtemp(join(tmpdir(), "old-provider-"));
   const db = openStore(dir);
   db.save({
@@ -328,7 +328,7 @@ test("the local server ignores keys from other projects", async (t) => {
 
 test("an existing investigation can be indexed and reopened without changing the case record format", async (t) => {
   const { DatabaseSync } = await import("node:sqlite");
-  const { openStore } = await import("../adapters/sqlite/investigations.js");
+  const { openStore } = await import("../adapters/sqlite/investigations.ts");
   const dir = await mkdtemp(join(tmpdir(), "old-library-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const path = join(dir, "investigations.sqlite");

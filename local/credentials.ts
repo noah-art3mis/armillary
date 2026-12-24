@@ -1,11 +1,14 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-export async function localCredentials(directory, env) {
-  async function key(name) {
+export async function localCredentials(
+  directory: string,
+  env: NodeJS.ProcessEnv,
+) {
+  async function key(name: string) {
     try {
       return (await readFile(join(directory, name), "utf8")).trim();
     } catch (e) {
-      if (e.code !== "ENOENT") throw e;
+      if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
     }
   }
   const [openrouter, exa] = await Promise.all([

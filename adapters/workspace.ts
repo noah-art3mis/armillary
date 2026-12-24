@@ -1,26 +1,31 @@
-import * as publicationPolicy from "./research/publication.js";
-import * as diagnostics from "../diagnostics.js";
+import type { Session } from "../application/session.ts";
+import type { Investigation } from "../domain/events.ts";
+import type { PiConnection } from "./pi/investigator.ts";
+import type { createProviders } from "./openrouter/index.ts";
+import type { fundingPolicy } from "../hosted/providers.ts";
+import * as publicationPolicy from "./research/publication.ts";
+import * as diagnostics from "../diagnostics.ts";
 
-import { defaultModel } from "./openrouter/catalog.js";
+import { defaultModel } from "./openrouter/catalog.ts";
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { openStore } from "./sqlite/investigations.js";
+import { openStore } from "./sqlite/investigations.ts";
 import { airportModel, airportResearch, claim } from "../fixtures/airport.js";
-import { createResearch } from "./research/index.js";
+import { createResearch } from "./research/index.ts";
 
 import { createCases } from "../application/cases.ts";
-import { runtime } from "./pi/investigator.js";
-import { providerFailure } from "./openrouter/failure.js";
+import { runtime } from "./pi/investigator.ts";
+import { providerFailure } from "./openrouter/failure.ts";
 
-function runFailure(session, stage, error) {
+function runFailure(session: Session, stage: string, error: unknown) {
   const { providerStatus, state } = session;
   const [code, recovery] =
-    error?.code === "provider_auth"
+    (error as { code?: string })?.code === "provider_auth"
       ? ["provider_auth", "reconnect"]
       : providerFailure(providerStatus);
   const guest = state.funding?.openrouter === "guest";
   return diagnostics.incident(
-    providerStatus >= 400 ? "model" : stage,
+    providerStatus! >= 400 ? "model" : stage,
     error,
     code,
     guest && code !== "internal" ? "wait" : recovery,
@@ -34,15 +39,22 @@ export function openCases({
   research = createResearch,
   hosted,
   apiKey,
+}: {
+  dir: string;
+  defer?: boolean;
+  providers?: Awaited<ReturnType<typeof createProviders>>;
+  research?: typeof createResearch;
+  hosted?: ReturnType<typeof fundingPolicy>;
+  apiKey?: string;
 }) {
-  const path = (id) => join(dir, id);
-  const sources = (id) => research({ dir: path(id), apiKey });
+  const path = (id: string) => join(dir, id);
+  const sources = (id: string) => research({ dir: path(id), apiKey });
 
-  const connect = (state) =>
+  const connect = (state: Investigation) =>
     state.provider === "airport"
       ? airportModel()
-      : providers.connect(state.provider, state.modelId);
-  return createCases({
+      : providers!.connect(state.provider, state.modelId);
+  return createCases<PiConnection>({
     publicationPolicy,
     store: openStore(dir),
     defer,

@@ -37,6 +37,6 @@ export const routerModels = [
   },
 ];
 export const defaultModel = routerModels[0].id;
-export function routerModel(id) {
+export function routerModel(id?: string) {
   return routerModels.find((m) => m.id === id);
 }

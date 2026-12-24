@@ -1,6 +1,7 @@
+import type { Provider } from "@earendil-works/pi-ai";
 import { PublicError } from "../../domain/rejection.ts";
-import { routerModel } from "./catalog.js";
-import { imageReader } from "./image.js";
+import { routerModel } from "./catalog.ts";
+import { imageReader } from "./image.ts";
 import { createModels } from "@earendil-works/pi-ai";
 import { openrouterProvider } from "@earendil-works/pi-ai/providers/openrouter";
 
@@ -21,7 +22,18 @@ const choices = [
   },
 ];
 
-export async function createProviders({ env = process.env, hostedStream }) {
+type Router = Provider;
+type HostedStream = (
+  router: Router,
+  ...args: Parameters<Router["streamSimple"]>
+) => ReturnType<Router["streamSimple"]>;
+export async function createProviders({
+  env = process.env,
+  hostedStream,
+}: {
+  env?: NodeJS.ProcessEnv;
+  hostedStream?: HostedStream;
+}) {
   const models = createModels({
     identity,
     authContext: {
@@ -32,15 +44,15 @@ export async function createProviders({ env = process.env, hostedStream }) {
       fileExists: async () => false,
     },
   });
-  const router = openrouterProvider();
-  function priced(model) {
+  const router: Router = openrouterProvider();
+  function priced<T extends { id: string; cost?: object }>(model: T) {
     const rates = routerModel(model.id);
     if (!rates) return model;
     const { input, output, cacheRead } = rates;
     return { ...model, cost: { ...model.cost, input, output, cacheRead } };
   }
   const chat = router.getModels().map(priced);
-  const all = router.getAllModels().map(priced);
+  const all = router.getAllModels!().map(priced);
   models.setProvider({
     ...router,
     ...(hostedStream
@@ -57,7 +69,7 @@ export async function createProviders({ env = process.env, hostedStream }) {
       }),
     );
   }
-  async function connect(id, selection) {
+  async function connect(id: string, selection?: string) {
     const choice = choices.find((c) => c.id === id);
     if (!choice) throw new PublicError("Unknown provider");
     const { provider, reason } = choice;
@@ -73,7 +85,7 @@ export async function createProviders({ env = process.env, hostedStream }) {
     return {
       models,
       model: { provider, modelId },
-      interpret: imageReader(models, models.getModel(provider, modelId)),
+      interpret: imageReader(models, models.getModel(provider, modelId)!),
     };
   }
   return { options, connect };

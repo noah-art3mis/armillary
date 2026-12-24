@@ -1,3 +1,10 @@
+import type { Models, ModelsSimpleStreamOptions } from "@earendil-works/pi-ai";
+import type { Session, Connection } from "../../application/session.ts";
+import type { Input } from "../../domain/events.ts";
+export type PiConnection = Connection & {
+  models: Models;
+  model: { provider: string; modelId: string };
+};
 import { followUp } from "../../domain/history.ts";
 import { join } from "node:path";
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/chord/context";
@@ -10,23 +17,23 @@ import {
   LiveDoc,
 } from "@earendil-works/pi-durable";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
-import { tools } from "./tools.js";
+import { tools } from "./tools.ts";
 import { beginTurn, recordTurn } from "../../domain/turn.ts";
-import { identity } from "../openrouter/index.js";
+import { identity } from "../openrouter/index.ts";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
-import { instructions } from "./prompt.js";
+import { instructions } from "./prompt.ts";
 
 // Apply the threshold at dispatch, including retries. A provider only
 // reports final model cost after a turn, so a turn can cross the threshold.
-function guarded(models, session) {
-  const gate = (model, context, options) => {
+function guarded(models: Models, session: Session) {
+  const gate: Models["streamSimple"] = (model, context, options) => {
     if (!session.pausing && !session.exhausted && session.canSpend(0)) {
       if (session.metered) {
         beginTurn(session.state);
         session.save();
       }
       delete session.providerStatus;
-      const request = {
+      const request: ModelsSimpleStreamOptions = {
         ...options,
         onResponse(response, providerModel) {
           session.providerStatus = response.status;
@@ -63,13 +70,17 @@ function guarded(models, session) {
   return new Proxy(models, {
     get(target, key) {
       if (key === "streamSimple") return gate;
-      const value = target[key];
+      const value = Reflect.get(target, key);
       return typeof value === "function" ? value.bind(target) : value;
     },
   });
 }
 
-export async function runtime(session, connection, dir) {
+export async function runtime(
+  session: Session,
+  connection: PiConnection,
+  dir: string,
+) {
   const { state, save } = session;
   const registry = createRegistry();
   registry.install(
@@ -116,7 +127,7 @@ export async function runtime(session, connection, dir) {
   const root = await harness.root(ctx, {
     agent: { model: connection.model, instructions },
   });
-  async function submit(content, steer = false, requestId) {
+  async function submit(content: string, steer = false, requestId?: string) {
     return root.submit(
       {
         type: "input",
@@ -129,9 +140,9 @@ export async function runtime(session, connection, dir) {
     );
   }
   return {
-    steer: (content) => submit(content, true),
+    steer: (content: string) => submit(content, true),
     close: () => harness.close(ctx),
-    async run(input) {
+    async run(input?: Input) {
       if (input) {
         await submit(input.content, false, input.requestId);
         delete state.pendingInput;
@@ -140,7 +151,7 @@ export async function runtime(session, connection, dir) {
       harness.resume();
       await root.waitForIdle(ctx);
       const live = await harness.snapshot(LiveDoc, root.id, ctx);
-      if (live.runFailure) throw Error("Investigation turn failed");
+      if (live!.runFailure) throw Error("Investigation turn failed");
     },
   };
 }

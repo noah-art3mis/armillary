@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { openCases } from "../adapters/workspace.js";
+import { openCases } from "../adapters/workspace.ts";
 
 async function setup(t, options = {}) {
   const dir = await mkdtemp(join(tmpdir(), "local-airport-"));
@@ -65,7 +65,7 @@ test("airport connects an actual quoted passage to the report and reopens offlin
   await viewer.close();
 });
 import { recorded } from "../fixtures/airport.js";
-import { createResearch } from "../adapters/research/index.js";
+import { createResearch } from "../adapters/research/index.ts";
 function fake(turns, services = {}) {
   return {
     providers: { connect: async () => ({ ...recorded(turns), ...services }) },

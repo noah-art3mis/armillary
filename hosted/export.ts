@@ -1,3 +1,5 @@
+import type { ServerResponse } from "node:http";
+import type { createCases } from "../application/cases.ts";
 import { ZipFile } from "yazl";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -5,11 +7,15 @@ import { archive } from "../projections/archive.ts";
 
 // Add the next case as its predecessor is consumed. Only object keys from
 // this owner's saved captures can become entries, never a submitted filename.
-export async function exportLibrary(app, res, check) {
+export async function exportLibrary(
+  app: ReturnType<typeof createCases>,
+  res: ServerResponse,
+  check: () => void,
+) {
   const zip = new ZipFile();
-  zip.on("error", (error) => zip.outputStream.destroy(error));
+  zip.on("error", (error) => (zip.outputStream as Readable).destroy(error));
   const ids = app.ids().values();
-  function add(path, load) {
+  function add(path: string, load: () => Buffer | Promise<Buffer>) {
     zip.addReadStreamLazy(path, (cb) => {
       Promise.resolve()
         .then(() => {
@@ -17,7 +23,10 @@ export async function exportLibrary(app, res, check) {
           check();
           return load();
         })
-        .then((bytes) => cb(null, Readable.from(bytes)), cb);
+        .then(
+          (bytes) => cb(null, Readable.from(bytes)),
+          cb as (error: Error) => void,
+        );
     });
   }
   function next() {

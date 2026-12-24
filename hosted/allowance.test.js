@@ -1,10 +1,10 @@
-import * as diagnostics from "../diagnostics.js";
+import * as diagnostics from "../diagnostics.ts";
 import { tmpdir } from "node:os";
 import { test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { allowance } from "./allowance.js";
-import { defaultModel } from "../adapters/openrouter/catalog.js";
+import { allowance } from "./allowance.ts";
+import { defaultModel } from "../adapters/openrouter/catalog.ts";
 const guest = {
   modelId: defaultModel,
   funding: { openrouter: "guest", exa: "guest" },
@@ -125,7 +125,7 @@ test("a shared address limits concurrent and daily work independently of browser
   p.start("last", { ...guest, id: "4" }, "last", "network")();
 });
 test("only Render requests use forwarded client addresses, with normalized rotating identifiers", async (t) => {
-  const { networkId, dailyNetwork } = await import("./network.js");
+  const { networkId, dailyNetwork } = await import("./network.ts");
   const request = {
     socket: { remoteAddress: "127.0.0.1" },
     headers: {
@@ -148,7 +148,7 @@ test("only Render requests use forwarded client addresses, with normalized rotat
   assert.notEqual(first, key(true));
 });
 test("midnight changes the admission day but keeps in-flight network locks", async (t) => {
-  const { networkId, dailyNetwork } = await import("./network.js");
+  const { networkId, dailyNetwork } = await import("./network.ts");
   const { policy, advance, db } = setup(t);
   const p = policy();
   const req = { socket: { remoteAddress: "198.51.100.1" } };
@@ -179,8 +179,8 @@ test("midnight changes the admission day but keeps in-flight network locks", asy
   );
 });
 test("search charges distinguish denial, receipt and replay without another request", async (t) => {
-  const { fundingPolicy } = await import("./providers.js");
-  const { tools } = await import("../adapters/pi/tools.js");
+  const { fundingPolicy } = await import("./providers.ts");
+  const { tools } = await import("../adapters/pi/tools.ts");
   const { policy } = setup(t, { caseUsd: 0.008 });
   const state = {
     ...guest,

@@ -80,7 +80,7 @@ export type Investigator = {
   steer(content: string): Promise<unknown>;
 };
 export type Connection = {
-  interpret(
+  interpret?(
     file: Pick<SubmissionFile, "data" | "type">,
     options: { signal: AbortSignal },
   ): Promise<{
@@ -88,7 +88,7 @@ export type Connection = {
     reader?: string;
     text: string;
     observations: string[];
-    cost: number;
+    cost?: number;
     uncertain?: boolean;
     usage?: { totalTokens: number };
   }>;

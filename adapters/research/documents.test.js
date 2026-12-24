@@ -2,7 +2,7 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { documents, publicAddress } from "./documents.js";
+import { documents, publicAddress } from "./documents.ts";
 test("read a page, follow only its saved links and check the actual text offline", async () => {
   const dir = mkdtempSync(tmpdir() + "/armillary-doc-");
   const root = "https://example.org/check",

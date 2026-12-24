@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { verify } from "../../domain/evidence.ts";
-import { createResearch } from "./index.js";
+import { createResearch } from "./index.ts";
 
 async function scratch(t) {
   const dir = await mkdtemp(join(tmpdir(), "armillary-research-"));
@@ -517,7 +517,7 @@ test("annual report covers identify the publisher and period even when metadata 
 
 test("PDF extraction yields the event loop before processing finishes", async (t) => {
   if (spawnSync("pdftotext", ["-v"]).error) return t.skip("no pdftotext");
-  const { extract } = await import("./documents.js");
+  const { extract } = await import("./documents.ts");
   const bytes = await readFile(
     new URL("../../bench/schedule/notice.pdf", import.meta.url),
   );

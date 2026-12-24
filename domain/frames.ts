@@ -181,7 +181,7 @@ function premises(byId: Map<string, Event>, links: string[]) {
   const pending = [...links];
   while (pending.length) {
     const item = byId.get(pending.pop()!);
-    if (!active(item) || result.has(item.id)) continue;
+    if (!item || !active(item) || result.has(item.id)) continue;
     result.set(item.id, item);
     if (item.type === "finding" || item.type === "assertion")
       for (const link of item.links) pending.push(link);

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openCases } from "../adapters/workspace.js";
+import { openCases } from "../adapters/workspace.ts";
 import { archive, openArchive, graphJSON } from "../projections/archive.ts";
 
 async function airport(t) {

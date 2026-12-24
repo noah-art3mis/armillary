@@ -1,15 +1,29 @@
+import type { SearchResult } from "../domain/events.ts";
 import { PublicError } from "../domain/rejection.ts";
 import {
   publication,
   tooLate,
   verifyPublication,
-} from "./research/publication.js";
+} from "./research/publication.ts";
 // https://exa.ai/pricing – Auto with default results and Contents with text only.
 export const searchCost = 0.007,
   readCost = 0.001;
-export function exa(apiKey, fetch, authorizeSearch) {
+type Result = SearchResult & { id?: string; highlights?: string[] };
+export function exa(
+  apiKey: string | undefined,
+  fetch: typeof globalThis.fetch,
+  authorizeSearch?: (
+    amount: number,
+  ) => { settle(actual?: number): void } | undefined,
+) {
   // Keep the charge even when parsing, archiving or delivery fails after dispatch.
-  async function request(path, body, signal, estimate, consume) {
+  async function request<T extends object>(
+    path: string,
+    body: object,
+    signal: AbortSignal | undefined,
+    estimate: number,
+    consume: (results: Result[]) => T | Promise<T>,
+  ) {
     if (!apiKey?.trim()) {
       const error = new PublicError(
         "Exa search is unavailable. Set ARMILLARY_EXA_API_KEY on the local server.",
@@ -30,9 +44,13 @@ export function exa(apiKey, fetch, authorizeSearch) {
         signal,
       });
       if (!res.ok) throw new PublicError("Exa returned HTTP " + res.status);
-      const { results, costDollars } = await res.json();
+      const { results, costDollars } = (await res.json()) as {
+        results: Result[];
+        costDollars?: { total?: number };
+      };
       const total = costDollars?.total;
-      if (Number.isFinite(total) && total >= 0) billed = total;
+      if (total !== undefined && Number.isFinite(total) && total >= 0)
+        billed = total;
       hold?.settle(billed);
       signal?.throwIfAborted();
       if (!Array.isArray(results)) throw new PublicError("Missing Exa results");
@@ -41,11 +59,11 @@ export function exa(apiKey, fetch, authorizeSearch) {
       return { ...data, cost: billed ?? estimate };
     } catch (cause) {
       // A signal's reason can be shared by several interrupted requests.
-      const error =
+      const error: Error & { uncertain?: boolean; cost?: number } =
         cause instanceof PublicError
           ? cause
           : new Error("Exa request failed", { cause });
-      error.name = cause?.name || "Error";
+      error.name = (cause as Error)?.name || "Error";
       if (billed === undefined) error.uncertain = true;
       else error.cost = billed;
       throw error;
@@ -53,7 +71,13 @@ export function exa(apiKey, fetch, authorizeSearch) {
   }
   return {
     prices: { search: searchCost, read: readCost },
-    search(query, { signal, endPublishedDate } = {}) {
+    search(
+      query: string,
+      {
+        signal,
+        endPublishedDate,
+      }: { signal?: AbortSignal; endPublishedDate?: string } = {},
+    ) {
       return request(
         "search",
         {
@@ -91,7 +115,17 @@ export function exa(apiKey, fetch, authorizeSearch) {
         },
       );
     },
-    contents(url, signal, archive, endPublishedDate) {
+    contents<T extends object>(
+      url: string,
+      signal: AbortSignal | undefined,
+      archive: (data: {
+        text: string;
+        title: string;
+        publishedDate?: string;
+        dateWarning?: string;
+      }) => Promise<T>,
+      endPublishedDate?: string,
+    ) {
       return request(
         "contents",
         { urls: [url], text: true },
