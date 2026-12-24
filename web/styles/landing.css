@@ -55,9 +55,7 @@ body:has(#home:not([hidden])) :is(#menu-new-case, #new-case) {
   @apply hidden;
 }
 #home-brand .beta-label {
-  @apply inline-flex;
-  border-color: color-mix(in srgb, var(--a) 38%, transparent);
-  background: color-mix(in srgb, var(--a) 8%, var(--paper));
+  @apply inline-flex border-[color-mix(in_srgb,_var(--a)_38%,_transparent)] bg-[color-mix(in_srgb,_var(--a)_8%,_var(--paper))];
 }
 #home-footer nav {
   @apply justify-between;
@@ -90,20 +88,19 @@ body:has(#settings[data-local]) #usage-line {
 #submit-case:has(textarea:focus),
 #compose:has(textarea:focus) {
   outline: var(--focus-ring);
-  outline-offset: var(--focus-gap);
+  @apply outline-offset-[var(--focus-gap)];
 }
 :is(#claim, #message):focus {
-  outline: none;
+  @apply outline-none;
   caret-color: var(--a);
 }
 :is(#claim, #message)::selection {
-  background: color-mix(in srgb, var(--a) 28%, var(--paper));
-  @apply text-ink;
+  @apply bg-[color-mix(in_srgb,_var(--a)_28%,_var(--paper))] text-ink;
 }
 @media (forced-colors: active) {
   :is(#claim, #message):focus {
     outline: 2px solid Highlight;
-    outline-offset: -2px;
+    @apply outline-offset-[-2px];
   }
 }
 #send,

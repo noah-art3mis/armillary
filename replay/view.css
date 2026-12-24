@@ -1,7 +1,5 @@
 .skill-tag {
-  @apply block wrap-anywhere text-accent;
-  font: 12px Mono;
-  margin: 5px 0;
+  @apply block wrap-anywhere text-accent font-mono text-[12px] leading-[normal] font-normal my-[5px] mx-0;
 }
 .investigation .summary {
   display: -webkit-box;
@@ -16,19 +14,17 @@
   @apply hidden;
 }
 .investigation .map[data-view="Pyramid"] .point {
-  width: 238px;
+  @apply w-[238px];
 }
 .investigation .edge[data-relation="cites"] {
-  stroke: var(--a);
+  @apply stroke-accent;
 }
 #node-claim[aria-busy="true"] {
-  @apply border-accent;
-  box-shadow: 0 0 18px color-mix(in srgb, var(--a) 20%, transparent);
+  @apply border-accent shadow-[0_0_18px_color-mix(in_srgb,_var(--a)_20%,_transparent)];
 }
 #node-claim[aria-busy="true"]::after {
   content: "";
-  @apply absolute inset-0 pointer-events-none;
-  border-radius: inherit;
+  @apply absolute inset-0 pointer-events-none rounded-[inherit];
   background: linear-gradient(
       108deg,
       transparent 31%,
@@ -52,26 +48,20 @@
   }
 }
 .case#status {
-  @apply flex min-w-0 flex-1 items-center;
-  border: 0;
-  gap: 10px;
+  @apply flex min-w-0 flex-1 items-center border-0 gap-2.5;
 }
 .case#status strong {
-  color: var(--verdict, var(--a));
-  font: 600 32px/1 Fraunces;
-  letter-spacing: -0.03em;
+  @apply text-[var(--verdict,_var(--a))] font-display text-[32px] leading-[1] font-semibold tracking-[-0.03em];
 }
 .case#status small {
-  @apply text-muted;
-  font: 12px Mono;
+  @apply text-muted font-mono text-[12px] leading-[normal] font-normal;
 }
 @media (max-width: 760px) {
   .case#status {
     @apply flex-auto;
   }
   .case#status strong {
-    font-size: 21px;
-    @apply wrap-anywhere;
+    @apply text-[21px] wrap-anywhere;
   }
 }
 [data-verdict="Refuted"] {
@@ -90,26 +80,22 @@
   @apply opacity-15;
 }
 .tracing .edge.on-path {
-  stroke: var(--a);
-  stroke-width: 2.5;
+  @apply stroke-accent stroke-[2.5];
 }
 @media (max-width: 959px) {
   .investigation .canvas .map {
-    height: calc(100dvh - var(--header-height) - var(--tools-height) - 175px);
-    min-height: 340px;
+    @apply h-[calc(100dvh_-_var(--header-height)_-_var(--tools-height)_-_175px)] min-h-[340px];
   }
   .investigation .minimap-slot {
-    margin-top: 35px;
+    @apply mt-[35px];
   }
 }
 .investigation .point small {
-  max-width: 17ch;
-  width: max-content;
-  @apply whitespace-normal wrap-anywhere text-center;
+  @apply max-w-[17ch] w-max whitespace-normal wrap-anywhere text-center;
 }
 .investigation .edge {
   vector-effect: non-scaling-stroke;
-  stroke-width: 1.1px;
+  @apply stroke-[1.1px];
 }
 .investigation
   .map:not([data-view="Pyramid"])
@@ -126,16 +112,7 @@
     .preview,
     [aria-pressed="true"]
   ) {
-  background: color-mix(
-    in srgb,
-    var(--assessment, transparent) 4%,
-    color-mix(in srgb, var(--panel) 55%, transparent)
-  );
-  border-color: color-mix(
-    in srgb,
-    var(--assessment, var(--line)) 55%,
-    transparent
-  );
+  @apply bg-[color-mix(_in_srgb,_var(--assessment,_transparent)_4%,_color-mix(in_srgb,_var(--panel)_55%,_transparent)_)] border-[color-mix(_in_srgb,_var(--assessment,_var(--line))_55%,_transparent_)];
   & > * {
     @apply opacity-52;
   }
