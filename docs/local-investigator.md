@@ -21,6 +21,21 @@ Armillary uses Exa for discovery. Without Exa the investigator can still inspect
 
 Submit a claim, public link or files together. The selected provider receives the submission and the material the investigator inspects, including relevant earlier evidence it chooses to consult. A separate call reads each submitted image. Exa receives queries and any URLs requested for fallback copies. Avoid sensitive material. The browser connects to a loopback server for a single trusted local user. Run one server per library and keep it private.
 
+## Match published claims
+
+From the repository root, import a ClaimReview JSON file or run a public Google Fact Check search. Google searches require `GOOGLE_FACT_CHECK_API_KEY` in the shell environment. Only the import command queries Google.
+
+```sh
+mkdir -p "$HOME/.armillary"
+export ARMILLARY_CLAIM_INDEX="$HOME/.armillary/checks.sqlite"
+node local/import-checks.ts "$ARMILLARY_CLAIM_INDEX" --file feed.json
+node local/import-checks.ts "$ARMILLARY_CLAIM_INDEX" --google "North Bay airport"
+```
+
+Set `ARMILLARY_CLAIM_INDEX` to the SQLite file before starting the local or hosted server. In hosted mode, every account can search this file, so import only public material. Private investigations stay in each owner's library.
+
+The investigator can use `prior` to find published claims containing all query terms, ranked by SQLite FTS5. Results include links without ratings, as leads to investigate. Historical searches and benchmark samples skip this index.
+
 ## Follow the evidence
 
 Open a question to see its sources and the work under way. Choose a passage to compare the saved words with the publisher's page. A text highlight can fail if a publisher edits the page. Corrections preserve earlier judgements and mark affected findings for review. Stop a thread to leave the other questions running. A report is a recommendation. You decide whether to accept it or pursue another lead.
