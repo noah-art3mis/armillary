@@ -1,0 +1,46 @@
+#journal-tabs {
+  display: flex;
+  flex: none;
+  margin: 0 16px 12px;
+  padding: 4px;
+  gap: 4px;
+  background: var(--paper);
+  border-radius: 8px;
+}
+#journal-tabs button {
+  flex: 1;
+  min-height: 34px;
+  padding: 7px 10px;
+  font:
+    500 14px Plex,
+    sans-serif;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  border-radius: 6px;
+}
+#journal-tabs button[aria-selected="false"]:hover {
+  background: var(--panel);
+  color: var(--ink);
+}
+#journal-tabs [aria-selected="true"] {
+  background: color-mix(in srgb, var(--a) 13%, var(--paper));
+  color: var(--a);
+}
+#journal-tabs button:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
+}
+#log-panel:not([hidden]) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+#node-index h4:is(:hover, :focus-visible) {
+  color: var(--a);
+}
+.canvas:has(#node-index h4:is(:hover, :focus-visible)) .point:not(.preview) {
+  opacity: 0.25;
+}

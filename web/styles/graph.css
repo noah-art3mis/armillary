@@ -1,0 +1,97 @@
+
+/* Match the hierarchy of the log and report in the graph. */
+.map .point[data-kind] .summary {
+  font: 400 15px/1.35 var(--font-body);
+}
+.map .point:is([data-kind="Main claim"], [data-kind="Verdict"]) .summary {
+  font: 600 16px/1.25 var(--font-display);
+}
+#example .notes-slot {
+  top: calc(var(--space-1) - var(--claim-height, 0px));
+}
+#example .notes-slot #notes {
+  height: 100%;
+}
+#example .left {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: calc(
+    100dvh - var(--header-height) - var(--tools-height) -
+      var(--claim-height, 0px)
+  );
+}
+#example .canvas .left .map {
+  height: 100%;
+  min-height: 0;
+}
+#example .left .minimap-slot {
+  position: static;
+  margin-block: var(--space-2);
+  flex-direction: row;
+  gap: var(--space-2);
+}
+#example .left #minimap {
+  margin: 0;
+}
+
+#example
+  .edge:is([data-assessment="Refuted"], [data-assessment="contradicts"]) {
+  --glow-radius: 3px;
+  --glow-strength: 50%;
+}
+#workbench #menu:has(#language-field) {
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--space-4));
+}
+#menu #advanced:not(:has(> button:not([hidden]))) {
+  display: none;
+}
+#advanced-label::after {
+  margin-inline-start: auto;
+}
+#menu #advanced button:not([hidden]) {
+  padding-inline-start: 40px;
+  overflow-wrap: anywhere;
+}
+#language-field {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-1) 11px;
+  padding: 10px 12px;
+  font: 14px/1.4 var(--font-body);
+}
+#language-field .select-field {
+  min-width: 0;
+}
+#workbench #language {
+  padding-inline-end: 36px;
+  width: 100%;
+}
+.graph-controls
+  button.quiet:where(:not(:hover, :focus-visible, [aria-expanded="true"])) {
+  background: var(--panel);
+}
+#example .graph-controls button[aria-pressed="true"],
+#methodology .graph-controls [data-layout][aria-pressed="true"] {
+  color: var(--a);
+  border-color: transparent;
+  background: color-mix(in srgb, var(--a) 9%, var(--panel));
+}
+@media (min-width: 960px) {
+  #example .graph-controls .control-row {
+    flex-wrap: wrap;
+  }
+  /* Keep initial fit below the controls and let panned nodes use both sides. */
+  #example .canvas .map {
+    overflow: visible;
+    clip-path: inset(
+      calc(-1 * (var(--tools-height) + var(--claim-height, 0px))) 0 0
+    );
+  }
+  #example .canvas .map::before {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * (var(--tools-height) + var(--claim-height, 0px))) 0 100%;
+  }
+}

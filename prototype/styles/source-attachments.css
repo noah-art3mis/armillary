@@ -1,0 +1,46 @@
+.attach {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px 14px;
+}
+
+.attach {
+  cursor: pointer;
+  position: relative;
+}
+.attach input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.attach:focus-within {
+  outline: var(--focus-ring);
+}
+#source-form summary {
+  cursor: pointer;
+  color: var(--muted);
+  width: fit-content;
+}
+#source-error {
+  color: var(--a);
+}
+#custom-source {
+  overflow-wrap: anywhere;
+}
+#attachments figure {
+  position: relative;
+  margin-top: 8px;
+}
+#attachments img {
+  height: 80px;
+  max-width: 100%;
+}
+#attachments .close {
+  width: 28px;
+  height: 28px;
+  background: var(--paper);
+}

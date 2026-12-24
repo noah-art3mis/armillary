@@ -1,0 +1,26 @@
+button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.primary {
+  background: var(--a);
+  color: var(--paper);
+  font-weight: 600;
+}
+.primary:hover {
+  color: var(--paper);
+  filter: brightness(1.12);
+}
+textarea {
+  width: 100%;
+  display: block;
+  resize: none;
+  padding: 14px;
+  font: inherit;
+  background: var(--paper);
+  border-radius: 6px;
+}
+input[type="number"] {
+  width: 7em;
+  padding-inline: 7px;
+}
