@@ -1,3 +1,4 @@
+import { hidePreview } from "../prototype/preview.js";
 import React, { useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
@@ -301,7 +302,63 @@ export function investigationSheet(inspect) {
   };
 }
 
-export function reportDialog(report) {
+export function reportDialog(report, { select, clearPins, copyText, t }) {
+  // Native dialogs and the menu above the sheet own Escape, including the source reader.
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      if (
+        event.key === "Escape" &&
+        document.querySelector("dialog:modal:not(#report),#menu:popover-open")
+      )
+        event.stopPropagation();
+    },
+    true,
+  );
+  const panel = $("detail"),
+    panelHome = panel.parentNode;
+  let returnChip;
+  function closeReference() {
+    if (!report.contains(panel)) return;
+    panel.removeAttribute("popover");
+    panelHome.append(panel);
+    select(null);
+    if (report.open) returnChip?.focus({ preventScroll: true });
+    hidePreview();
+    returnChip = undefined;
+  }
+  report.addEventListener("close", () => {
+    hidePreview();
+    clearPins(report);
+    closeReference();
+  });
+  report.addEventListener("cancel", (event) => {
+    if (!report.contains(panel)) return;
+    event.preventDefault();
+    closeReference();
+  });
+  $("copy-report").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(copyText());
+      $("copy-status").textContent = t("Copied");
+    } catch {
+      $("copy-status").textContent = t(
+        "Copy failed. Select the report text to copy it manually.",
+      );
+    }
+  };
+
+  function openReference(b) {
+    if (report.contains(b)) returnChip = b;
+
+    if (!report.contains(panel)) {
+      panel.popover = "manual";
+      report.append(panel);
+    }
+    panel.hidden = false;
+    if (!panel.matches(":popover-open")) panel.showPopover();
+  }
+
   const body = report.querySelector(".report-sheet");
   const host = document.createElement("div");
   report.append(host);
@@ -350,4 +407,5 @@ export function reportDialog(report) {
   $("dismiss-report").onclick = $("close-report").onclick = () =>
     report.close();
   report.addEventListener("close", () => draw(false));
+  return { openReference, closeReference };
 }
