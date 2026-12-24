@@ -13,21 +13,6 @@
 .journal-item .excerpt-wrap > .chip {
   @apply whitespace-normal text-left;
 }
-.journal-report details:not(.report-costs) .coverage td {
-  @apply whitespace-nowrap;
-}
-.report-costs .coverage td {
-  @apply wrap-anywhere;
-}
-.report-costs .coverage tbody {
-  @apply table-fixed;
-}
-.report-costs .coverage th {
-  @apply w-[40%];
-}
-.report-costs .coverage:not(:has(caption)) tbody:last-child tr:last-child {
-  @apply font-semibold;
-}
 .journal-report .chip {
   @apply text-left max-w-full whitespace-normal;
 }

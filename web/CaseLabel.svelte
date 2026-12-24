@@ -2,6 +2,11 @@
   import { workspace } from "./workspace.svelte.ts";
   let { node = $bindable() }: { node?: HTMLDivElement } = $props();
   const done = $derived(workspace.view?.status === "done");
+  const running = $derived(
+    workspace.view?.status === "running" && !workspace.lost,
+  );
+  const paused = $derived(workspace.view?.status === "paused");
+  const active = $derived(running || paused);
   const replaying = $derived(!!workspace.playback);
 </script>
 
@@ -10,18 +15,24 @@
   id="status"
   role="status"
   class={[
-    "case group/status flex flex-wrap items-center border-0 min-w-0 max-w-full wrap-anywhere gap-x-2 gap-y-0.5 font-mono text-[13px]/[normal] font-normal",
+    "case flex flex-wrap items-center border-0 min-w-0 max-w-full wrap-anywhere gap-x-2 gap-y-0.5 font-mono text-[13px]/[normal] font-normal",
     done
       ? "flex-none bg-transparent"
-      : "flex-1 justify-center max-[761px]:flex-auto bg-panel [&:is([data-running],[data-paused])]:bg-[color-mix(in_srgb,currentColor_9%,var(--panel))]",
+      : "flex-1 justify-center max-[761px]:flex-auto",
+    !done && !active && "bg-panel",
+    active &&
+      "justify-self-center rounded-(--radius-control) py-(--space-1) px-(--space-3) bg-[color-mix(in_srgb,currentColor_9%,var(--panel))]",
+    running &&
+      "text-accent before:size-[1em] before:rounded-full before:border-2 before:border-[color-mix(in_srgb,var(--a)_23%,transparent)] before:border-t-accent before:border-r-accent motion-safe:before:animate-[investigating_1s_linear_infinite]",
+    paused &&
+      "text-[#ffce77] before:w-[0.6em] before:h-[0.85em] before:border-x-[3px] before:border-current",
     replaying &&
       !done &&
       "max-[960px]:whitespace-nowrap max-[960px]:flex-none!",
   ]}
   data-verdict={workspace.verdict}
-  data-running={(workspace.view?.status === "running" && !workspace.lost) ||
-    undefined}
-  data-paused={workspace.view?.status === "paused" || undefined}
+  data-running={running || undefined}
+  data-paused={paused || undefined}
 >
   {#if done}
     <strong
@@ -31,7 +42,12 @@
     </strong>
   {:else}
     <span
-      class="font-body text-[14px]/[1.3] font-medium max-[960px]:text-[12px] group-[:is([data-running],[data-paused])]/status:text-[15px]/[1.5] group-[:is([data-running],[data-paused])]/status:font-semibold group-[:is([data-running],[data-paused])]/status:first-letter:uppercase"
+      class={[
+        "font-body",
+        active
+          ? "text-[15px]/[1.5] font-semibold first-letter:uppercase"
+          : "text-[14px]/[1.3] font-medium max-[960px]:text-[12px]",
+      ]}
     >
       {workspace.label}
     </span>

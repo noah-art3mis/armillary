@@ -86,29 +86,49 @@
   }
 </script>
 
-{#snippet table(groups: (string | number)[][][], caption?: string)}
+{#snippet table(
+  groups: (string | number)[][][],
+  kind: "coverage" | "costs" | "rates",
+)}
   <table
     class={[
       "coverage my-4 pb-3 border-b border-line font-body text-[13px]/[1.6] font-normal",
-      caption
+      kind === "rates"
         ? "table w-full table-fixed"
         : "grid grid-flow-col items-start auto-cols-[1fr] gap-4 max-[761px]:grid-flow-row max-[761px]:gap-2",
     ]}
   >
-    {#if caption}<caption class="text-left font-semibold pb-2">
-        {caption}
+    {#if kind === "rates"}<caption class="text-left font-semibold pb-2">
+        {t("Reference rates per million tokens")}
       </caption>{/if}
     {#each groups as rows}
       <tbody
-        class={caption
-          ? "table-row-group"
-          : "table w-full max-[761px]:not-first:border-t max-[761px]:not-first:border-line max-[761px]:not-first:pt-2"}
+        class={[
+          kind === "rates"
+            ? "table-row-group"
+            : "table w-full max-[761px]:not-first:border-t max-[761px]:not-first:border-line max-[761px]:not-first:pt-2",
+          kind !== "coverage" && "table-fixed",
+          kind === "costs" && "last:[&>tr:last-child]:font-semibold",
+        ]}
       >
         {#each rows as [name, value]}
           <tr>
-            <th class="font-normal text-left text-muted" scope="row">
+            <th
+              class={[
+                "font-normal text-left text-muted",
+                kind !== "coverage" && "w-[40%]",
+              ]}
+              scope="row"
+            >
               {name}
-            </th><td class="text-right font-mono pl-2">{value}</td>
+            </th><td
+              class={[
+                "text-right font-mono pl-2",
+                kind === "coverage" ? "whitespace-nowrap" : "wrap-anywhere",
+              ]}
+            >
+              {value}
+            </td>
           </tr>
         {/each}
       </tbody>
@@ -250,7 +270,7 @@
     <details class="my-3">
       <summary class="cursor-pointer text-accent">
         {t("After the report")}
-      </summary>{@render table(later)}
+      </summary>{@render table(later, "coverage")}
     </details>
   {/if}
   {#if result.previous.length}
@@ -266,23 +286,20 @@
       <summary class="cursor-pointer text-accent" onclick={revealDetails}>
         {t("Coverage")}
       </summary>
-      {@render table(coverage)}
+      {@render table(coverage, "coverage")}
     </details>
   {/if}
   <details class="report-costs my-3">
     <summary class="cursor-pointer text-accent" onclick={revealDetails}>
       {t("Model and costs")}
     </summary>
-    {@render table([settings, billing.charges])}
+    {@render table([settings, billing.charges], "costs")}
     {#each billing.notes as note}<small
         class="block mb-[5px] font-mono text-[13px]/[1.45] font-normal text-muted"
       >
         {note}
       </small>{/each}
-    {#if billing.rates.length}{@render table(
-        [billing.rates],
-        t("Reference rates per million tokens"),
-      )}{/if}
+    {#if billing.rates.length}{@render table([billing.rates], "rates")}{/if}
   </details>
 </div>
 

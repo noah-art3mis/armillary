@@ -34,7 +34,7 @@
     {#if !done}{@render label()}{/if}
   </div>
   <button
-    class="control compact"
+    class="control compact max-[960px]:text-[12px]"
     id="change-budget"
     onclick={editBudget}
     hidden={!workspace.actions?.budget}
@@ -42,7 +42,7 @@
     {workspace.t("Budget")}
   </button>
   <button
-    class="control compact"
+    class="control compact max-[960px]:text-[12px]"
     id="run"
     disabled={!!run && workspace.pending.has(run)}
     bind:this={run}
@@ -77,7 +77,7 @@
       </select>
     </label>
     <button
-      class="control compact p-0 w-(--compact-height) flex-none"
+      class="control compact max-[960px]:text-[12px] p-0 w-(--compact-height) flex-none"
       id="play"
       title={playLabel}
       aria-label={playLabel}
@@ -86,7 +86,7 @@
       {@html icon(workspace.playing ? "pause" : "play")}
     </button>
     <button
-      class="control compact p-0 w-(--compact-height) flex-none"
+      class="control compact max-[960px]:text-[12px] p-0 w-(--compact-height) flex-none"
       id="end"
       title={workspace.t("End replay")}
       aria-label={workspace.t("End replay")}
