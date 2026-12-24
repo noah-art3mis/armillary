@@ -34,8 +34,10 @@
   aria-labelledby="budget-title"
 >
   <form method="dialog">
-    <h3 id="budget-title">{labels.t("Spending budget")}</h3>
-    <label>
+    <h3 id="budget-title" class="block mb-4.5">
+      {labels.t("Spending budget")}
+    </h3>
+    <label class="block mb-4.5">
       USD
       <!-- svelte-ignore a11y_autofocus (initial focus when the user opens this dialog) -->
       <input
@@ -49,7 +51,7 @@
         placeholder={labels.t("Optional")}
       />
     </label>
-    <p>
+    <p class="block mb-4.5">
       {labels.t("Leave blank to clear the budget.")}<span id="resume-hint">
         {labels.t("The new amount applies when you resume.")}
       </span>

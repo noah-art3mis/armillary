@@ -102,7 +102,9 @@
         </p>
       </Excerpt>
       <details data-disclosure="errors">
-        <summary>{t("View errors")}</summary>
+        <summary class="cursor-pointer text-accent [details[open]_&]:mb-2">
+          {t("View errors")}
+        </summary>
         {#each errors as error}
           <div data-event={error.id}>
             <small>#{chip(error.id).code} · {t("Tool error")}</small>
@@ -113,7 +115,7 @@
       </details>
     {:else}
       {#snippet citations()}
-        {#if refs.length}<span>
+        {#if refs.length}<span class="flex flex-wrap self-center gap-1">
             {#each refs as id}<EventChip item={chip(id)} citation />{/each}
           </span>{/if}
       {/snippet}
@@ -142,7 +144,7 @@
         </Excerpt>
       {:else if e === answer || e === verdict}
         <button
-          class="report-link control compact primary"
+          class="report-link control compact primary justify-self-start"
           type="button"
           onclick={openReport}
         >
@@ -164,7 +166,12 @@
       {:else if isObservation(e)}
         {const quote = $derived(e.quote.trim())}
         <Excerpt {t} {reading} id={e.id + "-detail"}>
-          <blockquote class={{ excerpt: !!reading }}>
+          <blockquote
+            class={[
+              "ps-0 my-0 font-body text-[13px]/[1.4] italic font-normal tracking-[normal]",
+              { excerpt: !!reading },
+            ]}
+          >
             {quoted.test(quote) ? quote : "“" + quote + "”"}
           </blockquote>
         </Excerpt>
@@ -180,7 +187,9 @@
       {#if chat || e === answer || update}{@render citations()}{/if}
       {#if leads.length}
         <details data-disclosure={"leads:" + e.id}>
-          <summary>{t("Links from this source")}</summary>
+          <summary class="cursor-pointer text-accent [details[open]_&]:mb-2">
+            {t("Links from this source")}
+          </summary>
           {#each leads as lead}<div>
               <EventChip item={chip(lead.id)} />
             </div>{/each}
@@ -195,6 +204,10 @@
     <Excerpt {t} {reading} id={failure.incidentId + "-detail"}>
       <p class={{ excerpt: !!reading }}>{failureText(failure, t)}</p>
     </Excerpt>
-    <code>{failure.incidentId}</code>
+    <code
+      class="wrap-anywhere text-muted font-mono text-[12px]/[1.4] font-normal"
+    >
+      {failure.incidentId}
+    </code>
   </article>
 {/each}

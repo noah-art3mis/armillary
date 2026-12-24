@@ -144,7 +144,11 @@
     onclick={() => saved.close()}
     hidden={homeState.visible}
   >
-    <svg aria-hidden="true" viewBox="0 0 24 24">
+    <svg
+      class="justify-self-center size-6 stroke-current fill-none stroke-[1.75]"
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+    >
       <path d="M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0M8.5 12h7M12 8.5v7" />
     </svg>{labels.t("New investigation")}
   </a>

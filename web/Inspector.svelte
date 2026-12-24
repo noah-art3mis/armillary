@@ -55,9 +55,14 @@
 
 {#if pin && preview}<PinButton {pin} label={t("Pin")} />{/if}
 {#if !pinned}<small>{description}</small>{/if}
-<h3 id={titleId ?? (pin && !preview ? "detail-title" : undefined)}>{title}</h3>
+<h3
+  class="font-body text-[length:inherit] leading-[inherit] font-semibold tracking-[normal] p-0"
+  id={titleId ?? (pin && !preview ? "detail-title" : undefined)}
+>
+  {title}
+</h3>
 {#if pin && !preview}<PinButton {pin} label={t("Pin")} />{/if}
-{#if stance}<p class="card-assessment">{stance}</p>{/if}
+{#if stance}<p class="card-assessment text-muted">{stance}</p>{/if}
 
 {#each [["Original ↗", sourceLink(e.url)], [t("Archived ↗"), sourceLink(e.original, true)]] as [label, url]}
   {#if url}<a href={url} target="_blank" rel="noopener noreferrer">
@@ -104,7 +109,7 @@
     </small>
   {/if}
   {#if result.text}<div
-      class="report-body"
+      class="report-body flex-[0_0_100%] min-w-0 wrap-anywhere"
       {@attach prose(result.text)}
     ></div>{/if}
 {/each}
@@ -117,7 +122,7 @@
 {#if !media && detail && detail !== e.title && !e.results?.length}
   {#if e.type === "report" || e.type === "source" || e.actor === "investigator"}
     <div
-      class="report-body"
+      class="report-body flex-[0_0_100%] min-w-0 wrap-anywhere"
       {@attach prose(detail, e.type === "report", true)}
     ></div>
   {:else}<p

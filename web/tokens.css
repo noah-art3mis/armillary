@@ -1,77 +1,14 @@
-#tokens:not([hidden]) {
-  @apply grid grid-cols-[repeat(2,_minmax(0,_1fr))] gap-6 w-[min(100%_-_2_*_var(--space-4),_1040px)] my-(--space-6) mx-auto pb-6 wrap-anywhere;
-}
 #tokens > section {
-  @apply grid;
-  @apply content-start;
-  @apply gap-4 p-5 border border-line rounded-[var(--radius-control)] bg-panel;
-}
-#tokens > :is(h2, .token-audit, .token-controls, .token-colors),
-#tokens > .token-colors h3 {
-  @apply col-span-full;
+  @apply grid content-start gap-4 p-5 max-[761px]:p-4 border border-line rounded-[var(--radius-control)] bg-panel;
 }
 #tokens code {
   @apply block text-muted;
 }
-#tokens .token-audit {
-  @apply grid-cols-[1fr_auto] items-center;
-}
-#tokens .token-audit [role="status"] {
-  @apply col-span-full;
-}
-#tokens :is(.token-audit li, .token-audit details) {
-  @apply py-2 mt-2 border-t border-t-line;
-}
-#tokens .token-audit li code {
-  @apply text-accent;
-}
 #tokens .token-controls > div {
-  @apply flex items-center gap-2 flex-wrap;
+  @apply flex items-center gap-2 flex-wrap min-[960px]:content-start;
 }
 #tokens .token-controls code {
-  @apply flex-[0_0_15rem];
-}
-#tokens .token-controls :is(input, select) {
-  @apply max-w-full;
-}
-#tokens .token-colors {
-  @apply grid-cols-[repeat(auto-fit,_minmax(min(100%,_11rem),_1fr))];
-}
-#tokens .token-colors span {
-  @apply block h-(--control-height) border border-line rounded-[var(--radius-control)] mb-2;
-}
-#tokens .token-type code {
-  @apply mt-1;
-}
-#tokens .token-space > div {
-  @apply grid grid-cols-[minmax(0,_1fr)_var(--space-6)_4em] gap-4 items-center;
-}
-#tokens .token-space span {
-  @apply h-4 bg-accent;
-}
-@media (max-width: 760px) {
-  #tokens:not([hidden]) {
-    @apply grid-cols-1 gap-4;
-  }
-  #tokens .token-controls code {
-    @apply basis-full;
-  }
-  #tokens > section {
-    @apply p-4;
-  }
-}
-#tokens .token-examples,
-#tokens .token-timeline {
-  @apply col-span-full min-w-0;
-}
-#tokens .token-examples .graph-controls {
-  @apply static flex;
-  @apply flex-row flex-wrap;
-  @apply gap-2 p-0 justify-start;
-  @apply z-auto;
-}
-#tokens .token-examples .map {
-  @apply grid grid-cols-[repeat(auto-fit,_minmax(min(100%,_15rem),_1fr))] gap-3 items-start cursor-auto overflow-visible h-auto min-h-0 touch-auto;
+  @apply flex-[0_0_15rem] max-[761px]:basis-full min-[960px]:basis-full;
 }
 #tokens .map .point {
   @apply relative inset-auto;
@@ -87,41 +24,6 @@
 #tokens .map .point small {
   @apply max-w-[10rem] whitespace-normal;
 }
-#tokens .token-controls :is(.close, [data-pin]) {
-  @apply relative inset-auto;
-}
-#tokens .token-controls summary {
-  @apply cursor-pointer text-accent;
-}
-#tokens .token-examples dialog {
-  @apply w-[min(100%_-_2_*_var(--space-4),_28rem)] p-4;
-}
 #sample-title {
   @apply pr-6;
-}
-#tokens .token-log {
-  @apply max-w-[350px];
-}
-#tokens .token-timeline {
-  @apply col-[auto];
-}
-@media (min-width: 960px) {
-  #tokens .token-controls {
-    @apply grid-cols-[repeat(2,_minmax(0,_1fr))] gap-y-(--space-5) gap-x-(--space-6);
-  }
-  #tokens .token-controls h3 {
-    @apply col-span-full;
-  }
-  #tokens .token-controls > div {
-    @apply content-start;
-  }
-  #tokens .token-controls code {
-    @apply basis-full;
-  }
-  #tokens .token-menu {
-    @apply flex flex-wrap;
-  }
-  #tokens .token-menu button {
-    @apply w-auto;
-  }
 }

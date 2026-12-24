@@ -7,12 +7,8 @@
   @apply flex flex-col min-h-dvh isolate relative;
 }
 #home {
-  @apply mt-[clamp(40px,12vh,140px)];
   --sky-cool: #0c343f;
   --sky-warm: #30251d;
-}
-body:has(#home:not([hidden])) :is(#menu-new-case, #new-case) {
-  @apply hidden;
 }
 .antares #home {
   --sky-cool: #463043;
@@ -41,22 +37,6 @@ body:has(#home:not([hidden])) :is(#menu-new-case, #new-case) {
     }
   }
 }
-#home-brand h1 {
-  @apply relative text-(length:--wordmark-size);
-  --wordmark-size: clamp(40px, 7vw, 64px);
-}
-#home-brand h1 svg {
-  @apply size-[1.15em];
-}
-#home-brand h1 a {
-  @apply flex-col text-inherit no-underline;
-}
-.beta-label {
-  @apply hidden;
-}
-#home-brand .beta-label {
-  @apply inline-flex border-[color-mix(in_srgb,_var(--a)_38%,_transparent)] bg-[color-mix(in_srgb,_var(--a)_8%,_var(--paper))];
-}
 #home-footer nav {
   @apply justify-between;
 }
@@ -82,9 +62,6 @@ body:has(#settings[data-local]) #usage-line {
     @apply justify-center;
   }
 }
-#home-brand a:hover {
-  @apply text-accent;
-}
 #submit-case:has(textarea:focus),
 #compose:has(textarea:focus) {
   outline: var(--focus-ring);
@@ -103,19 +80,8 @@ body:has(#settings[data-local]) #usage-line {
     @apply outline-offset-[-2px];
   }
 }
-#send,
-#clear {
-  @apply ml-auto;
-}
-#budget-sheet :is(p, h3, label) {
-  @apply block mb-[18px];
-}
 [hidden] {
   display: none !important;
-}
-.row,
-.toolbar {
-  @apply flex items-center gap-2 flex-wrap;
 }
 #home a,
 :is(#inspector, .token-inspector) a {

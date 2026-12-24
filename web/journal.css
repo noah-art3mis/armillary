@@ -11,12 +11,6 @@
 :is(#conversation, .token-log) .journal-item.entry > small {
   @apply flex self-start min-h-4.5 font-body text-[13px] leading-[1.35] font-normal text-muted;
 }
-:is(#conversation, .token-log) .journal-item.entry > span {
-  @apply flex flex-wrap self-center gap-1 my-0;
-}
-.journal-report small {
-  @apply block mb-[5px] font-mono text-[13px] leading-[1.45] font-normal text-muted;
-}
 :is(#conversation, .token-log) .journal-item.entry .chip:not(.citation) {
   @apply flow-root wrap-anywhere p-0 border-0 text-ink font-body text-[14px] leading-[1.35] font-medium;
 }
@@ -25,46 +19,17 @@
   .chip:not(.citation):is(:hover, :focus-visible, [aria-pressed="true"]) {
   @apply text-accent bg-none bg-transparent;
 }
+.journal-item .excerpt-wrap > .chip {
+  @apply whitespace-normal text-left;
+}
 .journal-item :is(p, blockquote, code) {
   @apply whitespace-pre-wrap;
 }
-.journal-item blockquote {
-  @apply ps-0 my-0;
-}
-.journal-item details[open] summary {
-  @apply mb-2;
-}
-.journal-report details {
-  @apply my-3;
-}
-:is(.journal-report, .journal-item) summary {
-  @apply cursor-pointer text-accent;
-}
-.journal-report .coverage {
-  @apply grid;
-  @apply grid-flow-col;
-  @apply items-start auto-cols-[1fr] gap-4 my-4 pb-3 border-b border-b-line font-body text-[13px] leading-[1.6] font-normal;
-}
-.coverage tbody {
-  @apply table w-full;
-}
-.coverage th {
-  @apply font-normal text-left text-muted;
-}
-.coverage td {
-  @apply text-right whitespace-nowrap font-mono pl-2;
-}
-@media (max-width: 760px) {
-  .journal-report .coverage {
-    @apply grid-flow-row;
-    @apply gap-2;
-  }
-  .coverage tbody + tbody {
-    @apply border-t border-t-line pt-2;
-  }
+.journal-report details:not(.report-costs) .coverage td {
+  @apply whitespace-nowrap;
 }
 .report-costs .coverage td {
-  @apply whitespace-normal wrap-anywhere;
+  @apply wrap-anywhere;
 }
 .report-costs .coverage tbody {
   @apply table-fixed;
@@ -75,32 +40,11 @@
 .report-costs .coverage:not(:has(caption)) tbody:last-child tr:last-child {
   @apply font-semibold;
 }
-.report-costs .coverage:has(caption) {
-  @apply table w-full table-fixed;
-}
-.report-costs .coverage caption {
-  @apply text-left font-semibold pb-2;
-}
-.report-costs .coverage:has(caption) tbody {
-  @apply table-row-group;
-}
-.journal-report h4 {
-  @apply mt-5.5 pt-[15px] border-t border-t-line font-display text-[20px] leading-[1.25] font-semibold mb-3;
-}
-.journal-report .report-entry > h5 {
-  @apply font-body text-[15px] leading-[1.45] font-semibold mb-2;
-}
 .journal-report .chip {
   @apply text-left max-w-full whitespace-normal;
 }
 .journal-report a {
   @apply text-accent underline;
-}
-:is(#conversation, .token-log) .journal-item > .control {
-  @apply justify-self-start;
-}
-:is(#inspector, .token-inspector) > .report-body {
-  @apply flex-[0_0_100%] min-w-0 wrap-anywhere;
 }
 :is(#inspector, .token-inspector) .report-body > * + * {
   @apply mt-3;
@@ -162,35 +106,11 @@
 #report .report-body .citation {
   @apply m-0;
 }
-#report-classification {
-  @apply text-[var(--verdict,_var(--muted))] font-display text-[18px] leading-[1.3] font-semibold;
-}
-#report #report-title,
-#benchmark-reference #reference-claim {
-  @apply py-0 px-(--space-6) text-[clamp(21px,_3vw,_28px)] text-center wrap-anywhere;
-}
-#report .report-summary {
-  @apply text-center;
-  @apply border-y border-y-line;
-  @apply py-3 my-4;
-}
-#report .report-entry + .report-entry {
-  @apply border-t border-t-line mt-4 pt-4;
-}
-.evidence-source {
-  @apply grid grid-cols-[auto_minmax(0,_1fr)] gap-x-2 mt-4;
-}
 .evidence-line {
   @apply grid grid-cols-[auto_minmax(0,_1fr)] items-baseline gap-y-(--space-1) gap-x-(--space-2) mt-2 font-body text-[14px] leading-[1.45] font-normal;
 }
 .evidence-source > .evidence-line {
   @apply col-span-full grid-cols-[subgrid] mt-0;
-}
-.evidence-source ul {
-  @apply grid col-[2] grid-cols-[auto_minmax(0,_1fr)] gap-x-2 p-0 m-0 list-none;
-}
-.evidence-source li {
-  @apply relative col-span-full grid-cols-[subgrid];
 }
 .evidence-source {
   --stem: calc(var(--space-4) + var(--space-2));
@@ -214,8 +134,4 @@
 }
 .evidence-source li:not(:last-child)::after {
   @apply top-[0.75em] bottom-0;
-}
-
-.journal-item.entry > code {
-  @apply wrap-anywhere text-muted font-mono text-[12px] leading-[1.4] font-normal;
 }

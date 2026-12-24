@@ -1,53 +1,16 @@
-#workbench #speed.control {
-  @apply ps-(--space-2) pe-(--compact-height);
-}
-#case-status[data-replaying] :is(#play, #end) {
-  @apply p-0 w-(--compact-height) flex-none;
-}
 #conversation .journal-item[aria-current="step"] > small {
   @apply text-accent;
 }
-@media (max-width: 959px) {
-  #case-status[data-replaying] {
-    @apply grid grid-cols-[minmax(0,_1fr)_auto_auto_auto] gap-1;
-  }
-  #case-status[data-replaying] .case-heading {
-    @apply col-span-full flex justify-center items-center;
-  }
-  #case-status[data-replaying] #status {
-    @apply flex-none whitespace-nowrap;
-  }
-  #case-status[data-replaying] #position {
-    @apply w-full min-w-0 m-0;
-  }
-  #spent {
-    @apply max-w-[30vw];
-  }
-}
+
 #detail {
   @apply max-h-[min(53dvh,_480px)] overflow-auto overscroll-contain;
 }
-#position {
-  @apply w-[112px] accent-accent;
-}
 @media (max-width: 959px) {
-  #case-status {
-    @apply flex-[1_0_100%] px-0 justify-start;
-  }
-  .case-heading {
-    @apply basis-full;
-  }
-  .toolbar {
-    @apply order-3 w-full gap-1.5;
-  }
   header:has(.toolbar:not([hidden])) nav:first-of-type {
     @apply ml-auto;
   }
   #case-status :is(button, strong, span) {
     @apply text-[12px];
-  }
-  #home {
-    @apply mt-[6vh];
   }
   #detail {
     @apply max-h-[47dvh];
@@ -84,17 +47,8 @@
     }
   }
 }
-#case-status .case-heading {
-  @apply text-center;
-}
 @media (min-width: 960px) {
   #example .canvas:has(#notes:not([hidden])) #case-summary {
     @apply mr-[calc(var(--notes-width)_+_var(--space-6))];
   }
-}
-#case-status #status {
-  @apply justify-center items-center;
-}
-#case-summary #status strong {
-  @apply text-[var(--verdict,_var(--ink))] text-[clamp(21px,_2.5vw,_32px)];
 }

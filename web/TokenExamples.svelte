@@ -48,12 +48,17 @@
   }
 </script>
 
-<section class="token-examples">
+<section class="token-examples col-span-full min-w-0">
   <h3>Investigation cards</h3>
-  <div class="graph-controls">
+  <div
+    class="graph-controls static flex flex-row flex-wrap gap-2 p-0 justify-start z-auto"
+  >
     <LayoutButtons live {view} choose={(layout) => (view = layout)} />
   </div>
-  <div class="map" data-view={view}>
+  <div
+    class="map grid data-[view=Pyramid]:grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] data-[view=Pyramid]:items-start gap-x-3 data-[view=Pyramid]:gap-y-3 cursor-auto overflow-visible h-auto min-h-0 touch-auto"
+    data-view={view}
+  >
     {#each examples as event (event.id)}
       <GraphCard
         item={records[event.id]}
@@ -62,7 +67,11 @@
       />
     {/each}
   </div>
-  <dialog aria-labelledby="sample-title" bind:this={dialog}>
+  <dialog
+    class="w-[min(100%-2*var(--space-4),28rem)] p-4"
+    aria-labelledby="sample-title"
+    bind:this={dialog}
+  >
     <button
       class="close"
       aria-label="Close example"
@@ -76,9 +85,9 @@
     </div>
   </dialog>
 </section>
-<section class="token-timeline">
+<section class="token-timeline min-w-0">
   <h3>{labels.t("Investigation log")}</h3>
-  <div class="token-log" data-case={logState.id}>
+  <div class="token-log flex-1 min-h-0 max-w-[350px]" data-case={logState.id}>
     <Journal
       state={logState}
       options={{ chip, openReport: () => open("report") }}

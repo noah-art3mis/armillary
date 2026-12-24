@@ -10,6 +10,14 @@
 .graph-pair button:last-child {
   @apply rounded-[0_var(--radius-control)_var(--radius-control)_0];
 }
+#workbench header {
+  --header-end: var(--space-4);
+}
+@media (min-width: 48rem) {
+  #workbench header {
+    --header-end: var(--space-6);
+  }
+}
 @media (min-width: 960px) {
   #example[data-side-verdict] #case-summary #status {
     @apply absolute bottom-full mb-1;

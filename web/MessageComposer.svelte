@@ -102,7 +102,7 @@
 >
   <div
     id="target-row"
-    class="row p-2 gap-2 max-h-[12vh] overflow-auto"
+    class="row flex items-center flex-wrap p-2 gap-2 max-h-[12vh] overflow-auto"
     hidden={!pinned}
   >
     <span
@@ -111,7 +111,7 @@
     >
       {label}
     </span><button
-      class="control compact"
+      class="control compact ml-auto"
       id="clear"
       hidden={ids.length > 0}
       onclick={() => {
@@ -142,7 +142,7 @@
       bind:this={message}
       value={workspace.message}
       oninput={input}
-      class="flex-1 min-w-0 py-[6px] px-[7px] font-body text-[14px] leading-[20px] bg-transparent max-h-[22vh] overflow-x-hidden placeholder-shown:truncate"
+      class="block w-full resize-none rounded-md flex-1 min-w-0 py-[6px] px-[7px] font-body text-[14px] leading-[20px] bg-transparent max-h-[22vh] overflow-x-hidden placeholder-shown:truncate"
       aria-label={labels.t("Message to the investigator")}
       placeholder={labels.t("Ask about #04 or correct a detail")}
       rows="1"
@@ -151,7 +151,7 @@
       id="send"
       disabled={!!send && workspace.pending.has(send)}
       bind:this={send}
-      class="control compact primary"
+      class="control compact ml-auto primary"
     >
       {labels.t("Send")}
     </button>

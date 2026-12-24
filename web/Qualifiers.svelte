@@ -12,24 +12,28 @@
 </script>
 
 {#snippet fields(item: Assertion)}
-  <dl class="frame-fields">
+  <dl
+    class="frame-fields basis-full min-w-0 grid gap-y-1 gap-x-3 grid-cols-[minmax(0,1fr)_minmax(0,2fr)] my-3 font-body text-[14px]/[1.45] font-normal wrap-anywhere"
+  >
     {#each Object.entries(item.roles) as [key, value]}
-      <dt>{term(key, t)}</dt>
+      <dt class="text-muted">{term(key, t)}</dt>
       <dd>{value}</dd>
     {/each}
     {#if item.missing.length}
-      <dt>{t("Missing information")}</dt>
+      <dt class="text-muted">{t("Missing information")}</dt>
       <dd>{item.missing.map((role) => term(role, t)).join(", ")}</dd>
     {/if}
   </dl>
 {/snippet}
 
 {#if event.type === "assertion" && event.frame !== undefined}
-  <strong class="frame-name">{term(event.frame, t)}</strong>
+  <strong class="frame-name basis-full min-w-0">{term(event.frame, t)}</strong>
   {@render fields(event)}
 {/if}
 {#each event.scopes ?? [] as scope}
-  <strong class="frame-name">{scope.title} · {term(scope.frame, t)}</strong>
+  <strong class="frame-name basis-full min-w-0">
+    {scope.title} · {term(scope.frame, t)}
+  </strong>
   {@render fields(scope)}
 {/each}
 {#each event.checks ?? [] as check}
@@ -39,7 +43,7 @@
   </div>
 {/each}
 {#if event.type === "gap" && event.role}
-  <strong class="frame-name">{term(event.role, t)}</strong>
+  <strong class="frame-name basis-full min-w-0">{term(event.role, t)}</strong>
 {/if}
 {#if event.type === "gap" && event.material}
   <small>{t("Could change the verdict")}</small>

@@ -71,7 +71,7 @@
 </p>
 <section
   id="home"
-  class="flex flex-col flex-1 w-[min(860px,92vw)] mx-auto mb-0 wrap-anywhere"
+  class="flex flex-col flex-1 mt-[clamp(40px,12vh,140px)] max-[960px]:mt-[6vh] max-[356px]:w-[96vw] w-[min(860px,92vw)] mx-auto mb-0 wrap-anywhere"
   hidden={!homeState.visible}
 >
   <div
@@ -104,7 +104,7 @@
     <textarea
       aria-label={labels.t("Claim or public URL")}
       id="claim"
-      class="text-[18px]"
+      class="text-[18px] block w-full resize-none p-3.5 rounded-md bg-paper"
       placeholder={labels.t(
         "Paste a message, ask a question or add a public link.",
       )}

@@ -46,30 +46,6 @@ body button.control:hover:not(:disabled),
 :is(#workbench, #tokens) button.control.danger:hover {
   @apply brightness-112;
 }
-#workbench header {
-  @apply relative z-20;
-}
-#workbench header:has(#menu:popover-open) {
-  @apply z-auto;
-}
-#token-page {
-  @apply fixed inset-0 overflow-auto z-100 bg-paper;
-}
-#token-nav {
-  @apply flex items-center justify-between p-4 border-b border-b-line;
-}
-#token-nav a {
-  @apply text-accent;
-}
-#tokens .type-icons {
-  @apply col-span-full flex items-center flex-wrap;
-}
-.type-icons h3 {
-  @apply w-full;
-}
-.type-icons span {
-  @apply flex items-center gap-2;
-}
 #workbench .chip > svg,
 .type-icons svg {
   @apply inline-block align-middle mr-1 text-accent;
@@ -90,10 +66,6 @@ body button.citation,
 :is(#inspector, .token-inspector) .chip svg {
   @apply flex-none;
 }
-:is(#conversation, .token-log) .entry .excerpt-wrap > .chip,
-:is(#conversation, .token-log) .entry > .chip {
-  @apply whitespace-normal text-left;
-}
 .map[data-view="Pyramid"] .point .glyph {
   @apply inline-flex absolute top-[9px] right-2.5 text-accent;
 }
@@ -110,11 +82,6 @@ body button.citation,
   @apply w-5.5 h-5.5;
 }
 @media (max-width: 640px) {
-  @media (max-width: 355px) {
-    #home {
-      @apply w-[96vw];
-    }
-  }
   body :is(button, input, select).control,
   #workbench .control:not(.chip) {
     @apply px-3;
@@ -129,21 +96,6 @@ body button.citation,
   .map[data-view="Pyramid"] .point[data-assessment] .metadata {
     @apply pl-0;
   }
-}
-:is(#conversation, .token-log) .entry blockquote {
-  @apply font-body text-[13px] leading-[1.4] italic font-normal tracking-[normal];
-}
-@media (min-width: 48rem) {
-  #workbench > header:first-child {
-    --header-end: var(--space-6);
-  }
-}
-#workbench header {
-  --header-end: var(--space-4);
-  @apply justify-start;
-}
-#workbench header .toolbar {
-  @apply mx-auto;
 }
 .select-field {
   @apply inline-flex relative max-w-full text-ink;
@@ -182,61 +134,8 @@ button.text-action {
   @apply pointer-events-none;
 }
 
-#benchmark {
-  @apply w-[min(1640px,_96vw)] max-w-none h-[94dvh] max-h-none border border-line rounded-lg p-6 bg-panel text-ink font-body text-[15px] leading-[1.45] font-normal wrap-anywhere;
-}
-#benchmark[open] {
-  @apply flex flex-col gap-3;
-}
-#benchmark :is(h3, p) {
-  @apply m-0;
-}
-#benchmark h3 {
-  @apply font-display text-[26px] leading-[1.2] font-medium pr-(--compact-height);
-}
-#benchmark-description,
-#benchmark small,
-.benchmark-meta {
-  @apply text-muted;
-}
-#benchmark small,
-#benchmark-count {
-  @apply font-mono text-[12px] leading-[1.5] font-normal;
-}
-.benchmark-tools,
-.benchmark-meta {
-  @apply flex items-center justify-between gap-2;
-}
-.benchmark-meta {
-  @apply text-[13px];
-}
-#benchmark-search {
-  @apply flex-1 text-left;
-}
-#benchmark a {
-  @apply text-accent cursor-pointer;
-}
-#benchmark a {
-  @apply inline-block mr-3;
-}
-#benchmark-list {
-  @apply overflow-auto overscroll-contain;
-}
-
-.benchmark-meta label {
-  @apply flex items-center gap-2 cursor-pointer text-ink;
-}
-#benchmark-details {
-  @apply accent-accent;
-}
-#benchmark-list table {
-  @apply w-full table-fixed border-spacing-[0] text-left text-[14px];
-}
 #benchmark-list :is(th, td) {
-  @apply py-(--space-3) px-(--space-2) align-top border-b border-b-line;
-}
-#benchmark-list th {
-  @apply sticky top-0 z-1 bg-paper text-[13px] font-semibold align-bottom;
+  @apply align-top p-2 min-[1151px]:py-3 min-[1151px]:border-b min-[1151px]:border-line min-[1151px]:max-[1351px]:px-1;
 }
 #benchmark-list th:first-child {
   @apply w-[32%];
@@ -247,82 +146,6 @@ button.text-action {
 #benchmark-list table[data-benchmark="averitec"] th:nth-child(4) {
   @apply w-[6.5%];
 }
-#benchmark-list th:last-child {
-  @apply w-[calc(2_*_var(--compact-height)_+_var(--space-6))] text-center;
-}
-#benchmark-list tbody {
-  @apply cursor-pointer;
-}
-#benchmark-list tbody:hover {
-  @apply bg-[var(--hover)];
-}
-#benchmark-list td div + div {
-  @apply mt-2;
-}
-#benchmark-list td p {
-  @apply text-[15px] mt-(--space-1) mb-(--space-2);
-}
-
-#benchmark-list .case-options {
-  @apply text-center whitespace-nowrap;
-}
-#benchmark-list .case-options button.control.compact {
-  @apply p-0 w-(--compact-height) text-ink;
-}
-#benchmark-list .case-options button.control.compact:hover {
-  @apply text-accent;
-}
-.case-options button + button {
-  @apply ml-2;
-}
-.case-options span {
-  @apply hidden;
-}
-#benchmark-tip,
-.pin-tip {
-  @apply pointer-events-none w-fit max-w-[min(32ch,_90vw)] p-3;
-}
-#benchmark-tip strong {
-  @apply block mb-1;
-}
-#benchmark-reference {
-  @apply wrap-anywhere;
-}
-#benchmark-reference .report-sheet {
-  @apply font-body text-[15px] leading-[1.5] font-normal;
-}
-#benchmark-reference small {
-  @apply text-muted font-mono text-[12px] leading-[1.5] font-normal;
-}
-#benchmark-reference :is(#reference-label, #reference-id) {
-  @apply block text-center;
-}
-#benchmark-reference #reference-claim {
-  @apply font-display my-3;
-}
-#reference-body {
-  @apply my-4;
-}
-#reference-body strong {
-  @apply block text-center font-display text-[18px] leading-[1.3] font-semibold;
-  @apply border-y border-y-line;
-  @apply py-3 my-4;
-}
-#reference-body h4 {
-  @apply font-semibold mt-(--space-5) mb-(--space-2) mx-0;
-}
-#reference-body p {
-  @apply my-2;
-}
-#reference-body a {
-  @apply inline-block text-accent mr-3;
-}
-#reference-body small {
-  @apply mr-3;
-}
-#benchmark:not(:has(#benchmark-details:checked)) {
-  @apply w-[min(800px,_96vw)];
-}
 #benchmark:not(:has(#benchmark-details:checked))
   :is(th:not(:first-child):not(:last-child), td[data-label]) {
   @apply hidden;
@@ -331,74 +154,9 @@ button.text-action {
   @apply w-auto;
 }
 @media (min-width: 1151px) and (max-width: 1350px) {
-  #benchmark-list :is(th, td) {
-    @apply px-1;
-  }
-  #benchmark-list td[data-label] {
-    @apply text-[13px];
-  }
   #benchmark-list table[data-benchmark="averitec"] th:first-child {
     @apply w-[23%];
   }
-}
-@media (max-width: 1150px) {
-  #benchmark-list thead {
-    @apply hidden;
-  }
-  #benchmark-list table,
-  #benchmark-list tbody {
-    @apply block;
-  }
-  #benchmark-list tr:not([hidden]) {
-    @apply grid grid-cols-[repeat(4,_minmax(0,_1fr))] py-2 border-t border-t-line;
-  }
-  #benchmark-list td {
-    @apply border-0 p-2;
-  }
-  #benchmark-list td:first-child {
-    @apply col-span-full;
-  }
-  #benchmark-list .case-options {
-    @apply col-span-full text-left;
-  }
-  #benchmark-list td[data-label]::before {
-    content: attr(data-label);
-    @apply block text-muted text-[13px];
-  }
-}
-@media (max-width: 600px) {
-  #benchmark {
-    @apply p-4;
-  }
-  .benchmark-tools,
-  .benchmark-meta {
-    @apply flex-wrap;
-  }
-  #benchmark-search {
-    @apply flex-auto w-full;
-  }
-  .benchmark-meta label {
-    @apply order-1 w-full;
-  }
-  #benchmark-list tr:not([hidden]) {
-    @apply grid-cols-[repeat(2,_minmax(0,_1fr))];
-  }
-}
-
-@media (max-width: 1150px) {
-  #benchmark-list .case-options {
-    @apply flex flex-wrap gap-2;
-  }
-  #benchmark-list .case-options button.control.compact {
-    @apply w-auto m-0 px-2 min-h-(--control-height);
-  }
-  .case-options span {
-    @apply inline;
-  }
-}
-
-#benchmark-tabs {
-  @apply flex justify-center border-b border-b-line;
 }
 button.dataset-tab {
   @apply flex-1 max-w-[10rem] h-(--control-height) bg-transparent border-0 border-b-2 border-b-transparent rounded-none font-body text-[15px] leading-[1] font-medium text-muted;
@@ -415,36 +173,6 @@ button.dataset-tab[aria-selected="true"] {
   @apply text-accent;
   @apply border-b-accent;
 }
-#benchmark-panel {
-  @apply flex flex-col gap-3 min-h-0;
-}
-#benchmark-description {
-  @apply text-[14px];
-}
-#benchmark-links a + a {
-  @apply ms-(--space-2);
-}
-#benchmark-description a {
-  @apply whitespace-nowrap;
-}
-@media (max-height: 560px) {
-  #benchmark-panel {
-    @apply min-h-auto;
-  }
-  #benchmark-list {
-    @apply h-[50dvh];
-  }
-}
-
-#benchmark-list {
-  @apply wrap-anywhere;
-}
-button[data-pin] {
-  @apply leading-[1];
-}
-button[data-pin] > svg {
-  @apply w-4.5 h-4.5;
-}
 #detail button[data-pin] {
   @apply right-[calc(var(--icon-target)_+_var(--space-1))];
 }
@@ -453,16 +181,4 @@ button[data-pin] > svg {
 }
 #citation-preview [data-pin] + small {
   @apply pr-(--compact-height);
-}
-.pinned-card .pin-bar {
-  @apply flex items-center sticky top-[calc(-1_*_var(--space-3))] mt-[calc(-1_*_var(--space-3))] mb-(--space-2) mx-[calc(-1_*_var(--space-3))] p-1 border-b border-b-line bg-panel z-1;
-}
-#workbench .pin-bar [data-move] {
-  @apply flex-1 min-w-0 justify-start cursor-grab touch-none select-none border-transparent bg-none bg-transparent text-muted font-mono overflow-hidden whitespace-nowrap;
-}
-.pin-bar .close {
-  @apply static flex-none;
-}
-.pin-bar [data-move]:active {
-  @apply cursor-grabbing;
 }

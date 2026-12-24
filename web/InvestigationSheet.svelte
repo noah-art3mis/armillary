@@ -98,7 +98,7 @@
   <Excerpt {t} {reading} id={item.id} row>
     <button
       type="button"
-      class="chip case-match"
+      class="chip case-match grid gap-[3px] text-left whitespace-normal wrap-anywhere flex-none h-auto w-full p-0 m-0 border-0 font-body text-[14px]/[1.45] font-normal"
       data-node={item.id}
       aria-pressed={selected === item.id}
       onclick={() => choose(item)}
@@ -111,7 +111,7 @@
       <span class="excerpt">
         {#if item.update}<span class="text-(--muted)">
             {item.title}
-          </span>{:else}<strong>{item.title}</strong>{/if}
+          </span>{:else}<strong class="text-accent">{item.title}</strong>{/if}
         {#if item.detail && item.detail !== item.title}<span
             class="text-(--muted)"
           >
@@ -127,7 +127,7 @@
     {#key tab + term}
       <div
         data-nodes={nodes || undefined}
-        class="case-results flex min-h-0 flex-1 flex-col overflow-auto px-3.5 [scrollbar-width:thin]"
+        class="case-results min-w-0 overflow-x-hidden wrap-anywhere flex min-h-0 flex-1 flex-col overflow-auto px-3.5 [scrollbar-width:thin]"
       >
         {#if term || !results.matches.length}
           <output class="text-[13px] text-(--muted)">
@@ -140,6 +140,7 @@
           {#each results.sections as { type, name, items } (type)}
             <details class="flex-none" open={!!term || expanded.has(type)}>
               <summary
+                class="flex items-center gap-2 cursor-pointer font-body text-[11px]/[1.4] font-medium text-muted uppercase tracking-[0.08em] pt-[9px] pb-0 px-1 hover:text-accent focus-visible:text-accent"
                 data-kind={name}
                 onclick={(event) => {
                   if (term) return;
@@ -147,8 +148,8 @@
                   if (!expanded.delete(type)) expanded.add(type);
                 }}
               >
-                <strong>{name}</strong>
-                <span>
+                <strong class="font-medium text-inherit">{name}</strong>
+                <span class="me-auto font-mono text-inherit">
                   {items.length}
                 </span>
               </summary>
@@ -211,6 +212,7 @@
   <Tabs.Content value="log" class="flex min-h-0 flex-1 flex-col">
     <div
       id="conversation"
+      class="min-w-0 overflow-x-hidden wrap-anywhere flex-1 min-h-0"
       bind:this={conversation}
       data-view={workspace.logStyle}
       data-case={workspace.view?.id}

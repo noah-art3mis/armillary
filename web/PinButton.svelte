@@ -18,6 +18,7 @@
 <button
   type="button"
   aria-label={label}
+  class="leading-none [&>svg]:size-4.5"
   data-pin
   bind:this={button}
   onfocus={show}
@@ -31,7 +32,12 @@
   }}
 >
   {@html icon("pin")}
-  <span class="pin-tip" popover="manual" role="tooltip" bind:this={tip}>
+  <span
+    class="pin-tip pointer-events-none w-fit max-w-[min(32ch,90vw)] p-3"
+    popover="manual"
+    role="tooltip"
+    bind:this={tip}
+  >
     {label}
   </span>
 </button>

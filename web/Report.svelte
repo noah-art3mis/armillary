@@ -94,12 +94,29 @@
 </script>
 
 {#snippet table(groups: (string | number)[][][], caption?: string)}
-  <table class="coverage">
-    {#if caption}<caption>{caption}</caption>{/if}
+  <table
+    class={[
+      "coverage my-4 pb-3 border-b border-line font-body text-[13px]/[1.6] font-normal",
+      caption
+        ? "table w-full table-fixed"
+        : "grid grid-flow-col items-start auto-cols-[1fr] gap-4 max-[761px]:grid-flow-row max-[761px]:gap-2",
+    ]}
+  >
+    {#if caption}<caption class="text-left font-semibold pb-2">
+        {caption}
+      </caption>{/if}
     {#each groups as rows}
-      <tbody>
+      <tbody
+        class={caption
+          ? "table-row-group"
+          : "table w-full max-[761px]:not-first:border-t max-[761px]:not-first:border-line max-[761px]:not-first:pt-2"}
+      >
         {#each rows as [name, value]}
-          <tr><th scope="row">{name}</th><td>{value}</td></tr>
+          <tr>
+            <th class="font-normal text-left text-muted" scope="row">
+              {name}
+            </th><td class="text-right font-mono pl-2">{value}</td>
+          </tr>
         {/each}
       </tbody>
     {/each}
@@ -117,9 +134,11 @@
 {/snippet}
 
 {#snippet entry(event: Event)}
-  <div class="report-entry">
+  <div
+    class="report-entry [&+.report-entry]:border-t [&+.report-entry]:border-line [&+.report-entry]:mt-4 [&+.report-entry]:pt-4"
+  >
     {#if event !== verdict}
-      <h5>
+      <h5 class="font-body text-[15px]/[1.45] font-semibold mb-2">
         {event.type === "report"
           ? t(classification(event)) + " · " + event.title
           : event.title}&nbsp;<EventChip item={chip(event.id)} citation />
@@ -139,7 +158,9 @@
     {/each}
     {#each evidence(event) as line}
       {#if "quotes" in line}
-        <div class="evidence-source">
+        <div
+          class="evidence-source grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 mt-4"
+        >
           <div class="evidence-line">
             {#if line.source?.id}<EventChip
                 item={chip(line.source?.id)}
@@ -147,9 +168,13 @@
               />{/if}
             {#if line.source}<strong>{eventTitle(line.source)}</strong>{/if}
           </div>
-          <ul>
+          <ul
+            class="grid col-[2] grid-cols-[auto_minmax(0,1fr)] gap-x-2 p-0 m-0 list-none"
+          >
             {#each line.quotes as quote}
-              <li class="evidence-line">
+              <li
+                class="evidence-line relative col-span-full grid-cols-subgrid"
+              >
                 {#if quote.id}<EventChip item={chip(quote.id)} citation />{/if}
                 <span>{eventTitle(quote)}</span>
               </li>
@@ -167,15 +192,20 @@
 {/snippet}
 
 <div class="journal-report my-3 wrap-anywhere">
-  <p class="report-summary">
-    <strong id="report-classification">
+  <p class="report-summary text-center border-y border-line py-3 my-4">
+    <strong
+      id="report-classification"
+      class="text-[color:var(--verdict,var(--muted))] font-display text-[18px]/[1.3] font-semibold"
+    >
       {t(classification(verdict))}
     </strong>{#if conclusion}: <q>{state.title}</q>{/if}{#if verdict}<EventChip
         item={chip(verdict.id)}
         citation
       />{/if}
   </p>
-  {#if !verdict || state.status !== "done"}<small>
+  {#if !verdict || state.status !== "done"}<small
+      class="block mb-[5px] font-mono text-[13px]/[1.45] font-normal text-muted"
+    >
       {t(reportHeading(state, verdict))}
     </small>{/if}
   {#if verdict}
@@ -192,38 +222,58 @@
     </p>
   {/if}
   {#if answer?.detail}
-    <h4>{t("Investigator response")}</h4>
+    <h4
+      class="mt-5.5 pt-[15px] border-t border-line font-display text-[20px]/[1.25] font-semibold mb-3"
+    >
+      {t("Investigator response")}
+    </h4>
     <div class="report-body" {@attach prose(answer.detail, true)}></div>
   {/if}
   {#each model.sections as [title, entries]}
     {#if entries.length}
       <section>
-        <h4>{t(title)}</h4>
+        <h4
+          class="mt-5.5 pt-[15px] border-t border-line font-display text-[20px]/[1.25] font-semibold mb-3"
+        >
+          {t(title)}
+        </h4>
         {#each entries as event}{@render entry(event)}{/each}
       </section>
     {/if}
   {/each}
   {#if later.length}
-    <details>
-      <summary>{t("After the report")}</summary>{@render table(later)}
+    <details class="my-3">
+      <summary class="cursor-pointer text-accent">
+        {t("After the report")}
+      </summary>{@render table(later)}
     </details>
   {/if}
   {#if result.previous.length}
-    <details class="report-history">
-      <summary>{t("Earlier assessments")}</summary>
+    <details class="report-history my-3">
+      <summary class="cursor-pointer text-accent">
+        {t("Earlier assessments")}
+      </summary>
       {#each result.previous as old}{@render entry(old)}{/each}
     </details>
   {/if}
   {#if coverage.length}
-    <details class="report-coverage">
-      <summary onclick={revealDetails}>{t("Coverage")}</summary>
+    <details class="report-coverage my-3">
+      <summary class="cursor-pointer text-accent" onclick={revealDetails}>
+        {t("Coverage")}
+      </summary>
       {@render table(coverage)}
     </details>
   {/if}
-  <details class="report-costs">
-    <summary onclick={revealDetails}>{t("Model and costs")}</summary>
+  <details class="report-costs my-3">
+    <summary class="cursor-pointer text-accent" onclick={revealDetails}>
+      {t("Model and costs")}
+    </summary>
     {@render table([settings, billing.charges])}
-    {#each billing.notes as note}<small>{note}</small>{/each}
+    {#each billing.notes as note}<small
+        class="block mb-[5px] font-mono text-[13px]/[1.45] font-normal text-muted"
+      >
+        {note}
+      </small>{/each}
     {#if billing.rates.length}{@render table(
         [billing.rates],
         t("Reference rates per million tokens"),

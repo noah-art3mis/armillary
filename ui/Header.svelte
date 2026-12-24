@@ -82,7 +82,9 @@
 <header
   class={[
     "flex flex-wrap items-center gap-2 py-3",
-    live ? "pl-4 pr-(--header-end) md:pl-6" : "justify-between px-4 md:px-6",
+    live
+      ? "relative z-20 has-[:popover-open]:z-auto justify-start pl-4 pr-(--header-end) md:pl-6"
+      : "justify-between px-4 md:px-6",
     replay &&
       "grid grid-cols-[1fr_minmax(0,1fr)_1fr] max-[959px]:grid-cols-[1fr_3fr_1fr]",
   ]}
@@ -102,7 +104,7 @@
       <button
         hidden={!spending}
         id="spent"
-        class="control compact cost"
+        class="control compact cost cursor-help max-[960px]:max-w-[30vw]"
         aria-describedby="cost-details"
       >
         {spending}
@@ -110,6 +112,7 @@
     {:else}
       <button
         id="share"
+        class="[&:not([hidden])]:flex items-center gap-2"
         hidden={!replay?.visible}
         aria-haspopup="dialog"
         onclick={replay?.share}
@@ -124,7 +127,9 @@
           stroke-width="1.7"
         >
           <path d="M12 15V3m-5 5 5-5 5 5M4 12v8h16v-8" />
-        </svg><span>{replay?.shareLabel ?? "Share"}</span>
+        </svg><span class="max-[761px]:sr-only">
+          {replay?.shareLabel ?? "Share"}
+        </span>
       </button>
     {/if}
     <button popovertarget="menu" aria-label={labels.t("Menu")} id="more">
@@ -144,6 +149,7 @@
   </nav>
   <nav
     id="menu"
+    class={live ? "w-max max-w-[calc(100vw-2*var(--space-4))]" : undefined}
     popover
     bind:this={menu}
     ontoggle={(e) => {
@@ -221,8 +227,12 @@
         {@html icon("settings")}
         {labels.t("Settings")}
       </button>
-      <details id="advanced" bind:this={advanced}>
-        <summary id="advanced-label">
+      <details
+        id="advanced"
+        class="not-has-[>button:not([hidden])]:hidden [&>button]:ps-10 [&>button]:wrap-anywhere"
+        bind:this={advanced}
+      >
+        <summary id="advanced-label" class="after:ms-auto">
           {@html icon("advanced")}{labels.t("Advanced")}
         </summary>
         <button
@@ -273,14 +283,17 @@
         />
       </svg>{labels.t("Methodology")}
     </a>
-    {#if live}<label id="language-field">
+    {#if live}<label
+        id="language-field"
+        class="grid grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-y-1 gap-x-[11px] py-2.5 px-3 font-body text-[14px]/[1.4] font-normal"
+      >
         {@html icon("language")}
-        <span>{labels.t("Language")}</span><span class="select-field">
+        <span>{labels.t("Language")}</span><span class="select-field min-w-0">
           <select
             id="language"
             value={preference}
             onchange={(event) => onLanguage?.(event.currentTarget.value)}
-            class="control compact"
+            class="control compact pe-9 w-full"
           >
             <option value="auto">{labels.t("Automatic")}</option>
             <option value="en">English</option>
@@ -331,6 +344,7 @@
           {labels.t("Animate connections")}<input
             type="checkbox"
             id="animate-connections"
+            class="font-body text-[14px]/[1.4] accent-accent"
             checked
           />
         </label>{/if}

@@ -2,18 +2,6 @@ button:disabled {
   @apply cursor-default;
   @apply opacity-55;
 }
-.primary {
-  @apply bg-accent text-paper font-semibold;
-}
 .primary:hover {
-  @apply text-paper;
   @apply brightness-112;
-}
-textarea {
-  @apply w-full block resize-none p-3.5;
-  font: inherit;
-  @apply bg-paper rounded-md;
-}
-input[type="number"] {
-  @apply w-[7em] px-[7px];
 }

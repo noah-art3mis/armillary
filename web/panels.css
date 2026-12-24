@@ -34,19 +34,8 @@
   @apply hidden;
 }
 
-.frame-name,
-.frame-fields,
 .frame-check {
   @apply basis-full min-w-0;
-}
-.frame-fields {
-  @apply grid gap-y-(--space-1) gap-x-(--space-3) grid-cols-[minmax(0,_1fr)_minmax(0,_2fr)] my-3 font-body text-[14px] leading-[1.45] font-normal wrap-anywhere;
-}
-.frame-fields dt {
-  @apply text-muted;
-}
-
-.frame-check {
   @apply ps-(--space-3);
   @apply border-s border-s-line;
   @apply my-2 font-body text-[14px] leading-[1.4] font-normal;
@@ -55,40 +44,6 @@
   @apply text-muted font-medium;
 }
 
-#notes .case-results .case-match {
-  @apply grid gap-[3px] text-left whitespace-normal wrap-anywhere flex-none h-auto w-full p-0 m-0 border-0 font-body text-[14px] leading-[1.45] font-normal;
-}
-#notes .case-results .case-match:hover strong {
-  @apply text-accent;
-}
-
-.case-results summary {
-  @apply flex items-center gap-2 cursor-pointer font-body text-[11px] leading-[1.4] font-medium text-muted uppercase tracking-[0.08em] pt-[9px] pb-0 px-1;
-}
-.case-results summary strong,
-.case-results summary span {
-  font: inherit;
-  @apply text-inherit;
-}
-.case-results summary:hover,
-.case-results summary:focus-visible {
-  @apply text-accent;
-}
-.case-results summary span {
-  @apply me-auto font-mono;
-}
-
-.case-row,
-.excerpt-wrap {
-  @apply relative min-w-0;
-}
-.case-row {
-  --row-inset: var(--space-2);
-  @apply py-(--row-inset) px-1;
-}
-.case-results:not([data-nodes]) .case-row {
-  @apply border-b border-b-line;
-}
 #notes .case-row .excerpt,
 #notes .excerpt-wrap .excerpt {
   @apply flow-root w-full max-h-[var(--preview-height,_3lh)] overflow-hidden m-0 text-left wrap-anywhere;
@@ -108,7 +63,7 @@
   --preview-height: 5lh;
 }
 /* Reserve space for the action only on the last visible line. */
-#notes .excerpt.has-overflow::before {
+#notes .has-overflow .excerpt::before {
   content: "";
   @apply float-right w-[var(--link-space,_0)] h-[var(--preview-height,_3lh)];
   shape-outside: inset(calc(var(--preview-height, 3lh) - 1lh) 0 0);
@@ -116,17 +71,8 @@
 #notes .reading .excerpt::before {
   @apply hidden;
 }
-#notes button.read-more {
-  @apply absolute right-0 bottom-0;
-}
 :is(#notes, #tokens) button.read-more {
   @apply text-accent font-body text-[13px] leading-[1.4] font-normal py-0 pr-0 pl-(--space-1) border-0 bg-none bg-transparent underline underline-offset-[2px];
-}
-#notes .case-row button.read-more {
-  @apply right-1 bottom-(--row-inset);
-}
-#notes .reading button.read-more {
-  @apply static block ml-auto;
 }
 #conversation .excerpt-wrap .chip {
   @apply m-0;
@@ -139,7 +85,4 @@
 }
 #conversation[data-view="list"] .journal-item.entry .excerpt-wrap > .chip {
   @apply font-body text-[14px] leading-[1.35] font-semibold text-accent;
-}
-#notes .case-row strong {
-  @apply text-accent;
 }

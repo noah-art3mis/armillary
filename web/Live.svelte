@@ -80,6 +80,7 @@
 {/snippet}
 <main
   id="workbench"
+  class="[--notes-width:min(350px,calc(100vw-32px))]"
   hidden={workspace.route === "methodology"}
   inert={workspace.returning || workspace.route === "tokens"}
 >
@@ -158,9 +159,18 @@
       <MessageComposer />{/snippet}
   </GraphWorkspace>
 </main>
-<main id="token-page" hidden={workspace.route !== "tokens"}>
-  <div id="token-nav">
-    <a id="tokens-back" href={workspace.back}>← Back to Armillary</a><button
+<main
+  id="token-page"
+  class="fixed inset-0 overflow-auto z-100 bg-paper"
+  hidden={workspace.route !== "tokens"}
+>
+  <div
+    id="token-nav"
+    class="flex items-center justify-between p-4 border-b border-line"
+  >
+    <a id="tokens-back" class="text-accent" href={workspace.back}>
+      ← Back to Armillary
+    </a><button
       id="token-theme"
       onclick={() => {
         header.toggleTheme();
@@ -171,7 +181,11 @@
       {labels.t("Switch theme")}
     </button>
   </div>
-  <section id="tokens" bind:this={tokens}>
+  <section
+    id="tokens"
+    class="grid grid-cols-2 gap-6 w-[min(100%-2*var(--space-4),1040px)] my-6 mx-auto pb-6 wrap-anywhere max-[761px]:grid-cols-1 max-[761px]:gap-4"
+    bind:this={tokens}
+  >
     {#if workspace.route === "tokens" && workspace.describe && tokens}{#key tokenTheme}<DesignTokens
           container={tokens}
           describe={workspace.describe}

@@ -22,7 +22,9 @@
     />{/each}
 {/if}
 {#each Map.groupBy(items, (item) => item.label) as [label, group]}
-  <div class="connection-group">
+  <div
+    class="connection-group grid basis-full min-w-0 justify-items-start gap-1 [&_.chip]:wrap-anywhere"
+  >
     <small>{t(label)}</small>{#each group as link}<EventChip
         item={chip(link.id)}
       />{/each}

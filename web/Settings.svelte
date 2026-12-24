@@ -251,6 +251,7 @@
         <label>
           <input
             type="checkbox"
+            class="font-body text-[14px]/[1.4] accent-accent"
             id="openrouter-guest"
             checked={homeState.useGuest.openrouter}
             disabled={busy("openrouter")}
@@ -335,6 +336,7 @@
         <label>
           <input
             type="checkbox"
+            class="font-body text-[14px]/[1.4] accent-accent"
             id="exa-guest"
             checked={homeState.useGuest.exa}
             disabled={busy("exa")}
@@ -545,9 +547,10 @@
           {#if row.modelId}
             {#each columns as key}
               <td
-                class={key === "intelligence"
-                  ? "text-accent font-semibold"
-                  : undefined}
+                class={[
+                  "max-[640px]:before:capitalize max-[640px]:before:block max-[640px]:before:font-body max-[640px]:before:content-[attr(data-label)]",
+                  key === "intelligence" && "text-accent font-semibold",
+                ]}
                 data-label={$models.t(
                   key === "intelligence"
                     ? "AA Index"
