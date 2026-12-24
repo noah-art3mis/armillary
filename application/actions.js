@@ -1,3 +1,4 @@
+import { operations } from "./operations.js";
 import { capture, organize } from "../domain/observation.js";
 import { PublicError } from "../domain/rejection.js";
 import { followUp } from "../domain/history.js";
@@ -15,41 +16,9 @@ import { registerSource } from "./sources.js";
 export function actions(session, encode) {
   const { state, research, save } = session;
   let unavailable;
-  return async function execute(name, args, key) {
-    const old = state.operations[key];
-    // A previously recorded intent protects the external call even if the
-    // process exited between response receipt and Durable's transcript commit.
-    if (old) {
-      if (old.reply) return old.reply;
-      const action = node(state, old.id);
-      action.status = "interrupted";
-      if (action.cost) state.uncertain = true;
-      action.detail =
-        "The previous attempt was interrupted. Its outcome is unknown.";
-      old.reply = encode(action.detail, true);
-      save();
-      return old.reply;
-    }
+  return operations(session, encode, dispatch);
+  async function dispatch(name, args, { reserve, finish }) {
     let pending;
-    function finish(value, error = false) {
-      const reply = encode(value, error);
-      state.operations[key] = { reply };
-      // The intent is durable. A failed checkpoint must not erase the receipt
-      // or turn completed work into a rejected action. The next save includes it.
-      try {
-        save();
-      } catch (cause) {
-        (state.failures ??= []).push(
-          session.diagnostics.incident(
-            "tool_save",
-            cause,
-            "save_failed",
-            "reload",
-          ),
-        );
-      }
-      return reply;
-    }
     try {
       if (session.pausing) throw new PublicError("Investigation paused.");
       if (name === "classify") return finish(classify(state, args));
@@ -126,8 +95,7 @@ export function actions(session, encode) {
         actor: "reader",
         cost: estimate,
       });
-      state.operations[key] = { id: pending.id };
-      save();
+      reserve(pending);
       const signal = session.signal;
       if (name === "search") {
         const { results, cost, excludedByDate } = await research.search(
@@ -233,5 +201,5 @@ export function actions(session, encode) {
       }
       return finish(reason, true);
     }
-  };
+  }
 }

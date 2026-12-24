@@ -32,3 +32,64 @@ test("a research adapter supplies its own estimate and the same action replays w
   assert.deepEqual(await search(), result);
   assert.equal(calls, 1);
 });
+
+test("concurrent deliveries of a task share its reply without declaring interruption", async () => {
+  const state = { events: [{ id: "claim", type: "claim" }], operations: {} };
+  const search = Promise.withResolvers();
+  let calls = 0;
+  const execute = actions(
+    {
+      state,
+      save() {},
+      canSpend: () => true,
+      research: {
+        prices: { search: 1 },
+        search() {
+          calls++;
+          return search.promise;
+        },
+      },
+    },
+    (value, error) => ({ value, error }),
+  );
+  const dispatch = () =>
+    execute(
+      "search",
+      { parent: "claim", query: "airport", purpose: "Find flights" },
+      "same",
+    );
+  const one = dispatch(),
+    two = dispatch();
+  search.resolve({ results: [], cost: 0.2 });
+  assert.deepEqual(await one, await two);
+  assert.equal(state.uncertain, undefined);
+  assert.equal(calls, 1);
+  assert.deepEqual(await dispatch(), await one);
+});
+
+test("recovering a reserved operation preserves stopped and corrected threads", async () => {
+  for (const status of ["stopped", "outdated", "pending"]) {
+    const state = {
+      events: [
+        { id: "claim", type: "claim" },
+        { id: "read", type: "note", parent: "claim", status, cost: 1 },
+      ],
+      operations: { retry: { id: "read" } },
+    };
+    const execute = actions({ state, save() {} }, (value, error) => ({
+      value,
+      error,
+    }));
+    const reply = await execute("read", { parent: "claim" }, "retry");
+    assert.equal(reply.error, true);
+    assert.equal(
+      state.events[1].status,
+      status === "pending" ? "interrupted" : status,
+    );
+    assert.equal(state.uncertain, true);
+    assert.deepEqual(
+      await execute("read", { parent: "claim" }, "retry"),
+      reply,
+    );
+  }
+});
