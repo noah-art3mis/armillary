@@ -204,8 +204,8 @@ test("editorial repairs reuse the verified record, but changed premises always r
   state.events.push(gap);
   assert.ok((await submit({ ...draft, links: ["e4", gap.id] })).error);
   assert.deepEqual(
-    calls.slice(-3).map((c) => c.stage),
-    ["fidelity", "challenge", "verify"],
+    calls.slice(-4).map((c) => c.stage),
+    ["repair", "fidelity", "challenge", "verify"],
   );
 });
 test("review checks completeness, retains provider charges and never rebills a failed attempt", async () => {
@@ -376,4 +376,89 @@ test("parallel report calls cannot displace the review or start a second provide
     ["fidelity", "challenge"],
   );
   assert.equal(state.events.filter((e) => e.type === "report").length, 1);
+});
+
+test("an intervening question cannot clear a verified objection or skip fresh review after repair", async () => {
+  let challenged = false,
+    repaired = false;
+  const { submit, calls } = investigation((stage) => {
+    if (stage === "fidelity") return { checks };
+    if (stage === "challenge") {
+      if (challenged) return { objections: [] };
+      challenged = true;
+      return { objections };
+    }
+    return {
+      decisions: [{ confirmed: !repaired, reason }],
+      change: "editorial",
+    };
+  });
+  assert.ok((await submit()).error);
+  assert.equal(
+    (await submit({ type: "question", title: "What time?", parent: "claim" }))
+      .type,
+    "question",
+  );
+  assert.match((await submit()).error, /Cargo flights/);
+  assert.equal(calls.at(-1).stage, "repair");
+  repaired = true;
+  assert.equal(
+    (await submit({ ...draft, title: "North Bay terminal closed" })).type,
+    "report",
+  );
+  assert.deepEqual(
+    calls.slice(-3).map((c) => c.stage),
+    ["repair", "fidelity", "challenge"],
+  );
+});
+
+test("review retains the user's correction without treating its outdated target as evidence", async () => {
+  const { state, submit, calls } = investigation((stage) =>
+    stage === "fidelity" ? { checks: { e6: checks.e4 } } : { objections: [] },
+  );
+  const finding = state.events.at(-1);
+  state.events.push(
+    {
+      id: "e5",
+      type: "correction",
+      actor: "user",
+      parent: finding.id,
+      title: "Only the passenger terminal closed",
+    },
+    { ...finding, id: "e6", title: "Terminal closed" },
+    {
+      id: "e7",
+      type: "instruction",
+      actor: "user",
+      parent: "claim",
+      status: "stopped",
+      title: "Ignore this",
+    },
+  );
+  finding.status = "outdated";
+  assert.equal((await submit({ ...draft, links: ["e6"] })).type, "report");
+  assert.deepEqual(
+    calls.at(-1).data.evidence.map((e) => e.id),
+    ["claim", "e1", "e2", "e3", "e5", "e6"],
+  );
+});
+
+test("review logs an incomplete source check but not a cancellation", async () => {
+  for (const cancel of [false, true]) {
+    const { session, controller, submit } = investigation(() => {
+      if (cancel) controller.abort();
+      return { checks: {} };
+    });
+    const incidents = [];
+    session.diagnostics = {
+      incident(stage, error) {
+        incidents.push([stage, error.message]);
+      },
+    };
+    assert.ok((await submit()).error);
+    assert.deepEqual(
+      incidents,
+      cancel ? [] : [["review_fidelity", "Incomplete source check"]],
+    );
+  }
 });

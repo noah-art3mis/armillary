@@ -12,10 +12,10 @@ const annotation = z.strictObject({
   ignoredGaps: z.array(z.string()).optional(),
 });
 
-function trace(byId, report) {
+function trace(byId, report, options) {
   const observations = new Set(),
     findings = new Set();
-  for (const event of premises(byId, report.links)) {
+  for (const event of premises(byId, report.links, options)) {
     if (isObservation(event)) observations.add(event.id);
     if (event.type === "finding") findings.add(event.id);
   }
@@ -31,8 +31,8 @@ function changes(events, byId) {
       requests.push(event.id);
     if (event.type !== "report") continue;
     if (requests.length) {
-      const before = trace(byId, previous),
-        after = trace(byId, event);
+      const before = trace(byId, previous, { historical: true }),
+        after = trace(byId, event, { historical: true });
       for (const message of requests)
         changes.push({
           message,

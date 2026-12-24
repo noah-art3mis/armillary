@@ -108,3 +108,17 @@ test("an undated reference leaves the date comparison unrated and reports review
   assert.equal(grade.datePreserved, null);
   assert.deepEqual(grade.reviews, [{ draft: "Supported", blocked: true }]);
 });
+
+test("replacing an outdated finding does not make its original citation new", () => {
+  const events = structuredClone(first);
+  for (const e of events) if (["f", "r"].includes(e.id)) e.status = "outdated";
+  events.push(
+    { id: "u", type: "correction", actor: "user", parent: "f" },
+    { type: "finding", id: "f2", links: ["a1"] },
+    { type: "report", id: "r2", links: ["f2"], classification: gold.label },
+  );
+  assert.deepEqual(
+    evaluate({ events, status: "done" }, gold).followups[0].addedObservations,
+    [],
+  );
+});
