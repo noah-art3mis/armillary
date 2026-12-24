@@ -280,7 +280,7 @@
 #notes .excerpt-wrap .excerpt {
   display: flow-root;
   width: 100%;
-  max-height: 3lh;
+  max-height: var(--preview-height, 3lh);
   overflow: hidden;
   margin: 0;
   text-align: left;
@@ -298,13 +298,16 @@
 #notes .excerpt:focus-within:not(button) {
   max-height: none;
 }
-/* Only the third line wraps around the inline action. */
+#notes .excerpt-wrap > button.excerpt {
+  --preview-height: 5lh;
+}
+/* Reserve space for the action only on the last visible line. */
 #notes .excerpt.has-overflow::before {
   content: "";
   float: right;
   width: var(--link-space, 0);
-  height: 3lh;
-  shape-outside: inset(2lh 0 0);
+  height: var(--preview-height, 3lh);
+  shape-outside: inset(calc(var(--preview-height, 3lh) - 1lh) 0 0);
 }
 #notes .reading .excerpt::before {
   display: none;

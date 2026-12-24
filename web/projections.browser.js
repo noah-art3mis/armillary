@@ -347,7 +347,7 @@ async (page) => {
             id: "f",
             type: "finding",
             title:
-              "North Bay cargo flights were exempt under the closure notice issued to incoming and outgoing airline operators. Additional conditions applied on Tuesdays and Wednesdays throughout the month.",
+              "North Bay cargo flights were exempt under the closure notice issued to incoming and outgoing airline operators. Additional conditions applied on Tuesdays and Wednesdays throughout the month. The airport confirmed that the same rule applied to evening flights on all routes.",
             relation: "context",
             parent: "claim",
           },
@@ -370,7 +370,15 @@ async (page) => {
   check(
     await more.evaluate((link) => {
       const range = document.createRange();
-      range.selectNodeContents(link.previousElementSibling);
+      const title = link.previousElementSibling;
+      if (
+        Math.abs(
+          title.getBoundingClientRect().height -
+            5 * parseFloat(getComputedStyle(title).lineHeight),
+        ) > 1
+      )
+        return false;
+      range.selectNodeContents(title);
       const box = link.getBoundingClientRect();
       return !Array.from(range.getClientRects()).some(
         (line) =>
