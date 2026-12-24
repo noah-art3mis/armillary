@@ -220,6 +220,7 @@ export function createInspector({
       }
       hidePreview();
     });
+    pin.className = "";
     pin.dataset.pin = "";
     pin.setAttribute("aria-label", t("Pin"));
     const tip = node("span", t("Pin"));

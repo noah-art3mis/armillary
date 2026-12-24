@@ -257,7 +257,7 @@ export function buttonExamples(controls, sample, samples) {
   close.setAttribute("aria-label", "Close");
   const more = example("more");
   more.className = "token-more";
-  row("Icon only", more, close);
+  row("Icon only", more, samples.pin, close);
   const zoom = document.createElement("div");
   zoom.className = "zoom-tools token-zoom";
   zoom.append(example("zoom-out"), example("zoom-in"));

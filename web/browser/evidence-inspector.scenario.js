@@ -106,6 +106,23 @@ export default async function (page) {
     "Raw character offsets",
   );
   const pin = page.locator("#inspector [data-pin]");
+  check(
+    await pin.evaluate((button) => {
+      const box = button.getBoundingClientRect();
+      const close = document.getElementById("dismiss").getBoundingClientRect();
+      const icon = button.querySelector("svg").getBoundingClientRect();
+      return (
+        box.height === close.height &&
+        box.width === close.width &&
+        box.top === close.top &&
+        box.right <= close.left &&
+        icon.width === icon.height &&
+        icon.width >= 16 &&
+        getComputedStyle(button).borderTopWidth === "0px"
+      );
+    }),
+    "Pin should match Close without shrinking its icon",
+  );
   await pin.hover();
   const tip = pin.getByRole("tooltip");
   check(await tip.isVisible(), "Pin hover hint");
@@ -126,6 +143,18 @@ export default async function (page) {
     "Unbounded passage",
   );
   await page.locator("#dismiss").click();
+  await page.locator(`#node-${ids.second}`).press("Enter");
+  const table = page.locator("#inspector table");
+  check(
+    (await table.isVisible()) &&
+      (await table.locator("thead th").allTextContents()).join() ===
+        "Flight,Time" &&
+      (await table.locator("sup").innerText()) === "7" &&
+      (await table.locator("mark").allTextContents()).join() === "NB24,Noon" &&
+      (await table.locator("tbody tr").count()) < 48,
+    "Render only the table excerpt and highlight the quoted row",
+  );
+  await page.click("#dismiss");
   await page.locator(`#node-${ids.source}`).press("Enter");
   check(
     await page.locator("#inspector").evaluate((el) => {

@@ -162,7 +162,7 @@ export function renderTokens(container, renderInspector) {
   const checkbox = sample("input", "Use guest credits");
   checkbox.type = "checkbox";
   checkbox.checked = true;
-  const pin = sample("button", "", "control compact");
+  const pin = sample("button", "", "");
   pin.dataset.pin = "";
   pin.setAttribute("aria-label", "Pin");
   pin.innerHTML = icon("pin");
@@ -207,10 +207,7 @@ export function renderTokens(container, renderInspector) {
     ["--control-height", [samples.input, samples.select, samples.search]],
     ["--control-height", [samples.datasetTab]],
     ["--a", [samples.caseTab, samples.caseQuery, samples.readMore]],
-    [
-      "--compact-height",
-      [samples.compact, samples.cost, samples.pin, active, samples.text],
-    ],
+    ["--compact-height", [samples.compact, samples.cost, active, samples.text]],
     ["--a", [samples.checkbox, element("span", "Use guest credits")]],
     ["--chip-height", [samples.citation, element("span", "Flight log")]],
   ]) {

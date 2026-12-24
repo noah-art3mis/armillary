@@ -57,3 +57,17 @@ mark {
 .card-assessment {
   color: var(--muted);
 }
+.passage-table {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.report-body.passage-table table {
+  overflow-wrap: normal;
+  font-size: 13px;
+}
+.report-body.passage-table :is(th, td) {
+  overflow-wrap: normal;
+  word-break: normal;
+  padding: var(--space-1);
+}
