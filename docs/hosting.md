@@ -6,7 +6,7 @@ Use the [Blueprint](../render.yaml) to create a single Docker service. The local
 
 1. Create a Blueprint from the reviewed branch in your personal Render workspace, and deploy manually. Set `ARMILLARY_OPENROUTER_API_KEY` and `ARMILLARY_EXA_API_KEY` to dedicated provider keys with billing and spending limits separate from other projects. Keep the generated `ARMILLARY_SECRET` stable and back it up separately – losing it makes saved keys unreadable.
 2. Use the HTTPS origin from `RENDER_EXTERNAL_URL`, or set `ARMILLARY_ORIGIN` to the exact HTTPS origin of a custom domain.
-3. Check `/healthz` and create the fictional airport case through the API (see `hosted/check.browser.js`). Verify that a second browser cannot see it. Compare the guest allowance in two browsers on one network and on a different network. Confirm that Render forwards the expected client address before opening public access. Test personal keys separately.
+3. Check `/healthz` and create the fictional airport case through the API (see `hosted/check.browser.ts`). Verify that a second browser cannot see it. Compare the guest allowance in two browsers on one network and on a different network. Confirm that Render forwards the expected client address before opening public access. Test personal keys separately.
 4. Run one process on the 1 GB disk at `/var/data` and monitor `storageLow` on `/healthz`. Below 100 MiB free, the service rejects new investigations, resumes and messages while still allowing reads, pauses, exports, deletions and writes from runs already in progress. Test database backup and recovery before relying on this disk for permanent storage.
 
 ## Guest access and optional accounts

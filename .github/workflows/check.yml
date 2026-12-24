@@ -14,11 +14,11 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run build:local
-      - run: node checks/distribution.js
+      - run: node checks/distribution.ts
       - run: npm run check
       - run: npm test
       - run: npm install --global @playwright/cli@0.1.23
-      - run: node checks/hosted-smoke.js
-      - run: node checks/local-smoke.js
+      - run: node checks/hosted-smoke.ts
+      - run: node checks/local-smoke.ts
       - run: bash checks/docker-smoke.sh
       - run: bash checks/local-docker-smoke.sh
