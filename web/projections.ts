@@ -2,12 +2,9 @@ import { element as $ } from "./elements.ts";
 import type { InvestigationEvent } from "../domain/events.ts";
 import type { View } from "./workbench.ts";
 import type { Translate } from "./panel-search.ts";
-import type { Workbench } from "./workbench.ts";
 import type { Card } from "./events.ts";
-import type { Assertion } from "../domain/events.ts";
-import type { InspectorItem } from "./inspector.ts";
 import { isObservation } from "../domain/premises.ts";
-import { checkLabel, term } from "./check-target.ts";
+import { term } from "./check-target.ts";
 import { sourcedAssertions, knowledge } from "../domain/knowledge.ts";
 import { assessment } from "../projections/assessment.ts";
 import { eventTitle, eventCard } from "./events.ts";
@@ -30,50 +27,6 @@ function el<K extends keyof HTMLElementTagNameMap>(
   if (text) item.textContent = text;
   if (className) item.className = className;
   return item;
-}
-
-export function qualifiers(
-  event: InspectorItem,
-  t: Translate,
-  byId: Workbench["byId"],
-) {
-  const body = document.createDocumentFragment();
-  if (event.type === "assertion" && event.frame !== undefined)
-    body.append(
-      el("strong", term(event.frame, t), "frame-name"),
-      frameFields(event, t),
-    );
-  for (const scope of event.scopes ?? [])
-    body.append(
-      el("strong", scope.title + " · " + term(scope.frame, t), "frame-name"),
-      frameFields(scope, t),
-    );
-  for (const check of event.checks ?? []) {
-    const note = el("div", null, "frame-check");
-    note.append(
-      el("strong", checkLabel(check, byId, t)),
-      el("div", check.reason),
-    );
-    body.append(note);
-  }
-  if (event.type === "gap" && event.role)
-    body.append(el("strong", term(event.role, t), "frame-name"));
-  if (event.type === "gap" && event.material)
-    body.append(el("small", t("Could change the verdict")));
-  return body;
-}
-
-function frameFields(event: Assertion, t: Translate) {
-  const fields = el("dl", null, "frame-fields");
-  for (const [key, value] of Object.entries(event.roles)) {
-    fields.append(el("dt", term(key, t)), el("dd", value));
-  }
-  if (event.missing.length)
-    fields.append(
-      el("dt", t("Missing information")),
-      el("dd", event.missing.map((role) => term(role, t)).join(", ")),
-    );
-  return fields;
 }
 
 function references(items: string[], link: (id: string) => HTMLElement) {

@@ -1,24 +1,21 @@
-import type { Translate } from "./panel-search.ts";
+import { mount, flushSync, unmount } from "svelte";
+import PinnedCard from "./PinnedCard.svelte";
+import type { InspectorProps } from "./inspector.ts";
 import type { InvestigationEvent } from "../domain/events.ts";
 import type { Workbench } from "./workbench.ts";
+import { preserveMedia } from "./media.ts";
 
 // Pins belong to a case and, for report citations, to the open report.
-export function pinnedCards({
-  button,
-  t,
-  byId,
-  render,
-}: {
-  button: typeof import("./elements.ts").button;
-  t: Translate;
-  byId: Workbench["byId"];
-  render: (
-    body: HTMLElement,
-    item: InvestigationEvent,
-  ) => { title: string; description: string };
-}) {
-  const cards = new Map<HTMLElement, () => void>();
+export function pinnedCards(
+  byId: Workbench["byId"],
+  describe: (item: InvestigationEvent) => InspectorProps,
+) {
+  const cards = new Map<
+    HTMLElement,
+    { update: () => void; destroy: () => void }
+  >();
   function remove(card: HTMLElement) {
+    cards.get(card)?.destroy();
     cards.delete(card);
     card.remove();
   }
@@ -41,33 +38,28 @@ export function pinnedCards({
     const card = document.createElement("section");
     card.className = "pinned-card";
     card.popover = "manual";
-    const bar = document.createElement("div");
-    bar.className = "pin-bar";
-    const move = button("", () => {});
-    move.dataset.move = "";
-    move.setAttribute("aria-label", t("Move card"));
-    move.title = t("Move card");
-    const close = button("", () => remove(card));
-    close.className = "close";
-    close.setAttribute("aria-label", t("Close"));
-    bar.append(move, close);
-    const body = document.createElement("div");
-    body.className = "token-inspector";
+    host.append(card);
+    const component = mount(PinnedCard, {
+      target: card,
+      props: { close: () => remove(card) },
+    });
     function update() {
       const item = byId(id);
       if (!item) return remove(card);
       const offset = card.scrollTop;
-      const { title, description } = render(body, item);
-      move.textContent = "⠿ " + description;
-      card.setAttribute("aria-label", title);
+      const restore = preserveMedia(card);
+      const next = describe(item);
+      flushSync(() => component.update(next));
+      restore();
+      card.setAttribute("aria-label", next.title);
       card.scrollTop = offset;
       fit(card);
     }
-    card.append(bar, body);
-    host.append(card);
-    cards.set(card, update);
+    cards.set(card, { update, destroy: () => void unmount(component) });
     card.showPopover();
     update();
+    const move = card.querySelector<HTMLButtonElement>("[data-move]");
+    if (!move) return;
     place(card, initial.left, initial.top);
     card.scrollTop = preview.scrollTop;
     move.focus({ preventScroll: true });
@@ -111,7 +103,7 @@ export function pinnedCards({
   return {
     add,
     refresh() {
-      cards.forEach((update) => update());
+      cards.forEach(({ update }) => update());
     },
     clear(host?: HTMLElement) {
       for (const card of cards.keys())

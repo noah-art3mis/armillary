@@ -25,13 +25,3 @@ export function excerpt(text: string, quote: string) {
           : after.join(""),
   };
 }
-
-export function highlightedPassage(text: string, quote: string) {
-  const parts = excerpt(text, quote);
-  if (!parts) return null;
-  const p = document.createElement("p");
-  const highlight = document.createElement("mark");
-  highlight.textContent = quote;
-  p.append(parts.before, highlight, parts.after);
-  return p;
-}
