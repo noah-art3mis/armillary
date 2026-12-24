@@ -10,7 +10,10 @@ container=$(docker run -d -p 127.0.0.1::8080 \
 trap 'docker rm -f "$container" >/dev/null; docker image rm "$image" >/dev/null' EXIT
 address=$(docker port "$container" 8080/tcp)
 while ! docker logs "$container" 2>&1 | grep -q 'Armillary listening'; do
-  docker inspect "$container" >/dev/null
+  if [[ $(docker inspect --format "{{.State.Running}}" "$container") != true ]]; then
+    docker logs "$container" >&2
+    exit 1
+  fi
   sleep 1
 done
 curl -fsS "http://$address/healthz" | grep '"ok":true' | grep '"publishedChecks":1300'
