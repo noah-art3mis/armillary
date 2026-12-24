@@ -68,7 +68,7 @@ const samples: Example[] = [
   [
     "finding",
     "The footage circulated with the Springfield claim",
-    { relation: "supports", id: "support" },
+    { relation: "context", id: "circulation" },
   ],
   [
     "finding",
