@@ -1,13 +1,19 @@
+import type { Action } from "../application/session.ts";
+import type { InvestigationEvent, SearchResult } from "../domain/events.ts";
+import type { Cards, Translate } from "./panel-search.ts";
+import type { Investigation, ReplayFrame } from "./workspace.ts";
+
 import { installControls, graphTools } from "./controls.ts";
 import {
   destination,
   closeTransientDialogs,
   followLocation,
 } from "./navigation.ts";
-import { installHome, caseHash } from "./home.ts";
+import { createInspector } from "./inspector.ts";
+import { installHome } from "./home.ts";
 import { workspace } from "./workspace.svelte.ts";
 import { pinnedCards } from "./pinned.js";
-import { evidenceCards, knowledgeDialog, qualifiers } from "./projections.js";
+import { evidenceCards, knowledgeDialog } from "./projections.js";
 import { homeSky } from "./sky.js";
 import { bindPopover, hidePreview } from "../prototype/preview.js";
 import {
@@ -19,13 +25,12 @@ import { partition } from "../domain/history.ts";
 import { appendReference } from "./hosted.js";
 import { bindLabels, english, languageFor, translate } from "./language.js";
 import { annotateAnswer } from "./answer-links.js";
-import { displayTime } from "./time.js";
-import { highlightedPassage } from "./excerpt.js";
+
 import { costPopover, costSummary } from "./costs.js";
-import { markdownBody, reportBody } from "./report-markdown.js";
+
 import { pulse } from "./pulse.js";
 import { graph } from "../prototype/graph.js";
-import { extractedLink, sourceLink, thread } from "../projections/graph.ts";
+import { extractedLink, thread } from "../projections/graph.ts";
 import {
   mapEvents,
   eventTitle,
@@ -39,16 +44,33 @@ import "../prototype/chrome.js";
 import { reportDialog, investigationSheet } from "./panels.ts";
 import { installDrawers } from "../prototype/drawers.js";
 
-import { reportDetail, reportText } from "./journal.ts";
+import { reportText } from "./journal.ts";
 import { installLog, renderReport, clearReport } from "./journal-view.ts";
-import { renderMedia } from "./media.js";
+
 import { installTransfers } from "./transfers.ts";
 import { renderTokens } from "./tokens.js";
 import { icon, nodeTypes } from "./icons.js";
-import { node, button, externalLink } from "./elements.ts";
-const $ = (id) => document.getElementById(id);
-let t = english;
-const message = $("message");
+import { element as $, node, button } from "./elements.ts";
+
+type View = Investigation | ReplayFrame;
+type Selection = string | null | undefined;
+type MethodNode = {
+  code: string;
+  kind: string;
+  label: string;
+  detail?: string;
+  href?: string;
+};
+type WorkspaceCards = Cards &
+  Record<string, { kind: string; label: string; code: string }>;
+type GraphLink = {
+  target: { id: string };
+  el: SVGPathElement;
+  gradient: SVGLinearGradientElement;
+};
+
+let t: Translate = english;
+const message = $<HTMLTextAreaElement>("message");
 const compact = matchMedia("(max-width: 959px)");
 // Native dialogs and the menu above the sheet own Escape, including the source reader.
 window.addEventListener(
@@ -63,17 +85,17 @@ window.addEventListener(
   true,
 );
 document.body.classList.add("case-panels");
-const report = $("report");
+const report = $<HTMLDialogElement>("report");
 reportDialog(report);
 const sheet = investigationSheet((id) => {
   drawers.reveal(id);
   select(id);
 });
-const knowledge = knowledgeDialog((id) => {
+const knowledge = knowledgeDialog((id: string) => {
   drawers.reveal(id);
   select(id);
 });
-const drawers = installDrawers(chip, {}, [], sheet.draw);
+const drawers = installDrawers(chip, undefined, [], sheet.draw);
 new ResizeObserver(([entry]) => {
   $("example").style.setProperty(
     "--claim-height",
@@ -81,37 +103,49 @@ new ResizeObserver(([entry]) => {
   );
 }).observe($("case-summary"));
 
-let cards = {},
-  imported;
-const money = (n) =>
+let cards: WorkspaceCards = {};
+let imported: Investigation | undefined;
+const money = (n: number) =>
   Number(n).toLocaleString("en-US", {
     style: "currency",
     currency: "USD",
     maximumFractionDigits: 6,
   });
 const costs = costPopover($("spent"), $("cost-details"));
-const { api, watch, disconnect } = transport((key) => t(key));
-let current,
-  canvas,
-  selected,
-  target,
-  budget,
+const { api, watch, disconnect } = transport((key: string) => t(key));
+let current: View | undefined,
+  canvas: ReturnType<typeof graph> | null,
+  selected: Selection,
+  target: Selection,
+  budget: number | null | undefined,
   activity = false,
   revision = 0;
-const expanded = new Set();
+const expanded = new Set<string>();
 let allBranches = false;
-const byId = (id) => current.events.find((e) => e.id === id);
-const camera = {
+const byId = (id: Selection) => current?.events.find((e) => e.id === id);
+function active() {
+  if (!current) throw new Error("No investigation open");
+  return current;
+}
+const camera: {
+  held: boolean;
+  positions?: Map<string, { x: number; y: number }>;
+  projection?: boolean;
+  hold(): void;
+} = {
   held: false,
   hold() {
     camera.held = true;
   },
 };
-function error(message) {
+function error(message: string) {
   $("error").textContent = message;
   $("error").hidden = !message;
 }
-async function operation(control, task) {
+async function operation(
+  control: HTMLButtonElement,
+  task: () => Promise<void>,
+) {
   if (control.disabled) return;
   const owner = revision;
   error("");
@@ -119,19 +153,19 @@ async function operation(control, task) {
   try {
     await task();
   } catch (e) {
-    if (owner === revision) error(e.message);
+    if (owner === revision) error(e instanceof Error ? e.message : String(e));
   } finally {
     control.disabled = false;
   }
 }
-let numbers = new Map();
+let numbers = new Map<string, string>();
 installControls();
-const header = document.querySelector("#workbench header");
-const brand = header.querySelector("h1");
-brand.append(document.querySelector(".beta-label"));
+const header = document.querySelector("#workbench header")!;
+const brand = header.querySelector("h1")!;
+brand.append(document.querySelector(".beta-label")!);
 document
-  .querySelector("#home-footer nav")
-  .prepend(header.querySelector(".byline"));
+  .querySelector("#home-footer nav")!
+  .prepend(header.querySelector(".byline")!);
 function tokens() {
   renderTokens($("tokens"), renderInspector);
   const list = node("section", "");
@@ -147,19 +181,24 @@ function tokens() {
   $("tokens").append(list);
 }
 $("token-theme").onclick = () => {
-  $("theme").value = $("theme").value === "Antares" ? "Polaris" : "Antares";
-  $("theme").onchange();
+  $<HTMLSelectElement>("theme").value =
+    $<HTMLSelectElement>("theme").value === "Antares" ? "Polaris" : "Antares";
+  $<HTMLSelectElement>("theme").dispatchEvent(new Event("change"));
   tokens();
 };
 $("show-tokens").onclick = () =>
-  ($("tokens-back").hash = location.hash || "#start");
-let methodPin;
-async function navigate(data) {
+  ($<HTMLAnchorElement>("tokens-back").hash = location.hash || "#start");
+let methodPin: { hash: string; id: string } | undefined;
+async function navigate(data?: Investigation) {
   const fromCase = !!current && !$("example").hidden && !$("workbench").hidden;
   const returning = methodPin;
   methodPin =
     location.hash === "#methodology" && selected
-      ? { hash: document.querySelector("#methodology > a").hash, id: selected }
+      ? {
+          hash: document.querySelector<HTMLAnchorElement>("#methodology > a")!
+            .hash,
+          id: selected,
+        }
       : undefined;
   const n = ++revision;
   disconnect();
@@ -199,7 +238,7 @@ async function navigate(data) {
   drawers.hideAll();
   report.close();
   clearReport($("report-content"));
-  $("relations").close();
+  $<HTMLDialogElement>("relations").close();
   $("menu").hidePopover();
   $("detail").hidden = true;
   for (const id of ["save", "download", "copy-link", "spent", "replay"])
@@ -244,11 +283,11 @@ async function navigate(data) {
         select(returning.id);
     }
   } catch (e) {
-    if (n === revision) error(e.message);
+    if (n === revision) error(e instanceof Error ? e.message : String(e));
   }
 }
 followLocation(navigate, disconnect);
-function render(data) {
+function render(data: View) {
   const replaying = workspace.playback?.original;
   setLanguage(replaying ?? data);
   const { verdict } = partition(data.events);
@@ -268,7 +307,7 @@ function render(data) {
   $("example").hidden = $("spent").hidden = false;
   $("copy-link").hidden = !!data.readOnly;
   $("download").hidden = $("save").hidden = !!replaying;
-  $("replay").hidden = !workspace.actions.replay;
+  $("replay").hidden = !workspace.actions?.replay;
   const billing = costSummary(
     replaying ?? data,
     budget,
@@ -281,13 +320,13 @@ function render(data) {
     money(data.cost ?? 0) +
     (budget != null ? " / " + money(budget) : "") +
     (data.uncertain ? " · " + t("charge unconfirmed") : "");
-  error(workspace.interruption ? "" : t(data.error));
+  error(workspace.interruption ? "" : t(data.error ?? ""));
   const running = data.status === "running";
   $("open-report").hidden = false;
   $("open-report").textContent = verdict
     ? t("Open report")
     : t("Provisional report");
-  $("compose").hidden = !workspace.actions.compose;
+  $("compose").hidden = !workspace.actions?.compose;
   $("case-title").textContent = $("case-title").title = data.title;
   renderReport($("report-content"), data, { chip: citation, t, billing });
   appendReference($("report-content"), data, api, t);
@@ -299,17 +338,20 @@ function render(data) {
   else
     watch(
       data,
-      (state) => {
-        if (state.revision >= current.revision) render(state);
+      (state: Investigation) => {
+        if ((state.revision ?? 0) >= (current?.revision ?? 0)) render(state);
       },
       () => {
         workspace.lost = true;
-        $("node-claim")?.setAttribute("aria-busy", "false");
+        document
+          .getElementById("node-claim")
+          ?.setAttribute("aria-busy", "false");
         error(t("Connection lost. Reload to check the saved investigation."));
       },
     );
 }
 function draw() {
+  const current = active();
   if (canvas?.captured) {
     canvas.captured.addEventListener("lostpointercapture", refreshAfterDrag, {
       once: true,
@@ -317,7 +359,7 @@ function draw() {
     return;
   }
   hidePreview();
-  const focus = document.activeElement.closest(".point")?.id;
+  const focus = document.activeElement?.closest(".point")?.id;
   const prior = canvas?.snapshot();
   canvas?.destroy();
   if (allBranches)
@@ -340,18 +382,18 @@ function draw() {
     ? t("Collapse all branches")
     : t("Expand all branches");
   toggle.setAttribute("aria-label", toggle.title);
-  toggle.querySelector("span").textContent = expanded.size
+  toggle.querySelector("span")!.textContent = expanded.size
     ? t("Collapse all")
     : t("Expand all");
   toggle
-    .querySelector("path")
+    .querySelector("path")!
     .setAttribute(
       "d",
       expanded.size ? "M6 4l6 6 6-6M6 20l6-6 6 6" : "M6 9l6-6 6 6M6 15l6 6 6-6",
     );
   canvas = graph(
     map,
-    (id, event) => {
+    (id: string, event: PointerEvent) => {
       if (!event.detail || event.pointerType === "touch" || workspace.playing)
         select(id);
     },
@@ -359,39 +401,45 @@ function draw() {
     cards,
     prior,
     camera,
-    (links, motion, signal) =>
+    (links: GraphLink[], motion: MediaQueryList, signal: AbortSignal) =>
       pulse(links, cards, $("animate-connections"), motion, signal),
   );
-  $("node-claim")?.setAttribute(
-    "aria-busy",
-    String(current.status === "running" && !current.readOnly),
-  );
+  document
+    .getElementById("node-claim")
+    ?.setAttribute(
+      "aria-busy",
+      String(current.status === "running" && !current.readOnly),
+    );
   pinned.refresh();
   for (const id of Object.keys(cards)) bindPreview($("node-" + id), id);
   const latest = current.events.at(-1);
   if (
     (current.status === "running" || workspace.playback) &&
-    ["investigator", "reader", "reviewer"].includes(latest?.actor)
+    latest?.actor &&
+    ["investigator", "reader", "reviewer"].includes(latest.actor)
   )
-    $("node-" + latest.id)?.setAttribute("data-agent", "");
+    document
+      .getElementById("node-" + latest.id)
+      ?.setAttribute("data-agent", "");
   canvas.select(selected);
-  if (focus) $(focus)?.focus({ preventScroll: true });
+  if (focus) document.getElementById(focus)?.focus({ preventScroll: true });
   sheet.update(current, t, cards, selected);
 }
-function refreshAfterDrag(event) {
+function refreshAfterDrag(event: Event) {
   // Let the browser dispatch the click before replacing its target.
   requestAnimationFrame(() => {
-    if (event.target.isConnected) draw();
+    if (event.target instanceof Node && event.target.isConnected) draw();
   });
 }
-function select(id) {
+function select(id: Selection) {
+  const current = active();
   if (id) workspace.pause();
   hidePreview();
   const leavingLink = selected !== id && extractedLink(byId(selected));
   selected = id;
   const reveal = id && !cards[id];
   if (reveal && camera.projection) camera.projection = undefined;
-  if (reveal) expanded.add(thread(current.events, id));
+  if (reveal) expanded.add(thread(current.events, id)!);
   if (reveal || leavingLink) draw();
   else sheet.update(current, t, cards, selected);
   canvas?.select(id);
@@ -399,15 +447,15 @@ function select(id) {
   detail();
   if (id) $("inspector").focus({ preventScroll: true });
 }
-function chip(id) {
+function chip(id: string) {
   return eventButton(id);
 }
-function eventButton(id, text) {
+function eventButton(id: string, text?: string) {
   const event = byId(id);
   if (event) text ??= eventTitle(event, t);
   const b = button(text || t("Unavailable"), () => {
     if (!byId(id)) return;
-    $("relations").close();
+    $<HTMLDialogElement>("relations").close();
     if (report.open) {
       if (report.contains(b)) returnChip = b;
       const panel = $("detail");
@@ -429,14 +477,14 @@ function eventButton(id, text) {
 }
 const pinned = pinnedCards({
   button,
-  t: (key) => t(key),
+  t: (key: string) => t(key),
   byId,
-  render(body, item) {
+  render(body: HTMLElement, item: InvestigationEvent) {
     if (inspectContents(body, item))
       body.append(button(t("Connections"), () => showConnections(item.id)));
   },
 });
-function pinAction(id, anchor) {
+function pinAction(id: string, anchor: HTMLElement) {
   const pin = button(t("Pin"), () => {
     workspace.pause();
     pinned.add(id, anchor);
@@ -450,9 +498,9 @@ function pinAction(id, anchor) {
   pin.insertAdjacentHTML("afterbegin", icon("pin"));
   return pin;
 }
-function citation(id, result) {
+function citation(id: string, result?: SearchResult) {
   const b = chip(id),
-    item = byId(id);
+    item = byId(id)!;
   b.classList.add("citation");
   const label = result
     ? t("Search result") + " · " + result.title
@@ -461,57 +509,47 @@ function citation(id, result) {
   if (result)
     b.addEventListener("click", () => {
       const target = Array.from(
-        $("inspector").querySelectorAll(":scope > a"),
+        $("inspector").querySelectorAll<HTMLAnchorElement>(":scope > a"),
       ).find((a) => a.href === result.url);
       target?.focus();
       target?.scrollIntoView({ block: "nearest" });
     });
   b.replaceChildren();
   b.innerHTML = icon(item.type, item.relation);
-  b.append(numbers.get(id));
+  b.append(numbers.get(id)!);
   bindPreview(b, id, result);
   return b;
 }
-function bindPreview(b, id, result) {
+function bindPreview(b: HTMLElement, id: string, result?: SearchResult) {
   bindPopover(
     b,
-    (body) => {
+    (body: HTMLElement) => {
       if (
         b.classList.contains("point") &&
-        (canvas.captured || workspace.playing)
+        (canvas?.captured || workspace.playing)
       )
         return;
       const item = byId(id);
       if (!item || report.contains(panel)) return;
-      renderInspector(body, item, numbers.get(id), byId(item.parent));
+      renderInspector(body, item, numbers.get(id)!, byId(item.parent));
       body.prepend(pinAction(id, $("citation-preview")));
       return report.open ? report : $("workbench");
     },
     result,
   );
 }
-function description(e, code) {
-  return [
-    "#" + code,
-    t(label(e)),
-    e.status === "complete" ? null : t(e.status),
-    t(e.relation),
-    e.cost != null && money(e.cost),
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
 const renderConversation = installLog($("conversation"));
 function notes() {
+  const current = active();
   renderConversation(current, {
     t,
     chip: eventButton,
     activity,
     openActivity(id) {
       $("activity").click();
-      const row = $("conversation").querySelector(
+      const row = $("conversation").querySelector<HTMLElement>(
         '[data-event="' + CSS.escape(id) + '"]',
-      );
+      )!;
       row.tabIndex = -1;
       row.focus({ preventScroll: true });
       row.scrollIntoView({ block: "center" });
@@ -522,12 +560,14 @@ function notes() {
   if (workspace.playback) {
     const row = $("conversation").lastElementChild;
     row?.setAttribute("aria-current", "step");
-    if (row)
-      $("node-" + row.dataset.event)?.setAttribute("aria-current", "step");
+    if (row instanceof HTMLElement)
+      document
+        .getElementById("node-" + row.dataset.event)
+        ?.setAttribute("aria-current", "step");
   }
   drawers.select(selected);
 }
-function prepareCorrection(id, text) {
+function prepareCorrection(id: string, text: string) {
   if (
     $("compose").hidden ||
     (message.value && !confirm(t("Replace your current draft?")))
@@ -543,7 +583,8 @@ function prepareCorrection(id, text) {
   message.focus();
 }
 function syncTarget() {
-  let ids;
+  const current = active();
+  let ids: string[];
   try {
     ids = references(current.events, message.value);
   } catch {
@@ -559,104 +600,20 @@ function syncTarget() {
     : "";
 }
 function detail() {
+  const current = active();
   syncTarget();
   const e = byId(selected);
   const affected = new Set(impact(current.events, selected));
   for (const id of Object.keys(cards))
-    $("node-" + id)?.toggleAttribute("data-affected", affected.has(id));
+    document
+      .getElementById("node-" + id)
+      ?.toggleAttribute("data-affected", affected.has(id));
   $("detail").hidden = !e;
   if (e) inspect(e);
 }
-function renderInspector(body, e, code, parent, onCorrect) {
-  const title = node("h3", eventTitle(e, t));
-
-  const stance = e.stance !== e.title && e.stance !== e.detail && e.stance;
-  const result = e.type === "report" && e.classification;
-  const header = node("small", description(e, code));
-  if (
-    result &&
-    ![title.textContent, stance].some(
-      (text) =>
-        text &&
-        (text.toLowerCase() === result.toLowerCase() ||
-          text.toLowerCase().startsWith(result.toLowerCase() + ":")),
-    )
-  ) {
-    header.append(" · ", t(result));
-  }
-  body.replaceChildren(header, title);
-  if (stance) {
-    const assessment = node("p", stance);
-    assessment.className = "card-assessment";
-    body.append(assessment);
-  }
-
-  for (const [title, url] of [
-    ["Original ↗", sourceLink(e.url)],
-    [t("Archived ↗"), sourceLink(e.original, true)],
-  ]) {
-    if (!url) continue;
-    body.append(externalLink(title, url));
-  }
-  const media = renderMedia(body, e, onCorrect, t);
-  body.append(qualifiers(e, t));
-  if (e.uncertainty)
-    body.append(node("small", t("Uncertainty") + " · " + e.uncertainty));
-  if (e.time || e.place)
-    body.append(
-      node("small", [displayTime(e.time), e.place].filter(Boolean).join(" · ")),
-    );
-  if (e.query) body.append(node("code", e.query));
-  if (e.excludedByDate)
-    body.append(
-      node("small", t("Excluded by date") + " · " + e.excludedByDate),
-    );
-  if (e.dateWarning || e.publishedDate)
-    body.append(
-      node("small", t(e.dateWarning) || displayTime(e.publishedDate)),
-    );
-  if (!media && e.quote) {
-    body.append(
-      highlightedPassage(parent?.detail ?? "", e.quote) ??
-        node("blockquote", e.quote),
-    );
-  }
-  for (const result of e.results ?? []) {
-    const url = sourceLink(result.url);
-    if (url) body.append(externalLink(result.title || url, url));
-    else body.append(node("strong", result.title || result.url));
-    if (result.dateWarning || result.publishedDate)
-      body.append(
-        node(
-          "small",
-          t(result.dateWarning) || displayTime(result.publishedDate),
-        ),
-      );
-    if (result.text) body.append(markdownBody(result.text));
-  }
-  for (const id of e.cases ?? []) {
-    const link = node("a", caseTitle(id) ?? t("Earlier case") + " " + id);
-    link.href = caseHash(id);
-    body.append(link);
-  }
-  if (e.locator && !media) body.append(node("small", e.locator));
-  const detail = result ? reportDetail(e) : e.detail;
-  if (!media && detail && detail !== e.title && !e.results?.length)
-    body.append(
-      e.type === "report"
-        ? reportBody(detail)
-        : e.type === "source" || e.actor === "investigator"
-          ? markdownBody(detail)
-          : node("p", detail),
-    );
-  if (e.type === "report" && current && byId(e.id) === e) {
-    const prose = body.querySelector(".report-body");
-    if (prose) annotateAnswer(prose, current.events, citation);
-  }
-  return title;
-}
-function inspect(e) {
-  const branch = thread(current.events, e.id);
+function inspect(e: InvestigationEvent) {
+  const current = active();
+  const branch = thread(current.events, e.id)!;
   $("expand").textContent = expanded.has(branch)
     ? t("Collapse branch")
     : t("Expand branch");
@@ -666,14 +623,15 @@ function inspect(e) {
   body.tabIndex = -1;
   $("detail").hidden = false;
   $("connections").hidden = !inspectContents(body, e);
-  body.querySelector("h3").id = "detail-title";
-  body.querySelector("h3").after(pinAction(e.id, panel));
+  body.querySelector("h3")!.id = "detail-title";
+  body.querySelector("h3")!.after(pinAction(e.id, panel));
 }
-function inspectContents(body, e) {
+function inspectContents(body: HTMLElement, e: InvestigationEvent) {
+  const current = active();
   renderInspector(
     body,
     e,
-    numbers.get(e.id),
+    numbers.get(e.id)!,
     byId(e.parent),
     $("compose").hidden ? undefined : (text) => prepareCorrection(e.id, text),
   );
@@ -705,8 +663,9 @@ function inspectContents(body, e) {
     body.append(node("small", t(item.label)), chip(item.id));
   return linked.length;
 }
-$("connections").onclick = () => showConnections(selected);
-function showConnections(id) {
+$("connections").onclick = () => selected && showConnections(selected);
+function showConnections(id: string) {
+  const current = active();
   $("relations-title").textContent = eventTitle(byId(id), t);
   $("relationships").replaceChildren(
     ...connections(current.events, id).flatMap((r) => [
@@ -714,33 +673,34 @@ function showConnections(id) {
       chip(r.id),
     ]),
   );
-  $("relations").showModal();
+  $<HTMLDialogElement>("relations").showModal();
 }
-$("close-relations").onclick = () => $("relations").close();
+$("close-relations").onclick = () => $<HTMLDialogElement>("relations").close();
 $("branches-toggle").onclick = () => {
   allBranches = !expanded.size;
   expanded.clear();
   draw();
-  if (selected && !cards[selected]) select(thread(current.events, selected));
+  if (selected && !cards[selected]) select(thread(active().events, selected));
   else if (selected) detail();
 };
 $("expand").onclick = () => {
   allBranches = false;
-  const branch = thread(current.events, selected);
+  if (!selected) return;
+  const branch = thread(active().events, selected)!;
   if (expanded.has(branch)) expanded.delete(branch);
   else expanded.add(branch);
   draw();
-  if (!$("node-" + selected)) select(branch);
+  if (!document.getElementById("node-" + selected)) select(branch);
   else detail();
 };
 $("activity").onclick = () => {
   activity = !activity;
-  $("activity").setAttribute("aria-pressed", activity);
+  $("activity").setAttribute("aria-pressed", String(activity));
   notes();
 };
 const panel = $("detail"),
-  panelHome = panel.parentNode;
-let returnChip;
+  panelHome = panel.parentNode!;
+let returnChip: HTMLButtonElement | undefined;
 function closeReference() {
   if (!report.contains(panel)) return;
   panel.removeAttribute("popover");
@@ -764,7 +724,7 @@ $("dismiss").onclick = () => {
   if (report.contains(panel)) return closeReference();
   const id = selected;
   select(null);
-  $("node-" + id)?.focus({ preventScroll: true });
+  document.getElementById("node-" + id)?.focus({ preventScroll: true });
 };
 $("clear").onclick = () => {
   target = message.value ? null : undefined;
@@ -772,7 +732,7 @@ $("clear").onclick = () => {
 };
 const allowMotion = matchMedia("(prefers-reduced-motion: no-preference)");
 const navigateSky = homeSky(document.querySelector("canvas.sky"), allowMotion);
-let messageResize;
+let messageResize: Animation | undefined;
 function sizeMessage() {
   const start = message.offsetHeight;
   messageResize?.cancel();
@@ -787,7 +747,7 @@ function sizeMessage() {
     );
   }
 }
-let messageWidth;
+let messageWidth: number | undefined;
 new ResizeObserver(([entry]) => {
   const width = entry.contentRect.width;
   if (width === messageWidth) return;
@@ -802,53 +762,55 @@ message.oninput = () => {
   } else if (target === undefined) target = selected ?? null;
   syncTarget();
 };
-function send(control, payload) {
-  if (current.readOnly) return;
+function send(control: HTMLButtonElement, payload: Action) {
+  if (!current || current.readOnly) return;
   const n = revision;
   return operation(control, async () => {
-    const response = await api(caseUrl(current.id), payload);
+    const response = await api(caseUrl(active().id), payload);
     if (n !== revision) return;
     if (payload.text && message.value.trim() === payload.text) {
       message.value = "";
       sizeMessage();
       target = undefined;
     }
-    if (response.revision >= current.revision) render(response);
+    if (response.revision >= (current?.revision ?? 0)) render(response);
   });
 }
 $("compose").onsubmit = (e) => {
   e.preventDefault();
   const text = message.value.trim();
   if (!text) return;
-  let ids;
+  let ids: string[];
   try {
-    ids = references(current.events, text);
+    ids = references(active().events, text);
   } catch (e) {
-    error(e.message);
+    error(e instanceof Error ? e.message : String(e));
     return;
   }
-  send($("send"), {
+  send($<HTMLButtonElement>("send"), {
     action: "message",
     text,
     target: ids[0] ?? (target === undefined ? selected : target) ?? undefined,
   });
 };
-$("run").onclick = () =>
+$<HTMLButtonElement>("run").onclick = () =>
   send(
-    $("run"),
-    current.status === "running"
+    $<HTMLButtonElement>("run"),
+    active().status === "running"
       ? { action: "pause" }
       : { action: "resume", budget: budget ?? null },
   );
 $("change-budget").onclick = () => {
-  const sheet = $("budget-sheet");
+  const sheet = $<HTMLDialogElement>("budget-sheet");
   const owner = revision;
-  $("amount").value = budget ?? "";
+  $<HTMLInputElement>("amount").value = String(budget ?? "");
   sheet.returnValue = "";
   sheet.onclose = () => {
     if (sheet.returnValue !== "apply" || owner !== revision) return;
-    budget = $("amount").value ? $("amount").valueAsNumber : null;
-    render(current);
+    budget = $<HTMLInputElement>("amount").value
+      ? $<HTMLInputElement>("amount").valueAsNumber
+      : null;
+    render(active());
   };
   sheet.showModal();
 };
@@ -863,12 +825,13 @@ document.addEventListener("keydown", (event) => {
   if (document.querySelector(":modal,:popover-open")) return;
   if (!drawers.escape($("detail").hidden) && selected) $("dismiss").click();
 });
-document.querySelector(".method-link").onclick = () => {
-  document.querySelector("#methodology > a").hash = location.hash || "#start";
+document.querySelector<HTMLAnchorElement>(".method-link")!.onclick = () => {
+  document.querySelector<HTMLAnchorElement>("#methodology > a")!.hash =
+    location.hash || "#start";
 };
 $("copy-report").onclick = async () => {
   try {
-    await navigator.clipboard.writeText(reportText(current, t));
+    await navigator.clipboard.writeText(reportText(active(), t));
     $("copy-status").textContent = t("Copied");
   } catch {
     $("copy-status").textContent = t(
@@ -881,7 +844,7 @@ installTransfers({
   error,
   t: (key) => t(key),
   get current() {
-    return current;
+    return active();
   },
   get hosted() {
     return account.enabled;
@@ -931,15 +894,24 @@ const { account, home, caseTitle } = installHome({
     return current;
   },
 });
-const language = $("language"),
+const renderInspector = createInspector({
+  t: (key) => t(key),
+  money,
+  caseTitle,
+  annotate(prose, item) {
+    if (current && byId(item.id) === item)
+      annotateAnswer(prose, current.events, citation);
+  },
+});
+const language = $<HTMLSelectElement>("language"),
   applyLabels = bindLabels(document.body);
 const preferenceKey = "armillary.language";
 try {
   language.value = localStorage.getItem(preferenceKey) || "auto";
 } catch {}
 if (!language.value) language.value = "auto";
-let locale;
-function setLanguage(data) {
+let locale: string | undefined;
+function setLanguage(data: View | null) {
   const next = languageFor(data, language.value, navigator.language);
   if (next === locale) return;
   document.documentElement.lang = locale = next;
@@ -954,10 +926,10 @@ language.onchange = () => {
   if (current) render(current);
   else {
     setLanguage(null);
-    home().catch((e) => error(e.message));
+    home().catch((e) => error(e instanceof Error ? e.message : String(e)));
   }
 };
-useMethodInspector((body, item) =>
+useMethodInspector((body: HTMLElement, item: MethodNode) =>
   renderInspector(
     body,
     {
@@ -978,7 +950,7 @@ async function boot() {
     await navigate();
   } catch (e) {
     await navigate();
-    error(t(e.message));
+    error(t(e instanceof Error ? e.message : String(e)));
   }
 }
 boot();

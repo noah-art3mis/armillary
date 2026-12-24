@@ -1,9 +1,11 @@
 import { replayStops } from "./events.js";
 import type { Snapshot } from "../projections/snapshot.ts";
 
-export type Investigation = Snapshot & {
-  status: NonNullable<Snapshot["status"]>;
-};
+// Portable archives can omit model accounting fields from the live snapshot.
+export type Investigation = Omit<Snapshot, "modelCost" | "tokens"> &
+  Partial<Pick<Snapshot, "modelCost" | "tokens">> & {
+    status: NonNullable<Snapshot["status"]>;
+  };
 export type ReplayFrame = Omit<Investigation, "status"> & {
   status: "replaying";
   readOnly: true;

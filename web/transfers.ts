@@ -7,7 +7,7 @@ export function installTransfers(session: {
   api: ReturnType<typeof transport>["api"];
   error: (message: string) => void;
   t: (key: string) => string;
-  readonly current: Investigation;
+  readonly current: Pick<Investigation, "events">;
   readonly hosted: boolean;
   open: (value: ReturnType<typeof openArchive>) => void;
 }) {
