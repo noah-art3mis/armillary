@@ -107,11 +107,7 @@ export async function servePage(
   }
   res.writeHead(200, { "Content-Type": mime });
   res.end(
-    path === "/"
-      ? bytes
-          .toString()
-          .replace('content="/share.png"', 'content="' + origin + '/share.png"')
-      : bytes,
+    path === "/" ? bytes.toString().replaceAll("SHARE_ORIGIN", origin) : bytes,
   );
 }
 export async function caseRequest({

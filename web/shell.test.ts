@@ -5,6 +5,7 @@ import Standalone from "../prototype/Standalone.svelte";
 
 test("the guided example and investigator share graph controls but only the investigator can send messages", () => {
   const live = render(Live).body;
+  expect(live).toContain('class="tagline">Observable AI fact checking</p>');
   const example = render(Standalone).body;
   for (const html of [live, example]) {
     expect(html).toContain('id="center-map"');

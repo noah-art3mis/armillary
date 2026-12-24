@@ -1,3 +1,7 @@
+<script lang="ts">
+  import { tagline } from "../ui/identity.ts";
+</script>
+
 <p
   id="error"
   class="m-0 px-5 py-2.5 border-b border-accent bg-panel"
@@ -16,7 +20,7 @@
     class="grid justify-items-center text-center gap-2 mb-[clamp(32px,6vh,64px)]"
   >
     <span class="beta-label">Beta</span>
-    <p class="tagline">observable fact checking AI harness</p>
+    <p class="tagline">{tagline}</p>
   </div>
   <h2>What would you like to check?</h2>
   <form

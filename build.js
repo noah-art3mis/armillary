@@ -1,3 +1,4 @@
+import { tagline } from "./ui/identity.ts";
 import { build } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import tailwind from "@tailwindcss/vite";
@@ -62,6 +63,7 @@ const embedded = [
   ].map((pkg) => pkg + "\n" + read("node_modules/" + pkg + "/LICENSE")),
 ].join("\n");
 const template = read("ui/index.html")
+  .replaceAll("ARMILLARY_TAGLINE", tagline)
   .replace(
     "ICON_DATA",
     Buffer.from(
@@ -122,7 +124,14 @@ async function live() {
   const html = template
     .replace(
       "<!-- HEAD -->",
-      '<link rel="apple-touch-icon" href="/touch.png"><meta property="og:image" content="/share.png"><meta name="twitter:card" content="summary_large_image"><link rel="stylesheet" href="./app.css">',
+      `<link rel="apple-touch-icon" href="/touch.png">
+    <meta property="og:url" content="SHARE_ORIGIN/">
+    <meta property="og:image" content="SHARE_ORIGIN/share.png">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="stylesheet" href="./app.css">`,
     )
     .replace("<!-- ENTRY -->", '<script defer src="./app.js"></script>');
   const notices = ["NOTICE"]
