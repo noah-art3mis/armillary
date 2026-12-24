@@ -88,6 +88,7 @@ export default async function (page) {
   };
   await checkPreview(page.locator(`#conversation [data-event="${ids.fact}"]`));
   await page.getByRole("tab", { name: "Nodes" }).click();
+  await page.click('summary[data-kind="Finding"]');
   const findingRow = page.locator(`.case-row:has([data-node=${ids.fact}])`);
   check(
     await findingRow.evaluate((row) => {
@@ -103,6 +104,7 @@ export default async function (page) {
     "Nodes should group findings without repeated types or rules",
   );
   await checkPreview(findingRow);
+  await page.click('summary[data-kind="Leads"]');
   if (
     (await page.locator('summary[data-kind="Leads"] span').innerText()) !==
       "2" ||

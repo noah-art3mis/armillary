@@ -70,6 +70,11 @@ async (page) => {
     .locator("details")
     .filter({ has: page.locator("summary", { hasText: "Source" }) });
   const source = sources.locator(".case-match").first();
+  check(
+    !(await sheet.locator(".case-results details[open]").count()),
+    "Nodes should start with all groups collapsed",
+  );
+  await sources.locator("summary").click();
   check(await source.isVisible(), "Missing source card");
   await sources.locator("summary").click();
   check(await source.isHidden(), "Sources did not collapse");

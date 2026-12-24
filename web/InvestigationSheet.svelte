@@ -23,7 +23,7 @@
   let cards = $state.raw<Cards>({});
   let investigation = $state.raw<Pick<Investigation, "id" | "events">>();
   let selected = $state<string | null>();
-  const collapsed = new SvelteSet<string>();
+  const expanded = new SvelteSet<string>();
   let cursor = -1;
 
   export function showLog() {
@@ -45,7 +45,7 @@
     if (investigation?.id !== data.id) {
       showLog();
       reading.clear();
-      collapsed.clear();
+      expanded.clear();
     }
     investigation = data;
     cards = index;
@@ -130,13 +130,13 @@
         {/if}
         {#if results.sections.length}
           {#each results.sections as { type, name, items } (type)}
-            <details class="flex-none" open={!!term || !collapsed.has(type)}>
+            <details class="flex-none" open={!!term || expanded.has(type)}>
               <summary
                 data-kind={name}
                 onclick={(event) => {
                   if (term) return;
                   event.preventDefault();
-                  if (!collapsed.delete(type)) collapsed.add(type);
+                  if (!expanded.delete(type)) expanded.add(type);
                 }}
               >
                 <strong>{name}</strong>
