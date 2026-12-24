@@ -6,7 +6,7 @@ import examples from "../examples/veritrace.json" with { type: "json" };
 test("VeriTrace's Springfield wording remains distinguishable from the verification record", () => {
   assert.equal(
     records.debate.detail,
-    examples.find((e) => e.id === "springfield").text,
+    examples.find((e) => e.id === "springfield")?.text,
   );
   assert.equal(records.main.parent, "debate");
   assert.ok(!records.debate.cites);
@@ -33,8 +33,8 @@ test("search triggers and discoveries form distinct hops back to the main claim"
   assert.equal(records.video.parent, "footage");
   const steps = returnSteps({
     ...records,
-    next: { kind: "Search", parent: "video" },
-    result: { kind: "Evidence", parent: "next" },
+    next: { ...records.lookup, kind: "Search", parent: "video" },
+    result: { ...records.city, kind: "Evidence", parent: "next" },
   });
   assert.deepEqual(
     steps.map((step) =>

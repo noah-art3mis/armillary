@@ -4,13 +4,13 @@
   "type": "module",
   "license": "MIT",
   "scripts": {
-    "build": "node build.js",
+    "build": "node build.ts",
     "test": "vitest run",
-    "dev": "node build.js --serve",
-    "test:bench": "vitest run bench/ replay/ adapters/research/documents.test.js adapters/research/pdf-env.test.js",
-    "check:durable": "vitest run checks/durable-airport.test.js",
+    "dev": "vite --host 127.0.0.1",
+    "test:bench": "vitest run bench/ replay/ adapters/research/documents.test.ts adapters/research/pdf-env.test.ts",
+    "check:durable": "vitest run checks/durable-airport.test.ts",
     "start": "npm run build:local && node --env-file-if-exists=.env local/start.ts",
-    "build:local": "node build.js --live",
+    "build:local": "node build.ts --live",
     "check": "tsc -p tsconfig.server.json && svelte-check --tsconfig ./tsconfig.json"
   },
   "dependencies": {
@@ -41,6 +41,7 @@
     "bits-ui": "^2.24.3",
     "esbuild": "^0.28.2",
     "marked": "^18.4.2",
+    "playwright-core": "^1.66.1",
     "prettier": "^3.10.3",
     "prettier-plugin-svelte": "^4.2.0",
     "svelte": "^5.63.0",

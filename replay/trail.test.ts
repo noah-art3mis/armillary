@@ -1,25 +1,40 @@
+import type { ReplayRecord } from "./layout.ts";
+import type { ReplayEdge } from "./archive.ts";
+const card: ReplayRecord = {
+  code: "S",
+  kind: "Source",
+  kindName: "Source",
+  label: "",
+  summary: "",
+  detail: "",
+  date: "",
+  place: "",
+  edge: "",
+  links: [],
+};
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { trail } from "./trail.ts";
 test("trace a finding through a reference chain without showing repeated quotes or workflow events", () => {
-  const doc = (name) => ({
+  const doc = (name: string): ReplayRecord => ({
+    ...card,
     url: "https://example.org/" + name,
     kind: "Evidence",
     summary: name,
   });
-  const all = {
-    claim: {},
-    step: { kind: "Action" },
-    search: { kind: "Search" },
+  const all: Record<string, ReplayRecord> = {
+    claim: card,
+    step: { ...card, kind: "Action" },
+    search: { ...card, kind: "Search" },
     a: doc("a"),
     b: doc("b"),
     c: doc("c"),
     d: doc("unused"),
-    "fact-0": { kind: "Finding", stance: "supports" },
+    "fact-0": { ...card, kind: "Finding", stance: "supports" },
     "citation-0-0": doc("c"),
     "citation-0-1": doc("c"),
   };
-  const edges = [
+  const edges: ReplayEdge[] = [
     { from: "a", to: "b", type: "cites" },
     { from: "b", to: "c", type: "led_to" },
     { from: "c", to: "b", type: "cites" },
@@ -42,11 +57,11 @@ import { presentation } from "./layout.ts";
 import { graphData } from "./archive.ts";
 test("opaque story identifiers yield to the article slug or publisher", () => {
   const events = [
-    { type: "claim", text: "Airport" },
+    { type: "claim" as const, text: "Airport" },
     ...[
       "https://news.example.org/airport-still-open/6f61386c-ff7b-11ea-b555-4d71a9254f4b_story.html",
       "https://news.example.org/6f61386c-ff7b-11ea-b555-4d71a9254f4b_story.html",
-    ].map((text) => ({ type: "web", text, search: false })),
+    ].map((text) => ({ type: "web" as const, text, search: false })),
   ].map((e) => ({ ...e, at: "2026-01-01T00:00:00Z" }));
   const { records } = presentation(graphData(events), events);
   assert.match(records["web-0"].summary, /airport still open/i);
@@ -54,25 +69,30 @@ test("opaque story identifiers yield to the article slug or publisher", () => {
 });
 
 test("only paths from active findings carry their stance to the source", () => {
-  const doc = (id) => ({ kind: "Evidence", url: "https://example.org/" + id });
-  const records = {
-    claim: {},
+  const doc = (id: string): ReplayRecord => ({
+    ...card,
+    kind: "Evidence",
+    url: "https://example.org/" + id,
+  });
+  const records: Record<string, ReplayRecord> = {
+    claim: card,
     a: doc("a"),
     b: doc("b"),
     c: doc("c"),
     d: doc("d"),
-    "fact-0": { kind: "Finding", stance: "contradicts" },
+    "fact-0": { ...card, kind: "Finding", stance: "contradicts" },
     "citation-0-0": doc("c"),
     "citation-0-1": doc("d"),
     old: {
+      ...card,
       kind: "Finding",
       inactive: "Superseded",
       stance: "supports",
       parent: "retired",
     },
-    retired: { kind: "Subclaim", inactive: "Superseded" },
+    retired: { ...card, kind: "Subclaim", inactive: "Superseded" },
   };
-  const edges = [
+  const edges: ReplayEdge[] = [
     { from: "a", to: "b", type: "cites" },
     { from: "b", to: "c", type: "led_to" },
   ];
@@ -84,7 +104,7 @@ test("only paths from active findings carry their stance to the source", () => {
   const mixed = trail(
     {
       ...records,
-      "fact-1": { kind: "Finding", stance: "supports" },
+      "fact-1": { ...card, kind: "Finding", stance: "supports" },
       "citation-1-0": doc("b"),
     },
     edges,

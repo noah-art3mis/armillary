@@ -7,7 +7,7 @@ import { openCases } from "../adapters/workspace.ts";
 import { archive, openArchive } from "../projections/archive.ts";
 import { graphJSON } from "../projections/jsonld.ts";
 
-async function airport(t) {
+async function airport(t: import("vitest").TestContext) {
   const dir = await mkdtemp(join(tmpdir(), "portable-"));
   const app = openCases({ dir });
   t.onTestFinished(async () => {
@@ -23,13 +23,14 @@ test("airport report classification survives export", async (t) => {
   assert.equal(copy.tokens, state.tokens);
   assert.equal(copy.modelCost, state.modelCost);
   assert.equal(
-    openArchive(archive(state)).events.at(-1).classification,
+    openArchive(archive(state)).events.at(-1)?.classification,
     "Refuted",
   );
 });
 test("reopening rejected actions keeps original numbering without presenting them as evidence", async (t) => {
   const state = await airport(t);
   const last = state.events.at(-1);
+  assert.ok(last?.type === "report");
   Object.assign(last, {
     type: "gap",
     actor: "reader",
@@ -39,8 +40,8 @@ test("reopening rejected actions keeps original numbering without presenting the
   });
   const reopened = openArchive(archive(state));
   assert.equal(reopened.status, "incomplete");
-  assert.equal(reopened.events.at(-1).id, last.id);
-  assert.equal(reopened.events.at(-1).type, "execution");
+  assert.equal(reopened.events.at(-1)?.id, last.id);
+  assert.equal(reopened.events.at(-1)?.type, "execution");
   assert.doesNotMatch(graphJSON(reopened), /Unable to complete record/);
   state.events.push({
     ...last,
@@ -70,17 +71,19 @@ test("reopening rejected actions keeps original numbering without presenting the
     at: last.at,
   });
   const graph = JSON.parse(graphJSON(state))["@graph"];
-  const find = (id) => graph.find((n) => n["schema:identifier"] === id);
+  const find = (id: string) =>
+    graph.find((n: Record<string, unknown>) => n["schema:identifier"] === id);
   assert.equal(find("e13"), undefined);
   assert.equal(find("e14")["prov:used"]["@id"], find(last.parent)["@id"]);
 });
 test("a stopped premise invalidates the dependent verdict when reopened", async (t) => {
   const state = await airport(t);
   const report = state.events.at(-1);
-  state.events.find((e) => e.id === report.links[0]).status = "stopped";
+  assert.ok(report?.type === "report");
+  state.events.find((e) => e.id === report.links[0])!.status = "stopped";
   const restored = openArchive(archive(state));
   assert.equal(restored.status, "incomplete");
-  assert.equal(restored.events.at(-1).status, "outdated");
+  assert.equal(restored.events.at(-1)?.status, "outdated");
 });
 test("message references survive export and cannot point to a different event", async (t) => {
   const state = await airport(t);
@@ -94,17 +97,17 @@ test("message references survive export and cannot point to a different event", 
     actor: "user",
     title: "Compare #01 and #02",
     parent: "claim",
-    at: state.updatedAt,
+    at: state.updatedAt!,
     references,
   });
   assert.deepEqual(
-    openArchive(archive(state)).events.at(-1).references,
+    openArchive(archive(state)).events.at(-1)?.references,
     references,
   );
   for (const intent of ["correction", "instruction"]) {
-    Object.assign(state.events.at(-1), { type: intent, intent });
+    Object.assign(state.events.at(-1)!, { type: intent, intent });
     assert.deepEqual(
-      openArchive(archive(state)).events.at(-1).references,
+      openArchive(archive(state)).events.at(-1)?.references,
       references,
     );
     assert.doesNotThrow(() => graphJSON(state));
@@ -115,12 +118,13 @@ test("message references survive export and cannot point to a different event", 
 
 test("airport snapshots travel without local authority or attachment routes", async (t) => {
   const state = await airport(t);
-  const file = archive({
+  const payload = {
     ...state,
-    status: "running",
+    status: "running" as const,
     start: "dispatch",
     documents: { secret: "private" },
-  });
+  };
+  const file = archive(payload);
   assert.doesNotMatch(
     file,
     /dispatch|private|\/api\/cases|original"|\bcredentials\b/,
@@ -137,17 +141,19 @@ test("airport snapshots travel without local authority or attachment routes", as
 
 test("untrusted files cannot restore case authority, invalid dependencies or unsafe URLs", async (t) => {
   const file = archive(await airport(t));
+  type Payload = { events: Record<string, unknown>[] };
   for (const mutate of [
     (x) => x.events.push(x.events[1]),
     (x) => (x.events[1].parent = x.events[1].id),
     (x) => (x.events[1].id = "constructor"),
     (x) => (x.events[0].type = "question"),
-    (x) => (x.events.find((e) => e.type === "finding").links = ["claim"]),
-    (x) => (x.events.find((e) => e.type === "observation").pageText = "Forged"),
-    (x) => (x.events.find((e) => e.type === "observation").quote = "invented"),
+    (x) => (x.events.find((e) => e.type === "finding")!.links = ["claim"]),
+    (x) =>
+      (x.events.find((e) => e.type === "observation")!.pageText = "Forged"),
+    (x) => (x.events.find((e) => e.type === "observation")!.quote = "invented"),
     (x) => (x.events[1].title = { html: "<a>" }),
-  ]) {
-    const x = JSON.parse(file);
+  ] satisfies Array<(x: Payload) => unknown>) {
+    const x: Payload = JSON.parse(file);
     mutate(x);
     assert.throws(() => openArchive(JSON.stringify(x)));
   }
@@ -177,13 +183,16 @@ test("untrusted files cannot restore case authority, invalid dependencies or uns
 test("JSON-LD maps checked quotations, assessments and reports separately from searches", async (t) => {
   const state = await airport(t);
   const data = JSON.parse(graphJSON(state));
-  const node = (type) => data["@graph"].find((n) => n["arm:action"] === type);
+  const node = (type: string) =>
+    data["@graph"].find(
+      (n: Record<string, unknown>) => n["arm:action"] === type,
+    );
   assert.equal(
     node("observation")["prov:wasQuotedFrom"]["@id"],
     data["@graph"].find(
-      (n) =>
+      (n: Record<string, unknown>) =>
         n["schema:identifier"] ===
-        state.events.find((e) => e.type === "observation").parent,
+        state.events.find((e) => e.type === "observation")!.parent,
     )["@id"],
   );
   assert.deepEqual(node("assertion")["prov:wasDerivedFrom"], [
@@ -220,11 +229,11 @@ test("an exported case keeps safe dated failure history separate from its eviden
     code: "internal",
     stage: "runtime",
     recovery: "retry",
-    at: state.updatedAt,
+    at: state.updatedAt!,
   };
-  const copy = openArchive(
-    archive({ ...state, failures: [{ ...failure, cause: "PRIVATE_MARKER" }] }),
-  );
+  const privateFailure = { ...failure, cause: "PRIVATE_MARKER" };
+  const payload = { ...state, failures: [privateFailure] };
+  const copy = openArchive(archive(payload));
   assert.deepEqual(copy.failures, [failure]);
   assert.deepEqual(copy.events, openArchive(archive(state)).events);
 });

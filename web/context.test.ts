@@ -1,3 +1,4 @@
+import { sample, session } from "./test-data.ts";
 import { tableExcerpt } from "./report-markdown.ts";
 import { test } from "vitest";
 import assert from "node:assert/strict";
@@ -11,6 +12,7 @@ test("quotes retain both ends, preserve Unicode and borrow unused space from the
     ["🛫".repeat(700), "b".repeat(700)],
   ]) {
     const result = excerpt(before + quote + after, quote);
+    assert.ok(result);
     assert.equal([...(result.before + quote + result.after)].length, 480);
     assert.equal(result.before.startsWith("…"), !!before);
     assert.equal(result.after.endsWith("…"), !!after);
@@ -28,14 +30,14 @@ test("quotes retain both ends, preserve Unicode and borrow unused space from the
 });
 test("cost rows count search and reading charges once and retain other expenses", () => {
   const events = [
-    { type: "search", cost: 0.007 },
-    { type: "search", cost: 0.007 },
-    { type: "note", actor: "reader", cost: 0 },
-    { type: "source", cost: 0.004 },
-    { type: "source", mime: "image/jpeg", cost: 0.01 },
-    { type: "gap", cost: 0.001 },
+    { ...sample.search, cost: 0.007 },
+    { ...sample.search, cost: 0.007 },
+    { ...sample.note, actor: "reader", cost: 0 },
+    { ...sample.source, cost: 0.004 },
+    { ...sample.source, mime: "image/jpeg", cost: 0.01 },
+    { ...sample.gap, cost: 0.001 },
   ];
-  const data = { cost: 0.049, modelCost: 0.02, events };
+  const data = { ...session, cost: 0.049, modelCost: 0.02, events };
   assert.deepEqual(costRows(data), [
     ["Model cost", 0.02],
     ["Searches (2)", 0.014],
@@ -73,6 +75,7 @@ test("24-hour local times round trip independently of browser locale and keep UT
 test("report settings retain separate hosted model and search funding", () => {
   const summary = costSummary(
     {
+      ...session,
       provider: "openrouter",
       modelId: "archived/model",
       events: [],
@@ -95,7 +98,7 @@ test("report settings retain separate hosted model and search funding", () => {
 });
 test("ChatGPT archives preserve a recorded model without inferring reference rates", () => {
   const { config, rates } = costSummary(
-    { provider: "chatgpt", modelId: "saved-model", events: [] },
+    { ...session, provider: "chatgpt", modelId: "saved-model", events: [] },
     null,
     String,
     (key) => key,
@@ -114,7 +117,8 @@ test("table excerpts keep the original headings across rows of dashes", () => {
     "| Flight | Time |\n| --- | --- |\n| NB07 | Dawn |\n| - | - |\n| " +
     quote +
     " |";
-  const result = tableExcerpt(text, quote, excerpt(text, quote));
+  const result = tableExcerpt(text, quote, excerpt(text, quote)!);
+  assert.ok(result);
   assert.deepEqual(
     result.header.map((c) => c.text),
     ["Flight", "Time"],
@@ -125,8 +129,8 @@ test("table excerpts keep escaped pipes and fall back for excess cells", () => {
   const header = "| Flight | Time |\n| --- | --- |\n";
   for (const quote of ["NB24 | Noon | CANCELLED", "NB24 \\| NB25 | Noon"]) {
     const text = header + "| " + quote + " |";
-    const result = tableExcerpt(text, quote, excerpt(text, quote));
+    const result = tableExcerpt(text, quote, excerpt(text, quote)!);
     if (quote.includes("CANCELLED")) assert.equal(result, null);
-    else assert.equal(result.rows[0][0].text, "NB24 | NB25");
+    else assert.equal(result?.rows[0][0].text, "NB24 | NB25");
   }
 });

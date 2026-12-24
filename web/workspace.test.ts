@@ -1,10 +1,11 @@
+import { sample } from "./test-data.ts";
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { destination } from "./navigation.ts";
 import { caseActions, Playback } from "./workspace.ts";
 
 test("an incomplete live investigation can continue by message or resume", () => {
-  const live = { status: "incomplete", provider: "durable" };
+  const live = { status: "incomplete" as const, provider: "durable" };
   assert.deepEqual(caseActions(live), {
     run: "Resume",
     budget: true,
@@ -17,7 +18,11 @@ test("an incomplete live investigation can continue by message or resume", () =>
   assert.equal(caseActions({ ...live, status: "running" }).replay, false);
 });
 test("archives can replay but neither archives nor replay frames can modify a case", () => {
-  const readOnly = { readOnly: true, status: "failed" };
+  const readOnly = {
+    provider: "airport",
+    readOnly: true,
+    status: "failed" as const,
+  };
   assert.deepEqual(caseActions(readOnly), {
     run: null,
     budget: false,
@@ -29,16 +34,21 @@ test("archives can replay but neither archives nor replay frames can modify a ca
 
 test("replay groups administrative events and preserves the full case when scrubbing", () => {
   const original = {
-    status: "done",
+    id: "airport",
+    title: "Airport",
+    cost: 0,
+    provider: "airport",
+    status: "done" as const,
     events: [
-      { type: "claim", id: "claim" },
+      { ...sample.claim, id: "claim" },
       {
-        type: "note",
+        ...sample.note,
+
         actor: "investigator",
         title: "Investigator",
         detail: "Let me record the findings.",
       },
-      { type: "question", id: "e2" },
+      { ...sample.question, id: "e2" },
     ],
   };
   const playback = new Playback(original);

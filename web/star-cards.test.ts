@@ -15,7 +15,7 @@ test("every plotted star has offline measurements, translated observations and s
       star.typeSource,
       star.factSource,
       "d3",
-    ]) {
+    ] as const) {
       assert.equal(new URL(sources[source][1]).protocol, "https:");
     }
     for (const locale of ["pt-BR", "es"]) {

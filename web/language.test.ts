@@ -1,3 +1,4 @@
+import { sample, session } from "./test-data.ts";
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { languageFor, translate } from "./language.ts";
@@ -8,26 +9,35 @@ test("shared words and place names do not override the language of the claim", (
     ["The airport in São Paulo was closed on Sunday.", "en"],
     ["O aeroporto é aberto?", "pt-BR"],
   ])
-    assert.equal(languageFor({ title, events: [] }, "auto", "en"), expected);
+    assert.equal(
+      languageFor({ ...session, title, events: [] }, "auto", "en"),
+      expected,
+    );
 });
 test("automatic language follows a case, not the publisher, and explicit settings take priority", () => {
   const state = {
+    ...session,
     title: "O aeroporto fechou para todos os voos?",
     events: [
-      { type: "source", title: "Airport departure log" },
+      { ...sample.source, title: "Airport departure log" },
       {
-        type: "report",
+        ...sample.report,
+
         title: "O aeroporto continuou aberto para voos de carga.",
         detail:
           "O registro mostra que um avião de carga decolou do aeroporto na manhã de domingo.",
-        classification: "Refuted",
+        classification: "Refuted" as const,
       },
     ],
   };
   assert.equal(languageFor(state, "auto", "en"), "pt-BR");
   assert.equal(
     languageFor(
-      { title: "¿Se cerró el aeropuerto para todos los vuelos?", events: [] },
+      {
+        ...session,
+        title: "¿Se cerró el aeropuerto para todos los vuelos?",
+        events: [],
+      },
       "auto",
       "pt-BR",
     ),
@@ -38,7 +48,7 @@ test("automatic language follows a case, not the publisher, and explicit setting
   assert.equal(languageFor(null, "auto", "fr"), "en");
   assert.equal(
     languageFor(
-      { title: "All flights were cancelled.", events: [] },
+      { ...session, title: "All flights were cancelled.", events: [] },
       "auto",
       "pt-BR",
     ),

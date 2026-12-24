@@ -11,11 +11,20 @@ test("travelling through the sky moves near stars farther than distant ones", ()
 });
 
 test("stars turn in staggered groups and return to their starting positions", () => {
-  const star = { left: 800, top: 291, radius: 1, inverseDepth: 0.1 };
+  const star = {
+    x: 0,
+    y: 0,
+    size: 1,
+    phase: 0,
+    left: 800,
+    top: 291,
+    radius: 1,
+    inverseDepth: 0.1,
+  };
   const early = { ...star, stagger: 0 };
   const late = { ...star, stagger: 1 };
   const field = [early, late];
-  const at = (progress) => project(field, 1000, 600, progress);
+  const at = (progress: number) => project(field, 1000, 600, progress);
   at(0);
   const { x, y } = late;
   assert.equal(x, star.left);

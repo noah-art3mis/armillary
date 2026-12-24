@@ -1,19 +1,22 @@
+import type { InvestigationEvent as Event } from "../domain/events.ts";
+import { sample } from "./test-data.ts";
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { evidenceCards } from "./projections.ts";
 import { projectGraph } from "../projections/graph.ts";
 
 test("evidence tracks active premises in reverse order, even before a verdict and in passage archives", () => {
-  const events = [
-    { id: "claim", type: "claim" },
-    { id: "q", type: "question", parent: "claim" },
-    { id: "s", type: "source", parent: "q" },
-    { id: "p", type: "passage", parent: "s" },
+  const events: Event[] = [
+    { ...sample.claim, id: "claim" },
+    { ...sample.question, id: "q", parent: "claim" },
+    { ...sample.source, id: "s", parent: "q" },
+    { ...sample.passage, id: "p", parent: "s" },
     {
+      ...sample.finding,
       id: "f",
-      type: "finding",
+
       links: ["p"],
-      relation: "supports",
+      relation: "supports" as const,
       parent: "q",
     },
   ];
@@ -25,24 +28,28 @@ test("evidence tracks active premises in reverse order, even before a verdict an
   assert.equal(current.s.edgeStance, "supports");
   events.push(
     {
+      ...sample.finding,
       id: "other",
-      type: "finding",
+
       links: ["p"],
-      relation: "contradicts",
+      relation: "contradicts" as const,
       parent: "q",
     },
-    { id: "gap", type: "gap", parent: "q", links: ["p"] },
+    { ...sample.gap, id: "gap", parent: "q", links: ["p"] },
     {
+      ...sample.report,
       id: "v",
-      type: "report",
+
       parent: "claim",
       title: "Partial",
       links: ["f", "other"],
     },
   );
+  const verdict = events.at(-1);
+  assert.ok(verdict?.type === "report");
   const one = evidenceCards([
     ...events.slice(0, -1),
-    { ...events.at(-1), links: ["other"] },
+    { ...verdict, links: ["other"] },
   ]);
   assert.equal(one.p.parent, "other");
   assert.equal(one.f.detached, true);
@@ -56,14 +63,15 @@ test("evidence tracks active premises in reverse order, even before a verdict an
 });
 
 test("an inactive assertion stays in the investigation without hiding its active observation", () => {
-  const events = [
-    { id: "claim", type: "claim" },
-    { id: "source", type: "source", parent: "claim" },
-    { id: "passage", type: "observation", parent: "source" },
-    { id: "old", type: "source", parent: "claim", status: "stopped" },
+  const events: Event[] = [
+    { ...sample.claim, id: "claim" },
+    { ...sample.source, id: "source", parent: "claim" },
+    { ...sample.observation, id: "passage", parent: "source" },
+    { ...sample.source, id: "old", parent: "claim", status: "stopped" },
     {
+      ...sample.assertion,
       id: "assertion",
-      type: "assertion",
+
       parent: "old",
       links: ["passage"],
     },

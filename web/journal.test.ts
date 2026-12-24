@@ -1,3 +1,5 @@
+import type { InvestigationEvent as Event } from "../domain/events.ts";
+import { sample } from "./test-data.ts";
 import { assessment } from "../projections/assessment.ts";
 import { test } from "vitest";
 import assert from "node:assert/strict";
@@ -8,11 +10,12 @@ import { journal, logText } from "./journal.ts";
 
 test("only a completed investigation with an active report shows a verdict", () => {
   const report = {
-    type: "report",
+    ...sample.report,
+
     title: "Cargo flights continued",
-    classification: "Refuted",
+    classification: "Refuted" as const,
   };
-  const state = { status: "done", events: [report] };
+  const state = { id: "airport", status: "done", events: [report] };
   assert.equal(outcome(state), "Refuted");
   for (const status of ["running", "paused", "failed"])
     assert.equal(outcome({ ...state, status }), status);
@@ -32,8 +35,9 @@ test("routine recordkeeping is hidden while interpretations stay in the main log
     "Let me check the alternative reading – whether the closure applied only to passengers – and record it as a note.",
     "Let me record findings. Cargo departed at noon.",
   ].map((detail, i) => ({
+    ...sample.note,
     id: String(i),
-    type: "note",
+
     actor: "investigator",
     title: "Investigator",
     detail,
@@ -43,18 +47,25 @@ test("routine recordkeeping is hidden while interpretations stay in the main log
     updates.slice(3),
   );
 });
-const question = { type: "question", id: "q", title: "Did flights leave?" };
+const question = { ...sample.question, id: "q", title: "Did flights leave?" };
 const read = {
-  type: "note",
+  ...sample.note,
+
   actor: "reader",
   parent: "q",
   id: "r",
   title: "Check departures",
   status: "complete",
 };
-const source = { type: "source", id: "s", parent: "r", title: "Departure log" };
+const source = {
+  ...sample.source,
+  id: "s",
+  parent: "r",
+  title: "Departure log",
+};
 const lead = {
-  type: "lead",
+  ...sample.lead,
+
   parent: "s",
   actor: "reader",
   id: "l",
@@ -68,7 +79,7 @@ test("keep parallel reads attached to their purposes and disclose automatic lead
     status: "failed",
     title: "Find the notice",
   };
-  const events = [question, read, other, source, lead];
+  const events: Event[] = [question, read, other, source, lead];
   const entries = journal(events);
   assert.deepEqual(
     entries.map((row) => row.event.id),
@@ -79,12 +90,12 @@ test("keep parallel reads attached to their purposes and disclose automatic lead
   assert.deepEqual(entries[2].sources, []);
 });
 test("keep earlier verdicts separate from current evidence, unanswered questions and viable leads", () => {
-  const old = { type: "report", id: "old", status: "outdated" };
-  const current = { type: "report", id: "current" };
+  const old = { ...sample.report, id: "old", status: "outdated" };
+  const current = { ...sample.report, id: "current" };
   const answered = { ...question, id: "answered" };
-  const finding = { type: "finding", parent: "answered", id: "finding" };
-  const gap = { type: "gap", id: "gap", title: "Missing notice" };
-  const events = [
+  const finding = { ...sample.finding, parent: "answered", id: "finding" };
+  const gap = { ...sample.gap, id: "gap", title: "Missing notice" };
+  const events: Event[] = [
     old,
     question,
     answered,
@@ -103,17 +114,18 @@ test("keep earlier verdicts separate from current evidence, unanswered questions
   assert.equal(assessment([...events, current]).verdict, current);
 });
 test("older whitespace turns stay out of log and graph without renumbering or inventing a verdict", () => {
-  const root = { id: "claim", type: "claim", title: "Closed?" };
+  const root = { ...sample.claim, id: "claim", title: "Closed?" };
   const blank = {
+    ...sample.note,
     id: "e1",
     actor: "investigator",
-    type: "note",
+
     title: "Investigator",
     parent: "claim",
     detail: "\n ",
   };
   const reply = { ...blank, id: "e2", detail: "## Answer\nNo evidence." };
-  const events = [root, blank, reply];
+  const events: Event[] = [root, blank, reply];
   assert.deepEqual(
     journal(events).map((r) => r.event.id),
     ["claim", "e2"],
@@ -121,7 +133,7 @@ test("older whitespace turns stay out of log and graph without renumbering or in
   const cards = mapEvents(events, new Set(["claim"]));
   assert.ok(!cards.e1);
   assert.ok(!cards.e2);
-  const state = { title: "Closed?", status: "done", events };
+  const state = { id: "airport", title: "Closed?", status: "done", events };
   assert.match(reportText(state), /No evidence/);
   assert.doesNotMatch(
     reportText({ ...state, status: "running" }),
@@ -130,32 +142,45 @@ test("older whitespace turns stay out of log and graph without renumbering or in
   assert.equal(outcome(state), "Provisional assessment");
 });
 test("a previous question does not hide a later provisional answer to a correction", () => {
-  const question = { actor: "user", type: "message", intent: "question" };
-  const correction = {
+  const question = {
+    ...sample.message,
     actor: "user",
-    type: "correction",
-    intent: "correction",
+    intent: "question" as const,
+  };
+  const correction = {
+    ...sample.correction,
+    actor: "user",
+
+    intent: "correction" as const,
   };
   const reply = {
+    ...sample.note,
     actor: "investigator",
-    type: "note",
+
     title: "Investigator",
     detail: "Cargo continued.",
   };
-  const state = { status: "done", title: "Closed?", events: [question, reply] };
+  const state: import("./journal.ts").ReportState = {
+    id: "airport",
+    status: "done",
+    title: "Closed?",
+    events: [question, reply],
+  };
   assert.doesNotMatch(reportText(state), /Cargo continued/);
   state.events.push(correction, reply);
   assert.match(reportText(state), /Cargo continued/);
 });
 test("report and timeline keep the explanation while removing only matching verdict labels", () => {
   const event = Object.freeze({
-    type: "report",
-    classification: "Refuted",
+    ...sample.report,
+
+    classification: "Refuted" as const,
     title: "Verdict: claim refuted – cargo flights continued",
     detail: "CLASSIFICATION: Refuted.\n\nA cargo flight departed.",
   });
   assert.equal(logText(event).text, "Cargo flights continued");
   const copy = reportText({
+    id: "airport",
     status: "done",
     title: "Airport closed",
     events: [event],
@@ -163,11 +188,16 @@ test("report and timeline keep the explanation while removing only matching verd
   assert.match(copy, /^Cargo flights continued\n\nRefuted: “Airport closed”/);
   assert.match(copy, /A cargo flight departed/);
   assert.doesNotMatch(copy, /proposed verdict/i);
-  assert.equal(copy.match(/Refuted/gi).length, 1);
-  const mismatch = { ...event, classification: "Supported" };
+  assert.equal(copy.match(/Refuted/gi)?.length, 1);
+  const mismatch = { ...event, classification: "Supported" as const };
   assert.equal(logText(mismatch).text, event.title);
   assert.match(
-    reportText({ status: "done", title: "Airport", events: [mismatch] }),
+    reportText({
+      id: "airport",
+      status: "done",
+      title: "Airport",
+      events: [mismatch],
+    }),
     /CLASSIFICATION: Refuted/,
   );
 });
@@ -176,14 +206,15 @@ test("report coverage counts repeated hits but only distinct result URLs opened"
   const a = { url: "https://example.org/a" },
     b = { url: "https://example.org/b" };
   const state = {
+    id: "airport",
     status: "done",
     title: "Airport",
     events: [
-      { type: "search", results: [a, b] },
-      { type: "search", results: [a] },
-      { type: "source", ...a },
-      { type: "source", ...a },
-      { type: "source", url: "https://example.org/other" },
+      { ...sample.search, results: [a, b] },
+      { ...sample.search, results: [a] },
+      { ...sample.source, ...a },
+      { ...sample.source, ...a },
+      { ...sample.source, url: "https://example.org/other" },
     ],
   };
   assert.match(
@@ -194,29 +225,37 @@ test("report coverage counts repeated hits but only distinct result URLs opened"
 });
 test("coverage matches saved documents across page fragments and keeps queries distinct", () => {
   const text = reportText({
+    id: "airport",
     title: "Airport",
     status: "done",
     events: [
       {
-        type: "search",
+        ...sample.search,
+
         results: ["?day=1#page=4", "?day=1#page=5", "?day=2"].map((suffix) => ({
           url: "https://example.org/log.pdf" + suffix,
         })),
       },
-      { type: "source", url: "https://example.org/log.pdf?day=1" },
+      { ...sample.source, url: "https://example.org/log.pdf?day=1" },
     ],
   });
   assert.match(text, /Results 3 · Unique URLs 2 · Opened 1 of 2/);
 });
 test("the report leads with its conclusion and recorded classification and never guesses from a finding or free text", () => {
   const verdict = {
+    ...sample.report,
     id: "v",
-    type: "report",
-    classification: "Refuted",
+
+    classification: "Refuted" as const,
     title: "Cargo flights continued",
     detail: "The terminal closed.",
   };
-  const state = { title: "Airport", status: "done", events: [verdict] };
+  const state = {
+    id: "airport",
+    title: "Airport",
+    status: "done",
+    events: [verdict],
+  };
   assert.ok(
     reportText(state).startsWith(
       "Cargo flights continued\n\nRefuted: “Airport”",
@@ -233,6 +272,7 @@ test("reports distinguish investigator proposals from links scraped from a sourc
     title: "Check cargo records",
   };
   const state = {
+    id: "airport",
     title: "Closed?",
     status: "done",
     events: [question, read, source, lead, proposed],
@@ -243,25 +283,28 @@ test("reports distinguish investigator proposals from links scraped from a sourc
 });
 test("a copied provisional assessment excludes an outdated verdict and retains evidence URLs", () => {
   const copy = reportText({
+    id: "airport",
     title: "Airport",
     status: "done",
     events: [
       {
-        type: "report",
+        ...sample.report,
+
         title: "Old verdict",
         detail: "All flights stopped",
         status: "outdated",
         id: "prior",
       },
       {
-        type: "passage",
+        ...sample.observation,
         title: "Log",
         quote: "Departed",
         id: "p",
         url: "https://example.org/log",
       },
       {
-        type: "finding",
+        ...sample.finding,
+
         title: "Cargo flight",
         detail: "Departure confirmed",
         id: "f",
@@ -276,15 +319,16 @@ test("a copied provisional assessment excludes an outdated verdict and retains e
 });
 
 test("execution failures retain their IDs but share one update and never appear as evidence", () => {
-  const root = { id: "claim", type: "claim", title: "Closed?" };
+  const root = { ...sample.claim, id: "claim", title: "Closed?" };
   const bad = {
-    type: "execution",
+    ...sample.execution,
+
     actor: "reader",
     title: "Rejected record",
     detail: "Read the source",
     parent: "claim",
   };
-  const events = [
+  const events: Event[] = [
     root,
     { ...bad, id: "e1" },
     { ...bad, id: "e2" },
@@ -292,6 +336,7 @@ test("execution failures retain their IDs but share one update and never appear 
   ];
   const grouped = journal(events);
   assert.equal(grouped.length, 3);
+  assert.ok(grouped[1].errors);
   assert.equal(grouped[1].errors.length, 2);
   assert.deepEqual(
     grouped[1].errors.map((e) => e.id),
@@ -303,15 +348,31 @@ test("execution failures retain their IDs but share one update and never appear 
   ]);
   assert.deepEqual(assessment(events).unresolved, [events.at(-1)]);
   assert.doesNotMatch(
-    reportText({ status: "incomplete", events }),
+    reportText({
+      id: "airport",
+      title: "Closed?",
+      status: "incomplete",
+      events,
+    }),
     /Rejected record/,
   );
-  assert.match(reportText({ status: "incomplete", events }), /Incomplete/i);
+  assert.match(
+    reportText({
+      id: "airport",
+      title: "Closed?",
+      status: "incomplete",
+      events,
+    }),
+    /Incomplete/i,
+  );
 });
 test("claim prefixes move into metadata only in the log, including on questions", () => {
   const text = "Cargo flights continued.";
-  for (const type of ["claim", "question"]) {
-    const event = Object.freeze({ type, title: "Claim to check: " + text });
+  for (const type of ["claim", "question"] as const) {
+    const event = Object.freeze({
+      ...sample[type],
+      title: "Claim to check: " + text,
+    });
     assert.deepEqual(logText(event), { role: "Claim to check", text });
     assert.equal(
       logText({ ...event, title: "Claim to check:" }).text,
@@ -327,9 +388,10 @@ test("claim prefixes move into metadata only in the log, including on questions"
     text: question.title,
   });
   const message = {
-    type: "message",
+    ...sample.message,
+
     actor: "user",
-    intent: "question",
+    intent: "question" as const,
     title: "Claim to check: what does that mean?",
   };
   assert.deepEqual(logText(message), {
@@ -339,75 +401,88 @@ test("claim prefixes move into metadata only in the log, including on questions"
 });
 
 test("a saved follow-up report leaves the original assessment intact and shows scope separately", () => {
-  const events = [
-    { id: "claim", type: "claim", title: "Traffic fell" },
+  const events: Event[] = [
+    { ...sample.claim, id: "claim", title: "Traffic fell" },
     {
+      ...sample.finding,
       id: "e1",
-      type: "finding",
+
       parent: "claim",
       title: "Cargo fell",
-      relation: "supports",
+      relation: "supports" as const,
     },
     {
+      ...sample.finding,
       id: "e2",
-      type: "finding",
+
       parent: "claim",
       title: "North Bay",
-      relation: "context",
+      relation: "context" as const,
     },
     {
+      ...sample.report,
       id: "e3",
-      type: "report",
+
       parent: "claim",
       title: "Period unknown",
-      classification: "Not Enough Evidence",
+      classification: "Not Enough Evidence" as const,
       links: ["e2", "e1"],
     },
   ];
-  const state = { status: "done", title: "Traffic fell", events };
+  const state = {
+    id: "airport",
+    status: "done",
+    title: "Traffic fell",
+    events,
+  };
   const original = reportText(state);
   const ids = () => Object.keys(mapEvents(events, new Set(["claim", "e5"])));
   const before = ids();
   events.push(
     {
+      ...sample.message,
       id: "e4",
       parent: "claim",
-      type: "message",
+
       actor: "user",
       title: "Where?",
-      intent: "question",
+      intent: "question" as const,
     },
-    { id: "e5", type: "question", parent: "e4", title: "Where?" },
+    { ...sample.question, id: "e5", parent: "e4", title: "Where?" },
     {
+      ...sample.finding,
       id: "e6",
-      type: "finding",
+
       parent: "e5",
       title: "Follow-up finding",
-      relation: "context",
+      relation: "context" as const,
     },
     {
+      ...sample.report,
       id: "e7",
-      type: "report",
+
       parent: "e5",
       title: "Answer",
       links: ["e6"],
-      classification: "Supported",
+      classification: "Supported" as const,
     },
   );
   events.splice(
     events.length - 1,
     0,
     {
+      ...sample.note,
       id: "progress",
-      type: "note",
+
       actor: "investigator",
       parent: "claim",
       title: "Investigator",
       detail: "Checking location.",
     },
     {
+      ...sample.note,
       id: "progress2",
-      type: "note",
+
       actor: "investigator",
       parent: "claim",
       title: "Investigator",
@@ -415,52 +490,58 @@ test("a saved follow-up report leaves the original assessment intact and shows s
     },
   );
   assert.equal(reportText(state), original);
-  assert.equal(assessment(events).verdict.id, "e3");
+  assert.equal(assessment(events).verdict?.id, "e3");
   assert.deepEqual(ids(), [...before, "e6"]);
   assert.match(
     original,
     /Context and scope\nNorth Bay[\s\S]*Findings and evidence\nCargo fell/,
   );
-  assert.equal(journal(events).at(-1).event.id, "e7");
+  assert.equal(journal(events).at(-1)?.event.id, "e7");
   events.push(
     {
+      ...sample.instruction,
       id: "e8",
-      type: "instruction",
+
       actor: "user",
       title: "Reassess",
       parent: "claim",
     },
     { ...events[3], id: "e9" },
   );
-  assert.equal(assessment(events).verdict.id, "e9");
+  assert.equal(assessment(events).verdict?.id, "e9");
 });
 
 test("report coverage distinguishes opened fact checks, saved documents and active evidence without searches", () => {
   const state = {
+    id: "airport",
     title: "Airport",
+    status: "done",
     events: [
       {
-        type: "source",
+        ...sample.source,
+
         title: "Fact-checking North Bay",
         url: "https://example.org/story",
         mime: "text/html",
       },
       {
-        type: "source",
+        ...sample.source,
+
         title: "Log",
         mime: "application/pdf",
         origin: "upload",
       },
-      { type: "source", title: "Notice", fromCase: "other" },
-      { type: "passage" },
-      { type: "finding", relation: "context" },
-      { type: "finding", relation: "supports" },
-      { type: "finding", status: "outdated" },
-      { type: "gap" },
+      { ...sample.source, title: "Notice", fromCase: "other" },
+      { ...sample.passage },
+      { ...sample.finding, relation: "context" as const },
+      { ...sample.finding, relation: "supports" as const },
+      { ...sample.finding, status: "outdated" },
+      { ...sample.gap },
       {
-        type: "report",
+        ...sample.report,
+
         title: "Advisory report: cargo flights continued",
-        classification: "Refuted",
+        classification: "Refuted" as const,
       },
     ],
   };
@@ -478,88 +559,96 @@ test("report coverage distinguishes opened fact checks, saved documents and acti
 });
 
 test("a historical question cannot replace the report through a root-level record", () => {
-  const events = [
-    { id: "claim", type: "claim", title: "Airport" },
-    { id: "e1", type: "gap", title: "Date unknown", parent: "claim" },
+  const events: Event[] = [
+    { ...sample.claim, id: "claim", title: "Airport" },
+    { ...sample.gap, id: "e1", title: "Date unknown", parent: "claim" },
     {
+      ...sample.report,
       id: "e2",
-      type: "report",
+
       parent: "claim",
       title: "Date unknown",
       links: ["e1"],
     },
     {
+      ...sample.message,
       id: "e3",
-      type: "message",
+
       parent: "claim",
       actor: "user",
-      intent: "question",
+      intent: "question" as const,
       title: "Why?",
     },
     {
+      ...sample.report,
       id: "e4",
-      type: "report",
+
       parent: "claim",
       title: "Explanation",
       links: ["e1"],
     },
   ];
-  assert.equal(assessment(events).verdict.id, "e2");
+  assert.equal(assessment(events).verdict?.id, "e2");
   assert.ok(assessment(events).conversation.has("e4"));
 });
 
 test("currency headlines and inline verdicts avoid boilerplate and title matches include publisher signatures", () => {
   const text = reportText({
+    id: "airport",
     title: "New airport fee",
     status: "done",
     events: [
-      { type: "source", title: "Airport fees unchanged – Full Fact" },
+      { ...sample.source, title: "Airport fees unchanged – Full Fact" },
       {
-        type: "report",
+        ...sample.report,
+
         title: "Advisory report: £5 fee ruled out",
-        classification: "Refuted",
+        classification: "Refuted" as const,
         detail: "Verdict: Refuted. The schedule has no fee.",
       },
     ],
   });
   assert.equal(
     logText({
-      type: "report",
+      ...sample.report,
+
       title: "Advisory report: £5 fee ruled out",
-      classification: "Refuted",
+      classification: "Refuted" as const,
     }).text,
     "£5 fee ruled out",
   );
   assert.equal(
     logText({
-      type: "report",
+      ...sample.report,
+
       title: "Advisory report (updated): origin of the airport claim",
-      classification: "Refuted",
+      classification: "Refuted" as const,
     }).text,
     "Origin of the airport claim",
   );
   assert.match(text, /^£5 fee ruled out/);
-  assert.equal(text.match(/Refuted/g).length, 1);
+  assert.equal(text.match(/Refuted/g)?.length, 1);
   assert.match(text, /The schedule has no fee/);
   assert.match(text, /Fact-checks \(title match\) 1/);
 });
 
 test("a revised verdict replaces the previous card and log entry but replay retains both versions", () => {
-  const claim = { id: "claim", type: "claim", title: "Closed" };
+  const claim = { ...sample.claim, id: "claim", title: "Closed" };
   const original = {
+    ...sample.report,
     id: "e1",
-    type: "report",
+
     title: "Closed",
     parent: "claim",
-    classification: "Supported",
+    classification: "Supported" as const,
   };
   const revised = {
     ...original,
     id: "e2",
     title: "Open",
-    classification: "Refuted",
+    classification: "Refuted" as const,
   };
-  const events = [claim, original, revised];
+  const events: Event[] = [claim, original, revised];
   assert.deepEqual(Object.keys(mapEvents(events, new Set(["claim"]))), [
     "claim",
     "e2",
@@ -576,8 +665,8 @@ test("a revised verdict replaces the previous card and log entry but replay reta
 });
 
 test("an active resolution closes a gap and revising it reopens the gap", () => {
-  const gap = { id: "g", type: "gap", title: "What time?" };
-  const answer = { id: "a", type: "finding", title: "Noon", resolves: ["g"] };
+  const gap = { ...sample.gap, id: "g", title: "What time?" };
+  const answer = { ...sample.finding, id: "a", title: "Noon", resolves: ["g"] };
   assert.deepEqual(assessment([gap, answer]).unresolved, []);
   assert.deepEqual(
     assessment([gap, { ...answer, status: "outdated" }]).unresolved,
@@ -587,41 +676,47 @@ test("an active resolution closes a gap and revising it reopens the gap", () => 
 
 test("copying a finding includes the original quotation and URL once across shared assertions", () => {
   const text = reportText({
+    id: "airport",
     title: "Airport",
     status: "done",
     events: [
-      { type: "claim", id: "claim", title: "Airport" },
+      { ...sample.claim, id: "claim", title: "Airport" },
       {
-        type: "source",
+        ...sample.source,
+
         id: "s",
         title: "Flight log",
         url: "https://example.org/log",
       },
       {
-        type: "observation",
+        ...sample.observation,
+
         id: "o",
         parent: "s",
         title: "Flight",
         quote: "Cargo departed at noon.",
       },
       ...["a", "b"].map((id) => ({
-        type: "assertion",
+        ...sample.assertion,
+
         id,
         title: "Flights continued",
         links: ["o"],
       })),
       {
-        type: "finding",
+        ...sample.finding,
+
         id: "f",
         title: "Open",
-        relation: "supports",
+        relation: "supports" as const,
         links: ["a", "b"],
       },
       {
-        type: "report",
+        ...sample.report,
+
         id: "r",
         title: "Open",
-        classification: "Supported",
+        classification: "Supported" as const,
         links: ["f"],
       },
     ],
@@ -632,21 +727,34 @@ test("copying a finding includes the original quotation and URL once across shar
 
 test("copied checks identify which comparison the finding assessed", () => {
   const text = reportText({
+    id: "airport",
     title: "Revenue and expenses",
     status: "incomplete",
     events: [
-      { type: "claim", id: "claim", title: "Revenue and expenses" },
+      { ...sample.claim, id: "claim", title: "Revenue and expenses" },
       {
-        type: "question",
+        ...sample.question,
+
         id: "q",
         title: "What changed?",
         scopes: [
-          { title: "Income rose", frame: "comparison", missing: ["unit"] },
-          { title: "Costs fell", frame: "comparison", missing: ["unit"] },
+          {
+            title: "Income rose",
+            frame: "comparison",
+            roles: {},
+            missing: ["unit"],
+          },
+          {
+            title: "Costs fell",
+            frame: "comparison",
+            roles: {},
+            missing: ["unit"],
+          },
         ],
       },
       {
-        type: "finding",
+        ...sample.finding,
+
         id: "f",
         title: "Measure",
         links: [],
@@ -655,7 +763,7 @@ test("copied checks identify which comparison the finding assessed", () => {
             target: "q",
             scope: 1,
             role: "unit",
-            status: "contextualized",
+            status: "contextualized" as const,
             value: "BRL",
             reason: "Printed in the heading.",
           },
@@ -670,7 +778,7 @@ test("copied checks identify which comparison the finding assessed", () => {
 
 test("submitted claims use the claim label without a speaker", () => {
   assert.equal(
-    logText({ actor: "user", type: "claim", title: "North Bay" }).role,
+    logText({ ...sample.claim, actor: "user", title: "North Bay" }).role,
     "Claim",
   );
 });

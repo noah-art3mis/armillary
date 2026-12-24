@@ -1,3 +1,4 @@
+import type { LayoutNode, LayoutCards, Anchors } from "./layout/types.ts";
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { records } from "./session.ts";
@@ -6,8 +7,8 @@ test("stream updates reuse unchanged geometry but not a new parent, size or drag
   const layout = createLayout();
   const graph = {
     claim: { kind: "Main claim" },
-    question: { parent: "claim" },
-    source: { parent: "question" },
+    question: { kind: "Item", parent: "claim" },
+    source: { label: "", kind: "Item", parent: "question" },
   };
   const sizes = Object.keys(graph).map((id) => ({ id, width: 80, height: 60 }));
   const moves = new Map();
@@ -26,12 +27,12 @@ test("stream updates reuse unchanged geometry but not a new parent, size or drag
   assert.equal(Math.round(source.x - root.x), 238);
 });
 test("a source edge avoids the intervening claim in free layouts", () => {
-  const graph = {
+  const graph: LayoutCards = {
     claim: { kind: "Main claim" },
-    q: { parent: "claim" },
-    a: { parent: "q" },
-    b: { parent: "q" },
-    c: { parent: "q" },
+    q: { kind: "Item", parent: "claim" },
+    a: { kind: "Item", parent: "q" },
+    b: { kind: "Item", parent: "q" },
+    c: { kind: "Item", parent: "q" },
   };
   const sizes = Object.keys(graph).map((id) => ({ id, width: 80, height: 40 }));
   for (const view of ["Radial", "Constellation"])
@@ -69,14 +70,14 @@ test("a source edge avoids the intervening claim in free layouts", () => {
     }
 });
 
-function crossings(nodes) {
+function crossings(nodes: LayoutNode[]) {
   const index = new Map(nodes.map((n) => [n.id, n]));
-  const segments = [],
+  const segments: [number[], number[], string][] = [],
     hits = [];
-  const side = ([x, y], [a, b], [i, j]) =>
+  const side = ([x, y]: number[], [a, b]: number[], [i, j]: number[]) =>
     (a - x) * (j - y) - (b - y) * (i - x);
   for (const n of nodes) {
-    const parent = index.get(n.parent);
+    const parent = index.get(n.parent ?? "");
     if (!parent) continue;
     let a = [parent.x, parent.y];
     const path = [...n.route, n.x, n.y];
@@ -97,14 +98,14 @@ function crossings(nodes) {
 }
 
 test("evidence paths stay separate before and after moving the question in both examples", () => {
-  const graph = {
+  const graph: LayoutCards = {
     claim: { kind: "Main claim" },
-    question: { parent: "claim" },
-    departures: { parent: "question" },
-    notice: { parent: "question" },
-    passage: { parent: "departures" },
-    finding: { parent: "passage" },
-    report: { parent: "finding" },
+    question: { kind: "Item", parent: "claim" },
+    departures: { kind: "Item", parent: "question" },
+    notice: { kind: "Item", parent: "question" },
+    passage: { kind: "Item", parent: "departures" },
+    finding: { kind: "Item", parent: "passage" },
+    report: { kind: "Item", parent: "finding" },
   };
 
   for (const view of ["Radial", "Constellation"])
@@ -128,7 +129,12 @@ test("evidence paths stay separate before and after moving the question in both 
     }
 });
 
-function positions(graph, view, width, height) {
+function positions(
+  graph: LayoutCards,
+  view: string,
+  width: number,
+  height: number,
+): { anchors: Anchors } {
   const { nodes } = arrange(
     graph,
     view,
@@ -137,6 +143,7 @@ function positions(graph, view, width, height) {
     height,
   );
   const center = nodes.find((n) => n.id === "main");
+  assert.ok(center);
   return {
     anchors: Object.fromEntries(
       nodes.map((n) => [n.id, [n.x - center.x, n.y - center.y]]),
@@ -147,11 +154,11 @@ function positions(graph, view, width, height) {
 test("streamed discoveries keep previous node coordinates relative to the claim", () => {
   for (const view of ["Radial", "Constellation", "Pyramid"]) {
     const layout = createLayout();
-    const graph = {
+    const graph: LayoutCards = {
       main: { kind: "Main claim" },
-      q: { parent: "main" },
-      a: { parent: "q" },
-      b: { parent: "q" },
+      q: { kind: "Item", parent: "main" },
+      a: { kind: "Item", parent: "q" },
+      b: { kind: "Item", parent: "q" },
     };
     const draw = () =>
       layout(
@@ -168,10 +175,10 @@ test("streamed discoveries keep previous node coordinates relative to the claim"
       ["fork", "main"],
       ["tail", "other"],
     ]) {
-      graph[id] = { parent };
+      graph[id] = { kind: "Item", parent };
       const after = draw();
       for (const [i, node] of before.nodes.entries())
-        for (const key of ["x", "y"])
+        for (const key of ["x", "y"] as const)
           assert.ok(
             Math.abs(
               node[key] -
@@ -184,7 +191,7 @@ test("streamed discoveries keep previous node coordinates relative to the claim"
   }
 });
 test("sibling evidence runs down one source column with separate incoming and outgoing routes", () => {
-  const graph = {
+  const graph: LayoutCards = {
     s: { kind: "Source" },
     a: { parent: "s", kind: "Evidence" },
     b: { parent: "s", kind: "Evidence" },
@@ -207,8 +214,8 @@ test("sibling evidence runs down one source column with separate incoming and ou
   assert.ok(f.route.some((x, i) => i % 2 === 0 && x > b.x + b.width / 2));
 });
 test("adjacent Pyramid passage stacks leave room for both connector lines", () => {
-  const graph = {
-    root: {},
+  const graph: LayoutCards = {
+    root: { kind: "Main claim" },
     left: { parent: "root", kind: "Source" },
     right: { parent: "root", kind: "Source" },
     a: { parent: "left", kind: "Evidence" },
@@ -228,6 +235,7 @@ test("adjacent Pyramid passage stacks leave room for both connector lines", () =
   );
   const outgoing = finding.route[0];
   const incoming = c.route.at(-2);
+  assert.ok(incoming !== undefined);
   assert.ok(outgoing - (a.x + a.width / 2) >= 12);
   assert.ok(incoming - outgoing >= 12);
   assert.ok(c.x - c.width / 2 - incoming >= 12);
@@ -237,14 +245,14 @@ test("adjacent Pyramid passage stacks leave room for both connector lines", () =
 test("Pyramid card widths stay inside their leaf lanes", () => {
   const trail = {
     ...records,
-    third: { parent: "main" },
-    other: { parent: "third" },
+    third: { kind: "Item", parent: "main" },
+    other: { kind: "Item", parent: "third" },
   };
   const { anchors } = positions(trail, "Pyramid", 1400, 600);
   assert.ok(anchors.police[0] - anchors.city[0] > 100);
 });
 test("All layouts accept longer discovery trails without fixture coordinates", () => {
-  const trail = { ...records };
+  const trail: LayoutCards = { ...records };
   let parent = "video";
   for (const id of [
     "search1",
@@ -274,7 +282,11 @@ test("All layouts accept longer discovery trails without fixture coordinates", (
 test("siblings and a third lead have separate positions even when the middle branch forks", () => {
   for (const graph of [
     records,
-    { ...records, third: { parent: "main" }, other: { parent: "third" } },
+    {
+      ...records,
+      third: { kind: "Item", parent: "main" },
+      other: { kind: "Item", parent: "third" },
+    },
   ]) {
     for (const view of ["Constellation", "Radial", "Pyramid"]) {
       const { anchors } = positions(graph, view, 390, 630);
@@ -288,7 +300,7 @@ test("siblings and a third lead have separate positions even when the middle bra
 });
 
 test("Constellation routes crowded branches around other sources and passages", () => {
-  const graph = {
+  const graph: LayoutCards = {
     claim: { kind: "Main claim" },
     question: { kind: "Question", parent: "claim" },
   };
@@ -304,7 +316,7 @@ test("Constellation routes crowded branches around other sources and passages", 
       Question: [64, 98],
       Source: [72, 122],
       Evidence: [56, 98],
-    }[kind];
+    }[kind]!;
     return { id, width, height };
   });
   for (const [width, height] of [
@@ -314,8 +326,9 @@ test("Constellation routes crowded branches around other sources and passages", 
     const { nodes } = arrange(graph, "Constellation", sizes, width, height);
     const index = new Map(nodes.map((n) => [n.id, n]));
     for (const n of nodes.slice(1)) {
-      const parent = index.get(n.parent);
-      let a = parent;
+      const parent = index.get(n.parent ?? "");
+      assert.ok(parent);
+      let a: { x: number; y: number } = parent;
       const path = [...n.route, n.x, n.y];
       for (let i = 0; i < path.length; i += 2) {
         const dx = path[i] - a.x,
@@ -342,9 +355,9 @@ test("Constellation routes crowded branches around other sources and passages", 
   }
 });
 test("a full investigation keeps every measured label and route in bounds", () => {
-  const graph = { claim: {} };
+  const graph: LayoutCards = { claim: { kind: "Main claim" } };
   for (let i = 1; i <= 46; i++)
-    graph[i] = { parent: i <= 16 ? "claim" : String(i - 16) };
+    graph[i] = { kind: "Item", parent: i <= 16 ? "claim" : String(i - 16) };
   const sizes = Object.keys(graph).map((id, i) => ({
     id,
     width: 90 + i,
@@ -369,8 +382,12 @@ test("a full investigation keeps every measured label and route in bounds", () =
   }
 });
 test("a single pivot with a wide fork keeps every spoke clear of its source", () => {
-  const graph = { source: {}, pivot: { parent: "source" } };
-  for (let i = 0; i < 12; i++) graph["leaf" + i] = { parent: "pivot" };
+  const graph: LayoutCards = {
+    source: { kind: "Main claim" },
+    pivot: { kind: "Item", parent: "source" },
+  };
+  for (let i = 0; i < 12; i++)
+    graph["leaf" + i] = { kind: "Item", parent: "pivot" };
   for (const view of ["Radial", "Constellation"]) {
     const {
       nodes: [source, pivot, ...leaves],
@@ -393,12 +410,12 @@ test("a single pivot with a wide fork keeps every spoke clear of its source", ()
 });
 test("Pyramid keeps a returned thread in its own column across a switch", () => {
   const records = {
-    claim: {},
-    a: { parent: "claim", thread: "alpha" },
-    b: { parent: "claim", thread: "beta" },
-    a1: { parent: "a", thread: "alpha" },
-    b1: { parent: "b", thread: "beta" },
-    a2: { parent: "a", thread: "alpha" },
+    claim: { kind: "Main claim" },
+    a: { kind: "Item", parent: "claim", thread: "alpha" },
+    b: { kind: "Item", parent: "claim", thread: "beta" },
+    a1: { kind: "Item", parent: "a", thread: "alpha" },
+    b1: { kind: "Item", parent: "b", thread: "beta" },
+    a2: { kind: "Item", parent: "a", thread: "alpha" },
   };
   const sizes = Object.keys(records).map((id) => ({
     id,
@@ -415,7 +432,11 @@ test("Pyramid keeps a returned thread in its own column across a switch", () => 
 });
 
 test("Pyramid keeps a growing fork separate from the adjacent branch", () => {
-  const graph = { claim: {}, A: { parent: "claim" }, B: { parent: "claim" } };
+  const graph: LayoutCards = {
+    claim: { kind: "Main claim" },
+    A: { kind: "Item", parent: "claim" },
+    B: { kind: "Item", parent: "claim" },
+  };
   const draw = () =>
     arrange(
       graph,
@@ -431,7 +452,7 @@ test("Pyramid keeps a growing fork separate from the adjacent branch", () => {
     ["A3", "A"],
     ["B1", "B"],
   ]) {
-    graph[id] = { parent };
+    graph[id] = { kind: "Item", parent };
     const after = draw();
     for (const [i, node] of before.entries()) {
       assert.equal(after[i].x - after[0].x, node.x - before[0].x);
@@ -448,16 +469,16 @@ test("Pyramid keeps a growing fork separate from the adjacent branch", () => {
 });
 
 test("Pyramid separates connector heights for a crowded middle fork", () => {
-  const graph = {
-    claim: {},
-    a: { parent: "claim" },
-    b: { parent: "claim" },
-    c: { parent: "claim" },
-    b1: { parent: "b" },
-    b2: { parent: "b" },
-    b3: { parent: "b" },
-    c1: { parent: "c" },
-    a1: { parent: "a" },
+  const graph: LayoutCards = {
+    claim: { kind: "Main claim" },
+    a: { kind: "Item", parent: "claim" },
+    b: { kind: "Item", parent: "claim" },
+    c: { kind: "Item", parent: "claim" },
+    b1: { kind: "Item", parent: "b" },
+    b2: { kind: "Item", parent: "b" },
+    b3: { kind: "Item", parent: "b" },
+    c1: { kind: "Item", parent: "c" },
+    a1: { kind: "Item", parent: "a" },
   };
   const { nodes } = arrange(
     graph,
@@ -480,7 +501,7 @@ test("Pyramid separates connector heights for a crowded middle fork", () => {
 });
 
 test("the verdict sits directly above the claim and the constellation centers on the claim", () => {
-  const graph = {
+  const graph: LayoutCards = {
     claim: { kind: "Main claim" },
     q: { kind: "Question", parent: "claim" },
     src: { kind: "Source", parent: "q" },
@@ -506,12 +527,12 @@ test("the verdict sits directly above the claim and the constellation centers on
   }
 });
 test("Pyramid routes expanded verdict branches clear of the claim and investigation", () => {
-  const graph = {
+  const graph: LayoutCards = {
     claim: { kind: "Main claim" },
-    q: { parent: "claim" },
+    q: { kind: "Item", parent: "claim" },
     v: { kind: "Verdict", parent: "claim" },
-    instruction: { parent: "v" },
-    next: { parent: "instruction" },
+    instruction: { kind: "Item", parent: "v" },
+    next: { kind: "Item", parent: "instruction" },
   };
   const sizes = Object.keys(graph).map((id) => ({
     id,

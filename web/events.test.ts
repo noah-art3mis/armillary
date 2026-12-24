@@ -1,11 +1,18 @@
+import type { InvestigationEvent as Event } from "../domain/events.ts";
+import { sample } from "./test-data.ts";
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { thread, sourceLink } from "../projections/graph.ts";
 import { replayStops, mapEvents } from "./events.ts";
 
 test("source cards use a decoded filename and host when the saved title is a URL", () => {
-  function card(url, title = url) {
-    const source = Object.freeze({ id: "notice", type: "source", title, url });
+  function card(url: string, title = url) {
+    const source = Object.freeze({
+      ...sample.source,
+      id: "notice",
+      title,
+      url,
+    });
     return mapEvents([source], new Set()).notice.summary;
   }
   const url =
@@ -16,42 +23,50 @@ test("source cards use a decoded filename and host when the saved title is a URL
   assert.equal(card("https://example.org/%FF"), "example.org");
 });
 test("replay folds extracted links into their source without renumbering subsequent events", () => {
-  const link = { type: "lead", actor: "reader" };
+  const link = { ...sample.lead, actor: "reader" };
   assert.deepEqual(
     replayStops([
-      { type: "claim" },
-      { type: "source" },
+      { ...sample.claim },
+      { ...sample.source },
       link,
       link,
-      { type: "lead", actor: "investigator" },
-      { type: "finding" },
+      { ...sample.lead, actor: "investigator" },
+      { ...sample.finding },
     ]),
     [1, 4, 5, 6],
   );
 });
 const history = [
-  { id: "claim", type: "claim", title: "All flights stopped" },
+  { ...sample.claim, id: "claim", title: "All flights stopped" },
   {
+    ...sample.question,
     id: "cargo",
-    type: "question",
+
     title: "Did cargo flights depart?",
     parent: "claim",
   },
   {
+    ...sample.search,
     id: "lookup",
-    type: "search",
+
     title: "Look up departures",
     parent: "cargo",
   },
-  { id: "log", type: "source", title: "Flight log", parent: "lookup" },
-  { id: "more", type: "lead", title: "Check the archives", parent: "log" },
+  { ...sample.source, id: "log", title: "Flight log", parent: "lookup" },
+  { ...sample.lead, id: "more", title: "Check the archives", parent: "log" },
   {
+    ...sample.question,
     id: "passenger",
-    type: "question",
+
     title: "What about passengers?",
     parent: "claim",
   },
-  { id: "extra", type: "lead", title: "Check for delays", parent: "passenger" },
+  {
+    ...sample.lead,
+    id: "extra",
+    title: "Check for delays",
+    parent: "passenger",
+  },
 ];
 test("collapse keeps sources and unresolved questions visible and expands only the selected branch", () => {
   const cards = mapEvents(history, new Set());
@@ -73,16 +88,17 @@ test("collapse keeps sources and unresolved questions visible and expands only t
 });
 test("expanding a source keeps extracted links off the map until selected or followed", () => {
   const links = ["a", "b", "c"].map((id) => ({
+    ...sample.lead,
     id,
     parent: "log",
-    type: "lead",
+
     actor: "reader",
     status: "open",
   }));
-  const events = [
+  const events: Event[] = [
     ...history,
     ...links,
-    { type: "note", id: "read", parent: "c" },
+    { ...sample.note, id: "read", parent: "c" },
   ];
   const open = new Set(["cargo"]);
   const result = mapEvents(events, open, "a");
@@ -106,26 +122,29 @@ test("only web addresses and local saved originals can be opened", () => {
 import { impact, connections } from "./events.ts";
 const investigation = [
   ...history,
-  { id: "check", type: "passage", parent: "log", title: "The flight left" },
+  { ...sample.passage, id: "check", parent: "log", title: "The flight left" },
   {
+    ...sample.finding,
     id: "proof",
-    type: "finding",
+
     parent: "cargo",
     links: ["check"],
-    relation: "contradicts",
+    relation: "contradicts" as const,
     title: "Cargo departed",
   },
   {
+    ...sample.report,
     id: "final",
-    type: "report",
+
     parent: "claim",
     links: ["proof"],
     title: "Open for cargo",
   },
-  { id: "revise", type: "correction", parent: "log", title: "Wrong log" },
+  { ...sample.correction, id: "revise", parent: "log", title: "Wrong log" },
   {
+    ...sample.finding,
     id: "later",
-    type: "finding",
+
     parent: "cargo",
     links: ["check"],
     title: "Later reading",
@@ -136,7 +155,8 @@ test("simplified nodes group investigator leads and omit extracted links", () =>
     [
       ...history,
       {
-        type: "lead",
+        ...sample.lead,
+
         actor: "reader",
         id: "menu",
         parent: "log",
@@ -164,14 +184,16 @@ test("correction impact follows premises into earlier conclusions only", () => {
 });
 test("provenance distinguishes an actual linked reference from a search route", () => {
   const log = {
+    ...sample.source,
     id: "e1",
-    type: "source",
+
     parent: "claim",
     title: "News report",
   };
   const link = {
+    ...sample.lead,
     id: "e2",
-    type: "lead",
+
     actor: "reader",
     parent: "e1",
     title: "Flight log",
@@ -181,8 +203,8 @@ test("provenance distinguishes an actual linked reference from a search route", 
     history[0],
     log,
     link,
-    { id: "e3", type: "note", parent: "e2", url: link.url },
-    { id: "e4", type: "source", parent: "e3", url: link.url },
+    { ...sample.note, id: "e3", parent: "e2", url: link.url },
+    { ...sample.source, id: "e4", parent: "e3", url: link.url },
   ];
   assert.ok(!connections(path, "e1").some((r) => r.id === link.id));
   assert.ok(
@@ -203,23 +225,26 @@ test("provenance distinguishes an actual linked reference from a search route", 
 test("a read directly under its citing document resolves only an extracted URL", () => {
   const path = [
     history[0],
-    { id: "article", type: "source", parent: "claim" },
+    { ...sample.source, id: "article", parent: "claim" },
     {
+      ...sample.lead,
       id: "link",
-      type: "lead",
+
       actor: "reader",
       parent: "article",
       url: "https://example.org/log",
     },
     {
+      ...sample.note,
       id: "request",
-      type: "note",
+
       parent: "article",
       url: "https://example.org/log",
     },
     {
+      ...sample.source,
       id: "log",
-      type: "source",
+
       url: "https://example.org/log",
       parent: "request",
     },
@@ -253,36 +278,56 @@ test("numbered references resolve independently of graph selection and ignore UR
   assert.throws(() => references(history, "Check #50"), /Unknown/);
 });
 test("findings distinguish support, contradiction and non-decisive evidence", () => {
-  const glyph = (relation) =>
-    mapEvents([{ id: "f", type: "finding", relation }], new Set()).f.icon();
+  const glyph = (relation: Event<"finding">["relation"] | undefined) =>
+    mapEvents(
+      [Object.assign({ ...sample.finding, id: "f" }, { relation })],
+      new Set(),
+    ).f.icon();
   assert.match(glyph("contradicts"), /M8 8l8 8M16 8l-8 8/);
   assert.match(glyph("supports"), /M8 12l3 3 6-7/);
-  for (const relation of ["context", "insufficient", undefined]) {
+  for (const relation of ["context", "insufficient", undefined] as const) {
     assert.notEqual(glyph(relation), glyph("supports"));
     assert.notEqual(glyph(relation), glyph("contradicts"));
   }
 });
 test("every investigation node has an identifiable icon", () => {
-  const types =
-    "claim question instruction message source search finding correction report stop lead gap passage note".split(
-      " ",
-    );
+  const types = [
+    "claim",
+    "question",
+    "instruction",
+    "message",
+    "source",
+    "search",
+    "finding",
+    "correction",
+    "report",
+    "stop",
+    "lead",
+    "gap",
+    "passage",
+    "note",
+  ] as const;
   const icons = types.map((type) =>
-    mapEvents([{ id: "one", type, title: type }], new Set()).one.icon(),
+    mapEvents(
+      [{ ...sample[type], id: "one", title: type }],
+      new Set(),
+    ).one.icon(),
   );
   assert.ok(icons.every((icon) => icon?.includes("<svg")));
   assert.equal(new Set(icons).size, types.length);
 });
 
 test("a verdict belongs to the claim while its evidence follows only its cited premises", () => {
+  const final = investigation.find((e) => e.id === "final");
+  assert.ok(final?.type === "report");
   const report = {
-    ...investigation.find((e) => e.id === "final"),
+    ...final,
     parent: "cargo",
     links: ["proof", "missing"],
   };
-  const events = [
+  const events: Event[] = [
     ...investigation.filter((e) => e.id !== "final"),
-    { id: "missing", type: "gap", parent: "cargo", title: "Unknown period" },
+    { ...sample.gap, id: "missing", parent: "cargo", title: "Unknown period" },
     report,
   ];
   const cards = mapEvents(events, new Set());
@@ -299,7 +344,12 @@ test("a verdict belongs to the claim while its evidence follows only its cited p
 });
 
 test("shared evidence edges combine all active finding relations in either order", () => {
-  const relations = ["supports", "contradicts", "context", "insufficient"];
+  const relations: Event<"finding">["relation"][] = [
+    "supports",
+    "contradicts",
+    "context",
+    "insufficient",
+  ];
   const expected = [
     undefined,
     "supports",
@@ -322,36 +372,39 @@ test("shared evidence edges combine all active finding relations in either order
     const findings = relations
       .filter((_, i) => mask & (1 << i))
       .map((relation) => ({
-        type: "finding",
+        ...sample.finding,
+
         id: relation,
         relation,
         parent: "q",
         links: ["p", "other"],
       }));
     for (const order of [findings, [...findings].reverse()]) {
-      const events = [
-        { id: "claim", type: "claim" },
-        { id: "q", type: "question", parent: "claim" },
-        { id: "s", type: "search", parent: "q" },
-        { id: "doc", type: "source", parent: "s" },
-        { id: "p", type: "passage", parent: "doc" },
-        { id: "other", type: "passage", parent: "claim" },
+      const events: Event[] = [
+        { ...sample.claim, id: "claim" },
+        { ...sample.question, id: "q", parent: "claim" },
+        { ...sample.search, id: "s", parent: "q" },
+        { ...sample.source, id: "doc", parent: "s" },
+        { ...sample.passage, id: "p", parent: "doc" },
+        { ...sample.passage, id: "other", parent: "claim" },
         ...order,
         {
+          ...sample.finding,
           id: "old",
-          type: "finding",
+
           status: "outdated",
           parent: "q",
           links: ["p"],
-          relation: "supports",
+          relation: "supports" as const,
         },
         {
+          ...sample.finding,
           id: "stopped",
-          type: "finding",
+
           status: "stopped",
           parent: "q",
           links: ["p"],
-          relation: "contradicts",
+          relation: "contradicts" as const,
         },
       ];
       const cards = mapEvents(events, new Set(["q"]));
@@ -365,16 +418,17 @@ test("shared evidence edges combine all active finding relations in either order
 
 test("an assertion rests on its source when the observation is folded", () => {
   const items = [
-    { id: "claim", type: "claim" },
-    { id: "s", type: "source", parent: "claim" },
-    { id: "o", type: "observation", parent: "s" },
-    { id: "a", type: "assertion", parent: "o", links: ["o"] },
+    { ...sample.claim, id: "claim" },
+    { ...sample.source, id: "s", parent: "claim" },
+    { ...sample.observation, id: "o", parent: "s" },
+    { ...sample.assertion, id: "a", parent: "o", links: ["o"] },
     {
+      ...sample.finding,
       id: "f",
-      type: "finding",
+
       parent: "claim",
       links: ["a"],
-      relation: "supports",
+      relation: "supports" as const,
     },
   ];
   const folded = mapEvents(items, new Set());
@@ -387,21 +441,29 @@ test("an assertion rests on its source when the observation is folded", () => {
 });
 
 test("correction impact and connections include scope checks and resolved gaps", () => {
-  const events = [
-    { id: "claim", type: "claim" },
-    { id: "q", type: "question", parent: "claim" },
-    { id: "gap", type: "gap", parent: "claim" },
+  const events: Event[] = [
+    { ...sample.claim, id: "claim" },
+    { ...sample.question, id: "q", parent: "claim" },
+    { ...sample.gap, id: "gap", parent: "claim" },
     {
+      ...sample.finding,
       id: "f",
-      type: "finding",
+
       parent: "claim",
-      checks: [{ target: "q" }],
+      checks: [
+        {
+          target: "q",
+          role: "unit",
+          status: "ambiguous" as const,
+          reason: "unknown",
+        },
+      ],
       resolves: ["gap"],
     },
-    { id: "r", type: "report", parent: "claim", links: ["f"] },
+    { ...sample.report, id: "r", parent: "claim", links: ["f"] },
   ];
   for (const parent of ["q", "gap"]) {
-    const history = [...events, { id: "c", type: "correction", parent }];
+    const history = [...events, { ...sample.correction, id: "c", parent }];
     assert.deepEqual(impact(history, "c"), ["f", "r"]);
     assert.ok(connections(events, "f").some((r) => r.id === parent));
     assert.ok(connections(events, parent).some((r) => r.id === "f"));
@@ -409,19 +471,21 @@ test("correction impact and connections include scope checks and resolved gaps",
 });
 
 test("progress notes do not become claim branches or connections when expanded", () => {
-  const events = [
-    { id: "root", type: "claim", title: "Closed?" },
+  const events: Event[] = [
+    { ...sample.claim, id: "root", title: "Closed?" },
     {
+      ...sample.note,
       id: "note",
-      type: "note",
+
       actor: "investigator",
       title: "Investigator",
       detail: "Checking records.",
       parent: "root",
     },
     {
+      ...sample.note,
       id: "read",
-      type: "note",
+
       actor: "reader",
       title: "Read bulletin",
       parent: "root",
@@ -436,9 +500,10 @@ test("progress notes do not become claim branches or connections when expanded",
   assert.deepEqual(connections(events, "note"), []);
 });
 test("a titled investigator note interprets linked evidence under its own parent", () => {
-  const question = { type: "question", id: "q", title: "When?" };
+  const question = { ...sample.question, id: "q", title: "When?" };
   const note = {
-    type: "note",
+    ...sample.note,
+
     actor: "investigator",
     id: "n",
     title: "The narrower reading",
@@ -448,7 +513,7 @@ test("a titled investigator note interprets linked evidence under its own parent
   const cards = mapEvents(
     [
       question,
-      { type: "source", id: "s", parent: "q", title: "Schedule" },
+      { ...sample.source, id: "s", parent: "q", title: "Schedule" },
       note,
     ],
     new Set(["q"]),
@@ -464,9 +529,9 @@ test("finding labels distinguish the relation from the graph edge", () => {
     "supports",
     "contradicts",
     "insufficient",
-  ]) {
+  ] as const) {
     const card = mapEvents(
-      [{ id: "f", type: "finding", relation }],
+      [{ ...sample.finding, id: "f", relation }],
       new Set(),
     ).f;
     assert.equal(card.groupName, "Finding");

@@ -28,8 +28,8 @@ test("builds the local and hosted page without a prototype build", (t) => {
   ])
     symlinkSync(join(root, directory), join(cwd, directory), "junction");
 
-  symlinkSync(join(root, "build.js"), join(cwd, "build.js"));
-  execFileSync(process.execPath, ["build.js", "--live"], { cwd });
+  symlinkSync(join(root, "build.ts"), join(cwd, "build.ts"));
+  execFileSync(process.execPath, ["build.ts", "--live"], { cwd });
   assert.deepEqual(readdirSync(join(cwd, "dist")), ["local"]);
   const html = readFileSync(join(cwd, "dist/local/index.html"), "utf8");
   assert.match(html, /<link rel="stylesheet" href="\.\/app\.css">/);

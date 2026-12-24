@@ -1,5 +1,6 @@
+import { sample } from "./test-data.ts";
 import { mapEvents } from "./events.ts";
-import { translate } from "./language.js";
+import { translate } from "./language.ts";
 import { logText } from "./journal.ts";
 
 import { test } from "vitest";
@@ -8,17 +9,19 @@ import { fold, search } from "./panel-search.ts";
 
 test("node search preserves journal numbers and puts keyboard matches in group order", () => {
   const events = [
-    { id: "query", type: "search", title: "São Paulo" },
+    { ...sample.search, id: "query", title: "São Paulo" },
     {
+      ...sample.source,
       id: "source",
-      type: "source",
+
       title: "Timetable",
       url: "https://airport.example/sao",
     },
-    { id: "claim", type: "claim", title: "São Paulo airport closed" },
+    { ...sample.claim, id: "claim", title: "São Paulo airport closed" },
     {
+      ...sample.observation,
       id: "quote",
-      type: "observation",
+
       title: "Status",
       quote: "Airport open",
     },
@@ -45,8 +48,9 @@ test("log search only returns updates with a journal entry", () => {
     "I will record the findings.",
     "Checking the bulletin.",
   ].map((detail, i) => ({
+    ...sample.note,
     id: String(i),
-    type: "note",
+
     actor: "investigator",
     title: "Investigator",
     detail,
@@ -60,33 +64,44 @@ test("log search only returns updates with a journal entry", () => {
 
 test("finding and note qualifiers remain searchable inside their respective groups", () => {
   const events = [
-    { id: "root", type: "claim", title: "Closed?" },
+    { ...sample.claim, id: "root", title: "Closed?" },
     {
+      ...sample.finding,
       id: "f",
-      type: "finding",
-      relation: "context",
+
+      relation: "context" as const,
       title: "Hours",
       parent: "root",
     },
     {
+      ...sample.finding,
       id: "g",
-      type: "finding",
-      relation: "supports",
+
+      relation: "supports" as const,
       title: "Schedules",
       parent: "root",
     },
     {
+      ...sample.note,
       id: "n",
-      type: "note",
+
       actor: "investigator",
       title: "Reading",
       links: ["f"],
+
       parent: "root",
     },
-    { id: "r", type: "note", actor: "reader", title: "Fetch", parent: "root" },
     {
+      ...sample.note,
+      id: "r",
+      actor: "reader",
+      title: "Fetch",
+      parent: "root",
+    },
+    {
+      ...sample.note,
       id: "u",
-      type: "note",
+
       actor: "investigator",
       title: "Investigator",
       detail: "Checking",
@@ -99,7 +114,7 @@ test("finding and note qualifiers remain searchable inside their respective grou
     ["es", "Hallazgo", "Nota", "Contexto", "Análisis", "Actualización"],
   ]) {
     const t = translate(lang);
-    const cards = mapEvents(events, new Set(["root"]), null, t);
+    const cards = mapEvents(events, new Set(["root"]), undefined, t);
     const sections = search(events, cards, t, "type", "").sections;
     assert.deepEqual(
       sections.slice(1).map((s) => [s.name, s.items.map((i) => i.id)]),
@@ -112,7 +127,7 @@ test("finding and note qualifiers remain searchable inside their respective grou
       [events[1], finding, context],
       [events[3], note, analysis],
       [events[5], note, update],
-    ]) {
+    ] as const) {
       const heading = kind + " · " + qualifier;
       assert.equal(logText(event, t).role, heading);
       assert.equal(
@@ -124,9 +139,9 @@ test("finding and note qualifiers remain searchable inside their respective grou
 });
 
 test("lead status stays searchable in Nodes and the log", () => {
-  const events = [{ id: "lead", type: "lead", title: "Read the roster" }];
+  const events = [{ ...sample.lead, id: "lead", title: "Read the roster" }];
   const cards = { lead: { groupName: "Leads", indexStatus: "Pursued" } };
-  for (const order of ["type", "log"]) {
+  for (const order of ["type", "log"] as const) {
     const { matches } = search(events, cards, (s) => s, order, "pursued");
     assert.deepEqual(
       matches.map((match) => match.id),

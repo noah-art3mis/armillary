@@ -12,6 +12,8 @@ test("a gateway HTML response preserves status and gives localized feedback", as
   await assert.rejects(
     api("/api/config"),
     (e) =>
+      e instanceof Error &&
+      "status" in e &&
       e.status === 502 &&
       /servidor/.test(e.message) &&
       !e.message.includes("PRIVATE_MARKER"),

@@ -19,7 +19,7 @@ const report = {
     },
   ],
 };
-const decision = (event) => ({
+const decision = (event: string) => ({
   type: "skill",
   at,
   event,
@@ -47,10 +47,9 @@ test("portable JSON rehydrates the graph and the final report with no local file
   const saved = sample();
   const restored = loadArchive(JSON.parse(JSON.stringify(saved)));
   assert.deepEqual(restored, saved);
-  assert.equal(
-    timeline(restored).at(-1).report.facts[0].citations[0].quote,
-    "Airport open",
-  );
+  const last = timeline(restored).at(-1);
+  assert.ok(last?.type === "report" && last.report);
+  assert.equal(last.report!.facts[0].citations[0].quote, "Airport open");
   assert.deepEqual(
     saved.graph.nodes
       .filter((n) => !["skill", "thread"].includes(n.type))
@@ -62,12 +61,12 @@ test("a corrupt or unsafe file cannot replace an investigation", () => {
   for (const edit of [
     (a) => a.version++,
     (a) => a.events.reverse(),
-    (a) => (a.report.claim = "other"),
+    (a) => (a.report!.claim = "other"),
     (a) => (a.events[1].at = "yesterday"),
     (a) => a.graph.edges.pop(),
-    (a) => (a.report.facts[0].citations[0].url = "javascript:alert(1)"),
+    (a) => (a.report!.facts[0].citations[0].url = "javascript:alert(1)"),
     (a) => (a.events[2].at = "2027-01-01T00:00:00.000Z"),
-  ]) {
+  ] satisfies Array<(a: ReturnType<typeof sample>) => unknown>) {
     const a = sample();
     edit(a);
     assert.throws(() => loadArchive(a));
@@ -82,7 +81,7 @@ test("a documented circulation bound survives transfer without establishing an o
   };
   const restored = loadArchive({ ...sample(), circulation });
   assert.deepEqual(restored.circulation, circulation);
-  assert.equal(restored.report.origin, null);
+  assert.equal(restored.report?.origin, null);
   assert.throws(() =>
     loadArchive({
       ...sample(),
@@ -109,7 +108,7 @@ test("replay rejects a completed investigation that could never pass live valida
     archive({ ...saved, report: { ...saved.report, origin: "invented" } }),
   );
   const changed = structuredClone(saved);
-  changed.report.facts[0].status = "unverified";
+  changed.report!.facts[0].status = "unverified";
   assert.throws(() => loadArchive(changed));
 });
 test("complete runs need a finished trace and failed runs cannot claim invented activations", () => {
@@ -138,7 +137,7 @@ test("only documented relations propagate from cited findings to the claim", asy
     "contextualizes",
     "insufficient",
   ]) {
-    const fact = { ...report.facts[0], relation };
+    const fact = { ...report!.facts[0], relation };
     const saved = archive({ ...data, report: { ...report, facts: [fact] } });
     const restored = loadArchive(saved);
     const { records } = presentation(
@@ -147,7 +146,7 @@ test("only documented relations propagate from cited findings to the claim", asy
       restored.report,
     );
     assert.equal(
-      restored.graph.edges.find((e) => e.to === "fact-0").stance,
+      restored.graph.edges.find((e) => e.to === "fact-0")?.stance,
       relation,
     );
     assert.equal(records["fact-0"].stance, relation);
@@ -161,12 +160,12 @@ test("only documented relations propagate from cited findings to the claim", asy
 test("uncited or unverified findings retain the raw relation but never export a decisive edge", () => {
   for (const change of [{ citations: [] }, { status: "unverified" }]) {
     const a = sample();
-    Object.assign(a.report.facts[0], { relation: "supports", ...change });
+    Object.assign(a.report!.facts[0], { relation: "supports", ...change });
     a.metrics.needsRevision = true;
     const saved = archive(a);
-    assert.equal(saved.report.facts[0].relation, "supports");
+    assert.equal(saved.report!.facts[0].relation, "supports");
     assert.equal(
-      saved.graph.edges.find((e) => e.to === "fact-0").stance,
+      saved.graph.edges.find((e) => e.to === "fact-0")?.stance,
       "insufficient",
     );
   }
@@ -175,20 +174,21 @@ test("the submitted item and its archived copy survive replay without changing o
   const { readCode, shareCode } = await import("./share.ts");
   const input = sample();
   const source = {
-    kind: "image",
+    kind: "image" as const,
     url: "https://example.org/image.png",
     archiveUrl: "https://archive.org/copy",
   };
   input.plan.source = source;
   const saved = await readCode(await shareCode(loadArchive(input)));
   assert.deepEqual(saved.plan.source, source);
-  assert.equal(saved.report.origin, null);
+  assert.equal(saved.report?.origin, null);
   for (const bad of [
     { kind: "video" },
     { ...source, url: "javascript:bad()" },
     { ...source, archiveUrl: "https://u:p@example.org/" },
   ]) {
-    input.plan.source = bad;
-    assert.throws(() => loadArchive(input));
+    assert.throws(() =>
+      loadArchive({ ...input, plan: { ...input.plan, source: bad } }),
+    );
   }
 });
