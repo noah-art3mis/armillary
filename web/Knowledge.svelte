@@ -9,18 +9,14 @@
     search: HTMLInputElement,
     content: HTMLDivElement;
   import type { Snippet } from "svelte";
-  let {
-    open = $bindable(false),
-    preview,
-  }: { open?: boolean; preview: Snippet } = $props();
-  let query = $state(""),
-    category = $state("All");
+  let { preview }: { preview: Snippet } = $props();
+  const browse = $derived(workspace.browse);
   const groups = $derived(
-    open && workspace.view && workspace.snapshot
+    browse.open && workspace.view && workspace.snapshot
       ? categories(workspace.view, workspace.t, workspace.snapshot)
       : [],
   );
-  const needle = $derived(query.trim().toLocaleLowerCase());
+  const needle = $derived(browse.query.trim().toLocaleLowerCase());
   const matches = $derived(
     groups.map(([key, rows]) => ({
       key,
@@ -33,7 +29,7 @@
     })),
   );
   const active = $derived(
-    groups.some(([key]) => key === category) ? category : "All",
+    groups.some(([key]) => key === browse.category) ? browse.category : "All",
   );
   const tabs = $derived([
     { key: "All", count: matches.reduce((n, g) => n + g.rows.length, 0) },
@@ -47,16 +43,13 @@
   function code(id: string) {
     return "#" + workspace.numbers.get(id);
   }
-  export function show() {
-    workspace.pause();
-    hidePreview();
-    category = "All";
-    query = "";
-    open = true;
-    content.scrollTop = 0;
-    dialog.showModal();
-    search.focus();
-  }
+  $effect(() => {
+    if (browse.open) {
+      content.scrollTop = 0;
+      dialog.showModal();
+      search.focus();
+    } else if (dialog.open) dialog.close();
+  });
   function inspect(id: string) {
     dialog.close();
     workspace.onInspect(id);
@@ -69,7 +62,7 @@
   bind:this={dialog}
   onclose={() => {
     hidePreview();
-    open = false;
+    browse.open = false;
   }}
   class="w-[900px] max-w-[calc(100vw-24px)] max-h-[calc(100dvh-24px)] flex-col open:flex bg-panel text-ink rounded-xl p-0 overflow-auto border border-line font-body text-[15px]/[1.45] max-[601px]:max-w-screen max-[601px]:max-h-dvh max-[601px]:rounded-none"
 >
@@ -96,7 +89,7 @@
     placeholder={labels.t("Search this case")}
     aria-label={labels.t("Search this case")}
     bind:this={search}
-    bind:value={query}
+    bind:value={browse.query}
     oninput={() => (content.scrollTop = 0)}
   />
   <div
@@ -111,7 +104,7 @@
         data-category={tab.key}
         aria-pressed={tab.key === active}
         onclick={() => {
-          category = tab.key;
+          browse.category = tab.key;
           content.scrollTop = 0;
         }}
       >
@@ -165,5 +158,5 @@
       {/each}
     </div>
   </div>
-  {#if open}{@render preview()}{/if}
+  {#if browse.open}{@render preview()}{/if}
 </dialog>

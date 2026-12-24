@@ -11,6 +11,8 @@ import { loadArchive } from "../replay/archive.ts";
 const edits: Record<string, string> = {
   "/ui/Header.svelte": "<header",
   "/web/CaseStatus.svelte": 'id="case-status"',
+  "/web/Live.svelte": 'id="workbench"',
+  "/web/Knowledge.svelte": 'id="knowledge-view"',
   "/web/Home.svelte": 'id="home"',
   "/web/StarTargets.svelte": 'id="star-targets"',
   "/ui/GraphWorkspace.svelte": 'id="example"',
@@ -211,11 +213,30 @@ async function verifyUpdates(
       await page.locator("#example [data-layout=Constellation]").click();
       await page.locator("#example .map[data-view=Constellation]").waitFor();
     });
-    if (mode === "live")
+    if (mode === "live") {
       await check(async (page) => {
         await page.click("#view-knowledge");
         await page.locator("#knowledge-view[open]").waitFor();
+        await page.fill("#browse-query", "North");
       });
+      await reload("/web/Knowledge.svelte");
+      await check(async (page) => {
+        const dialog = page.locator("#knowledge-view[data-edited]");
+        await dialog.waitFor({ state: "attached" });
+        if (
+          !(await dialog.isVisible()) ||
+          (await page.inputValue("#browse-query")) !== "North"
+        )
+          throw Error("Browse lost its open dialog or search on replacement");
+        await page.click("#close-knowledge");
+        await page
+          .locator("#workbench > #citation-preview")
+          .waitFor({ state: "attached" });
+        await page.locator("#node-claim").hover();
+        await page.locator("#citation-preview:popover-open").waitFor();
+        await page.mouse.move(0, 0);
+      });
+    }
     await check(async (page) => {
       if (await page.locator("#knowledge-view[open]").count())
         await page.keyboard.press("Escape");
@@ -269,13 +290,12 @@ async function verifyUpdates(
       await check(async (page) => {
         await page.evaluate(() => (location.hash = "#start"));
         await page.locator("canvas.sky").waitFor();
-        await page
-          .locator("#files")
-          .setInputFiles({
-            name: "note.txt",
-            mimeType: "text/plain",
-            buffer: Buffer.from("fictional"),
-          });
+        await page.fill("#claim", "A fictional claim");
+        await page.locator("#files").setInputFiles({
+          name: "note.txt",
+          mimeType: "text/plain",
+          buffer: Buffer.from("fictional"),
+        });
         await page.locator("#uploads button").waitFor();
       });
       await reload("/web/Home.svelte");
@@ -299,6 +319,18 @@ async function verifyUpdates(
             !!document.querySelector<HTMLButtonElement>("#star-targets button")
               ?.style.transform,
         );
+      });
+      await reload("/web/Live.svelte");
+      await check(async (page) => {
+        await page.locator("#workbench[data-edited]").waitFor();
+        if (
+          (await page.inputValue("#claim")) !== "A fictional claim" ||
+          !(await page.locator("#uploads").innerText()).includes("note.txt")
+        )
+          throw Error("Live lost the draft or attachment");
+        await page.locator("#uploads button").click();
+        if (await page.locator("#uploads button").count())
+          throw Error("Cannot remove preserved attachment");
       });
     }
     console.log(mode + " hot updates passed");

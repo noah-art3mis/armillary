@@ -174,6 +174,5 @@ export function installIntake(
     submit,
     attach,
     deleteAttachment: (attachment: Attachment) => removeAll([attachment]),
-    releaseDraft: () => removeAll(draft.attachments),
   };
 }

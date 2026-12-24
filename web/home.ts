@@ -184,7 +184,6 @@ export function installHome(session: HomeSession) {
     submit: intake.submit,
     attach: intake.attach,
     deleteAttachment: intake.deleteAttachment,
-    releaseDraft: intake.releaseDraft,
     saveKey: account.saveKey,
     chooseFunding: account.chooseFunding,
     signIn: account.signIn,
