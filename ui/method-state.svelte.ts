@@ -6,11 +6,10 @@ import type MethodLinks from "../prototype/MethodLinks.svelte";
 class MethodState {
   controls = new GraphControls();
   visible = $state(false);
-  title = $state("");
+  active = $state<string>();
+  selected = $state<string>();
   item = $state.raw<Topic>();
   links = $state.raw<ComponentProps<typeof MethodLinks>>();
   preview = $state.raw<Topic>();
-  close!: () => void;
-  showConnections!: () => void;
 }
 export const methodState = new MethodState();

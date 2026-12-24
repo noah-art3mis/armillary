@@ -29,7 +29,6 @@ export function navigation({
   api,
   disconnect,
   navigateSky,
-  showMethodology,
   selection,
   current,
   hosted,
@@ -43,7 +42,6 @@ export function navigation({
   api: ReturnType<typeof transport>["api"];
   disconnect(): void;
   navigateSky: ReturnType<typeof homeSky>;
-  showMethodology(visible: boolean): void;
   selection(): Selection;
   current(): View | undefined;
   hosted(): boolean;
@@ -92,7 +90,6 @@ export function navigation({
     workspace.route = route;
     if (route === "tokens") {
       $("menu").hidePopover();
-      showMethodology(false);
       flushSync();
       window.scrollTo(0, 0);
       return;
@@ -103,7 +100,6 @@ export function navigation({
     $<HTMLDialogElement>("relations").close();
     $("menu").hidePopover();
     flushSync();
-    showMethodology(route === "methodology");
     reset();
     homeState.visible = false;
     error("");

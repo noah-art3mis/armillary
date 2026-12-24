@@ -293,7 +293,7 @@
     </a>
   </section>
 </main>
-<Methodology {back} /><Overlays
+<Methodology visible={route === "#methodology"} {back} /><Overlays
   live={false}
   title={"Connections · " + relations.name}
 >

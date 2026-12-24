@@ -14,7 +14,6 @@ import { workspace, money } from "./workspace.svelte.ts";
 
 import { homeSky } from "./sky.ts";
 import { hidePreview } from "../prototype/preview.ts";
-import { mountMethodology } from "../prototype/methodology.ts";
 import { transport } from "./transport.ts";
 import { comparison } from "./reference.ts";
 import { labels } from "../ui/labels.svelte.ts";
@@ -31,7 +30,6 @@ import { element as $ } from "./elements.ts";
 import { live } from "./mount.ts";
 import { graphState } from "../ui/graph-state.svelte.ts";
 import { journal } from "./journal.ts";
-const { showMethodology } = mountMethodology();
 let t: Translate = english;
 
 const compact = matchMedia("(max-width: 959px)");
@@ -184,7 +182,6 @@ const { navigate, revision: getRevision } = navigation({
   api,
   disconnect,
   navigateSky,
-  showMethodology,
   selection: () => workspace.selected,
   current: () => workspace.view,
   hosted: () => account.enabled,

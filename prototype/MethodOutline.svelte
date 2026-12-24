@@ -4,17 +4,15 @@
     records,
     root,
     children,
+    active,
     choose,
   }: {
     records: Record<string, Topic>;
     root: string;
     children: (id: string) => string[];
+    active: string;
     choose: (id: string) => void;
   } = $props();
-  let active = $state<string>();
-  export function select(id: string) {
-    active = id;
-  }
 </script>
 
 {#snippet topic(id: string)}

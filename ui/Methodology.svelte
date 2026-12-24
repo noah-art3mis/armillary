@@ -4,9 +4,17 @@
   import MethodLinks from "../prototype/MethodLinks.svelte";
   import LayoutButtons from "./LayoutButtons.svelte";
   import CameraControls from "./CameraControls.svelte";
-  const controls = method.controls;
   import { labels } from "./labels.svelte.ts";
+  import { flushSync, untrack } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
+  import { element } from "../web/elements.ts";
+  import { graph } from "../prototype/graph.ts";
+  import { bindPopover, hidePreview } from "../prototype/preview.ts";
+  import { readMethodology } from "../prototype/methodology.ts";
+  import MethodOutline from "../prototype/MethodOutline.svelte";
+
   let {
+    visible,
     live = false,
     back = "#start",
     inspector,
@@ -14,13 +22,118 @@
     inspector?: import("svelte").Snippet;
     back?: string;
     live?: boolean;
+    visible: boolean;
   } = $props();
+
+  const controls = method.controls;
+  const { title, root, records, children, related, branch } = readMethodology(
+    element<HTMLTemplateElement>("method-data"),
+  );
+  const narrow = new MediaQuery("(max-width: 850px)");
+  const first = children(root)[0];
+  const initial = narrow.current ? children(first)[0] : first;
+  const active = $derived(method.active ?? initial);
+  const topics = $derived(branch(active));
+  let outline: HTMLElement;
+  let canvas: ReturnType<typeof graph> | undefined;
+  let revision = $state(0);
+
+  function follow(id: string) {
+    element<HTMLDialogElement>("relations").close();
+    if (!topics[id]) method.active = id;
+    inspect(id);
+  }
+
+  function inspect(id: string) {
+    hidePreview();
+    flushSync(() => (method.selected = id));
+    canvas?.select(id);
+    element("detail").scrollTop = 0;
+    element("inspector").focus({ preventScroll: true });
+  }
+
+  function close() {
+    hidePreview();
+    const prior = method.selected;
+    method.selected = undefined;
+    canvas?.select(null);
+    if (prior)
+      document.getElementById("node-" + prior)?.focus({ preventScroll: true });
+  }
+
+  function choose(id: string) {
+    if (outline.matches(":popover-open")) outline.hidePopover();
+    close();
+    method.active = id;
+  }
+
+  function escape(e: KeyboardEvent) {
+    if (
+      e.key !== "Escape" ||
+      document.querySelector(":modal") ||
+      outline.matches(":popover-open")
+    )
+      return;
+    e.stopImmediatePropagation();
+    if (element("citation-preview").matches(":popover-open")) hidePreview();
+    else close();
+  }
+
+  $effect(() => {
+    method.visible = visible;
+    if (!visible) {
+      method.selected = method.preview = undefined;
+      return;
+    }
+    const dialog = element<HTMLDialogElement>("relations");
+    const nav = outline;
+    document.addEventListener("keydown", escape, true);
+    return () => {
+      document.removeEventListener("keydown", escape, true);
+      if (nav.matches(":popover-open")) nav.hidePopover();
+      dialog.close();
+    };
+  });
+
+  $effect(() => {
+    const id = method.selected;
+    method.item = id ? records[id] : undefined;
+    method.links = id
+      ? { ids: related(id), records, select: follow }
+      : undefined;
+  });
+
+  function bindGraph(map: HTMLElement) {
+    const cards = topics;
+    // Hot replacement of a card invalidates its geometry and pointer handlers.
+    revision;
+    return untrack(() => {
+      const current = graph(map, inspect, close, cards, {
+        controls,
+        redraw: () => revision++,
+      });
+      canvas = current;
+      if (method.selected) current.select(method.selected);
+      for (const id of Object.keys(cards))
+        bindPopover(element("node-" + id), () => {
+          if (method.item || current.captured) return;
+          flushSync(() => (method.preview = cards[id]));
+          return document.body;
+        });
+      const popover = element("citation-preview");
+      return () => {
+        popover.hidePopover();
+        current.destroy();
+        canvas = undefined;
+      };
+    });
+  }
 </script>
 
 <main
   id="methodology"
   class="py-5 px-[clamp(14px,_3vw,_52px)] max-w-[1800px] m-auto"
-  hidden={!method.visible}
+  hidden={!visible}
 >
   <a class="text-[14px]" href={back}>← Back to investigation</a>
   <button
@@ -41,13 +154,13 @@
     <h1
       class="mr-auto text-[clamp(26px,_3vw,_44px)] text-balance [@media(max-width:850px)]:w-full"
     >
-      {method.title}
+      {title}
     </h1>
   </div>
   <div
     class="method-body grid grid-cols-[minmax(0,_1fr)_clamp(280px,_24vw,_360px)] gap-5 [@media(max-width:850px)]:block"
   >
-    {#if method.visible}
+    {#if visible}
       <div class="canvas left relative">
         <div
           class="graph-controls relative top-auto z-12 pointer-events-none flex flex-col gap-1 p-2 items-center justify-center"
@@ -63,6 +176,7 @@
         </div>
         <div class="relative">
           <div
+            {@attach bindGraph}
             class={[
               "map relative h-[calc(100dvh_-_248px)] min-h-[450px] [@media(max-width:850px)]:min-h-[360px]",
               { panning: controls.panning, tracing: controls.tracing },
@@ -86,7 +200,7 @@
               class="close"
               type="button"
               aria-label={labels.t("Close")}
-              onclick={method.close}
+              onclick={close}
             ></button>
             <div
               id="inspector"
@@ -105,7 +219,8 @@
               <button
                 class={{ control: live, compact: live }}
                 id="connections"
-                onclick={method.showConnections}
+                onclick={() =>
+                  element<HTMLDialogElement>("relations").showModal()}
               >
                 {labels.t("Connections")}
               </button>
@@ -120,9 +235,13 @@
       </div>
     {/if}
     <nav
+      bind:this={outline}
+      popover={narrow.current ? "auto" : undefined}
       id="method-outline"
       class="overflow-auto overscroll-contain border-l border-line ps-3.5 pe-1 h-[max(550px,_calc(100dvh_-_148px))] backdrop:bg-[#0006] [@media(max-width:850px)]:fixed [@media(max-width:850px)]:top-0 [@media(max-width:850px)]:right-0 [@media(max-width:850px)]:bottom-0 [@media(max-width:850px)]:left-auto [@media(max-width:850px)]:m-0 [@media(max-width:850px)]:bg-panel [@media(max-width:850px)]:w-[min(340px,_90vw)] [@media(max-width:850px)]:h-dvh [@media(max-width:850px)]:ps-4 [@media(max-width:850px)]:pe-4 [@media(max-width:850px)]:py-4 [@media(max-width:850px)]:border-y-0 [@media(max-width:850px)]:border-r-0"
       aria-label="Methodology topic"
-    ></nav>
+    >
+      <MethodOutline {root} {records} {children} {active} {choose} />
+    </nav>
   </div>
 </main>

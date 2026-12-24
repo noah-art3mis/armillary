@@ -8,6 +8,14 @@ import { playwright } from "../web/browser/run.ts";
 import { shareLink } from "../replay/share.ts";
 import { loadArchive } from "../replay/archive.ts";
 
+const edits: Record<string, string> = {
+  "/ui/GraphWorkspace.svelte": 'id="example"',
+  "/ui/Report.svelte": 'id="report"',
+  "/ui/GraphCard.svelte": "data-kind={item.kind}",
+  "/ui/Methodology.svelte": 'id="methodology"',
+  "/prototype/MethodOutline.svelte": "value={id}",
+};
+
 for (const [mode, entry] of [
   ["replay", "replay"],
   ["live", "web"],
@@ -24,16 +32,9 @@ for (const [mode, entry] of [
         name: "test-component-edits",
         enforce: "pre",
         transform(code, id) {
-          for (const name of changed)
-            if (id.endsWith("/ui/" + name + ".svelte"))
-              return code.replace(
-                name === "GraphWorkspace"
-                  ? 'id="example"'
-                  : name === "Report"
-                    ? 'id="report"'
-                    : 'class="point"',
-                '$& data-edited="yes"',
-              );
+          for (const path of changed)
+            if (id.endsWith(path))
+              return code.replace(edits[path], '$& data-edited="yes"');
         },
       },
     ],
@@ -125,12 +126,14 @@ async function verifyUpdates(
         () => (document.documentElement.dataset.initialRoute = location.href),
       );
     });
-    for (const name of ["GraphWorkspace", "GraphCard", "Report"]) {
+    async function reload(path: string) {
       const client = server.environments.client;
-      const mod = await client.moduleGraph.getModuleByUrl(
-        "/ui/" + name + ".svelte",
-      );
+      const mod = await client.moduleGraph.getModuleByUrl(path);
       assert.ok(mod);
+      edit(path);
+      await client.reloadModule(mod);
+    }
+    for (const name of ["GraphWorkspace", "GraphCard", "Report"]) {
       if (name === "Report" && mode !== "development")
         await check(async (page) => {
           await page.click("#open-report");
@@ -141,8 +144,7 @@ async function verifyUpdates(
           await citation.press("Enter");
           await page.locator("#report #detail").waitFor();
         });
-      edit(name);
-      await client.reloadModule(mod);
+      await reload("/ui/" + name + ".svelte");
       if (name === "GraphCard")
         await check(async (page) => {
           await page.locator("#example .point[data-edited]").first().waitFor();
@@ -186,6 +188,55 @@ async function verifyUpdates(
         await page.click("#view-knowledge");
         await page.locator("#knowledge-view[open]").waitFor();
       });
+    await check(async (page) => {
+      if (await page.locator("#knowledge-view[open]").count())
+        await page.keyboard.press("Escape");
+      await page.click("#more");
+      await page.click(".method-link");
+      await page
+        .locator("#method-outline")
+        .getByText("Keeping facts in context", { exact: true })
+        .click();
+      await page
+        .locator("#methodology .point[data-kind=Idea]")
+        .first()
+        .press("Enter");
+      await page.locator("#methodology #detail").waitFor();
+    });
+    await reload("/ui/Methodology.svelte");
+    await check(async (page) => {
+      await page.locator("#methodology[data-edited]").waitFor();
+      if (
+        !(await page.locator("#methodology .point").count()) ||
+        !(await page.locator("#method-outline button").count())
+      )
+        throw Error("Methodology lost the graph or outline on edit");
+    });
+    await reload("/prototype/MethodOutline.svelte");
+    await check(async (page) => {
+      const outline = page.locator("#method-outline");
+      await outline.locator("button[data-edited]").first().waitFor();
+      if (
+        (await outline.locator("[aria-current=true]").innerText()) !==
+          "Keeping facts in context" ||
+        !(await page.locator("#methodology #detail").isVisible())
+      )
+        throw Error("Methodology lost its topic or selection");
+      await page.click("#methodology #dismiss");
+      await outline.getByText("All topics", { exact: true }).click();
+      await page
+        .locator("#methodology .point[data-kind=Dataset]")
+        .first()
+        .waitFor();
+      await page.click("#methodology > a");
+      await page.locator("#example .point").first().waitFor();
+      if (
+        !(await page.evaluate(
+          () => document.documentElement.dataset.initialRoute === location.href,
+        ))
+      )
+        throw Error("Page reloaded");
+    });
     console.log(mode + " hot updates passed");
   } finally {
     await cli("close").finally(() => rm(dir, { recursive: true, force: true }));

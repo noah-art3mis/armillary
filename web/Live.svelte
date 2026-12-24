@@ -201,7 +201,7 @@
         />{/key}{/if}
   </section>
 </main>
-<Methodology back={workspace.back} live>
+<Methodology visible={workspace.route === "methodology"} back={workspace.back} live>
   {#snippet inspector()}
     {#if methodState.item}
       {const details = $derived(describeMethod(methodState.item))}
