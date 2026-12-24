@@ -1,6 +1,6 @@
 import { test, vi } from "vitest";
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { start } from "./server.ts";
@@ -22,21 +22,13 @@ async function site(
   request = () => {
     throw Error("unexpected outbound request");
   },
-  benchmark = false,
   overrides = {},
   options = {},
 ) {
   const dir = await mkdtemp(join(tmpdir(), "arm-host-"));
-  if (benchmark)
-    await writeFile(
-      join(dir, "averitec-dev.json"),
-      JSON.stringify([
-        { claim: "North Bay", label: "Supported", justification: "Fixture." },
-      ]),
-    );
   const server = await start({
     dir,
-    env: { ...env, ...overrides, AVERITEC_DIR: benchmark ? dir : undefined },
+    env: { ...env, ...overrides },
     request,
     preview: true,
     ...options,
@@ -213,16 +205,23 @@ test("hosted email sign-in rotates the browser, restores accounts and keeps gues
   assert.equal(config.hosted.email, email);
   assert.equal(config.hosted.connected.exa, true);
 });
-test("optional evaluation reveals the matching reference only after completion", async (t) => {
-  const { browser } = await site(t, undefined, true);
-  const a = await browser();
-  const res = await a("averitec");
-  assert.equal(res.status, 200);
-  const draft = await res.json();
-  assert.equal(draft.label, undefined);
-  const { id } = await (await a("cases", { provider: "airport" })).json();
-  assert.equal((await a("cases/" + id + "/reference")).status, 404);
-});
+for (const sampleId of ["averitec-0", "druid-42", "multifc-dev-example-1"]) {
+  test("hosted evaluation accepts blind sample " + sampleId, async (t) => {
+    const { browser } = await site(
+      t,
+      async () => new Response(null, { status: 403 }),
+    );
+    const client = await browser();
+    const res = await client("cases", {
+      provider: "openrouter",
+      text: "North Bay",
+      sampleId,
+      funding: { openrouter: "guest", exa: "guest" },
+    });
+    assert.ok(res.ok);
+    assert.equal((await res.json()).sampleId, sampleId);
+  });
+}
 test("stale tabs cannot change a different session's credentials", async (t) => {
   const { browser } = await site(t);
   const a = await browser(),
@@ -242,12 +241,6 @@ test("stale tabs cannot change a different session's credentials", async (t) => 
   assert.equal((await (await b("config")).json()).hosted.connected.exa, false);
 });
 
-test("a picker and comparisons use the same startup dataset", async (t) => {
-  const { browser, dir } = await site(t, undefined, true);
-  await writeFile(join(dir, "averitec-dev.json"), "[]");
-  const a = await browser();
-  assert.equal((await (await a("averitec")).json()).claim, "North Bay");
-});
 test("API activity refreshes the cookie and delayed writes lose authority at logout", async (t) => {
   const { browser, origin } = await site(t);
   const a = await browser();
@@ -322,7 +315,7 @@ test("a failed upload releases its unused admission", async (t) => {
   }
 });
 test("guest-only installations have no sign-in endpoints and support the airport without spending credits", async (t) => {
-  const { browser } = await site(t, undefined, false, {
+  const { browser } = await site(t, undefined, {
     RESEND_API_KEY: undefined,
     RESEND_FROM: undefined,
   });
@@ -364,7 +357,6 @@ test("the disk reserve blocks new runs while keeping downloads, deletion and hea
   const { browser, origin } = await site(
     t,
     undefined,
-    false,
     {},
     { space: () => freeBytes },
   );
@@ -441,13 +433,7 @@ test("hosted startup never borrows unscoped provider credentials", async (t) => 
 test("low space prevents new libraries and credentials but still permits disconnect", async (t) => {
   const { readdir } = await import("node:fs/promises");
   let bytes = 200 * 1024 * 1024;
-  const { browser, dir } = await site(
-    t,
-    undefined,
-    false,
-    {},
-    { space: () => bytes },
-  );
+  const { browser, dir } = await site(t, undefined, {}, { space: () => bytes });
   const a = await browser();
   assert.ok((await a("keys", { provider: "exa", key: "fictional" })).ok);
   bytes = 0;
@@ -516,7 +502,6 @@ test("expiry removes guest cases and saved keys but preserves refreshed guests",
   const { browser, dir, origin } = await site(
     t,
     undefined,
-    false,
     {},
     { clock: () => now },
   );

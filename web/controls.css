@@ -868,6 +868,7 @@ button.dataset-tab[aria-selected="true"] {
 #benchmark-description {
   font-size: 14px;
 }
+#benchmark-links a + a { margin-inline-start: var(--space-2); }
 #benchmark-description a {
   white-space: nowrap;
 }

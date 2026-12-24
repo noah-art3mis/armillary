@@ -186,7 +186,7 @@ function render(data: View) {
     billing,
     view: snapshot,
   });
-  appendReference($("report-content"), data, api, t);
+  appendReference($("report-content"), data, api, t, account.enabled);
   knowledge.update(data, t, numbers, snapshot);
   graph.draw();
   notes();

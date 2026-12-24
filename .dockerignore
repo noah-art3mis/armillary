@@ -22,4 +22,5 @@
 !diagnostics.ts
 !fixtures
 !ui
+!bench/samples.js
 !bench/collections.js

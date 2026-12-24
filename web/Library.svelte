@@ -6,8 +6,7 @@
   <div id="benchmark-panel" role="tabpanel">
     <p id="benchmark-description">
       <span></span>
-      <!-- svelte-ignore a11y_missing_attribute (URL follows the selected dataset) -->
-      <a target="_blank" rel="noreferrer">Original benchmark</a>
+      <span id="benchmark-links"></span>
     </p>
     <div class="benchmark-tools">
       <input

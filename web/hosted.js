@@ -1,3 +1,6 @@
+import { publicCollection } from "./public-benchmarks.ts";
+import { datasets, credits } from "./benchmarks.ts";
+import { compareSample, sampleKey } from "./compare-sample.ts";
 import { renderReference } from "./reference.ts";
 
 const $ = (id) => document.getElementById(id);
@@ -14,7 +17,8 @@ export function hostedControls(api, t, refresh) {
       ]),
     );
   function update(details) {
-    $("browse-averitec").hidden = !!details;
+    $("browse-averitec").hidden = false;
+    $("benchmark-provider").hidden = !details;
     if (!details) return;
     const changed = config?.email !== details.email;
     $("hosted-settings").hidden = false;
@@ -29,7 +33,6 @@ export function hostedControls(api, t, refresh) {
     $("low-storage").hidden = !details.storageLow;
     $("account-action").textContent = t(details.email ? "Account" : "Sign in");
     $("show-tokens").hidden = true;
-    $("hosted-sample").hidden = !details.benchmark;
     $("email-form").hidden = !details.accounts || !!details.email;
     $("signed-in").hidden = !details.email;
     $("account-name").textContent = details.email ?? "";
@@ -171,7 +174,10 @@ export function hostedControls(api, t, refresh) {
   };
 }
 
-export function appendReference(container, state, api, t) {
+export function appendReference(container, state, api, t, hosted) {
+  const key = sampleKey(state.sampleId);
+  const dataset = datasets.find((item) => item.id === key?.dataset);
+  if (!dataset) return;
   if (!state.sampleId || state.status !== "done" || state.readOnly) return;
   const section = document.createElement("details");
   const append = (tag, text, parent = section) => {
@@ -180,26 +186,49 @@ export function appendReference(container, state, api, t) {
     parent.append(node);
     return node;
   };
-  append("summary", t("Compare with AVeriTeC"));
+  const summary = append("summary", t("Compare with " + dataset.name));
+  if (hosted)
+    append("small", " · " + t("Downloads from Hugging Face"), summary);
+  let pending;
+  let ready = false;
   section.ontoggle = async () => {
-    if (!section.open || section.childElementCount > 1) return;
+    if (!section.open) {
+      pending?.abort();
+      return;
+    }
+    if (ready) return;
+    const controller = new AbortController();
+    pending = controller;
+    const report = section.closest("dialog");
+    function dismiss() {
+      controller.abort();
+      section.open = false;
+    }
+    report?.addEventListener("close", dismiss);
+    section.replaceChildren(summary);
     const status = append("p", t("Loading"));
     try {
-      const reference = await api(
-        "/api/cases/" + encodeURIComponent(state.id) + "/reference",
+      const reference = await compareSample(state, async (name, id) =>
+        hosted
+          ? (await publicCollection(name, controller.signal)).references.get(id)
+          : api("/api/" + name + "/" + id),
       );
+      if (controller.signal.aborted) return;
+      if (!reference) throw Error();
       status.textContent = "Armillary · " + t(reference.actual);
-      append("p", "AVeriTeC · " + t(reference.label));
-      renderReference(section, reference, t);
-      const link = append(
-        "a",
-        "AVeriTeC · Schlichtkrull et al. · CC BY-NC 4.0 ↗",
+      append(
+        "p",
+        dataset.name +
+          " · " +
+          (reference.label ? t(reference.label) : t("No reference verdict")),
       );
-      link.href = "https://fever.ai/dataset/averitec.html";
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
+      renderReference(section, reference, t);
+      section.append(...credits(dataset));
+      ready = true;
     } catch {
       status.textContent = t("Reference unavailable.");
+    } finally {
+      report?.removeEventListener("close", dismiss);
     }
   };
   container.append(section);

@@ -101,9 +101,8 @@
       </button>
       <details id="advanced">
         <summary id="advanced-label">Advanced</summary>
-        <button id="hosted-sample" hidden>Random AVeriTeC item</button>
         <button hidden id="browse-averitec" aria-haspopup="dialog">
-          Benchmark cases
+          <span>Benchmark cases<small hidden id="benchmark-provider" class="block text-muted">Downloads from Hugging Face</small></span>
         </button>
         <button id="download">Export knowledge graph</button>
       </details>

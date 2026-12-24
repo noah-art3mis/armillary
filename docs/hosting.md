@@ -27,6 +27,8 @@ The Blueprint funds DeepSeek V4.1 Flash 1214 for guests. The defaults allow thre
 
 Armillary reserves funds before sending requests. It caps model routing at $0.15 per million input tokens and $0.60 per million output tokens, estimates input from request bytes and reduces output to fit the remaining balance. A missing receipt keeps the reservation. Actual charges can differ from estimates. Set provider-side limits as well. Requests including encoded uploads must fit in 16 MiB.
 
-## Optional AVeriTeC comparison
+## Benchmark cases
 
-Leave `AVERITEC_DIR` unset to disable the picker and comparison. For permitted noncommercial evaluation, place `averitec-dev.json` in a private directory on the disk and set `AVERITEC_DIR` to that directory. Restart the service. Pick a sample from the menu and finish the investigation. Open the report to compare the result with the reference verdict, justification and evidence. Editing the claim can prevent a match. See [AVeriTeC by Schlichtkrull et al.](https://fever.ai/dataset/averitec.html) for attribution and licensing.
+Open **Advanced → Benchmark cases** to browse AVeriTeC, DRUID and MultiFC. The browser downloads the selected release directly from Hugging Face without credentials or a referrer, so Hugging Face sees the visitor's IP address. Searches and full references stay in the browser. Choosing **Use as example** fills a draft. Submitting it sends the claim, benchmark ID and any date to Armillary so the completed report can be compared with its reference. Editing the claim clears the benchmark link.
+
+Armillary does not host copies of these datasets. The browser selects fields and normalises dates from [AVeriTeC](https://fever.ai/dataset/averitec.html) (Michael Schlichtkrull, Zhijiang Guo and Andreas Vlachos, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/), for non-commercial evaluation) and groups [DRUID](https://huggingface.co/datasets/copenlu/druid) passages by claim (Hagström et al., MIT). [MultiFC](https://huggingface.co/datasets/pszemraj/multi_fc) lists no clear redistribution licence.

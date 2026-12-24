@@ -225,6 +225,7 @@
     </p>
   </div>
   <div id="guest-privacy" hidden>
+    <p>When you browse benchmark cases or compare a report, your browser downloads the dataset from Hugging Face. Hugging Face sees your IP address. Your browser filters the cases locally.</p>
     <p>
       We use a cookie for access and a daily hash of your IP address to limit
       guest use. Saved provider keys are encrypted on the server.

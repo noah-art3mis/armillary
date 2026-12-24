@@ -15,7 +15,6 @@ export function installControls() {
     ["search-provider", "search"],
     ["language-field", "language"],
     ["show-tokens", "tokens"],
-    ["hosted-sample", "shuffle"],
     ["browse-averitec", "advanced"],
     ["benchmark-shuffle", "shuffle"],
     ["settings-toggle", "settings"],

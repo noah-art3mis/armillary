@@ -1,7 +1,6 @@
 import type { Action, Submission } from "../application/session.ts";
 import type { Investigation } from "./workspace.ts";
 import type { Summary, Configuration } from "./home.ts";
-import type { Sample } from "./benchmarks.ts";
 import type { Translate } from "./panel-search.ts";
 import { decode } from "../projections/stream.ts";
 const messages: Record<string, string> = {
@@ -47,7 +46,6 @@ export function transport(t: Translate, request = globalThis.fetch) {
     body: undefined,
     method: "DELETE",
   ): Promise<void>;
-  function api(url: "/api/averitec"): Promise<Sample>;
   function api<T>(url: string): Promise<T>;
 
   async function api(
