@@ -1,6 +1,6 @@
 <script lang="ts">
   import { flushSync } from "svelte";
-  import { element as $ } from "../web/elements.ts";
+  import { element } from "../web/elements.ts";
   import { graph } from "./graph.ts";
   import { nodePreview } from "./preview.ts";
   import { returnSteps } from "./session.ts";
@@ -94,7 +94,7 @@
       bind(records);
     }
     let frame: number;
-    const detail = $("detail");
+    const detail = element("detail");
 
     follow = (id: string) => {
       drawers.reveal(id);
@@ -117,12 +117,12 @@
 
     function inspect(id: string) {
       clearHover();
-      $<HTMLDialogElement>("report").close();
+      element<HTMLDialogElement>("report").close();
       stop();
       select(id);
       renderDetail(id);
       detail.scrollIntoView({ block: "nearest" });
-      $("node-" + id).scrollIntoView({ block: "nearest" });
+      element("node-" + id).scrollIntoView({ block: "nearest" });
     }
     function renderDetail(id: string, above?: boolean) {
       flushSync(() => display(id, above));
@@ -130,7 +130,7 @@
     }
     dismiss = () => {
       clearHover();
-      if (detail.contains(document.activeElement)) $("node-" + active).focus();
+      if (detail.contains(document.activeElement)) element("node-" + active).focus();
       display();
     };
     document.addEventListener(
@@ -186,16 +186,16 @@
 
     function read() {
       const { methodology, example } = flushSync(() => navigate(location.hash));
-      $("menu").hidePopover();
-      $<HTMLDialogElement>("source-dialog").close();
+      element("menu").hidePopover();
+      element<HTMLDialogElement>("source-dialog").close();
       clearHover();
       if (!methodology && !example) dismiss();
       if (!example) {
         drawers.hideAll();
         stop();
-        $<HTMLDialogElement>("report").close();
-        $<HTMLDialogElement>("relations").close();
-        $<HTMLDetailsElement>("appearance").open = false;
+        element<HTMLDialogElement>("report").close();
+        element<HTMLDialogElement>("relations").close();
+        element<HTMLDetailsElement>("appearance").open = false;
       }
 
       document.title = methodology ? "Methodology · Armillary" : "Armillary";
