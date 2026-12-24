@@ -12,6 +12,30 @@ function newAdmissions(rows, dailyCases) {
   return fresh.map((row) => row.identity);
 }
 
+function pricedRequest(payload, modelId, amount) {
+  const { input, output } = routerModel(modelId);
+
+  const provider = {
+    ...payload.provider,
+    max_price: { prompt: input, completion: output, request: 0, image: 0 },
+  };
+  // Account conservatively for the uncompressed input including tools and media.
+  const inputUnits = Math.ceil(
+    Buffer.byteLength(JSON.stringify({ ...payload, provider })) * input * 1000,
+  );
+  const field =
+    payload.max_completion_tokens != null
+      ? "max_completion_tokens"
+      : "max_tokens";
+  const tokens = Math.floor((amount - inputUnits) / (output * 1000));
+  if (tokens <= 0) throw denied();
+  return {
+    ...payload,
+    provider,
+    [field]: Math.min(payload[field] ?? tokens, tokens),
+  };
+}
+
 export function allowance(db, settings, now = () => new Date()) {
   const active = new Set();
   const day = () => now().toISOString().split("T")[0];
@@ -105,24 +129,9 @@ export function allowance(db, settings, now = () => new Date()) {
   function model(id, modelId, payload) {
     if (payload.model !== modelId || !settings.models.includes(modelId))
       throw denied();
-    const { input, output } = routerModel(modelId);
     const amount = remaining(id);
-    payload.provider = {
-      ...payload.provider,
-      max_price: { prompt: input, completion: output, request: 0, image: 0 },
-    };
-    // Account conservatively for the uncompressed input including tools and media.
-    const inputUnits = Math.ceil(
-      Buffer.byteLength(JSON.stringify(payload)) * input * 1000,
-    );
-    const field =
-      payload.max_completion_tokens != null
-        ? "max_completion_tokens"
-        : "max_tokens";
-    const tokens = Math.floor((amount - inputUnits) / (output * 1000));
-    if (tokens <= 0) throw denied();
-    payload[field] = Math.min(payload[field] ?? tokens, tokens);
-    return hold(id, amount);
+    const request = pricedRequest(payload, modelId, amount);
+    return { payload: request, hold: hold(id, amount) };
   }
   return {
     usage,

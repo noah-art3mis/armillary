@@ -77,10 +77,11 @@ export function fundingPolicy(
               check("openrouter", key);
               if (state.funding.openrouter === "guest") {
                 const payload = JSON.parse(init.body);
-                hold = reserve(() =>
+                const approved = reserve(() =>
                   billing.model(state.id, state.modelId, payload),
                 );
-                init = { ...init, body: JSON.stringify(payload) };
+                hold = approved.hold;
+                init = { ...init, body: JSON.stringify(approved.payload) };
               }
               return request(url, { ...init, redirect: "error" });
             },

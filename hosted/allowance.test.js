@@ -68,14 +68,14 @@ test("provider routing and generation bounds use only the remaining allowance", 
   const p = setup(t).policy();
   p.reserve("x", 0.19);
   const body = { model: defaultModel, messages: [], max_tokens: 999999 };
-  const hold = p.model("x", defaultModel, body);
-  assert.deepEqual(body.provider.max_price, {
+  const { hold, payload } = p.model("x", defaultModel, Object.freeze(body));
+  assert.deepEqual(payload.provider.max_price, {
     prompt: 0.15,
     completion: 0.6,
     request: 0,
     image: 0,
   });
-  assert.ok(body.max_tokens > 0 && (body.max_tokens * 0.6) / 1e6 <= 0.01);
+  assert.ok(payload.max_tokens > 0 && (payload.max_tokens * 0.6) / 1e6 <= 0.01);
   assert.throws(() => p.model("x", defaultModel, body));
   hold.settle(0.003);
   assert.throws(() => p.reserve("x", 0.008));
@@ -264,4 +264,12 @@ test("failed guest admission leaves every identity's allowance intact", (t) => {
     /write interrupted/,
   );
   assert.equal(p.usage("owner").remaining, 3);
+});
+
+test("a rejected model request leaves its payload untouched", (t) => {
+  const p = setup(t).policy();
+  const request = { model: defaultModel, messages: [] };
+  p.reserve("full", config.caseUsd);
+  assert.throws(() => p.model("full", defaultModel, request));
+  assert.deepEqual(request, { model: defaultModel, messages: [] });
 });
