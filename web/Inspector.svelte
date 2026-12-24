@@ -117,7 +117,12 @@
       class="report-body"
       {@attach prose(detail, e.type === "report", true)}
     ></div>
-  {:else}<p>{detail}</p>{/if}
+  {:else}<p
+      {@attach (host) => {
+        host.textContent = detail ?? "";
+        annotate?.(host);
+      }}
+    ></p>{/if}
 {/if}
 {#if actions}
   {#if actions.stop}
