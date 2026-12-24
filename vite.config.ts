@@ -83,6 +83,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
   const target =
     mode === "live" ? "web" : mode === "replay" ? "replay" : "prototype";
   return {
+    cacheDir: "node_modules/.vite/" + target,
     server: { host: "127.0.0.1", cors: false },
     plugins: [
       ...plugins(),

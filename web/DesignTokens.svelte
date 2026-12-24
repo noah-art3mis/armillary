@@ -42,9 +42,9 @@
     "--space-6",
     "--radius-control",
   ];
-  const swatches: HTMLSpanElement[] = [];
-  const fonts: HTMLElement[] = [];
-  const samples: Record<string, HTMLElement> = {};
+  const swatches = $state<HTMLSpanElement[]>([]);
+  const fonts = $state<HTMLElement[]>([]);
+  const samples = $state<Record<string, HTMLElement>>({});
   let active = $state(true);
   let audit = $state.raw<ReturnType<typeof auditControls>>();
   let values = $state.raw<Record<string, string>>({});

@@ -88,6 +88,22 @@ export default async (page: Page) => {
     "hide connections on cards",
   );
   await page.click("#notes-toggle");
+  await page.locator("#log-tab").press("ArrowRight");
+  test(
+    (await page.isVisible("#node-index")) &&
+      (await page.locator("#nodes-tab:focus[aria-selected=true]").count()) ===
+        1 &&
+      !(await page.isVisible("#log-panel")),
+    "keyboard selects the node index",
+  );
+  await page.keyboard.press("Home");
+  test(
+    (await page.isVisible("#log-panel")) &&
+      (await page.locator("#log-tab:focus[aria-selected=true]").count()) ===
+        1 &&
+      !(await page.isVisible("#node-index")),
+    "Home returns to the log",
+  );
   await page.click("#nodes-tab");
   const nodeIndex = page.locator("#node-index");
   test(

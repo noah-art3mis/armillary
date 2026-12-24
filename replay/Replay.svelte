@@ -347,7 +347,7 @@
     drawers = notes.install();
     document.body.classList.add("investigation");
     map.style.removeProperty("--card-width");
-    if (!compact.matches) drawers.show(true);
+    notes.open = !compact.matches;
 
     report.addEventListener(
       "close",

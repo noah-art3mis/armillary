@@ -8,7 +8,7 @@
   const groups = figures.map((figure) =>
     chart(figure).map((point) => ({ ...point, figure: figure.name })),
   );
-  const buttons: Record<number, HTMLButtonElement> = {};
+  const buttons = $state<Record<number, HTMLButtonElement>>({});
   let active = $state.raw<Target>();
   let tip: HTMLDivElement;
   let dismissal: ReturnType<typeof setTimeout> | undefined;

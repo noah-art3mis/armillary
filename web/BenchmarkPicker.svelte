@@ -22,7 +22,7 @@
     tip: HTMLDivElement,
     reference: ReferenceDialog;
   let table = $state<HTMLTableElement>();
-  const tabs: HTMLButtonElement[] = [];
+  const tabs = $state<HTMLButtonElement[]>([]);
   let session = $state.raw<BenchmarkSession>();
   const t = $derived(session?.t ?? ((key: string) => key));
   let dataset = $state.raw(datasets[0]);
