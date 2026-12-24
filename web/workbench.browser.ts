@@ -7,6 +7,26 @@ export default async (page: Page) => {
   const check = (ok: unknown, message: string) => {
     if (!ok) throw Error(message);
   };
+  await page.addInitScript(() => {
+    window.addEventListener("error", (event) => {
+      if (event.message.includes("ResizeObserver loop"))
+        document.documentElement.dataset.resizeError = event.message;
+    });
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.reload();
+  await page.locator("#node-claim").waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+  check(
+    !(await page.locator("html").getAttribute("data-resize-error")),
+    "Airport startup triggered a ResizeObserver loop",
+  );
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.reload();

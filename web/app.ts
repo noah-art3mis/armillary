@@ -1,3 +1,4 @@
+import { trackHeight } from "../prototype/chrome.ts";
 import type { Translate } from "./panel-search.ts";
 import type { Investigation } from "./workspace.ts";
 import { flushSync, untrack } from "svelte";
@@ -51,12 +52,7 @@ const drawers = installDrawers(
   [],
   () => flushSync(sheet.draw),
 );
-new ResizeObserver(([entry]) => {
-  $("example").style.setProperty(
-    "--claim-height",
-    entry.target.getBoundingClientRect().height + "px",
-  );
-}).observe($("case-summary"));
+trackHeight($("case-summary"), $("example"), "--claim-height");
 
 let imported: Investigation | undefined;
 const costs = costPopover($("spent"), $("cost-details"));
