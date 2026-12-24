@@ -130,12 +130,19 @@ async (page) => {
   ]) {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => document.fonts.ready);
-    await page.waitForFunction(
-      () =>
+    // Measure both rows in one layout after the summary resize has settled.
+    await page.waitForFunction(() => {
+      const summary = document.querySelector("#case-summary");
+      const claimHeight = document
+        .querySelector("#example")
+        .style.getPropertyValue("--claim-height");
+      return (
+        parseFloat(claimHeight) === summary.getBoundingClientRect().height &&
         Math.round(
           document.querySelector(".map").getBoundingClientRect().bottom,
-        ) <= innerHeight,
-    );
+        ) <= innerHeight
+      );
+    });
     check(
       await page
         .locator(".graph-controls button")
@@ -147,12 +154,19 @@ async (page) => {
         ),
       "Transparent graph control",
     );
-    const mini = await page.locator("#example .minimap-slot").boundingBox();
+    const { map, mini } = await page
+      .locator("#example .left")
+      .evaluate((left) => ({
+        map: left.querySelector(".map").getBoundingClientRect().toJSON(),
+        mini: left
+          .querySelector(".minimap-slot")
+          .getBoundingClientRect()
+          .toJSON(),
+      }));
     check(
       mini && mini.x < mini.width && mini.y > height / 2,
       "Map controls should be bottom left at " + width,
     );
-    const map = await page.locator("#example .left .map").boundingBox();
     check(map.y + map.height <= mini.y, "Map controls overlap graph");
     const summary = page.locator("#case-summary");
     check(await summary.isVisible(), "Missing case summary");
@@ -380,13 +394,6 @@ async (page) => {
     const entry = page
       .locator("#conversation")
       .getByRole("button", { name, exact: true });
-    check(
-      (await entry
-        .locator("xpath=ancestor::article")
-        .locator(":scope > small > svg")
-        .count()) === 1 && (await entry.locator("svg").count()) === 0,
-      "Missing log icon for " + name,
-    );
     await entry.press("Enter");
     check(
       (await page.innerText("#detail-title")) === name,
@@ -402,12 +409,15 @@ async (page) => {
       .count()) === 1,
     "Finding icon missing",
   );
-  const finding = page.locator(
-    '.journal-item > small > svg[data-relation="contradicts"]',
+  check(
+    !(await page.locator("#conversation article > small svg").count()),
+    "Unexpected log icons",
   );
   check(
-    (await finding.count()) === 1,
-    "Log finding icon does not show contradiction",
+    (await page
+      .locator("#conversation article:first-child > small")
+      .innerText()) === "#01 · Claim",
+    "Redundant claim speaker",
   );
   check(
     (await page

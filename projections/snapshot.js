@@ -1,3 +1,4 @@
+import { isObservation } from "../domain/premises.js";
 import { annualReportTitle } from "./document-title.js";
 export function snapshot({
   documents,
@@ -25,7 +26,7 @@ export function snapshot({
       if (doc?.regions) event.regions = doc.regions;
       if (doc?.pages) event.pages = doc.pages;
     }
-    if (["observation", "passage"].includes(event.type)) {
+    if (isObservation(event)) {
       const pages = documents[event.parent]?.pages;
       if (pages)
         event.pageText = pages.find((page) => page.includes(event.quote));

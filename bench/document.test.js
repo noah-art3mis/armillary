@@ -1,3 +1,5 @@
+import { gradeDocument } from "./document-grade.js";
+import key from "./schedule/key.json" with { type: "json" };
 import { execFileSync } from "node:child_process";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -113,18 +115,7 @@ test("scripted schedule investigation follows saved links and recovers from unre
     .split("\n")
     .map((line) => JSON.parse(line));
   function trial(candidate, events = trace) {
-    const dir = mkdtempSync(tmpdir() + "/armillary-score-");
-    writeFileSync(
-      dir + "/submission.json",
-      JSON.stringify({ mode: "frozen", answer: candidate }),
-    );
-    writeFileSync(
-      dir + "/trace.jsonl",
-      events.map((e) => JSON.stringify(e)).join("\n"),
-    );
-    return JSON.parse(
-      execFileSync(process.execPath, ["bench/document-grade.js", dir]),
-    );
+    return gradeDocument({ mode: "frozen", answer: candidate }, key, events);
   }
   const wrong = trial({
     ...answer,

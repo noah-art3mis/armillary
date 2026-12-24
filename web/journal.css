@@ -33,16 +33,6 @@
 :is(#conversation, .token-log) .journal-item.entry:has(> span) > small {
   grid-column-end: 2;
 }
-.journal-item.entry > small > svg {
-  position: absolute;
-  top: 18px;
-  left: 0;
-  transform: translate(-50%, -50%);
-  color: var(--a);
-  background: var(--panel);
-  border-radius: 50%;
-  box-shadow: 0 0 0 3px var(--panel);
-}
 :is(#conversation, .token-log) .journal-item.entry > span {
   display: flex;
   flex-wrap: wrap;

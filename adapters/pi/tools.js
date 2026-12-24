@@ -1,5 +1,4 @@
 import { descriptions, checksSchema, roleNames } from "../../domain/frames.js";
-import { actions } from "../../application/actions.js";
 import { classifications } from "../../domain/classifications.js";
 import { defineTool } from "@earendil-works/pi-durable";
 const text = { type: "string", minLength: 1 };
@@ -74,8 +73,8 @@ const operations = {
 function toolReply(value, isError = false) {
   return { isError, output: [{ type: "text", text: JSON.stringify(value) }] };
 }
-export function tools(session) {
-  const execute = actions(session, toolReply);
+export function tools(port) {
+  const execute = port.tools(toolReply);
   return Object.entries(operations).map(
     ([name, [description, required, extra]]) =>
       defineTool({

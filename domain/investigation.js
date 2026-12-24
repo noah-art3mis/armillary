@@ -1,15 +1,18 @@
-import { reconcileHistory } from "./history.js";
-import { dependsOnParent, checksOrResolves } from "./dependencies.js";
+import { partition, reconcileHistory } from "./history.js";
+import { dependsOnParent, reachable } from "./dependencies.js";
 import { validateAssessment, scopeStatements } from "./frames.js";
 import { PublicError } from "./rejection.js";
-export function append(state, event) {
-  const at = new Date().toISOString();
-  const entry = {
-    id: "e" + state.events.length,
+export function eventAt(index, event, at) {
+  return {
+    id: "e" + index,
     actor: "investigator",
     ...event,
     at,
   };
+}
+
+export function append(state, event, at) {
+  const entry = eventAt(state.events.length, event, at);
   state.events.push(entry);
   state.updatedAt = at;
   return entry;
@@ -19,24 +22,28 @@ export function node(state, id) {
   if (!found) throw new PublicError("Unknown item " + id);
   return found;
 }
-export function register(state, parent, doc, id) {
-  const source = append(state, {
-    id,
-    type: "source",
-    title: doc.title || doc.url,
-    detail: doc.text,
-    actor: "reader",
-    parent,
-    url: doc.url,
-    sha256: doc.sha256,
-    capturedAt: doc.at,
-    fromCase: doc.fromCase,
-    fromSource: doc.fromSource,
-    origin: doc.origin,
-    publishedDate: doc.publishedDate,
-    dateWarning: doc.dateWarning,
-    cost: doc.cost,
-  });
+export function register(state, parent, doc, id, at) {
+  const source = append(
+    state,
+    {
+      id,
+      type: "source",
+      title: doc.title || doc.url,
+      detail: doc.text,
+      actor: "reader",
+      parent,
+      url: doc.url,
+      sha256: doc.sha256,
+      capturedAt: doc.at,
+      fromCase: doc.fromCase,
+      fromSource: doc.fromSource,
+      origin: doc.origin,
+      publishedDate: doc.publishedDate,
+      dateWarning: doc.dateWarning,
+      cost: doc.cost,
+    },
+    at,
+  );
   state.documents[source.id] = doc;
   return source;
 }
@@ -76,20 +83,15 @@ export function classify(state, args, turn) {
 }
 
 export function affected(state, id) {
-  const ids = new Set([id]);
-  for (const event of state.events) {
-    if (
-      ids.has(event.parent) ||
-      checksOrResolves(event, (id) => ids.has(id)) ||
-      event.links?.some((ref) => ids.has(ref))
-    )
-      ids.add(event.id);
-  }
-  return ids;
+  return reachable(state.events, [id], dependsOnParent);
 }
 export function revise(state, target, status) {
-  for (const id of affected(state, target)) {
-    const event = node(state, id);
+  const ids =
+    status === "stopped"
+      ? reachable(state.events, [target])
+      : affected(state, target);
+  for (const event of state.events) {
+    if (!ids.has(event.id)) continue;
     if (status === "outdated" && event.status === "pending")
       event.status = "outdated";
     if (
@@ -111,7 +113,7 @@ export function inactive(state, item) {
     e = parent;
   }
 }
-export function record(state, args) {
+export function record(state, args, at) {
   if (args.scopes) {
     if (args.type !== "question")
       throw new PublicError("Use scopes on a question.");
@@ -120,9 +122,9 @@ export function record(state, args) {
       scopes: scopeStatements(args.scopes, state.events[0].title),
     };
   }
-  validateAssessment(state.events, args);
+  validateAssessment(partition(state.events), args);
   if (args.type === "correction") revise(state, args.parent, "outdated");
-  const event = append(state, args);
+  const event = append(state, args, at);
   reconcileHistory(state.events);
   if (event.type === "lead") event.status = "open";
   return event;

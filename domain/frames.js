@@ -1,4 +1,4 @@
-import { partition } from "./history.js";
+import { premises } from "./premises.js";
 import { active, dependsOnMissing, validCheck } from "./dependencies.js";
 import { PublicError } from "./rejection.js";
 import { classifications } from "./classifications.js";
@@ -162,21 +162,6 @@ export const checksSchema = {
   },
 };
 
-// Only use premises reachable from this decision. An unrelated finding
-// elsewhere in the history cannot settle a comparison or resolve a gap.
-function premises(byId, links) {
-  const result = new Map();
-  const pending = [...links];
-  while (pending.length) {
-    const item = byId.get(pending.pop());
-    if (!active(item) || result.has(item.id)) continue;
-    result.set(item.id, item);
-    if (["finding", "assertion"].includes(item.type))
-      for (const link of item.links) pending.push(link);
-  }
-  return [...result.values()];
-}
-
 function checkComparison(obligations, report, evidence) {
   if (report.classification === "Not Enough Evidence") return;
   const checks = evidence.flatMap((e) => e.checks ?? []);
@@ -211,7 +196,7 @@ function checkComparison(obligations, report, evidence) {
   }
 }
 
-export function validateAssessment(history, event) {
+export function validateAssessment({ byId, gaps, obligations }, event) {
   const { type, role, material, resolves, links = [] } = event;
   if (
     !["finding", "report", "gap"].includes(type) &&
@@ -221,15 +206,13 @@ export function validateAssessment(history, event) {
     material === undefined
   )
     return;
-  const { investigation: events, gaps, obligations } = partition(history);
-  const byId = new Map(events.map((e) => [e.id, e]));
   if (event.checks !== undefined) {
     if (type !== "finding" || !Array.isArray(event.checks))
       throw new PublicError(
         "Only a finding can carry checks. Omit checks from " +
           type +
           ". For an unresolved comparison, record a gap with material true and link it in a Not Enough Evidence report. Available targets: " +
-          events
+          [...byId.values()]
             .filter((e) => active(e) && e.scopes?.length)
             .map(
               (e) =>
@@ -331,7 +314,7 @@ export function validateAssessment(history, event) {
       );
   const evidence = premises(byId, links);
   const cited = new Set(evidence.map((e) => e.id));
-  for (const finding of events) {
+  for (const finding of byId.values()) {
     if (finding.type !== "finding" || !active(finding) || cited.has(finding.id))
       continue;
     const id = finding.resolves?.find((id) => byId.get(id)?.material);

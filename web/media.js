@@ -65,3 +65,16 @@ export function renderMedia(container, event, onCorrect, t = (key) => key) {
   container.append(section);
   return true;
 }
+
+export function preserveMedia(body) {
+  const pages = () => [...body.querySelectorAll(".media-inspector details")];
+  const previous = pages();
+  const focused = previous.findIndex((p) => p.contains(document.activeElement));
+  return () => {
+    pages().forEach((page, i) => {
+      if (previous[i]) page.open = previous[i].open;
+      if (i === focused)
+        page.querySelector("summary").focus({ preventScroll: true });
+    });
+  };
+}

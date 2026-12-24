@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { languageFor, translate } from "./language.js";
-import { reportText } from "./journal.js";
+import { reportText } from "./report-text.js";
 test("shared words and place names do not override the language of the claim", () => {
   for (const [title, expected] of [
     ["Hubo dos vuelos de carga en el aeropuerto el domingo.", "es"],

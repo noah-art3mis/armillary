@@ -5,7 +5,7 @@
     <canvas class="sky" aria-hidden="true"></canvas>
     <div id="home-brand">
       <span class="beta-label">Beta</span>
-      <p class="tagline">observable fact checking AI harness</p>
+      <p class="tagline">Observable AI fact checking</p>
     </div>
     <h2>What would you like to check?</h2>
     <form id="submit-case">
@@ -493,25 +493,7 @@
   </dialog>
   <input type="file" id="archive" accept=".json" hidden
 /></template>
-<template id="composer"
-  ><form id="compose">
-    <div class="row" id="target-row" hidden>
-      <span id="target"></span
-      ><button id="clear" type="button" aria-label="Remove target">×</button>
-    </div>
-    <div class="message-row">
-      <textarea
-        id="message"
-        aria-label="Message to the investigator"
-        placeholder="Ask about #04 or correct a detail"
-        rows="1"
-        required
-      ></textarea>
-      <button id="send" class="primary">Send</button>
-    </div>
-  </form></template
->
-<template id="case-title-slot"
+<template id="case-summary"
   ><div id="case-summary"><h2 id="case-title"></h2></div
 ></template>
 <template id="case-cost">
@@ -522,7 +504,7 @@
     aria-describedby="cost-details"
   ></button>
 </template>
-<template id="status-bar"
+<template id="case-status"
   ><div class="toolbar" hidden id="case-status">
     <div class="case-heading">
       <div id="status" role="status" class="case"></div>
@@ -649,3 +631,26 @@
       id="animate-connections"
       checked /></label
 ></template>
+<template id="journal">
+  <div id="conversation"></div>
+  <form id="compose">
+    <div class="row" id="target-row" hidden>
+      <span id="target"></span
+      ><button id="clear" type="button" aria-label="Remove target">×</button>
+    </div>
+    <div class="message-row">
+      <textarea
+        id="message"
+        aria-label="Message to the investigator"
+        placeholder="Ask about #04 or correct a detail"
+        rows="1"
+        required
+      ></textarea>
+      <button id="send" class="primary">Send</button>
+    </div>
+  </form>
+</template>
+<template id="report">
+  <h3 id="report-title"></h3>
+  <div id="report-content"></div>
+</template>

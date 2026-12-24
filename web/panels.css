@@ -424,15 +424,6 @@
 #conversation[data-view="list"] .journal-item.entry::before {
   content: none;
 }
-#conversation[data-view="list"] .journal-item.entry > small {
-  align-items: center;
-  gap: var(--space-1);
-}
-#conversation[data-view="list"] .journal-item.entry > small > svg {
-  position: static;
-  transform: none;
-  box-shadow: none;
-}
 #conversation[data-view="list"] .journal-item.entry .excerpt-wrap > .chip {
   font: 600 14px/1.35 var(--font-body);
   color: var(--a);

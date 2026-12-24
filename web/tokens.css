@@ -150,9 +150,6 @@
 #tokens .token-log {
   max-width: 350px;
 }
-#tokens .token-log > article > small svg {
-  margin: 0;
-}
 #tokens .token-timeline {
   grid-column: auto;
 }

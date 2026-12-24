@@ -1,7 +1,7 @@
 import { graphCard } from "../prototype/graph.js";
 import { mapEvents, number } from "./events.js";
 import { icon } from "./icons.js";
-import { renderLog } from "./journal.js";
+import { renderLog } from "./activity-log.js";
 
 const examples = [
   ["claim", "North Bay Airport closed to all flights."],
@@ -146,7 +146,7 @@ export function tokenExamples(section, renderInspector) {
       event,
       records[id].code,
       examples.find((e) => e.id === event.parent),
-    ).id = "sample-title";
+    ).title.id = "sample-title";
     dialog.showModal();
     dialog.scrollTop = 0;
   };

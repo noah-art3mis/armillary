@@ -1,3 +1,4 @@
+import { investigator } from "../application/investigator.js";
 import { completion, restoreHistory, partition } from "../domain/history.js";
 
 import test from "node:test";
@@ -17,7 +18,10 @@ function investigation(doc = {}) {
     documents: { e1: { origin: "upload", text: quote, ...doc } },
   };
   const actions = Object.fromEntries(
-    tools({ state, save() {}, diagnostics }).map((t) => [t.name, t]),
+    tools(investigator({ state, save() {}, diagnostics })).map((t) => [
+      t.name,
+      t,
+    ]),
   );
   let id = 0;
   async function call(name, args, taskId = ++id) {
@@ -572,4 +576,25 @@ test("a conversational comparison never becomes a verdict obligation on reload o
   assert.equal(restoreHistory(state).status, "incomplete");
   assert.equal(partition(state.events).verdict, undefined);
   assert.equal(completion(state.events), "incomplete");
+});
+
+test("correcting an earlier finding preserves an independent gap raised on its superseded report", async () => {
+  const { capture, record, state } = investigation();
+  const [a] = (await capture()).assertions;
+  const finding = () => record("finding", [a.id], { relation: "supports" });
+  const first = await finding();
+  const report = await record("report", [first.id], {
+    classification: "Supported",
+  });
+  const gap = await record("gap", [], { parent: report.id, material: true });
+  await record("correction", [], { parent: first.id });
+  const next = await record("report", [(await finding()).id], {
+    classification: "Supported",
+  });
+  assert.match(next.error ?? "", /Unresolved material gap/);
+  assert.ok(
+    partition(restoreHistory(structuredClone(state)).events).gaps.has(gap.id),
+  );
+  revise(state, first.id, "stopped");
+  assert.equal(state.events.find((e) => e.id === gap.id).status, "stopped");
 });
