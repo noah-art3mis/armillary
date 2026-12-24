@@ -227,6 +227,17 @@ export default async (page: Page) => {
   await page.locator("#saved[open] #cases a").first().waitFor();
   if (await page.isVisible("#new-case"))
     throw Error("Redundant new investigation in home drawer");
+  const deleteButton = page.locator("#cases .delete-case").first();
+  const size = await deleteButton.evaluate(
+    (button) => getComputedStyle(button).height,
+  );
+  if (
+    size !==
+    (await page
+      .locator("#import-case")
+      .evaluate((button) => getComputedStyle(button).height))
+  )
+    throw Error("Delete must use the same compact height as import");
   const drawer = (await page.locator("#saved").boundingBox())!;
   const trigger = (await page.locator("#home-library").boundingBox())!;
   const composer = (await page.locator("#submit-case").boundingBox())!;

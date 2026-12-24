@@ -174,7 +174,7 @@
           </small>
           <button
             type="button"
-            class="control compact delete-case row-start-1 row-end-3 col-start-3 size-(--control-height) p-0 bg-transparent border-0 text-muted hover:bg-(--hover) hover:text-ink focus-visible:bg-(--hover) focus-visible:text-ink aria-expanded:bg-(--hover) aria-expanded:text-ink [&_svg]:size-4.5 [&_svg]:stroke-current [&_svg]:stroke-[1.75] [&_svg]:fill-none grid place-items-center self-center"
+            class="control compact delete-case row-start-1 row-end-3 col-start-3 w-(--control-height) bg-transparent border-0 text-muted hover:bg-(--hover) hover:text-ink focus-visible:bg-(--hover) focus-visible:text-ink aria-expanded:bg-(--hover) aria-expanded:text-ink [&_svg]:size-4.5 [&_svg]:stroke-current [&_svg]:stroke-[1.75] [&_svg]:fill-none grid place-items-center self-center"
             aria-label={$library.t("Delete investigation")}
             aria-expanded={pending === item.id}
             aria-controls="delete-case"
