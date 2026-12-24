@@ -59,11 +59,6 @@ body:has(#home[hidden]) #settings[data-local] #settings-fields {
 #settings[data-local] #budget {
   width: 8em;
 }
-#settings[data-local] #budget-preview {
-  @apply text-ink;
-  font-variant-numeric: tabular-nums;
-}
-#settings[data-local] #budget-preview,
 #settings[data-local] #budget-help {
   @apply mt-3;
 }

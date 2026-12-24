@@ -458,7 +458,5 @@
   "Verifying your OpenRouter key checks your account without running a model. Verifying your Exa key runs a search that may cost money.": "Validar sua chave de OpenRouter consulta sua conta sem executar um modelo. Validar sua chave de Exa faz uma busca que pode ter custo.",
   "Local checks use your OpenRouter and Exa credits. Free daily checks are only available in the hosted app.": "As verificações locais usam seus créditos do OpenRouter e da Exa. As verificações diárias gratuitas estão disponíveis apenas na versão hospedada.",
   "e.g. 1.00": "ex.: 1.00",
-  "Example only": "Apenas exemplo",
-  "{amount} buys about {input} uncached input and {output} output tokens (10:1 ratio). Search costs extra.": "{amount} cobre cerca de {input} tokens de entrada sem cache e {output} de saída (proporção 10:1). A busca é cobrada à parte.",
   "Leave blank for no local limit. The investigation pauses when reported costs reach this amount. The last request may exceed it.": "Deixe em branco para não definir limite local. A investigação é pausada quando o custo informado atinge esse valor. A última requisição pode ultrapassá-lo."
 }
