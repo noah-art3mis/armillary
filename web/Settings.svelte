@@ -45,42 +45,6 @@
   </td>
 {/snippet}
 
-<dialog
-  id="privacy"
-  class="[&_p]:mt-3 [&_p]:font-body [&_p]:text-[14px]/[1.45]"
-  aria-labelledby="privacy-title"
->
-  <h3 id="privacy-title">Privacy</h3>
-  <button id="close-privacy" class="close" aria-label="Close privacy notice"
-  ></button>
-  <div id="local-privacy" hidden>
-    <p>
-      Your keys, cases and uploads are stored unencrypted on this computer.
-      Anyone with access to the library can read them.
-    </p>
-    <p>
-      Verifying your OpenRouter key checks your account without running a model.
-      Verifying your Exa key runs a search that may cost money.
-    </p>
-  </div>
-  <div id="guest-privacy" hidden>
-    <p>
-      We use a cookie for access and a daily hash of your IP address to limit
-      guest use. Saved provider keys are encrypted on the server.
-    </p>
-    <p>
-      The server stores your cases, uploads and captured pages. Service
-      operators can access them. After 30 days of inactivity, Armillary deletes
-      your guest investigations, uploads and saved keys. Data saved to an
-      account is unaffected.
-    </p>
-  </div>
-  <p>
-    Live checks can send your text, files and evidence to OpenRouter and its
-    model providers, and searches and URLs to Exa. Avoid sensitive material.
-  </p>
-</dialog>
-
 <dialog id="settings" aria-labelledby="settings-title">
   <h3 id="settings-title">Settings</h3>
   <button id="close-settings" class="close" aria-label="Close settings"
@@ -375,4 +339,39 @@
       tokens. Rates can vary by time and context length. Search costs extra.
     </p>
   </footer>
+</dialog>
+<dialog
+  id="privacy"
+  class="[&_p]:mt-3 [&_p]:font-body [&_p]:text-[14px]/[1.45]"
+  aria-labelledby="privacy-title"
+>
+  <h3 id="privacy-title">Privacy</h3>
+  <button id="close-privacy" class="close" aria-label="Close privacy notice"
+  ></button>
+  <div id="local-privacy" hidden>
+    <p>
+      Your keys, cases and uploads are stored unencrypted on this computer.
+      Anyone with access to the library can read them.
+    </p>
+    <p>
+      Verifying your OpenRouter key checks your account without running a model.
+      Verifying your Exa key runs a search that may cost money.
+    </p>
+  </div>
+  <div id="guest-privacy" hidden>
+    <p>
+      We use a cookie for access and a daily hash of your IP address to limit
+      guest use. Saved provider keys are encrypted on the server.
+    </p>
+    <p>
+      The server stores your cases, uploads and captured pages. Service
+      operators can access them. After 30 days of inactivity, Armillary deletes
+      your guest investigations, uploads and saved keys. Data saved to an
+      account is unaffected.
+    </p>
+  </div>
+  <p>
+    Live checks can send your text, files and evidence to OpenRouter and its
+    model providers, and searches and URLs to Exa. Avoid sensitive material.
+  </p>
 </dialog>
