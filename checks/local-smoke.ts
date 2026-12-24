@@ -1,9 +1,9 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { bundleScenario, scenarios } from "../web/browser/run.js";
+import { scenarioFile, scenarios } from "../web/browser/run.ts";
 import { serve } from "../local/http.ts";
-import { browserSession } from "./browser-session.js";
+import { browserSession } from "./browser-session.ts";
 
 const dir = await mkdtemp(join(tmpdir(), "armillary-local-"));
 const server = await serve({ dir, env: {} });
@@ -15,7 +15,7 @@ try {
     body: JSON.stringify({ provider: "airport" }),
   });
   if (!created.ok) throw Error(await created.text());
-  const { id, start } = await created.json();
+  const { id, start }: { id: string; start?: string } = await created.json();
   const stream = await fetch(
     origin + "/api/cases/" + id + "/events" + (start ? "?start=" + start : ""),
   );
@@ -29,15 +29,16 @@ try {
     ["follow", origin, "passed"],
     ["projections", origin, "Evidence and knowledge passed"],
   ]) {
-    await browserSession(dir, url, name, {
-      file: "web/" + name + ".browser.js",
+    await browserSession(
+      dir,
+      url,
+      name,
+      "web/" + name + ".browser.ts",
       expected,
-    });
+    );
   }
   for (const name of scenarios) {
-    await browserSession(dir, origin, name, {
-      code: await bundleScenario(name),
-    });
+    await browserSession(dir, origin, name, scenarioFile(name));
   }
 } finally {
   await server.close();

@@ -1,10 +1,12 @@
 // Run against the completed fictional airport case.
-async (page) => {
+import type { Page } from "playwright-core";
+
+export default async (page: Page) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.reload();
   await page.waitForSelector("#node-claim");
-  const expectMotion = async (active) => {
+  const expectMotion = async (active: boolean) => {
     const animated = page.locator("linearGradient[gradientTransform]").first();
     await animated.waitFor({
       state: active ? "attached" : "detached",
@@ -28,7 +30,9 @@ async (page) => {
     (edges) =>
       edges.length &&
       edges.every((edge) => {
-        const gradient = document.getElementById("fill-" + edge.dataset.target);
+        const gradient = document.getElementById(
+          "fill-" + edge.dataset.target,
+        )!;
         const hue = getComputedStyle(edge).getPropertyValue("--assessment");
         const sample = document.createElement("span");
         sample.style.color = hue;
@@ -37,7 +41,8 @@ async (page) => {
         sample.remove();
         return (
           getComputedStyle(edge).stroke.includes(gradient.id) &&
-          getComputedStyle(gradient.firstElementChild).stopColor === expected &&
+          getComputedStyle(gradient.firstElementChild!).stopColor ===
+            expected &&
           [...gradient.children].some((stop) => {
             const color = getComputedStyle(stop).stopColor;
             return color !== expected && color !== "rgb(255, 255, 255)";

@@ -1,5 +1,7 @@
 // Start in the airport case. Check real computed dimensions in both themes.
-async (page) => {
+import type { Page } from "playwright-core";
+
+export default async (page: Page) => {
   const url = page.url().split("#")[0];
   await page.click("#more");
   await page.click("#settings-toggle");
@@ -30,7 +32,7 @@ async (page) => {
   const sky = page.locator("canvas.sky");
   if (!(await sky.isVisible())) throw Error("Missing home constellation");
   const frames = () =>
-    sky.evaluate(async (canvas) => {
+    sky.evaluate(async (canvas: HTMLCanvasElement) => {
       const image = canvas.toDataURL();
       await new Promise((resolve) =>
         requestAnimationFrame(() => requestAnimationFrame(resolve)),
@@ -39,19 +41,19 @@ async (page) => {
     });
   const target = page.locator("#star-targets button").first();
   await target.waitFor();
-  const rect = await target.boundingBox();
+  const rect = (await target.boundingBox())!;
   const x = rect.x + rect.width / 2,
     y = rect.y + rect.height / 2;
   const brightness = () =>
     sky.evaluate(
-      async (canvas, { x, y }) => {
+      async (canvas: HTMLCanvasElement, { x, y }) => {
         await new Promise((resolve) =>
           requestAnimationFrame(() => requestAnimationFrame(resolve)),
         );
         const box = canvas.getBoundingClientRect();
         const scale = canvas.width / box.width;
         const pixels = canvas
-          .getContext("2d")
+          .getContext("2d")!
           .getImageData(
             (x - box.left - 6) * scale,
             (y - box.top - 6) * scale,
@@ -97,12 +99,12 @@ async (page) => {
     if (!(await info.innerText()).includes(text))
       throw Error("Incorrect star data: " + text);
   const aligned = await info.evaluate((tip) => {
-    const title = tip.querySelector("strong").getBoundingClientRect();
-    const hip = tip.querySelector("small").getBoundingClientRect();
+    const title = tip.querySelector("strong")!.getBoundingClientRect();
+    const hip = tip.querySelector("small")!.getBoundingClientRect();
     return (
       Math.abs(title.y + title.height / 2 - hip.y - hip.height / 2) < 1 &&
       [...tip.querySelectorAll("dd sup")].every((ref) => {
-        const row = ref.parentElement.getBoundingClientRect();
+        const row = ref.parentElement!.getBoundingClientRect();
         const marker = ref.getBoundingClientRect();
         return marker.top >= row.top - 1 && marker.bottom <= row.bottom;
       })
@@ -111,7 +113,9 @@ async (page) => {
   if (!aligned) throw Error("Misaligned star heading or citations");
   const nasa = info.getByRole("link", { name: /NASA/ });
   await nasa.hover();
-  if (!new URL(await nasa.getAttribute("href")).pathname.includes("witch-head"))
+  if (
+    !new URL((await nasa.getAttribute("href"))!).pathname.includes("witch-head")
+  )
     throw Error("Wrong observation source");
   await page.mouse.move(0, 0);
   await info.waitFor({ state: "hidden" });
@@ -151,11 +155,11 @@ async (page) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await frames();
   const belt = page.getByRole("button", { name: "Alnitak", exact: true });
-  const box = await belt.boundingBox();
+  const box = (await belt.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   if (!(await info.innerText()).includes("Alnitak"))
     throw Error("Orion belt targets overlap");
-  const card = await info.boundingBox();
+  const card = (await info.boundingBox())!;
   if (
     card.width < 240 ||
     card.x < 0 ||
@@ -188,12 +192,11 @@ async (page) => {
     throw Error("Missing saved investigations menu action");
   if (await page.isVisible("#menu-new-case"))
     throw Error("Redundant new investigation in home menu");
-  let releaseList;
-  const pendingList = new Promise((resolve) => (releaseList = resolve));
+  const pendingList = Promise.withResolvers<void>();
   await page.route(
     "**/api/cases",
     async (route) => {
-      await pendingList;
+      await pendingList.promise;
       await route.continue();
     },
     { times: 1 },
@@ -204,7 +207,7 @@ async (page) => {
     .click();
   await page.waitForSelector("#saved[open] #import-case");
   const loading = await page.isVisible("#saved [role=status]");
-  releaseList();
+  pendingList.resolve();
   if (!loading)
     throw Error("No loading status while fetching saved investigations");
   await page.waitForSelector("#saved [role=status]", { state: "hidden" });
@@ -224,9 +227,9 @@ async (page) => {
   await page.locator("#saved[open] #cases a").first().waitFor();
   if (await page.isVisible("#new-case"))
     throw Error("Redundant new investigation in home drawer");
-  const drawer = await page.locator("#saved").boundingBox();
-  const trigger = await page.locator("#home-library").boundingBox();
-  const composer = await page.locator("#submit-case").boundingBox();
+  const drawer = (await page.locator("#saved").boundingBox())!;
+  const trigger = (await page.locator("#home-library").boundingBox())!;
+  const composer = (await page.locator("#submit-case").boundingBox())!;
   if (trigger.y < composer.y + composer.height)
     throw Error("Saved investigations must follow the composer");
   const width = await page.evaluate(() => innerWidth);
@@ -317,16 +320,18 @@ async (page) => {
     new MutationObserver((records) => {
       for (const { addedNodes } of records)
         for (const node of addedNodes)
-          if (node.matches?.(".star-flight")) {
+          if (node instanceof Element && node.matches(".star-flight")) {
             window.flights++;
-            const animation = node.getAnimations()[0];
+            const animation = node
+              .getAnimations()
+              .find((item) => item instanceof CSSAnimation);
             if (window.flights === 1)
               window.outbound = animation?.animationName;
             else
               window.reversed =
                 animation?.animationName === window.outbound &&
-                animation?.effect.getTiming().direction === "reverse" &&
-                !document.querySelector("#example").hidden;
+                animation?.effect?.getTiming().direction === "reverse" &&
+                !document.querySelector<HTMLElement>("#example")!.hidden;
           }
     }).observe(document.body, { childList: true });
   });
@@ -338,7 +343,7 @@ async (page) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const issues = [];
   await page.click("#open-report");
-  const palette = await sky.evaluate((canvas) => {
+  const palette = await sky.evaluate((canvas: HTMLCanvasElement) => {
     const style = getComputedStyle(canvas);
     return ["--sky-cool", "--sky-warm"].every((key) =>
       style.getPropertyValue(key).trim(),
@@ -427,10 +432,10 @@ async (page) => {
   if (!(await page.isVisible("#tokens dialog[open] .media-inspector summary")))
     throw Error("Missing notice transcription");
   await page.keyboard.press("Escape");
-  const chipHeight = await page
+  const chipHeight = (await page
     .locator("#tokens .token-log .citation")
     .first()
-    .boundingBox();
+    .boundingBox())!;
   if (chipHeight.height !== 18) throw Error("Timeline citation style mismatch");
   for (const layout of ["Constellation", "Pyramid"]) {
     await page.click(`#tokens [data-layout="${layout}"]`);

@@ -1,4 +1,6 @@
-async (page) => {
+import type { Page } from "playwright-core";
+
+export default async (page: Page) => {
   const at = "2026-12-19T02:00:00.000Z";
   const failed = {
     format: "armillary",
@@ -22,7 +24,7 @@ async (page) => {
     report: null,
   };
   await page.evaluate((data) => {
-    const control = document.querySelector("#archive-file");
+    const control = document.querySelector<HTMLInputElement>("#archive-file")!;
     const transfer = new DataTransfer();
     transfer.items.add(new File([JSON.stringify(data)], "test.json"));
     control.files = transfer.files;
@@ -30,7 +32,8 @@ async (page) => {
   }, failed);
   await page.locator(".point").first().waitFor();
   const status = await page.locator(".case [role=status]").textContent();
-  if (status !== "Investigation failed") throw Error(status);
+  if (status !== "Investigation failed")
+    throw Error(status ?? "Missing investigation status");
   if (!(await page.locator("#share").count()))
     throw Error("missing share button");
   await page.click("#share");
@@ -51,7 +54,7 @@ async (page) => {
   if (
     (await page.locator("#inspector blockquote").first().textContent()) !==
       "Airport closed" ||
-    !(await page.locator("#inspector").textContent()).includes(
+    !(await page.locator("#inspector").textContent())!.includes(
       "Flights cancelled.",
     )
   )
@@ -80,13 +83,13 @@ async (page) => {
     .locator("#archive-file")
     .setInputFiles("checks/fixtures/completed-replay.json");
   await page.click("#open-report");
-  const summary = await page.locator("#report-summary").textContent();
+  const summary = (await page.locator("#report-summary").textContent())!;
   if (!summary.includes("Refuted") || !summary.includes("Origin unresolved"))
     throw Error("Lost verdict or unresolved origin");
   await page.click('#verification [data-node="fact-0"]');
   await page.locator("#report[open] #detail:popover-open").waitFor();
   if (
-    !(await page.locator("#inspector").textContent()).includes(
+    !(await page.locator("#inspector").textContent())!.includes(
       "Flights continued",
     )
   )

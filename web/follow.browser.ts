@@ -1,16 +1,23 @@
+import type { InvestigationEvent } from "../domain/events.ts";
+import { deliverSnapshot, installStream } from "./browser/page.ts";
 // Run against the local app in a disposable browser.
-async (page) => {
+import type { Page } from "playwright-core";
+
+export default async (page: Page) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   const title = "Did North Bay Airport close on 12 May?";
   const at = "2026-05-12T12:00:00Z";
+  const events: InvestigationEvent[] = [
+    { id: "main", type: "claim", title, at },
+  ];
   const data = {
     id: "north",
     title,
     provider: "openrouter",
     status: "running",
     revision: 1,
-    events: [{ id: "main", type: "claim", title, at }],
+    events,
   };
   function append() {
     const id = data.events.length;
@@ -23,14 +30,7 @@ async (page) => {
     });
   }
   for (let i = 0; i < 20; i++) append();
-  await page.addInitScript(() => {
-    window.EventSource = class {
-      constructor() {
-        window.stream = this;
-      }
-      close() {}
-    };
-  });
+  await page.addInitScript(installStream);
   await page.route("**/api/cases/*", (route) => route.fulfill({ json: data }));
   await page.goto(page.url().split("#")[0]);
   await page.reload();
@@ -38,7 +38,7 @@ async (page) => {
   const log = page.locator("#conversation");
   const latest = () =>
     log
-      .getByText(data.events.at(-1).title)
+      .getByText(data.events.at(-1)!.title)
       .first()
       .waitFor({ state: "attached" });
   async function openCase() {
@@ -50,18 +50,15 @@ async (page) => {
   async function update() {
     append();
     data.revision++;
-    await page.evaluate(
-      (next) => window.stream.onmessage({ data: JSON.stringify(next) }),
-      data,
-    );
+    await page.evaluate(deliverSnapshot, data);
     await latest();
   }
-  async function checkLatest(label) {
+  async function checkLatest(label: string) {
     // The drawer's ResizeObserver restores the reading position after layout.
     await page
       .waitForFunction(() => {
-        const el = document.querySelector("#conversation");
-        const last = el.lastElementChild.getBoundingClientRect();
+        const el = document.querySelector("#conversation")!;
+        const last = el.lastElementChild!.getBoundingClientRect();
         const panel = el.getBoundingClientRect();
         return (
           panel.height > 0 && last.top < panel.bottom && last.bottom > panel.top
@@ -98,12 +95,12 @@ async (page) => {
   append();
   data.revision++;
   await page.evaluate(async (next) => {
-    document.querySelector("#notes-close").click();
+    document.querySelector<HTMLButtonElement>("#notes-close")!.click();
     window.stream.onmessage({ data: JSON.stringify(next) });
-    document.querySelector("#notes-toggle").click();
+    document.querySelector<HTMLButtonElement>("#notes-toggle")!.click();
     await Promise.resolve();
-    const log = document.querySelector("#conversation");
-    const last = log.lastElementChild.getBoundingClientRect();
+    const log = document.querySelector("#conversation")!;
+    const last = log.lastElementChild!.getBoundingClientRect();
     if (last.top >= log.getBoundingClientRect().bottom)
       throw Error("A quick reopen hid the newest entry");
   }, data);

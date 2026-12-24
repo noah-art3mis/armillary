@@ -1,6 +1,7 @@
-import { claim, setup } from "./fixture.js";
+import type { Page } from "playwright-core";
+import { claim, setup } from "./fixture.ts";
 
-export default async function (page) {
+export default async function (page: Page) {
   const { check, finish, requests } = await setup(page);
   check(
     !(await page.locator("#activity").count()),
@@ -60,15 +61,16 @@ export default async function (page) {
       .first()
       .locator("svg")
       .evaluate(
-        (svg) => svg.getBoundingClientRect().width === svg.width.baseVal.value,
+        (svg: SVGSVGElement) =>
+          svg.getBoundingClientRect().width === svg.width.baseVal.value,
       ),
     "Action icon squeezed by button padding",
   );
   await page.setViewportSize({ width: 1440, height: 480 });
   await example.nth(1).evaluate((el) => el.scrollIntoView({ block: "end" }));
   await example.nth(1).hover();
-  const tipBox = await page.locator("#benchmark-tip").boundingBox(),
-    iconBox = await example.nth(1).boundingBox();
+  const tipBox = (await page.locator("#benchmark-tip").boundingBox())!,
+    iconBox = (await example.nth(1).boundingBox())!;
   check(
     tipBox.y + tipBox.height <= iconBox.y ||
       tipBox.y >= iconBox.y + iconBox.height,
@@ -105,14 +107,14 @@ export default async function (page) {
   )
     throw Error("Expected one tab per dataset");
   const description = page.locator("#benchmark-description");
-  async function selected(name, source, phrase) {
+  async function selected(name: string, source: string, phrase: string) {
     check(
       (await page.getByRole("tab", { name, selected: true }).count()) === 1,
       "Wrong active tab " + name,
     );
     check(
       (await description.innerText()).includes(phrase) &&
-        (await description.locator("a").getAttribute("href")).includes(source),
+        (await description.locator("a").getAttribute("href"))!.includes(source),
       "Missing description or link for " + name,
     );
   }
@@ -134,13 +136,13 @@ export default async function (page) {
     "DRUID comparison missing",
   );
   const claimText = page.locator("#benchmark-list tbody p").first();
-  const claimBox = await claimText.boundingBox();
+  const claimBox = (await claimText.boundingBox())!;
   await page.mouse.move(claimBox.x + 2, claimBox.y + claimBox.height / 2);
   await page.mouse.down();
   await page.mouse.move(claimBox.x + 50, claimBox.y + claimBox.height / 2);
   await page.mouse.up();
   check(
-    (await page.evaluate(() => !!getSelection().toString())) &&
+    (await page.evaluate(() => !!getSelection()!.toString())) &&
       !(await page.isVisible("#benchmark-reference")),
     "Selecting claim text opened a reference",
   );

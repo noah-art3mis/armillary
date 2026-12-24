@@ -1,12 +1,14 @@
-import { casePath, ids, claim, mockStream, running, setup } from "./fixture.js";
+import { deliverSnapshot, installStream } from "./page.ts";
+import type { Page } from "playwright-core";
+import { casePath, ids, claim, running, setup } from "./fixture.ts";
 
-export default async function (page) {
+export default async function (page: Page) {
   const { check, data, finish } = await setup(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await mockStream(page);
+  await page.evaluate(installStream);
   running(data);
   const rejection = {
-    type: "execution",
+    type: "execution" as const,
     title: "Rejected record",
     actor: "reader",
     parent: ids.claim,
@@ -40,7 +42,9 @@ export default async function (page) {
     })
   )
     throw Error("Outgoing case still accepts keyboard focus");
-  await hold.evaluate((el) => el.remove());
+  await hold.evaluate((el) => {
+    if (el instanceof Element) el.remove();
+  });
   await page.locator("#home").waitFor();
   check(
     await page.evaluate(() =>
@@ -61,14 +65,11 @@ export default async function (page) {
 
   await page.waitForSelector(".map:not([data-moving])");
   const point = await page.locator(`#node-${ids.cargo}`).elementHandle();
-  const box = await point.boundingBox();
+  const box = (await point.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2 + 30, box.y + box.height / 2);
-  await page.evaluate(
-    (next) => window.stream.onmessage({ data: JSON.stringify(next) }),
-    data,
-  );
+  await page.evaluate(deliverSnapshot, data);
   await page.mouse.move(box.x + box.width / 2 + 55, box.y + box.height / 2);
   check(await point.evaluate((p) => p.isConnected), "Stream interrupted drag");
   await page.mouse.up();
@@ -76,19 +77,18 @@ export default async function (page) {
   await page.getByText("View errors", { exact: true }).click();
   await page.locator("#message").fill("Check bulletin");
   await page.route("**" + casePath, async (route) => {
-    await page.evaluate(
-      (next) => window.stream.onmessage({ data: JSON.stringify(next) }),
-      {
-        ...data,
-        events: [...data.events, { ...rejection, id: ids.r2 }],
-        status: "done",
-        revision: 3,
-      },
-    );
+    await page.evaluate(deliverSnapshot, {
+      ...data,
+      events: [...data.events, { ...rejection, id: ids.r2 }],
+      status: "done",
+      revision: 3,
+    });
     await route.fulfill({ json: data });
   });
   await page.locator("#send").click();
-  await page.waitForFunction(() => !document.getElementById("send").disabled);
+  await page.waitForFunction(
+    () => !document.querySelector<HTMLButtonElement>("#send")!.disabled,
+  );
   check(
     (await page.locator("#status").innerText()).includes("Refuted"),
     "Stale POST rolled back terminal snapshot",

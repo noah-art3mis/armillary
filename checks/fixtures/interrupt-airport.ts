@@ -1,6 +1,6 @@
 // Exit without closing Pi after the bulletin was read but before saving its result.
-import { openAirport } from "../durable-airport.js";
-const log = Promise.withResolvers();
+import { openAirport } from "../durable-airport.ts";
+const log = Promise.withResolvers<void>();
 const airport = await openAirport(process.argv[2], {
   onTurn() {},
   onResult(id) {

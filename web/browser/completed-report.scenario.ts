@@ -1,6 +1,7 @@
-import { ids, claim, setup, submit } from "./fixture.js";
+import type { Locator, Page } from "playwright-core";
+import { ids, claim, setup, submit } from "./fixture.ts";
 
-export default async function (page) {
+export default async function (page: Page) {
   const { check, finish } = await setup(page);
   await submit(page);
   if (!(await page.isVisible(`[data-event="${ids.report}"] .report-link`)))
@@ -15,13 +16,13 @@ export default async function (page) {
   check(
     await finding.evaluate((row) => {
       const title = row
-        .querySelector(".excerpt-wrap > .chip")
+        .querySelector(".excerpt-wrap > .chip")!
         .getBoundingClientRect();
-      const chips = row.querySelector(":scope > span").getBoundingClientRect();
+      const chips = row.querySelector(":scope > span")!.getBoundingClientRect();
       return (
         chips.top >= title.bottom &&
         chips.bottom <=
-          row.querySelector("p.excerpt").getBoundingClientRect().top
+          row.querySelector("p.excerpt")!.getBoundingClientRect().top
       );
     }),
     "Finding citations belong between the title and detail",
@@ -60,13 +61,13 @@ export default async function (page) {
       .count()),
     "Search details must use the text preview",
   );
-  const checkPreview = async (item) => {
+  const checkPreview = async (item: Locator) => {
     const more = item.getByRole("button", { name: "Read more" });
     await more.waitFor();
     check(
       await item.evaluate((row) => {
-        const link = row.querySelector(".read-more:not([hidden])"),
-          text = link.parentElement.querySelector(".excerpt");
+        const link = row.querySelector(".read-more:not([hidden])")!,
+          text = link.parentElement!.querySelector(".excerpt")!;
         const box = text.getBoundingClientRect(),
           rect = link.getBoundingClientRect();
         const line = parseFloat(getComputedStyle(text).lineHeight);
@@ -92,10 +93,10 @@ export default async function (page) {
   const findingRow = page.locator(`.case-row:has([data-node=${ids.fact}])`);
   check(
     await findingRow.evaluate((row) => {
-      const heading = row.closest("details").querySelector("summary");
+      const heading = row.closest("details")!.querySelector("summary")!;
       return (
         heading.dataset.kind === "Finding" &&
-        row.querySelector("small").innerText === "#07 · Contradicts" &&
+        row.querySelector("small")!.innerText === "#07 · Contradicts" &&
         [row, heading].every(
           (element) => getComputedStyle(element).borderBottomWidth === "0px",
         )
@@ -151,7 +152,7 @@ export default async function (page) {
   await page.waitForFunction(() => {
     const el = document.querySelector(
       ".report-costs table:last-child tr:last-child td",
-    );
+    )!;
     const r = el.getBoundingClientRect();
     return (
       document
@@ -195,7 +196,7 @@ export default async function (page) {
   check(
     (await page
       .locator("#report .report-coverage > table.coverage tbody:first-child tr")
-      .evaluateAll((rows) =>
+      .evaluateAll((rows: HTMLTableRowElement[]) =>
         rows
           .map((row) =>
             [...row.cells].map((cell) => cell.textContent).join(" "),
@@ -207,8 +208,8 @@ export default async function (page) {
   check(
     (await page.locator(".evidence-source").count()) === 1 &&
       (await page.locator(".evidence-source").evaluate((group) => {
-        const left = (selector) =>
-          group.querySelector(selector).getBoundingClientRect().left;
+        const left = (selector: string) =>
+          group.querySelector(selector)!.getBoundingClientRect().left;
         return (
           getComputedStyle(group).borderTopWidth === "0px" &&
           left("li") === left("strong") &&

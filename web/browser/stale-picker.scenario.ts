@@ -1,6 +1,7 @@
-import { ids, claim, setup } from "./fixture.js";
+import type { Page } from "playwright-core";
+import { ids, claim, setup } from "./fixture.ts";
 
-export default async function (page) {
+export default async function (page: Page) {
   const { finish } = await setup(page);
   await page.click("#more");
   if (
@@ -9,12 +10,11 @@ export default async function (page) {
       .evaluate((el) => getComputedStyle(el).resize !== "none")
   )
     throw Error("Textarea resize");
-  let release;
-  const pending = new Promise((resolve) => (release = resolve));
+  const pending = Promise.withResolvers<void>();
   await page.route(
     "**/api/averitec",
     async (route) => {
-      await pending;
+      await pending.promise;
       await route.fulfill({
         status: 503,
         json: { error: "Stale picker error" },
@@ -29,7 +29,7 @@ export default async function (page) {
   await page.fill("#claim", claim);
   await page.click("#begin");
   await page.waitForSelector(`#node-${ids.photo}`);
-  release();
+  pending.resolve();
   await page.waitForLoadState("networkidle");
   if (await page.isVisible("#error")) throw Error("Stale picker error");
   return finish();

@@ -1,7 +1,9 @@
-// Pass to playwright-cli run-code in a fresh browser on the local prototype.
-async (page) => {
-  const failures = [];
-  const test = (condition, name) => {
+// Run against the local prototype in a fresh browser.
+import type { Page } from "playwright-core";
+
+export default async (page: Page) => {
+  const failures: string[] = [];
+  const test = (condition: unknown, name: string) => {
     if (!condition) failures.push(name);
   };
   await page.goto(page.url().split("#")[0]);
@@ -19,9 +21,9 @@ async (page) => {
   )
     throw Error("Uneven card borders");
 
-  const aligned = async (id) =>
+  const aligned = async (id: string) =>
     page.locator("#" + id).evaluate(async (el) => {
-      const panel = el.closest("#notes,#detail,dialog");
+      const panel = el.closest("#notes,#detail,dialog")!;
       await Promise.allSettled(panel.getAnimations().map((a) => a.finished));
       const box = panel.getBoundingClientRect(),
         b = el.getBoundingClientRect();
@@ -77,7 +79,7 @@ async (page) => {
       .evaluate(
         (b) =>
           b.getBoundingClientRect().bottom <=
-          document.querySelector("#minimap").getBoundingClientRect().top,
+          document.querySelector("#minimap")!.getBoundingClientRect().top,
       ))
   )
     throw Error("Recenter must sit above minimap");
@@ -133,7 +135,7 @@ async (page) => {
       .evaluate(
         (el) =>
           document.activeElement === el &&
-          document.querySelector(".left").inert,
+          document.querySelector<HTMLElement>(".left")!.inert,
       ))
   )
     throw Error("Keyboard focus behind drawer");
@@ -182,14 +184,18 @@ async (page) => {
     !(await page.isVisible("#minimap"))
   )
     throw Error("Missing map controls");
-  await page.evaluate(() => document.querySelector("#pan-mode").click());
+  await page.evaluate(() =>
+    document.querySelector<HTMLButtonElement>("#pan-mode")!.click(),
+  );
   test(
     await page
       .locator(".graph-controls")
       .evaluate((el) => getComputedStyle(el).position === "sticky"),
     "Pan remains reachable",
   );
-  await page.evaluate(() => document.querySelector("#pan-mode").click());
+  await page.evaluate(() =>
+    document.querySelector<HTMLButtonElement>("#pan-mode")!.click(),
+  );
   for (const layout of ["Radial", "Constellation", "Pyramid"]) {
     await page.click("[data-layout=" + layout + "]");
     test(
@@ -204,7 +210,7 @@ async (page) => {
       const boxes = Array.from(
         map.querySelectorAll(".point,.point small"),
         (el) => ({
-          id: el.closest(".point").id,
+          id: el.closest(".point")!.id,
           r: el.getBoundingClientRect(),
         }),
       ).filter(({ r }) => r.width);
@@ -229,11 +235,11 @@ async (page) => {
     if (layout === "Constellation") {
       const clear = await page
         .locator(".edge[data-target=police]")
-        .evaluate((edge) => {
-          const matrix = edge.getScreenCTM();
-          const city = document.getElementById("node-city");
+        .evaluate((edge: SVGPathElement) => {
+          const matrix = edge.getScreenCTM()!;
+          const city = document.getElementById("node-city")!;
           const boxes = [city, city.querySelector("small")].map((el) =>
-            el.getBoundingClientRect(),
+            el!.getBoundingClientRect(),
           );
           const length = edge.getTotalLength();
           for (let i = 0; i < length; i++) {
@@ -262,7 +268,9 @@ async (page) => {
     await city.hover();
     test(!(await page.isVisible("#detail")), "hover delay");
     await page.waitForSelector("#detail", { timeout: 2500 });
-    if (!(await page.locator("#detail").evaluate((el) => el.inert)))
+    if (
+      !(await page.locator("#detail").evaluate((el: HTMLElement) => el.inert))
+    )
       throw Error(failures.concat("Preview must be inert").join(", "));
     test(
       (await page.innerText("#inspector")).includes(
@@ -288,19 +296,21 @@ async (page) => {
   const fadesOnly = () =>
     page.evaluate(() =>
       document
-        .querySelector(".plane")
+        .querySelector(".plane")!
         .getAnimations({ subtree: true })
-        .every((animation) =>
-          animation.effect
-            .getKeyframes()
-            .every(
-              (frame) =>
-                !(
-                  "scale" in frame ||
-                  "transform" in frame ||
-                  "strokeDashoffset" in frame
-                ),
-            ),
+        .every(
+          (animation) =>
+            animation.effect instanceof KeyframeEffect &&
+            animation.effect
+              .getKeyframes()
+              .every(
+                (frame) =>
+                  !(
+                    "scale" in frame ||
+                    "transform" in frame ||
+                    "strokeDashoffset" in frame
+                  ),
+              ),
         ),
     );
   await page.click("#trace");
@@ -319,7 +329,7 @@ async (page) => {
       .locator(".edge.filling")
       .first()
       .evaluate(
-        (path) =>
+        (path: SVGPathElement) =>
           path.checkVisibility() &&
           path.getTotalLength() > 0 &&
           getComputedStyle(path).stroke !== "none",
@@ -349,8 +359,8 @@ async (page) => {
       .evaluateAll((nodes) =>
         nodes.every(
           (el) =>
-            el.querySelector(".metadata").textContent ===
-            el.querySelector("b").textContent + " " + el.dataset.kind,
+            el.querySelector(".metadata")!.textContent ===
+            el.querySelector("b")!.textContent + " " + el.dataset.kind,
         ),
       ),
     "card headings show ID and type",
@@ -361,21 +371,21 @@ async (page) => {
 
     "notes only in sidebar",
   );
-  const map = await page.locator(".map").boundingBox();
+  const map = (await page.locator(".map").boundingBox())!;
   const point = page.locator("#node-main");
-  const before = await point.boundingBox();
+  const before = (await point.boundingBox())!;
   await page.mouse.move(map.x + 12, map.y + 60);
   await page.mouse.down();
   await page.mouse.move(map.x + 65, map.y + 90);
   await page.mouse.up();
-  const after = await point.boundingBox();
+  const after = (await point.boundingBox())!;
   test(
     Math.round(after.x - before.x) === 53 &&
       Math.round(after.y - before.y) === 30,
     "pan canvas",
   );
   await point.click();
-  test((await point.boundingBox()).x === after.x, "selection preserves pan");
+  test((await point.boundingBox())!.x === after.x, "selection preserves pan");
   await page.keyboard.press("Escape");
   await page.click("#node-dogs");
   await page.locator("#center-map").scrollIntoViewIfNeeded();
@@ -390,7 +400,7 @@ async (page) => {
   );
   await page.keyboard.press("Escape");
   await page.click("#center-map");
-  test((await point.boundingBox()).x === before.x, "recenter graph");
+  test((await point.boundingBox())!.x === before.x, "recenter graph");
   await page.click("#node-dogs");
   test(await aligned("dismiss"), "detail close inset");
   await page.click("#connections");
@@ -404,7 +414,7 @@ async (page) => {
   test(await detail.isVisible(), "retain selection on closing connections");
   await page.keyboard.press("Escape");
   await article.scrollIntoViewIfNeeded();
-  const card = await article.boundingBox();
+  const card = (await article.boundingBox())!;
   await page.mouse.move(card.x + card.width / 2, card.y + card.height / 2);
   await page.mouse.down();
   await page.mouse.move(card.x, card.y + card.height);
@@ -428,7 +438,7 @@ async (page) => {
       .evaluate((el) => getComputedStyle(el).outlineStyle !== "none"),
     "keyboard preview overrides stationary pointer",
   );
-  const box = await entry.boundingBox();
+  const box = (await entry.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2 + 1, box.y + box.height / 2);
   test(
     await article.evaluate((el) => el.classList.contains("preview")),
@@ -450,7 +460,7 @@ async (page) => {
   );
   test(
     await page.locator("#inspector").evaluate((el) => {
-      const map = document.querySelector(".map").getBoundingClientRect(),
+      const map = document.querySelector(".map")!.getBoundingClientRect(),
         box = el.getBoundingClientRect();
       return (
         box.top >= Math.max(map.top, 0) &&
@@ -491,7 +501,7 @@ async (page) => {
   const method = page.locator("#methodology");
   test(!(await method.locator(":scope > p").count()), "methodology is a graph");
   const outline = method.locator("#method-outline");
-  async function choose(name) {
+  async function choose(name: string) {
     if (
       await outline.evaluate((node) =>
         node.matches("[popover]:not(:popover-open)"),
@@ -595,7 +605,7 @@ async (page) => {
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
       value: {
-        writeText: async (text) => {
+        writeText: async (text: string) => {
           window.copied = text;
         },
       },
@@ -630,7 +640,7 @@ async (page) => {
   );
   await page.click("#verification button");
   const link = page.locator("#inspector a");
-  const url = await link.getAttribute("href");
+  const url = (await link.getAttribute("href"))!;
   await page.reload();
   await page.click("#node-footage");
   await page.click("#connections");
@@ -658,8 +668,10 @@ async (page) => {
       (await page.locator(".edge").count()) && !(await page.isVisible("#skip")),
     "reduced motion",
   );
-  const graph = async (selector) =>
-    page.locator(selector).evaluate(async (a) => (await fetch(a.href)).json());
+  const graph = async (selector: string): Promise<{ "@graph": unknown[] }> =>
+    page
+      .locator(selector)
+      .evaluate(async (a: HTMLAnchorElement) => (await fetch(a.href)).json());
   test((await graph("#download"))["@graph"].length > 9, "export reasoning");
   await page.click("#more");
   await page.click("#new-case");
@@ -667,12 +679,15 @@ async (page) => {
   await input.fill("");
   await page.evaluate(async () => {
     const dt = new DataTransfer();
-    const blob = await new Promise((resolve) =>
-      document.createElement("canvas").toBlob(resolve),
+    const blob = await new Promise<Blob>((resolve, reject) =>
+      document.createElement("canvas").toBlob((value) => {
+        if (value) resolve(value);
+        else reject(Error("Canvas did not produce a blob"));
+      }),
     );
     dt.items.add(new File([blob], "image.png", { type: "image/png" }));
     dt.setData("text/plain", "Post https://example.org/post");
-    document.querySelector("#source-text").dispatchEvent(
+    document.querySelector("#source-text")!.dispatchEvent(
       new ClipboardEvent("paste", {
         clipboardData: dt,
         bubbles: true,
@@ -715,7 +730,7 @@ async (page) => {
   await page.waitForSelector("#start");
   await page.evaluate(
     () =>
-      new Promise((resolve) => {
+      new Promise<void>((resolve) => {
         window.addEventListener("hashchange", () => resolve(), { once: true });
         history.back();
       }),

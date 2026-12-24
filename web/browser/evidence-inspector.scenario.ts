@@ -1,6 +1,7 @@
-import { casePath, ids, priorCaseId, setup, submit } from "./fixture.js";
+import type { Page } from "playwright-core";
+import { casePath, ids, priorCaseId, setup, submit } from "./fixture.ts";
 
-export default async function (page) {
+export default async function (page: Page) {
   const { check, data, finish, requests } = await setup(page);
   await submit(page);
   const example = page.getByRole("button", {
@@ -109,8 +110,8 @@ export default async function (page) {
   check(
     await pin.evaluate((button) => {
       const box = button.getBoundingClientRect();
-      const close = document.getElementById("dismiss").getBoundingClientRect();
-      const icon = button.querySelector("svg").getBoundingClientRect();
+      const close = document.getElementById("dismiss")!.getBoundingClientRect();
+      const icon = button.querySelector("svg")!.getBoundingClientRect();
       return (
         box.height === close.height &&
         box.width === close.width &&
@@ -164,7 +165,7 @@ export default async function (page) {
         links.length === 2 &&
         links.every(
           (a) =>
-            a.compareDocumentPosition(content) &
+            a.compareDocumentPosition(content!) &
             Node.DOCUMENT_POSITION_FOLLOWING,
         )
       );

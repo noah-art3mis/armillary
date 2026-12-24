@@ -1,6 +1,7 @@
-import { casePath, ids, incomplete, setup, submit } from "./fixture.js";
+import type { Page } from "playwright-core";
+import { casePath, ids, incomplete, setup, submit } from "./fixture.ts";
 
-export default async function (page) {
+export default async function (page: Page) {
   const { check, data, finish } = await setup(page);
   incomplete(data);
   await submit(page);
@@ -104,12 +105,14 @@ export default async function (page) {
   const matches = answer.locator(`button[data-node="${ids.publisher}"]`);
   check(
     (await matches.count()) === 2 &&
-      (await matches.last().getAttribute("aria-label")).endsWith("Airport"),
+      (await matches.last().getAttribute("aria-label"))!.endsWith("Airport"),
     "Ambiguous or repeated publisher match",
   );
   await matches.last().click();
   check(
-    await page.evaluate(() => document.activeElement.textContent === "Airport"),
+    await page.evaluate(
+      () => document.activeElement!.textContent === "Airport",
+    ),
     "Wrong publisher",
   );
   await page.click("#dismiss");
@@ -117,7 +120,7 @@ export default async function (page) {
   await matches.first().click();
   check(
     await page.evaluate(
-      () => document.activeElement.textContent === "Schedule",
+      () => document.activeElement!.textContent === "Schedule",
     ),
     "Focused a snippet instead of the result",
   );

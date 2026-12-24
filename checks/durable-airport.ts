@@ -1,5 +1,12 @@
 // Offline prototype. Only the model and source reads are scripted.
 // Pi runs the tool round and stores the conversation and case in SQLite.
+import type { Context as ExecutionContext } from "@earendil-works/chord/context";
+import type {
+  AssistantMessage,
+  Context,
+  Message,
+  Model,
+} from "@earendil-works/pi-ai";
 import { stat } from "node:fs/promises";
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/chord/context";
 import {
@@ -18,7 +25,36 @@ import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite
 import airport from "../fixtures/airport.json" with { type: "json" };
 
 const { claim, log } = airport;
-const requests = [
+type SourceId = "bulletin" | "log";
+type ReadRequest = {
+  id: SourceId;
+  thread: string;
+  date: string;
+  purpose: string;
+};
+type InputEvent =
+  | { type: "start"; claim: string; requests: ReadRequest[] }
+  | { type: "correct"; date: string }
+  | { type: "stop"; thread: string };
+type AirportEvent =
+  | InputEvent
+  | (ReadRequest & { type: "interrupted" | "blocked" })
+  | (ReadRequest & { type: "result"; quote: string });
+type History = {
+  events: AirportEvent[];
+  reads: Record<
+    string,
+    { id: SourceId; output?: string; interrupted?: boolean }
+  >;
+};
+type Options = {
+  read: (id: SourceId, context: ExecutionContext) => unknown;
+  onTurn: (messages: Message[]) => void;
+  onResult: (id: SourceId) => unknown;
+  readOnly?: boolean;
+  repeatStoppedRequest?: boolean;
+};
+const requests: ReadRequest[] = [
   {
     id: "bulletin",
     thread: "cargo",
@@ -38,7 +74,7 @@ const sources = {
     "The passenger terminal is closed on 12 May. Cargo operations are exempt.",
 };
 
-const investigation = defineDoc({
+const investigation = defineDoc<History>({
   kind: "airport.history",
   version: 1,
   scope: "conversation",
@@ -48,7 +84,7 @@ const investigation = defineDoc({
   checkpointWhen: () => false,
 });
 
-function project(history) {
+function project(history: AirportEvent[]) {
   const date = history.findLast((e) => e.type === "correct")?.date ?? "12 May";
   const stopped = history.filter((e) => e.type === "stop").map((e) => e.thread);
   const results = history
@@ -64,24 +100,29 @@ function project(history) {
   return { history, date, stopped, results };
 }
 
-const model = {
+const model: Model<"openai-completions"> = {
   id: "airport",
   provider: "fixture",
   api: "openai-completions",
   name: "Recorded airport",
   contextWindow: 0,
+  maxTokens: 0,
+  baseUrl: "",
   reasoning: false,
   input: ["text"],
   cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
 };
-function recordedModels(onTurn, repeatStoppedRequest) {
+function recordedModels(
+  onTurn: Options["onTurn"],
+  repeatStoppedRequest: boolean,
+) {
   return Object.assign(createModels(), {
     getModel: () => model,
-    streamSimple(_, { messages }) {
+    streamSimple(_: Model<"openai-completions">, { messages }: Context) {
       onTurn(messages);
       const turn = messages.filter((m) => m.role === "assistant").length;
       const first = turn === 0;
-      const content = first
+      const content: AssistantMessage["content"] = first
         ? requests.map((args) => ({
             type: "toolCall",
             id: args.id,
@@ -129,8 +170,14 @@ function recordedModels(onTurn, repeatStoppedRequest) {
 }
 
 export async function openAirport(
-  path,
-  { read, onTurn, onResult, readOnly = false, repeatStoppedRequest = false },
+  path: string,
+  {
+    read,
+    onTurn,
+    onResult,
+    readOnly = false,
+    repeatStoppedRequest = false,
+  }: Options,
 ) {
   const registry = createRegistry();
   const tool = defineTool({
@@ -146,41 +193,62 @@ export async function openAirport(
     // Re-enter the wrapper on recovery, never the source read itself.
     replay: "safe",
     async execute(args, api, context) {
+      if (
+        typeof args !== "object" ||
+        args === null ||
+        !("id" in args) ||
+        (args.id !== "bulletin" && args.id !== "log") ||
+        !("thread" in args) ||
+        typeof args.thread !== "string" ||
+        !("date" in args) ||
+        typeof args.date !== "string" ||
+        !("purpose" in args) ||
+        typeof args.purpose !== "string"
+      )
+        throw Error("Invalid recorded source arguments");
+      const request: ReadRequest = {
+        id: args.id,
+        thread: args.thread,
+        date: args.date,
+        purpose: args.purpose,
+      };
       const key = String(api.taskId);
       const previous = await api.commit(async (tx) => {
         const state = await tx.doc(investigation, api.conversationId);
         const prior = state.reads[key];
         if (prior) {
           if (prior.output === undefined && !prior.interrupted) {
-            state.events.push({ type: "interrupted", ...args });
+            state.events.push({ type: "interrupted", ...request });
             prior.interrupted = true;
           }
           return { ...prior };
         }
-        if (project(state.events).stopped.includes(args.thread)) {
-          state.events.push({ type: "blocked", ...args });
-          state.reads[key] = { id: args.id, output: "stopped" };
+        if (project(state.events).stopped.includes(request.thread)) {
+          state.events.push({ type: "blocked", ...request });
+          state.reads[key] = { id: request.id, output: "stopped" };
           return { output: "stopped" };
         }
-        state.reads[key] = { id: args.id };
+        state.reads[key] = { id: request.id };
       }, context);
       if (previous) {
         if (previous.output === undefined)
           throw Error(
-            "Interrupted before saving " + args.id + ". Outcome unknown.",
+            "Interrupted before saving " + request.id + ". Outcome unknown.",
           );
         return { output: [{ type: "text", text: previous.output }] };
       }
-      await read(args.id, context);
-      const quote = sources[args.id];
+      await read(request.id, context);
+      const quote = sources[request.id];
       const output = await api.commit(async (tx) => {
         const state = await tx.doc(investigation, api.conversationId);
-        state.events.push({ type: "result", ...args, quote });
-        const status = project(state.events).results.at(-1).status;
+        state.events.push({ type: "result", ...request, quote });
+        const result = project(state.events).results.at(-1);
+        if (!result) throw Error("Airport result was not recorded");
+        const { status } = result;
         state.reads[key].output = status === "current" ? quote : status;
         return state.reads[key].output;
       }, context);
-      await onResult(args.id);
+      await onResult(request.id);
       return { output: [{ type: "text", text: output }] };
     },
   });
@@ -209,18 +277,19 @@ export async function openAirport(
   }
   // Admitting an input also wakes Pi. Only Start or Resume may do that.
   let active = false;
-  async function input(event, content) {
+  const conversation = root;
+  async function input(event: InputEvent, content: string) {
     if (event.type !== "start" && !active)
       throw Error("Resume before giving instructions");
-    return root.commit(async (tx) => {
-      const { events } = await tx.doc(investigation, root.id);
+    return conversation.commit(async (tx) => {
+      const { events } = await tx.doc(investigation, conversation.id);
       if (event.type === "start" && events.length)
         throw Error("Case already started");
-      const id = await root.admit(
-        tx,
-        { type: "input", content, whenBusy: "steer" },
-        ctx,
-      );
+      const id = await conversation.admit(tx, {
+        type: "input",
+        content,
+        whenBusy: "steer",
+      });
       events.push(event);
       return id;
     }, ctx);
@@ -235,14 +304,16 @@ export async function openAirport(
       const id = await input({ type: "start", claim, requests }, claim);
       active = true;
       const run = await harness.submission(id, ctx);
+      if (!run) throw Error("Airport submission was not recorded");
       return { wait: () => run.wait(ctx) };
     },
-    correct: (date) => input({ type: "correct", date }, "I meant " + date),
-    stop: (thread) =>
+    correct: (date: string) =>
+      input({ type: "correct", date }, "I meant " + date),
+    stop: (thread: string) =>
       input({ type: "stop", thread }, "Stop checking " + thread),
     async snapshot() {
       return project(
-        (await harness.snapshot(investigation, root.id, ctx)).events,
+        (await harness.snapshot(investigation, root.id, ctx))?.events ?? [],
       );
     },
     close: () => harness.close(ctx),

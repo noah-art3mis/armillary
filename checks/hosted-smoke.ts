@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { browserSession } from "./browser-session.js";
+import { browserSession } from "./browser-session.ts";
 import { start } from "../hosted/server.ts";
 import { defaultModel } from "../adapters/openrouter/catalog.ts";
 const dir = await mkdtemp(join(tmpdir(), "armillary-browser-"));
@@ -23,10 +23,13 @@ const server = await start({
   },
 });
 try {
-  await browserSession(dir, server.origin, "hosted", {
-    file: "hosted/check.browser.js",
-    expected: "Hosted passed",
-  });
+  await browserSession(
+    dir,
+    server.origin,
+    "hosted",
+    "hosted/check.browser.ts",
+    "Hosted passed",
+  );
 } finally {
   await server.close();
   await rm(dir, { recursive: true, force: true });

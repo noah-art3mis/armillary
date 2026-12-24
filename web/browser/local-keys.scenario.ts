@@ -1,14 +1,15 @@
-export default async function (page) {
+import type { Page } from "playwright-core";
+export default async function (page: Page) {
   const localKeys = { openrouter: "missing", exa: "missing" };
   let failRefresh = false;
   await page.addInitScript(() => {
     const request = window.fetch;
     window.fetch = (url, options) => {
-      if (String(url).endsWith("/api/keys")) window.keySignal = options.signal;
+      if (String(url).endsWith("/api/keys")) window.keySignal = options?.signal;
       return request(url, options);
     };
   });
-  const pending = Promise.withResolvers();
+  const pending = Promise.withResolvers<void>();
   await page.route("**/api/config", async (route) => {
     if (failRefresh) return route.abort();
     const response = await route.fetch();
@@ -16,7 +17,12 @@ export default async function (page) {
     await route.fulfill({ json: { ...config, cases: [], localKeys } });
   });
   await page.route("**/api/keys", async (route) => {
-    const { provider, key } = route.request().postDataJSON();
+    const {
+      provider,
+      key,
+    }: { provider: keyof typeof localKeys; key?: string } = route
+      .request()
+      .postDataJSON();
     if (key === "slow") await pending.promise;
     if (key === "bad")
       return route.fulfill({ status: 400, json: { error: "Invalid fixture" } });
@@ -113,7 +119,7 @@ export default async function (page) {
   const remove = page.locator("#remove-openrouter");
   const cancelled =
     (await remove.isEnabled()) &&
-    (await page.evaluate(() => window.keySignal.aborted));
+    (await page.evaluate(() => window.keySignal?.aborted));
   pending.resolve();
   if (!cancelled) throw Error("Closing Settings left the request running");
   await page.click("#remove-openrouter");
@@ -154,14 +160,14 @@ export default async function (page) {
   await page.waitForSelector("#connect-exa");
   await page.click("#close-settings");
   localKeys.exa = "saved";
-  const refresh = Promise.withResolvers();
-  const started = Promise.withResolvers();
+  const refresh = Promise.withResolvers<void>();
+  const started = Promise.withResolvers<void>();
   await page.route("**/api/config", async (route) => {
     started.resolve();
     await refresh.promise;
     await route.fallback();
   });
-  const submitted = Promise.withResolvers();
+  const submitted = Promise.withResolvers<{ text?: string }>();
   await page.route("**/api/cases", async (route) => {
     submitted.resolve(route.request().postDataJSON());
     await route.fulfill({ status: 400, json: { error: "Fixture stopped" } });

@@ -1,6 +1,10 @@
+import type { Investigation } from "../domain/events.ts";
+import { deliverSnapshot, installStream } from "./browser/page.ts";
 // Run against a populated local airport case in a disposable browser.
-async (page) => {
-  const check = (ok, message) => {
+import type { Page } from "playwright-core";
+
+export default async (page: Page) => {
+  const check = (ok: unknown, message: string) => {
     if (!ok) throw Error(message);
   };
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -21,9 +25,9 @@ async (page) => {
       const map = document.querySelector(".map");
       return (
         document.elementFromPoint(
-          document.querySelector("#status").getBoundingClientRect().right + 10,
+          document.querySelector("#status")!.getBoundingClientRect().right + 10,
           document
-            .querySelector("#example .graph-controls")
+            .querySelector("#example .graph-controls")!
             .getBoundingClientRect().bottom - 15,
         ) === map
       );
@@ -32,9 +36,11 @@ async (page) => {
   );
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const steady = await page.evaluate(() => {
-    const n = document.querySelector("#node-e1");
+    const n = document.querySelector("#node-e1")!;
     const w = n.getBoundingClientRect().width;
-    document.querySelector("#example [data-layout=Constellation]").click();
+    document
+      .querySelector<HTMLButtonElement>("#example [data-layout=Constellation]")!
+      .click();
     return Math.round(n.getBoundingClientRect().width) === Math.round(w);
   });
   check(steady, "Node width jumps on first frame");
@@ -137,14 +143,14 @@ async (page) => {
     await page.evaluate(() => document.fonts.ready);
     // Measure both rows in one layout after the summary resize has settled.
     await page.waitForFunction(() => {
-      const summary = document.querySelector("#case-summary");
+      const summary = document.querySelector("#case-summary")!;
       const claimHeight = document
-        .querySelector("#example")
+        .querySelector<HTMLElement>("#example")!
         .style.getPropertyValue("--claim-height");
       return (
         parseFloat(claimHeight) === summary.getBoundingClientRect().height &&
         Math.round(
-          document.querySelector(".map").getBoundingClientRect().bottom,
+          document.querySelector(".map")!.getBoundingClientRect().bottom,
         ) <= innerHeight
       );
     });
@@ -162,9 +168,9 @@ async (page) => {
     const { map, mini } = await page
       .locator("#example .left")
       .evaluate((left) => ({
-        map: left.querySelector(".map").getBoundingClientRect().toJSON(),
+        map: left.querySelector(".map")!.getBoundingClientRect().toJSON(),
         mini: left
-          .querySelector(".minimap-slot")
+          .querySelector(".minimap-slot")!
           .getBoundingClientRect()
           .toJSON(),
       }));
@@ -172,13 +178,13 @@ async (page) => {
       mini && mini.x < mini.width && mini.y > height / 2,
       "Map controls should be bottom left at " + width,
     );
-    const minimap = await page.locator("#minimap").boundingBox();
+    const minimap = (await page.locator("#minimap").boundingBox())!;
     check(
       map.bottom >= mini.bottom,
       "Graph must fill the space behind the minimap",
     );
     for (const id of ["center-map", "zoom-out", "zoom-in"]) {
-      const control = await page.locator("#" + id).boundingBox();
+      const control = (await page.locator("#" + id).boundingBox())!;
       check(
         control.y + control.height <= minimap.y,
         id + " belongs above the minimap",
@@ -186,9 +192,9 @@ async (page) => {
     }
     const summary = page.locator("#case-summary");
     check(await summary.isVisible(), "Missing case summary");
-    const verdict = await summary.locator("#status strong").boundingBox();
-    const cost = await page.locator("#spent").boundingBox();
-    const menu = await page.locator("#more").boundingBox();
+    const verdict = (await summary.locator("#status strong").boundingBox())!;
+    const cost = (await page.locator("#spent").boundingBox())!;
+    const menu = (await page.locator("#more").boundingBox())!;
     check(
       cost.x + cost.width <= menu.x &&
         cost.y < menu.y + menu.height &&
@@ -205,16 +211,16 @@ async (page) => {
       "Layout pair first and log last",
     );
     if (width === 1440) {
-      const tools = await page.locator("#open-investigation").boundingBox();
+      const tools = (await page.locator("#open-investigation").boundingBox())!;
       check(
         !(await page.isVisible("#library")) && !(await page.isVisible("#play")),
         "Redundant header actions",
       );
-      const logo = await page.locator("header h1").boundingBox();
+      const logo = (await page.locator("header h1").boundingBox())!;
 
-      const log = await sheet.boundingBox();
+      const log = (await sheet.boundingBox())!;
       await page.click("#more");
-      const dropdown = await page.locator("#menu").boundingBox();
+      const dropdown = (await page.locator("#menu").boundingBox())!;
       check(
         Math.abs(dropdown.x + dropdown.width - menu.x - menu.width) < 1,
         "Align dropdown with its trigger beside the log",
@@ -222,10 +228,10 @@ async (page) => {
       await page.keyboard.press("Escape");
       check(
         log.y < logo.y + logo.height &&
-          (await page.locator("#more").boundingBox()).x < log.x,
+          (await page.locator("#more").boundingBox())!.x < log.x,
         "Log should extend beside navbar",
       );
-      const last = await page.locator("#notes-toggle").boundingBox();
+      const last = (await page.locator("#notes-toggle").boundingBox())!;
       check(last.x + last.width <= log.x, "Log and graph controls overlap");
       check(
         verdict.y < tools.y + tools.height && log.y < tools.y + tools.height,
@@ -243,15 +249,15 @@ async (page) => {
         verdict.x < width / 4 &&
         rect.x < width / 2 &&
         rect.y >= claim.y + claim.height &&
-        verdict.y >= (await page.locator("header").boundingBox()).height,
+        verdict.y >= (await page.locator("header").boundingBox())!.height,
       "Verdict, claim and report should sit at top left at " + width,
     );
     if (await page.isHidden("#notes"))
       await page.locator("#notes-toggle").press("Enter");
     check(
       (await sheet.locator(".case-search svg").isVisible()) &&
-        (await search.boundingBox()).width >
-          (await sheet.boundingBox()).width / 2,
+        (await search.boundingBox())!.width >
+          (await sheet.boundingBox())!.width / 2,
       "Use the space for search",
     );
     const draft = page.locator("#message");
@@ -275,17 +281,20 @@ async (page) => {
     );
     await page.emulateMedia({ reducedMotion: "no-preference" });
     for (const value of ["First line\nSecond line", ""]) {
-      const moved = await draft.evaluate(async (input, text) => {
-        const start = input.clientHeight;
-        input.value = text;
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-        const animations = input.getAnimations();
-        await Promise.all(animations.map((animation) => animation.finished));
-        return (
-          animations.length > 0 &&
-          (text ? input.clientHeight > start : input.clientHeight < start)
-        );
-      }, value);
+      const moved = await draft.evaluate(
+        async (input: HTMLTextAreaElement, text) => {
+          const start = input.clientHeight;
+          input.value = text;
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+          const animations = input.getAnimations();
+          await Promise.all(animations.map((animation) => animation.finished));
+          return (
+            animations.length > 0 &&
+            (text ? input.clientHeight > start : input.clientHeight < start)
+          );
+        },
+        value,
+      );
       check(
         moved,
         value ? "Draft did not animate open" : "Draft did not animate closed",
@@ -295,8 +304,8 @@ async (page) => {
     const full = await page
       .locator("#conversation .report-link")
       .first()
-      .evaluate((button) => {
-        const entry = button.parentElement;
+      .evaluate((button: HTMLElement) => {
+        const entry = button.parentElement!;
         const css = getComputedStyle(entry);
         return (
           getComputedStyle(button).fontFamily.includes("Fraunces") &&
@@ -309,7 +318,7 @@ async (page) => {
     check(full, "Log report action should fill its line at " + width);
     check(
       await page.evaluate(
-        () => document.scrollingElement.scrollHeight <= innerHeight,
+        () => document.scrollingElement!.scrollHeight <= innerHeight,
       ),
       "Opening the investigation sheet should not scroll the page at " + width,
     );
@@ -353,16 +362,16 @@ async (page) => {
     await pop
       .locator("[data-pin]")
       .evaluate(
-        (el) =>
+        (el: HTMLButtonElement) =>
           !el.innerText &&
           el.querySelector("svg") &&
           el.getAttribute("aria-label") === "Pin" &&
           el.getBoundingClientRect().right >
-            el.closest("#citation-preview").getBoundingClientRect().right - 25,
+            el.closest("#citation-preview")!.getBoundingClientRect().right - 25,
       ),
     "Expected icon at right",
   );
-  const rect = await pop.boundingBox();
+  const rect = (await pop.boundingBox())!;
   await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2, {
     steps: 12,
   });
@@ -380,16 +389,16 @@ async (page) => {
   await pop.locator("[data-pin]").click();
   const pin = page.locator(".pinned-card").first();
   const handle = pin.locator("[data-move]");
-  const startPin = await handle.boundingBox();
+  const startPin = (await handle.boundingBox())!;
   check(startPin && (await pin.isVisible()), "Card did not pin");
   const px = startPin.x + startPin.width / 2,
     py = startPin.y + startPin.height / 2;
   await page.mouse.move(px, py);
   await page.mouse.down();
-  await page.mouse.move(page.viewportSize().width - 1, py + 32, { steps: 5 });
+  await page.mouse.move(page.viewportSize()!.width - 1, py + 32, { steps: 5 });
   await page.mouse.up();
   check(
-    (await handle.boundingBox()).x > startPin.x,
+    (await handle.boundingBox())!.x > startPin.x,
     "Pinned card did not drag",
   );
   await page.locator("#node-claim").hover();
@@ -448,7 +457,7 @@ async (page) => {
 
     check((await page.getAttribute(".map", "data-view")) === view, view);
     const target = page.locator("#node-e1");
-    const box = await target.boundingBox();
+    const box = (await target.boundingBox())!;
     const x = box.x + box.width / 2,
       y = box.y + box.height / 2;
     await page.mouse.move(x, y);
@@ -465,20 +474,20 @@ async (page) => {
       view + " small pointer movement swallowed selection",
     );
     await page.click("#dismiss");
-    const next = await target.boundingBox();
+    const next = (await target.boundingBox())!;
     const cx = next.x + next.width / 2,
       cy = next.y + next.height / 2;
     await page.mouse.move(cx, cy);
     await page.mouse.down();
     await page.mouse.move(cx + 7, cy);
     if (view === "Constellation") {
-      const claim = await page.locator("#node-claim").boundingBox();
+      const claim = (await page.locator("#node-claim").boundingBox())!;
       await page.mouse.move(
         claim.x + claim.width / 2,
         claim.y + claim.height / 2,
         { steps: 5 },
       );
-      const moved = await target.boundingBox();
+      const moved = (await target.boundingBox())!;
       check(
         moved.x + moved.width <= claim.x ||
           moved.x >= claim.x + claim.width ||
@@ -588,7 +597,8 @@ async (page) => {
       .locator(".journal-report section > h4")
       .first()
       .evaluate((section) => {
-        const heading = section.nextElementSibling.querySelector(":scope > h5");
+        const heading =
+          section.nextElementSibling!.querySelector(":scope > h5");
         return (
           heading &&
           parseFloat(getComputedStyle(section).fontSize) >
@@ -601,7 +611,9 @@ async (page) => {
   const heights = await page
     .locator("#report[open] .coverage")
     .first()
-    .evaluate((table) => Array.from(table.rows, (r) => r.offsetHeight));
+    .evaluate((table: HTMLTableElement) =>
+      Array.from(table.rows, (r) => r.offsetHeight),
+    );
   check(
     heights.length && heights.every((h) => h === heights[0]),
     "Short coverage groups stretched to fill the column",
@@ -627,7 +639,8 @@ async (page) => {
   await page.click("#play");
   await page.selectOption("#speed", "16");
   await page.waitForFunction(
-    () => Number(document.querySelector("#position").value) > 0,
+    () =>
+      Number(document.querySelector<HTMLInputElement>("#position")!.value) > 0,
   );
   await page.locator("#position").press("Home");
   await page.selectOption("#speed", "2");
@@ -692,7 +705,7 @@ async (page) => {
   await page.click("#example [data-layout=Constellation]");
 
   await page.waitForSelector(".map:not([data-moving])");
-  const start = await page.locator("#node-e1").boundingBox();
+  const start = (await page.locator("#node-e1").boundingBox())!;
   const x = start.x + start.width / 2,
     y = start.y + start.height / 2;
   await page.mouse.move(x, y);
@@ -705,8 +718,8 @@ async (page) => {
   await page.waitForSelector(".map:not([data-moving])");
   await page.locator("#node-e1").press("Enter");
   const frames = await page.evaluate(async () => {
-    document.getElementById("branches-toggle").click();
-    const point = document.getElementById("node-e2");
+    document.getElementById("branches-toggle")!.click();
+    const point = document.getElementById("node-e2")!;
     const frames = [];
     do {
       const style = getComputedStyle(point);
@@ -716,7 +729,7 @@ async (page) => {
         new DOMMatrix(style.transform).a,
       ]);
       await new Promise(requestAnimationFrame);
-    } while (point.closest(".map").hasAttribute("data-moving"));
+    } while (point.closest(".map")!.hasAttribute("data-moving"));
     frames.push([point.offsetLeft, point.offsetTop, 1]);
     return frames;
   });
@@ -724,7 +737,7 @@ async (page) => {
   check(
     frames.some(([, , scale]) => scale > 1) &&
       frames.every(
-        ([x, y]) => x === frames.at(-1)[0] && y === frames.at(-1)[1],
+        ([x, y]) => x === frames.at(-1)![0] && y === frames.at(-1)![1],
       ),
     "New node should pop in place",
   );
@@ -733,38 +746,32 @@ async (page) => {
   check(
     await page.evaluate(
       () =>
-        document.querySelector(".zoom-tools").getBoundingClientRect().bottom <=
-        document.querySelector("#minimap").getBoundingClientRect().top,
+        document.querySelector(".zoom-tools")!.getBoundingClientRect().bottom <=
+        document.querySelector("#minimap")!.getBoundingClientRect().top,
     ),
     "Zoom controls overlap the mobile minimap",
   );
   const usable = await page.evaluate(async () => {
-    const claim = document.querySelector("#case-title");
+    const claim = document.querySelector("#case-title")!;
     claim.textContent = claim.textContent.repeat(80);
     await new Promise((resolve) =>
       requestAnimationFrame(() => requestAnimationFrame(resolve)),
     );
     return (
       !claim.closest(".graph-controls") &&
-      document.querySelector(".map").clientHeight > 0
+      document.querySelector(".map")!.clientHeight > 0
     );
   });
   check(usable, "Long claim collapsed the mobile constellation");
   await page.setViewportSize({ width: 1440, height: 900 });
   const api = "/api/cases/" + page.url().split("#case=")[1];
-  await page.addInitScript(() => {
-    window.EventSource = class {
-      constructor() {
-        window.testStream = this;
-      }
-      close() {}
-    };
-  });
-  let fixture;
+  await page.addInitScript(installStream);
+  const initialSnapshot = Promise.withResolvers<Investigation>();
   await page.route("**" + api, async (route) => {
     const response = await route.fetch();
-    fixture = await response.json();
-    await route.fulfill({ json: { ...fixture, status: "running" } });
+    const data: Investigation = await response.json();
+    initialSnapshot.resolve(data);
+    await route.fulfill({ json: { ...data, status: "running" } });
   });
   await page.reload();
   await page.waitForSelector("#node-claim");
@@ -785,24 +792,21 @@ async (page) => {
     (await spinner()) === "none" && (await busy()) === "true/none",
     "Loading gradient ignores motion preference",
   );
-  await page.evaluate(
-    (x) => window.testStream.onmessage({ data: JSON.stringify(x) }),
-    {
-      ...fixture,
-      events: [
-        ...fixture.events,
-        { ...fixture.events.find((e) => e.id === "e7"), id: "e99" },
-      ].map((e) =>
-        e.type === "report"
-          ? {
-              ...e,
-              detail:
-                "The airport counted flights [source-e3, source-e7]. Annual reports give 1,123 cargo flights at 30 June 2008, 1,250 at 30 June 2009, 1,289/1,290 at 30 June 2010 and 1,325 at 30 June 2011 [source-e3, e7], and the airport revised its counting method. Total flights rose from 2,002 (2008) to 2,341 (2011) [source-e7, e99]. Unverified [source-e7, source-e4].\n\nThe records do not show 10 flights on 1 May 2024 and 20 on 2 May 2024 [source-e3].",
-            }
-          : e,
-      ),
-    },
-  );
+  const fixture = await initialSnapshot.promise;
+  const passage = fixture.events.find((e) => e.id === "e7");
+  if (!passage) throw Error("Airport fixture is missing cargo evidence");
+  await page.evaluate(deliverSnapshot, {
+    ...fixture,
+    events: [...fixture.events, { ...passage, id: "e99" }].map((e) =>
+      e.type === "report"
+        ? {
+            ...e,
+            detail:
+              "The airport counted flights [source-e3, source-e7]. Annual reports give 1,123 cargo flights at 30 June 2008, 1,250 at 30 June 2009, 1,289/1,290 at 30 June 2010 and 1,325 at 30 June 2011 [source-e3, e7], and the airport revised its counting method. Total flights rose from 2,002 (2008) to 2,341 (2011) [source-e7, e99]. Unverified [source-e7, source-e4].\n\nThe records do not show 10 flights on 1 May 2024 and 20 on 2 May 2024 [source-e3].",
+          }
+        : e,
+    ),
+  });
   await page.click("#open-report");
   const answer = page.locator("#report .report-entry .report-body").first();
   check(
@@ -828,20 +832,22 @@ async (page) => {
   );
   await page.unrouteAll();
 
+  const portugueseSnapshot = Promise.withResolvers<Investigation>();
   await page.route("**" + api, async (route) => {
-    const response = await route.fetch(),
-      data = await response.json();
+    const response = await route.fetch();
+    const data: Investigation = await response.json();
     data.title = data.events[0].title =
       "O aeroporto fechou para todos os voos em maio?";
     data.status = "running";
-    fixture = data;
     const original = data.events.find((e) => e.type === "report");
+    if (!original) throw Error("Airport fixture is missing its assessment");
     data.events.push({
       ...original,
       id: "e90",
       title: "Um voo de carga decolou em maio",
       detail: "O aeroporto não fechou para todos os voos.",
     });
+    portugueseSnapshot.resolve(data);
     await route.fulfill({ response, json: data });
   });
   await page.reload();
@@ -863,17 +869,15 @@ async (page) => {
     "Missing assessment history",
   );
   await page.click("#report summary");
-  const historical = fixture.events.find((e) => e.type === "report").id;
+  const portuguese = await portugueseSnapshot.promise;
+  const historical = portuguese.events.find((e) => e.type === "report")!.id;
   await page.click('#report details .chip[data-node="' + historical + '"]');
-  await page.evaluate(
-    (data) => window.testStream.onmessage({ data: JSON.stringify(data) }),
-    {
-      ...fixture,
-      status: "paused",
-      uncertain: true,
-      error: "Budget reached. Review spending before resuming.",
-    },
-  );
+  await page.evaluate(deliverSnapshot, {
+    ...portuguese,
+    status: "paused",
+    uncertain: true,
+    error: "Budget reached. Review spending before resuming.",
+  });
   const problems = [];
   if (
     !(await page.locator("#status[data-paused]").count()) ||
@@ -883,7 +887,7 @@ async (page) => {
   if ((await page.getAttribute("#inspector", "data-event")) !== historical)
     problems.push("Historical selection changed");
   if (
-    !(await page.getAttribute("#node-e90", "aria-label")).includes("Refutada")
+    !(await page.getAttribute("#node-e90", "aria-label"))!.includes("Refutada")
   )
     problems.push("English verdict label");
   if (
@@ -904,11 +908,11 @@ async (page) => {
           (select) =>
             select.getBoundingClientRect().left >=
               select
-                .closest("label")
-                .querySelector("span")
+                .closest("label")!
+                .querySelector("span")!
                 .getBoundingClientRect().right &&
             getComputedStyle(select).appearance === "none" &&
-            getComputedStyle(select.parentElement, "::after").content !==
+            getComputedStyle(select.parentElement!, "::after").content !==
               "none",
         )),
     "Language picker needs icon and shared chevron",
@@ -942,7 +946,7 @@ async (page) => {
         cost: 0,
         events: [{ id: "claim", type: "claim", title, at }],
       };
-      const input = document.querySelector("#archive"),
+      const input = document.querySelector<HTMLInputElement>("#archive")!,
         files = new DataTransfer();
       files.items.add(
         new File([JSON.stringify(data)], "case.json", {
@@ -953,12 +957,12 @@ async (page) => {
       input.dispatchEvent(new Event("change"));
     }, title);
     await page.waitForFunction(
-      (title) => document.querySelector("#case-title").textContent === title,
+      (title) => document.querySelector("#case-title")!.textContent === title,
       title,
     );
     await page.click("#open-report");
     const details = page.locator("#report .report-costs");
-    if (await details.evaluate((el) => el.open))
+    if (await details.evaluate((el: HTMLDetailsElement) => el.open))
       throw Error("New archive inherited expanded costs");
     await details.locator("summary").click();
     await page.click("#dismiss-report");

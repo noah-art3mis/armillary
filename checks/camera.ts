@@ -1,22 +1,28 @@
-async (page) => {
+import type { Page } from "playwright-core";
+
+export default async (page: Page) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(() => {
-    window.EventSource = class {
-      constructor() {
-        window.send = (e) =>
-          this.onmessage({
-            data: JSON.stringify({ at: new Date().toISOString(), ...e }),
-          });
-      }
-      close() {}
-    };
+    Object.defineProperty(window, "EventSource", {
+      value: class {
+        onmessage!: (event: { data: string }) => void;
+        constructor() {
+          window.send = (e) =>
+            this.onmessage({
+              data: JSON.stringify({ at: new Date().toISOString(), ...e }),
+            });
+        }
+        close() {}
+      },
+      writable: true,
+    });
   });
   await page.reload();
   await page.evaluate(() => {
-    const q = (s) => document.querySelector(s);
-    send({ type: "claim", text: "Long investigation" });
-    send({ type: "start" });
-    send({
+    const q = (s: string) => document.querySelector<HTMLElement>(s)!;
+    window.send({ type: "claim", text: "Long investigation" });
+    window.send({ type: "start" });
+    window.send({
       type: "skill",
       decision: "open",
       event: "submitted",
@@ -26,7 +32,7 @@ async (page) => {
       previous: null,
     });
     for (let i = 0; i < 15; i++)
-      send({ type: "web", text: "Search " + i, search: true });
+      window.send({ type: "web", text: "Search " + i, search: true });
     const card = q("#node-web-14"),
       box = card.getBoundingClientRect(),
       map = q(".map").getBoundingClientRect();
@@ -38,7 +44,7 @@ async (page) => {
       throw Error("newest card unreadable");
     q("#zoom-out").click();
     const before = card.getBoundingClientRect();
-    send({ type: "web", text: "Another search", search: true });
+    window.send({ type: "web", text: "Another search", search: true });
     const after = q("#node-web-14").getBoundingClientRect();
     if (
       Math.abs(before.width - after.width) > 1 ||
@@ -49,9 +55,9 @@ async (page) => {
   const target = page.locator("#node-web-14");
   await target.dblclick();
   const centered = () =>
-    target.evaluate((el) => {
+    target.evaluate((el: HTMLElement) => {
       const a = el.getBoundingClientRect(),
-        b = el.closest(".map").getBoundingClientRect();
+        b = el.closest(".map")!.getBoundingClientRect();
       return (
         a.width >= el.offsetWidth &&
         Math.abs(a.left + a.width / 2 - b.left - b.width / 2) < 2 &&

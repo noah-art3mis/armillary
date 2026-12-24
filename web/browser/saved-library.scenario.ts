@@ -1,6 +1,7 @@
-import { savedCaseId, chooseModel, setup } from "./fixture.js";
+import type { Page } from "playwright-core";
+import { savedCaseId, chooseModel, setup } from "./fixture.ts";
 
-export default async function (page) {
+export default async function (page: Page) {
   const { check, deletions, finish } = await setup(page);
   await chooseModel(page, check, "openrouter");
   await page.click("#home-library");
@@ -12,7 +13,7 @@ export default async function (page) {
   check(new Set(fills).size === 3, "Missing finding colours in saved graph");
   const dots = await thumbnail
     .locator("circle")
-    .evaluateAll((els) =>
+    .evaluateAll((els: SVGCircleElement[]) =>
       els.map((el) => [el.cx.baseVal.value, el.cy.baseVal.value]),
     );
   if (
@@ -51,7 +52,9 @@ export default async function (page) {
     throw Error("Expected only the confirmed investigation to be deleted");
   await page.click("#close-saved");
   check(
-    (await page.locator("#provider").evaluate((e) => e.value)) === "openrouter",
+    (await page
+      .locator("#provider")
+      .evaluate((e: HTMLButtonElement) => e.value)) === "openrouter",
     "Deleted case reset provider",
   );
   return finish();

@@ -1,3 +1,4 @@
+import type { Page } from "playwright-core";
 import {
   ids,
   chooseModel,
@@ -5,9 +6,9 @@ import {
   failed,
   incidentId,
   setup,
-} from "./fixture.js";
+} from "./fixture.ts";
 
-export default async function (page) {
+export default async function (page: Page) {
   const { check, data, finish, problems, requests } = await setup(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator("#claim").fill(claim);
@@ -25,7 +26,7 @@ export default async function (page) {
     mimeType: "text/plain",
     buffer: Buffer.from("abc"),
   });
-  async function setBudget(value) {
+  async function setBudget(value: string) {
     await page.click("#funding-button");
     await page.fill("#budget", value);
     await page.click("#close-settings");
@@ -84,7 +85,7 @@ export default async function (page) {
     requests[0].modelId !== "deepseek/deepseek-v4.1-flash-1214" ||
     requests[0].searchProvider !== "exa" ||
     requests[0].budget !== 0.5 ||
-    requests[0].files[0].data !== "YWJj"
+    requests[0].files?.[0]?.data !== "YWJj"
   )
     problems.push("Submission lost file or budget");
   await page.locator("#notes-close").click();
@@ -119,7 +120,7 @@ export default async function (page) {
       page.waitForResponse((r) => r.request().method() === "POST"),
     ]);
     check(
-      requests.at(-1).budget === 1.5 && requests.at(-1).action === "resume",
+      requests.at(-1)?.budget === 1.5 && requests.at(-1)?.action === "resume",
       "Failed resume lost budget",
     );
   } else problems.push("Failed case cannot resume with new budget");

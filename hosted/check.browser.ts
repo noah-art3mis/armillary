@@ -1,6 +1,8 @@
 // Run in a fresh browser against the isolated hosted preview.
-async (page) => {
-  const check = (ok, message) => {
+import type { Page } from "playwright-core";
+
+export default async (page: Page) => {
+  const check = (ok: unknown, message: string) => {
     if (!ok) throw Error(message);
   };
   await page.goto(new URL("/", page.url()).href);
@@ -21,10 +23,10 @@ async (page) => {
   const outline = page.locator("#method-outline");
   await outline.waitFor();
   await outline.getByText("What needs checking?", { exact: true }).click();
-  const map = await page.locator("#methodology .map").boundingBox();
-  const row = await page.locator("#methodology .control-row").boundingBox();
+  const map = (await page.locator("#methodology .map").boundingBox())!;
+  const row = (await page.locator("#methodology .control-row").boundingBox())!;
   check(
-    (await outline.boundingBox()).x >= map.x + map.width &&
+    (await outline.boundingBox())!.x >= map.x + map.width &&
       Math.abs(row.x + row.width / 2 - map.x - map.width / 2) < 1,
     "Align layout controls over the graph and outline on right",
   );
@@ -44,14 +46,15 @@ async (page) => {
   await page.waitForSelector("#methodology #detail");
   await page.click("#dismiss");
   const desktop = page.viewportSize();
+  if (!desktop) throw Error("Hosted browser has no viewport");
   await page.setViewportSize({ width: 390, height: 850 });
   await page.click("#method-toggle");
   await outline.getByText("Keeping facts in context", { exact: true }).click();
   await outline.waitFor({ state: "hidden" });
   await page.click("#methodology [data-layout=Constellation]");
-  const camera = await page
+  const camera = (await page
     .locator("#methodology .method-camera")
-    .boundingBox();
+    .boundingBox())!;
   check(
     (await paper.isVisible()) && camera.y + camera.height <= 850,
     `Mobile outline should leave graph controls visible at ${camera.y + camera.height}`,
@@ -65,11 +68,13 @@ async (page) => {
     (await importCase.isVisible()) && !(await page.isVisible("#export-all")),
     "Empty library should allow import without offering an export",
   );
-  const chooseCase = async (file) => {
+  const chooseCase = async (
+    file: string | { name: string; mimeType: string; buffer: Buffer },
+  ) => {
     // Keep the native file chooser from interrupting playwright-cli.
-    const opened = await importCase.evaluate((button) => {
+    const opened = await importCase.evaluate((button: HTMLButtonElement) => {
       let clicked = false;
-      document.getElementById("archive").addEventListener(
+      document.getElementById("archive")!.addEventListener(
         "click",
         (event) => {
           event.preventDefault();
@@ -121,7 +126,7 @@ async (page) => {
   const trigger = page.locator("#search-provider");
   check(
     await trigger.evaluate(
-      (el) =>
+      (el: HTMLButtonElement) =>
         el.matches('button[aria-haspopup="dialog"]') && el.value === "exa",
     ),
     "Expected an Exa dialog trigger",
@@ -134,12 +139,15 @@ async (page) => {
   await active.click();
   check(
     await trigger.evaluate(
-      (el) => el === document.activeElement && el.value === "exa",
+      (el: HTMLButtonElement) =>
+        el === document.activeElement && el.value === "exa",
     ),
     "Selection must restore focus and preserve Exa",
   );
   check(
-    await page.locator("#browse-averitec").evaluate((el) => el.hidden),
+    await page
+      .locator("#browse-averitec")
+      .evaluate((el: HTMLButtonElement) => el.hidden),
     "Hosted app exposed the local benchmark browser",
   );
   await page.click("#close-settings");
@@ -239,7 +247,7 @@ async (page) => {
   await page.keyboard.press("Escape");
   await page.click("#funding-button");
   check(!(await page.inputValue("#openrouter-key")), "Retained unsaved key");
-  const hold = Promise.withResolvers();
+  const hold = Promise.withResolvers<void>();
   await page.route(
     "**/api/keys",
     async (route) => {
@@ -300,11 +308,11 @@ async (page) => {
       "OpenRouter · Guest / Exa · My credits",
     "Stale payment choices",
   );
-  let submitted;
+  const submission: { funding?: { exa?: string; openrouter?: string } } = {};
   await page.route(
     "**/api/cases",
     async (route) => {
-      submitted = route.request().postDataJSON().funding;
+      submission.funding = route.request().postDataJSON().funding;
       await route.fulfill({ status: 400, json: { error: "Fixture" } });
     },
     { times: 1 },
@@ -312,6 +320,7 @@ async (page) => {
   await page.fill("#claim", "North Bay Airport closed.");
   await page.click("#begin");
   await page.locator("#error").waitFor();
+  const submitted = submission.funding;
   check(
     submitted?.exa === "personal" && submitted?.openrouter === "guest",
     "Unexpected mixed funding",
@@ -450,10 +459,9 @@ async (page) => {
   });
   await page.reload();
   await page.waitForSelector("#account-action");
-  let release;
-  const pending = new Promise((resolve) => (release = resolve));
+  const pending = Promise.withResolvers<void>();
   await page.route("**/api/config", async (route) => {
-    await pending;
+    await pending.promise;
     await route.continue();
   });
   const request = page.waitForRequest("**/api/config");
@@ -466,7 +474,7 @@ async (page) => {
       "Sign in blocked during focus refresh",
     );
   } finally {
-    release();
+    pending.resolve();
   }
   await page.unrouteAll({ behavior: "wait" });
   return "Hosted passed";

@@ -1,10 +1,12 @@
-import { chooseModel, claim, setup } from "./fixture.js";
+import type { Page } from "playwright-core";
+import { chooseModel, claim, setup } from "./fixture.ts";
 
-export default async function (page) {
+export default async function (page: Page) {
   const { check, finish, requests } = await setup(page);
   check(
-    (await page.locator("#search-provider").evaluate((el) => el.value)) ===
-      "exa",
+    (await page
+      .locator("#search-provider")
+      .evaluate((el: HTMLButtonElement) => el.value)) === "exa",
     "Missing Exa search",
   );
   await chooseModel(page, check, "openrouter");

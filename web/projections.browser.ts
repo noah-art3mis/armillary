@@ -1,6 +1,8 @@
 // Run against the local investigator in a fresh browser. No provider calls.
-async (page) => {
-  const check = (ok, message) => {
+import type { Page } from "playwright-core";
+
+export default async (page: Page) => {
+  const check = (ok: unknown, message: string) => {
     if (!ok) throw Error(message);
   };
   const title = "North Bay Airport closed to all flights on 12 May.";
@@ -99,8 +101,13 @@ async (page) => {
       links: ["f", "g"],
     },
   ].map((event) => ({ parent: "claim", ...event }));
-  const state = { id: "airport-frames", title, status: "done", events };
-  state.sampleId = "averitec-1";
+  const state = {
+    id: "airport-frames",
+    title,
+    status: "done",
+    events,
+    sampleId: "averitec-1",
+  };
   await page.route("**/api/cases/airport-frames/reference", (route) =>
     route.fulfill({
       json: {
@@ -143,11 +150,13 @@ async (page) => {
   await page.click("#citation-preview [data-pin]");
   const pinned = page.locator(".pinned-card");
   await pinned.locator("summary").click();
-  await investigation.evaluate((b) => b.click());
+  await investigation.evaluate((b: HTMLButtonElement) => b.click());
   check(
     await pinned
       .locator("details[open] summary")
-      .evaluateAll((nodes) => nodes.includes(document.activeElement)),
+      .evaluateAll((nodes) =>
+        nodes.some((node) => node === document.activeElement),
+      ),
     "Pinned page collapsed or lost focus on redraw",
   );
   await pinned.locator(".close").click();
@@ -163,16 +172,17 @@ async (page) => {
     );
     const ids = ["v", "f", "a", "o", "s"];
     const levels = await page.locator(".map").evaluate((map, ids) => {
-      const card = (id) => map.querySelector("#node-" + id);
+      const card = (id: string) =>
+        map.querySelector<HTMLElement>("#node-" + id);
       return (
         ids.every(
           (id, i) =>
             card(id)?.matches(".point") &&
             (!i ||
-              (card(id).offsetTop > card(ids[i - 1]).offsetTop &&
+              (card(id)!.offsetTop > card(ids[i - 1])!.offsetTop &&
                 map.querySelector('.edge[data-target="' + id + '"]'))),
         ) &&
-        card("g")?.offsetTop === card("f").offsetTop &&
+        card("g")?.offsetTop === card("f")!.offsetTop &&
         !card("old") &&
         !card("past") &&
         !card("q")
@@ -244,10 +254,10 @@ async (page) => {
       "Missing observation",
     );
     await page.click("#dismiss");
-    const initialWidth = (await layout.boundingBox()).width;
+    const initialWidth = (await layout.boundingBox())!.width;
     await layout.press("Enter");
     check(
-      (await layout.boundingBox()).width === initialWidth,
+      (await layout.boundingBox())!.width === initialWidth,
       "Layout button moved",
     );
     if (width === 390) {
@@ -320,7 +330,7 @@ async (page) => {
     "Missing claim scope",
   );
   Object.assign(
-    events.find((e) => e.id === "s"),
+    events.find((e) => e.id === "s")!,
     {
       mime: "image/png",
       pages: undefined,
@@ -370,7 +380,7 @@ async (page) => {
   check(
     await more.evaluate((link) => {
       const range = document.createRange();
-      const title = link.previousElementSibling;
+      const title = link.previousElementSibling!;
       if (
         Math.abs(
           title.getBoundingClientRect().height -

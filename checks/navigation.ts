@@ -1,18 +1,20 @@
-async (page) => {
-  const errors = [];
+import type { Page } from "playwright-core";
+
+export default async (page: Page) => {
+  const errors: string[] = [];
   await page.locator("#node-claim").waitFor();
   await page.setViewportSize({ width: 1360, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const check = (condition, msg) => {
+  const check = (condition: unknown, msg: string) => {
     if (!condition) errors.push(msg);
   };
   check(
     await page.evaluate(() => {
-      const q = (s) => document.querySelector(s),
-        status = q(".case").getBoundingClientRect();
+      const q = (s: string) => document.querySelector<HTMLElement>(s),
+        status = q(".case")!.getBoundingClientRect();
       return (
         Math.abs(status.x + status.width / 2 - innerWidth / 2) < 1 &&
-        q("#report .claim-text")?.textContent.length > 0 &&
+        q("#report .claim-text")?.textContent.length! > 0 &&
         !q(".graph-controls .claim-text") &&
         !q("header h2") &&
         [...document.querySelectorAll("#menu :is(button,a,summary)")].every(
@@ -24,9 +26,9 @@ async (page) => {
   );
   check(
     await page.evaluate(() => {
-      const map = document.querySelector(".map"),
-        plane = map.querySelector(".plane"),
-        header = document.querySelector("header");
+      const map = document.querySelector(".map")!,
+        plane = map.querySelector<HTMLElement>(".plane")!,
+        header = document.querySelector("header")!;
       const size = header.offsetHeight,
         initial = Number(plane.style.scale),
         r = map.getBoundingClientRect();
@@ -40,7 +42,7 @@ async (page) => {
       });
       map.dispatchEvent(wheel);
       const wheelScale = Number(plane.style.scale);
-      const gesture = (type, distance) => {
+      const gesture = (type: string, distance: number) => {
         const touches = [0, distance].map(
           (dx, i) =>
             new Touch({
@@ -56,7 +58,7 @@ async (page) => {
       gesture("touchmove", 80);
       map.dispatchEvent(new TouchEvent("touchend"));
       const pinch = Number(plane.style.scale);
-      document.querySelector("#center-map").click();
+      document.querySelector<HTMLButtonElement>("#center-map")!.click();
       return (
         wheel.defaultPrevented &&
         wheelScale > initial &&
@@ -69,7 +71,7 @@ async (page) => {
   );
   const log = await page.locator("#conversation").textContent();
   check(
-    !/· (draft|ready|finish|Seguir link 10)/.test(log),
+    !/· (draft|ready|finish|Seguir link 10)/.test(log ?? ""),
     "human action names",
   );
   await page.click("#open-report");
@@ -79,14 +81,14 @@ async (page) => {
   );
   await page.click("#dismiss-report");
   const node = page.locator("#node-claim");
-  const before = await node.boundingBox();
+  const before = (await node.boundingBox())!;
   await page.mouse.move(before.x + 8, before.y + 8);
   await page.mouse.down();
   await page.mouse.move(before.x + 43, before.y + 29, { steps: 4 });
   await page.waitForTimeout(100);
   await page.mouse.up();
   await page.waitForTimeout(100);
-  const after = await node.boundingBox();
+  const after = (await node.boundingBox())!;
   check(
     Math.abs(before.x - after.x) < 1 && Math.abs(before.y - after.y) < 1,
     "reduced motion drag settles",
@@ -103,7 +105,7 @@ async (page) => {
   check(
     await node.evaluate((el) => {
       const box = el.getBoundingClientRect(),
-        tag = el.querySelector(".assessment").getBoundingClientRect();
+        tag = el.querySelector(".assessment")!.getBoundingClientRect();
       return tag.x > box.x + box.width / 2 && tag.y < box.y + box.height / 2;
     }),
     "top right assessment",
@@ -167,13 +169,13 @@ async (page) => {
         await new Promise((r) =>
           requestAnimationFrame(() => requestAnimationFrame(r)),
         );
-        const q = (s) => document.querySelector(s),
-          bounds = q(".map").getBoundingClientRect();
+        const q = (s: string) => document.querySelector<HTMLElement>(s),
+          bounds = q(".map")!.getBoundingClientRect();
         const boxes = Array.from(
           document.querySelectorAll(".point,.point small"),
         )
           .map((el) => ({
-            id: el.closest(".point").id,
+            id: el.closest(".point")!.id,
             b: el.getBoundingClientRect(),
           }))
           .filter((x) => x.b.width);
@@ -193,8 +195,8 @@ async (page) => {
             ),
         );
         let obstructions = 0;
-        for (const edge of document.querySelectorAll(".edge")) {
-          const matrix = edge.getScreenCTM(),
+        for (const edge of document.querySelectorAll<SVGPathElement>(".edge")) {
+          const matrix = edge.getScreenCTM()!,
             length = edge.getTotalLength();
           const ends = [0, length].map((d) =>
             edge.getPointAtLength(d).matrixTransform(matrix),
@@ -202,7 +204,7 @@ async (page) => {
           const obstacles = boxes.filter(
             ({ id }) =>
               !ends.some((p) => {
-                const r = document.getElementById(id).getBoundingClientRect();
+                const r = document.getElementById(id)!.getBoundingClientRect();
                 return (
                   p.x >= r.left &&
                   p.x <= r.right &&
@@ -231,8 +233,8 @@ async (page) => {
           problems.length,
           document.documentElement.scrollWidth <= innerWidth,
           Math.abs(
-            q("#open-report").getBoundingClientRect().left +
-              q("#open-report").offsetWidth / 2 -
+            q("#open-report")!.getBoundingClientRect().left +
+              q("#open-report")!.offsetWidth / 2 -
               innerWidth / 2,
           ) < 2,
           obstructions,
