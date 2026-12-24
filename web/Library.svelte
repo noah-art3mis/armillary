@@ -129,21 +129,22 @@
   </div>
   <section id="backup" class="grid gap-3 mb-4 text-[14px]/[1.45] text-muted">
     <p id="guest-history" hidden={!$library?.guest}>
-      <strong>Keep a copy</strong>Guest access is tied to this browser. Clearing
-      cookies or 30 days of inactivity ends access. Export cases you want to
-      keep.
+      <strong class="block mb-1 text-ink font-semibold">
+        Keep a copy
+      </strong>Guest access is tied to this browser. Clearing cookies or 30 days
+      of inactivity ends access. Export cases you want to keep.
     </p>
     <div class="flex flex-wrap gap-2">
       <button
         id="export-all"
         hidden={!$library?.hosted || !$library?.cases?.length}
-        class="control compact"
+        class="control compact flex-[1_0_auto]"
       >
         Export all
       </button>
       <button
         id="import-case"
-        class="control compact"
+        class="control compact flex-[1_0_auto]"
         aria-describedby="zip-help"
       >
         Import data

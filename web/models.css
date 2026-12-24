@@ -1,90 +1,38 @@
 .provider-picker {
-  background: var(--panel);
-  color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  width: min(740px, 94vw);
-  max-width: 94vw;
-  padding: var(--space-5);
-}
-#search-providers {
-  width: min(430px, 94vw);
-  overflow-wrap: anywhere;
-}
-.provider-picker h3 {
-  padding-right: var(--control-height);
-  margin: 0 0 var(--space-3);
-}
-.provider-picker footer {
-  display: grid;
-  gap: var(--space-1);
-  margin-top: var(--space-4);
-  color: var(--muted);
-  font: 13px/1.5 var(--font-body);
-}
-.provider-picker footer a {
-  color: inherit;
-  text-decoration: underline;
+  @apply p-5;
 }
 .provider-picker td[data-label="AA Index"] {
-  color: var(--a);
-  font-weight: 600;
-}
-.provider-picker footer p {
-  margin: 0;
-}
-.provider-picker th:first-child,
-.provider-picker td:first-child {
-  padding-left: 0;
-}
-.provider-picker table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: right;
-  font: 400 13px/1.5 var(--font-mono);
+  @apply text-accent font-semibold;
 }
 .provider-picker th,
 .provider-picker td {
-  padding: var(--space-2) var(--space-1);
-  border-bottom: 1px solid var(--line);
+  @apply py-2 px-1 border-b border-line;
 }
 .provider-picker th {
-  font-family: var(--font-body);
-}
-.provider-picker td:first-child,
-.provider-picker th:first-child {
-  text-align: left;
+  @apply font-body;
 }
 .provider-picker button[aria-pressed="true"] {
-  border-color: var(--a);
-  color: var(--a);
+  @apply border-accent text-accent;
 }
 @media (max-width: 640px) {
   .provider-picker {
-    padding: var(--space-3);
+    @apply p-3;
   }
   #models thead {
-    display: none;
+    @apply hidden;
   }
   #models tr {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    @apply grid grid-cols-[repeat(5,1fr)];
   }
   #models td {
-    padding: var(--space-1) 0;
-    text-align: center;
-    font-size: 12px;
+    @apply py-1 px-0 text-center text-[12px];
   }
   #models td:first-child,
   #models td[colspan] {
-    grid-column: 1/-1;
-    text-align: left;
-    border: 0;
+    @apply col-span-full text-left border-0;
   }
   #models td[data-label]::before {
+    @apply capitalize block font-body;
     content: attr(data-label);
-    text-transform: capitalize;
-    display: block;
-    font-family: var(--font-body);
   }
 }

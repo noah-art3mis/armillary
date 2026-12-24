@@ -45,7 +45,11 @@
   </td>
 {/snippet}
 
-<dialog id="privacy" aria-labelledby="privacy-title">
+<dialog
+  id="privacy"
+  class="[&_p]:mt-3 [&_p]:font-body [&_p]:text-[14px]/[1.45]"
+  aria-labelledby="privacy-title"
+>
   <h3 id="privacy-title">Privacy</h3>
   <button id="close-privacy" class="close" aria-label="Close privacy notice"
   ></button>
@@ -68,14 +72,14 @@
   <h3 id="settings-title">Settings</h3>
   <button id="close-settings" class="close" aria-label="Close settings"
   ></button>
-  <div id="settings-fields">
+  <div id="settings-fields" class="mt-4 font-body text-[14px]/[1.4]">
     <p id="local-notice" hidden>
       Don’t share keys with your AI agent. Saved locally without encryption.
     </p>
     <p id="guest-start">
       Start with guest credits. You only need API keys to use your own credits.
     </p>
-    <section>
+    <section class="mt-3">
       <strong>Model provider</strong>
       <p id="model-info">
         OpenRouter provides the AI model that analyzes the evidence.
@@ -98,12 +102,17 @@
         {@html icon("provider")}<span>{model?.label ?? ""}</span>
       </button>
       <p id="access"></p>
-      <p role="status" class="key-error" id="openrouter-error"></p>
+      <p
+        role="status"
+        class="empty:hidden mt-3 text-accent"
+        id="openrouter-error"
+      ></p>
       <p id="openrouter-external" hidden>Set outside Armillary</p>
       <form id="openrouter-connect" hidden>
         <p id="openrouter-hint" hidden>
           <span>Required for live investigations.</span>
           <a
+            class="whitespace-nowrap"
             href="https://openrouter.ai/settings/keys"
             target="_blank"
             rel="noreferrer"
@@ -111,7 +120,7 @@
             Get a key
           </a>
         </p>
-        <div>
+        <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
           <input
             id="openrouter-key"
             aria-describedby="openrouter-hint"
@@ -126,7 +135,11 @@
           </button>
         </div>
       </form>
-      <div id="openrouter-saved" hidden>
+      <div
+        id="openrouter-saved"
+        class="mt-2 flex flex-wrap items-center justify-between gap-2"
+        hidden
+      >
         <button class="control compact" id="replace-openrouter" hidden>
           Replace key
         </button>
@@ -137,7 +150,7 @@
         </button>
       </div>
     </section>
-    <section>
+    <section class="mt-4 border-t border-line pt-3">
       <strong>Search provider</strong>
       <p id="search-info">
         Exa searches the web for sources to check the claim.
@@ -159,12 +172,13 @@
           {engine?.label ?? ""}
         </span>
       </button>
-      <p role="status" class="key-error" id="exa-error"></p>
+      <p role="status" class="empty:hidden mt-3 text-accent" id="exa-error"></p>
       <p id="exa-external" hidden>Set outside Armillary</p>
       <form id="exa-connect" hidden>
         <p id="exa-hint" hidden>
           <span>Optional. Testing runs a search that may cost money.</span>
           <a
+            class="whitespace-nowrap"
             href="https://dashboard.exa.ai/api-keys"
             target="_blank"
             rel="noreferrer"
@@ -172,7 +186,7 @@
             Get a key
           </a>
         </p>
-        <div>
+        <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
           <input
             id="exa-key"
             aria-describedby="exa-hint"
@@ -185,7 +199,11 @@
           /><button class="control compact" id="save-exa">Save key</button>
         </div>
       </form>
-      <div id="exa-saved" hidden>
+      <div
+        id="exa-saved"
+        class="mt-2 flex flex-wrap items-center justify-between gap-2"
+        hidden
+      >
         <button class="control compact" id="replace-exa" hidden>
           Replace key
         </button>
@@ -196,8 +214,10 @@
         </button>
       </div>
     </section>
-    <section id="budget-field">
-      <label for="budget">Budget per investigation (USD)</label>
+    <section id="budget-field" class="mt-4 border-t border-line pt-3">
+      <label class="font-semibold" for="budget">
+        Budget per investigation (USD)
+      </label>
       <input
         class="control compact"
         id="budget"
@@ -207,8 +227,12 @@
         placeholder="Optional"
       />
     </section>
-    <p id="provider-message" role="status"></p>
-    <section id="hosted-settings" hidden>
+    <p
+      id="provider-message"
+      class="not-empty:mt-3 not-empty:text-accent"
+      role="status"
+    ></p>
+    <section id="hosted-settings" class="mt-4 border-t border-line pt-3" hidden>
       <strong>Guest credits</strong>
       <p id="guest-limits"></p>
       <p>People on the same network share the daily limit.</p>
@@ -217,10 +241,10 @@
         original setting.
       </p>
     </section>
-    <form id="email-form" hidden>
-      <label for="account-email">Sign in by email</label>
+    <form id="email-form" class="mt-4 border-t border-line pt-3" hidden>
+      <label class="font-semibold" for="account-email">Sign in by email</label>
       <p>Guest cases and keys stay separate from your account.</p>
-      <div>
+      <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
         <input
           id="account-email"
           type="email"
@@ -233,7 +257,11 @@
         </button>
       </div>
     </form>
-    <div id="signed-in" hidden>
+    <div
+      id="signed-in"
+      class="mt-2 flex flex-wrap items-center justify-between gap-2"
+      hidden
+    >
       <span id="account-name" class="wrap-anywhere"></span><button
         class="control compact"
         id="sign-out"
@@ -242,7 +270,7 @@
       </button>
     </div>
   </div>
-  <p class="hint">
+  <p class="hint text-muted">
     Live checks send submitted material to the configured providers. The budget
     pauses work after costs are reported. A final call can take spending over
     budget.
@@ -251,10 +279,12 @@
 <dialog
   id="search-providers"
   bind:this={searchDialog}
-  class="provider-picker"
+  class="provider-picker w-[min(430px,94vw)] max-w-[94vw] wrap-anywhere rounded-(--radius-control) border border-line bg-panel text-ink"
   aria-labelledby="search-providers-title"
 >
-  <h3 id="search-providers-title">Choose a search provider</h3>
+  <h3 class="mt-0 mb-3 pr-(--control-height)" id="search-providers-title">
+    Choose a search provider
+  </h3>
   <button
     type="button"
     class="close"
@@ -264,7 +294,7 @@
   <table class="w-full border-collapse text-right font-mono text-[13px]/[1.5]">
     <thead>
       <tr>
-        <th>Search provider</th>
+        <th class="text-left pl-0">Search provider</th>
         <th>Status</th>
       </tr>
     </thead>
@@ -279,7 +309,7 @@
     </tbody>
   </table>
   <footer
-    class="grid gap-1 mt-4 text-muted"
+    class="grid gap-1 mt-4 font-body text-[13px]/[1.5] text-muted"
     hidden={$search.rows.every((row) => row.provider.available)}
   >
     <p>Add an Exa key in Settings to enable web search.</p>
@@ -288,10 +318,12 @@
 <dialog
   id="models"
   bind:this={modelDialog}
-  class="provider-picker"
+  class="provider-picker w-[min(740px,94vw)] max-w-[94vw] rounded-(--radius-control) border border-line bg-panel text-ink"
   aria-labelledby="models-title"
 >
-  <h3 id="models-title">Choose a model</h3>
+  <h3 class="mt-0 mb-3 pr-(--control-height)" id="models-title">
+    Choose a model
+  </h3>
   <button
     type="button"
     class="close"
@@ -301,7 +333,7 @@
   <table class="w-full border-collapse text-right font-mono text-[13px]/[1.5]">
     <thead>
       <tr>
-        <th>Model</th>
+        <th class="text-left pl-0">Model</th>
         <th>AA Index</th>
         <th>Input</th>
         <th>Output</th>
@@ -334,9 +366,10 @@
       {/each}
     </tbody>
   </table>
-  <footer class="grid gap-1 mt-4 text-muted">
+  <footer class="grid gap-1 mt-4 font-body text-[13px]/[1.5] text-muted">
     <p>
       <a
+        class="text-inherit underline"
         href="https://artificialanalysis.ai/models/"
         target="_blank"
         rel="noreferrer"
