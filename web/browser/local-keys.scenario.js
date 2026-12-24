@@ -148,5 +148,29 @@ export default async function (page) {
 
   if ((await page.inputValue("#claim")) !== "Airport fixture")
     throw Error("Lost claim");
+  // Refreshing missing connections must not include edits made after Submit.
+  localKeys.exa = "missing";
+  await page.click("#funding-button");
+  await page.waitForSelector("#connect-exa");
+  await page.click("#close-settings");
+  localKeys.exa = "saved";
+  const refresh = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  await page.route("**/api/config", async (route) => {
+    started.resolve();
+    await refresh.promise;
+    await route.fallback();
+  });
+  const submitted = Promise.withResolvers();
+  await page.route("**/api/cases", async (route) => {
+    submitted.resolve(route.request().postDataJSON());
+    await route.fulfill({ status: 400, json: { error: "Fixture stopped" } });
+  });
+  await page.click("#begin");
+  await started.promise;
+  await page.fill("#claim", "Private follow-up draft");
+  refresh.resolve();
+  if ((await submitted.promise).text !== "Airport fixture")
+    throw Error("Configuration refresh submitted a later edit");
   return "passed";
 }

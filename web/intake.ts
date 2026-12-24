@@ -111,12 +111,14 @@ export function installIntake(
     const endPublishedDate =
       sample?.cutoff || (time ? new Date(time).toISOString() : undefined);
     const uploads = [...files];
-    if (!text && !uploads.length)
-      return error(t("Enter a claim or attach a file."));
     submitting = true;
     $<HTMLButtonElement>("begin").disabled = true;
     error("");
     try {
+      if ($("begin").dataset.available === "false" && !(await ensureReady()))
+        return;
+      if (!text && !uploads.length)
+        return error(t("Enter a claim or attach a file."));
       const encoded = await Promise.all(uploads.map(encode));
       if (n !== session.revision) return;
       const data = await api("/api/cases", {
@@ -163,16 +165,6 @@ export function installIntake(
   }
   $("submit-case").onsubmit = async (e) => {
     e.preventDefault();
-    const begin = $<HTMLButtonElement>("begin");
-    if (begin.disabled) return;
-    if (begin.dataset.available === "false") {
-      begin.disabled = true;
-      try {
-        if (!(await ensureReady())) return;
-      } finally {
-        begin.disabled = false;
-      }
-    }
     await create();
   };
   $<HTMLTextAreaElement>("claim").oninput = () =>
