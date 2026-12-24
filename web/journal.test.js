@@ -1,7 +1,8 @@
+import { assessment } from "../projections/assessment.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mapEvents } from "./events.js";
-import { journal, assessment, outcome, logText } from "./journal.js";
+import { journal, outcome, logText } from "./journal.js";
 
 test("only a completed investigation with an active report shows a verdict", () => {
   const report = {
@@ -587,4 +588,88 @@ test("an active resolution closes a gap and revising it reopens the gap", () => 
     assessment([gap, { ...answer, status: "outdated" }]).unresolved,
     [gap],
   );
+});
+
+test("copying a finding includes the original quotation and URL once across shared assertions", async () => {
+  const { reportText } = await import("./journal.js");
+  const text = reportText({
+    title: "Airport",
+    status: "done",
+    events: [
+      { type: "claim", id: "claim", title: "Airport" },
+      {
+        type: "source",
+        id: "s",
+        title: "Flight log",
+        url: "https://example.org/log",
+      },
+      {
+        type: "observation",
+        id: "o",
+        parent: "s",
+        title: "Flight",
+        quote: "Cargo departed at noon.",
+      },
+      ...["a", "b"].map((id) => ({
+        type: "assertion",
+        id,
+        title: "Flights continued",
+        links: ["o"],
+      })),
+      {
+        type: "finding",
+        id: "f",
+        title: "Open",
+        relation: "supports",
+        links: ["a", "b"],
+      },
+      {
+        type: "report",
+        id: "r",
+        title: "Open",
+        classification: "Supported",
+        links: ["f"],
+      },
+    ],
+  });
+  assert.equal(text.split("Cargo departed at noon.").length, 2);
+  assert.ok(text.includes("https://example.org/log"));
+});
+
+test("copied checks identify which comparison the finding assessed", () => {
+  const text = reportText({
+    title: "Revenue and expenses",
+    status: "incomplete",
+    events: [
+      { type: "claim", id: "claim", title: "Revenue and expenses" },
+      {
+        type: "question",
+        id: "q",
+        title: "What changed?",
+        scopes: [
+          { title: "Income rose", frame: "comparison", missing: ["unit"] },
+          { title: "Costs fell", frame: "comparison", missing: ["unit"] },
+        ],
+      },
+      {
+        type: "finding",
+        id: "f",
+        title: "Measure",
+        links: [],
+        checks: [
+          {
+            target: "q",
+            scope: 1,
+            role: "unit",
+            status: "contextualized",
+            value: "BRL",
+            reason: "Printed in the heading.",
+          },
+        ],
+      },
+    ],
+  });
+  assert.match(text, /Costs fell.*BRL/);
+  assert.ok(text.includes("Printed in the heading."));
+  assert.doesNotMatch(text, /Income rose/);
 });

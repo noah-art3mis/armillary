@@ -1,3 +1,6 @@
+import { assessHistory } from "../domain/dependencies.js";
+import { dialogue } from "../domain/conversation.js";
+import { isObservation } from "../domain/premises.js";
 import { classifications } from "../domain/classifications.js";
 import { partition, restoreHistory } from "../domain/history.js";
 import {
@@ -53,6 +56,12 @@ const event = z.object({
   links: z.array(id).optional(),
   references: z.array(z.object({ label: z.string(), id })).optional(),
   actor: text,
+  review: z
+    .object({
+      blocked: z.boolean(),
+      draft: z.object({ classification: z.enum(classifications) }),
+    })
+    .optional(),
   duringRun: z.boolean().optional(),
   intent: z.enum(["question", "instruction", "correction"]).optional(),
   at: z.iso.datetime(),
@@ -218,8 +227,7 @@ function snapshot(input) {
       if (e.type !== "claim" || e.id !== "claim" || e.parent)
         throw Error("Missing original claim");
     } else if (!parent || e.type === "claim") throw Error("Invalid thread");
-    if (["observation", "passage"].includes(e.type))
-      verifyObservation(e, parent);
+    if (isObservation(e)) verifyObservation(e, parent);
     if (e.scopes) {
       if (e.type !== "question") throw Error("Invalid scope");
       for (const scope of e.scopes) validateAssertion(scope);
@@ -273,9 +281,8 @@ function snapshot(input) {
   }
   // Resolve historical rejections and stale dependencies before checking live decisions.
   restoreHistory(data);
-  const history = [];
   let structured = false;
-  for (const e of partition(data.events).investigation) {
+  assessHistory(dialogue(data.events).investigation, (history, e) => {
     if (e.scopes || e.type === "assertion" || e.material !== undefined)
       structured = true;
     const inactive = ["stopped", "outdated"].includes(e.status);
@@ -289,9 +296,7 @@ function snapshot(input) {
     ) {
       validateAssessment(history, e);
     }
-
-    history.push(e);
-  }
+  });
   return data;
 }
 

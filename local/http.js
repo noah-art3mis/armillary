@@ -1,3 +1,8 @@
+import {
+  acceptsRequest,
+  browserHeaders,
+  sendJson,
+} from "../adapters/http/browser.js";
 import { readJson, requestFailed } from "../adapters/http/errors.js";
 import { benchmark } from "../bench/collections.js";
 import { createServer } from "node:http";
@@ -29,19 +34,10 @@ export async function serve({ dir, collectionDir = dir, env = process.env }) {
     throw error;
   }
   server.on("request", async (req, res) => {
-    const reply = (status, value) => {
-      res.writeHead(status, { "content-type": "application/json" });
-      res.end(JSON.stringify(value));
-    };
+    const reply = (status, value) => sendJson(res, status, value);
     const deny = () =>
       reply(403, { error: "Open Armillary from its local address." });
-    res.setHeader("Cache-Control", "no-store");
-    res.setHeader("Referrer-Policy", "no-referrer");
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader(
-      "Content-Security-Policy",
-      "default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
-    );
+    browserHeaders(res);
     try {
       if (
         req.headers.host !== host ||
@@ -53,13 +49,7 @@ export async function serve({ dir, collectionDir = dir, env = process.env }) {
       if (url.origin !== origin) return deny();
       const path = url.pathname,
         method = req.method;
-      if (
-        (req.headers.origin && req.headers.origin !== origin) ||
-        !["none", "same-origin", undefined].includes(
-          req.headers["sec-fetch-site"],
-        )
-      )
-        return deny();
+      if (!acceptsRequest(req, origin)) return deny();
       if (method === "GET" && pages.has(path)) {
         return await servePage(req, res, path, origin);
       }
@@ -111,12 +101,6 @@ export async function serve({ dir, collectionDir = dir, env = process.env }) {
             ...(await providers.options()),
           ],
         });
-      if (method !== "GET" && req.headers.origin !== origin) return deny();
-      if (
-        method === "POST" &&
-        req.headers["content-type"]?.split(";")[0] !== "application/json"
-      )
-        return deny();
       return await caseRequest({
         app,
         req,

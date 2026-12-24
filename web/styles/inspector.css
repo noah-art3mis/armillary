@@ -1,0 +1,49 @@
+:is(#inspector, .token-inspector) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: baseline;
+  outline: none;
+}
+:is(#inspector, .token-inspector) :is(h3, p, small, code, blockquote),
+:is(#inspector, .token-inspector) > .media-inspector {
+  flex-basis: 100%;
+  min-width: 0;
+}
+:is(#inspector, .token-inspector) :is(a, button),
+#relationships button {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+:is(#inspector, .token-inspector) p {
+  white-space: pre-wrap;
+}
+:is(#inspector, .token-inspector) small,
+#relationships small {
+  color: var(--muted);
+}
+#relationships small {
+  display: block;
+  margin-top: 14px;
+}
+mark {
+  background: var(--a);
+  color: var(--paper);
+}
+#workbench #detail,
+#workbench #citation-preview {
+  border-color: var(--line);
+}
+#detail #inspector > small:first-child {
+  padding-right: var(--control-height);
+}
+:is(#inspector, .token-inspector) > h3 {
+  font: inherit;
+  font-weight: 600;
+  letter-spacing: normal;
+  padding: 0;
+}
+.card-assessment {
+  color: var(--muted);
+}

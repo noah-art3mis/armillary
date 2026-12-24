@@ -117,3 +117,7 @@ Run `node bench/ev2r.js CASE.json REFERENCE.json INDEX --ollama MODEL` to compar
 ## Run a historical investigation
 
 Run `node --env-file-if-exists=.env bench/historical.js DEV.json INDEX NEW_DIRECTORY MODEL USD` from the repository root with OpenRouter and Exa credentials. This spends money. `MODEL` is an OpenRouter model ID and `USD` is a budget in US dollars, though the last call can exceed it. The runner requires a dated AVeriTeC claim, hides the reference and saves `result.json` in `NEW_DIRECTORY`, a new directory outside the checkout.
+
+## Check a report against reference questions
+
+Run `node bench/investigation.js CASE.json REFERENCE.json INDEX [ANNOTATIONS.json]` to compare a saved case with a labelled AVeriTeC development row (`INDEX` is zero-based). The output lists blocked drafts, verdict changes, new citations, costs and token use. To assess the current report, set `report` to its ID in `ANNOTATIONS.json`. Optional fields include `scope` (boolean), `questions` (an array of arrays of cited observation IDs, one array per reference question in order), `supported` (an object mapping each cited finding ID to a boolean) and `ignoredGaps` (an array of gap IDs). Unrated measures stay `null`.

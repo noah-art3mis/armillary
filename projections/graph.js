@@ -35,6 +35,8 @@ export function thread(events, id) {
   return branches(events).get(id);
 }
 export const extractedLink = (e) => e?.type === "lead" && e.actor === "reader";
+export const openLead = (e) =>
+  e.type === "lead" && e.status === "open" && !extractedLink(e);
 export function sourceLink(value, local = false) {
   if (typeof value !== "string") return null;
   try {
@@ -53,14 +55,24 @@ export function sourceLink(value, local = false) {
     return null;
   }
 }
-export function projectGraph(events, expanded, selected) {
-  const { conversation, verdict } = partition(events);
+export function cardSemantics(e) {
+  return {
+    verdict: e.type === "report" ? e.classification : undefined,
+    stance: e.relation === "context" ? "contextualizes" : e.relation,
+    kind: kinds[e.type] ?? "Action",
+    inactive: ["outdated", "stopped"].includes(e.status) ? e.status : undefined,
+  };
+}
+export function projectGraph(
+  events,
+  expanded,
+  selected,
+  view = partition(events),
+) {
+  const { conversation, current, verdict } = view;
   const nested = new Set(
-    events
-      .filter(
-        (e) =>
-          e.type === "assertion" && !["outdated", "stopped"].includes(e.status),
-      )
+    current
+      .filter((e) => e.type === "assertion")
       .flatMap((e) => e.links ?? []),
   );
   const followed = new Set(events.map((e) => e.parent));
@@ -97,12 +109,7 @@ export function projectGraph(events, expanded, selected) {
           ? events[0].id
           : (e.type === "finding" && e.links?.find((id) => records[id])) ||
             parent,
-      verdict: e.type === "report" ? e.classification : undefined,
-      stance: e.relation === "context" ? "contextualizes" : e.relation,
-      kind: kinds[e.type] ?? "Action",
-      inactive: ["outdated", "stopped"].includes(e.status)
-        ? e.status
-        : undefined,
+      ...cardSemantics(e),
     };
   }
   return { records, nearest };

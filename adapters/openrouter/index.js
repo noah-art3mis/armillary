@@ -1,3 +1,4 @@
+import { reviewer } from "./review.js";
 import { PublicError } from "../../domain/rejection.js";
 import { routerModel } from "./catalog.js";
 import { imageReader } from "./image.js";
@@ -73,6 +74,10 @@ export async function createProviders({ env = process.env, hostedStream }) {
     return {
       models,
       model: { provider, modelId },
+      review:
+        !hostedStream && env.ARMILLARY_REVIEW === "1"
+          ? reviewer(models, models.getModel(provider, modelId))
+          : undefined,
       interpret: imageReader(models, models.getModel(provider, modelId)),
     };
   }

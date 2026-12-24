@@ -1,3 +1,4 @@
+import { usageReceipt } from "./receipt.js";
 import { admitWork } from "../../application/run.js";
 import { dialogue } from "../../domain/conversation.js";
 import { join } from "node:path";
@@ -72,6 +73,7 @@ function guarded(models, session) {
 
 export async function runtime(session, connection, dir) {
   const { state, save } = session;
+  session.review = connection.review;
   const registry = createRegistry();
   registry.install(
     defineExtension({
@@ -87,11 +89,8 @@ export async function runtime(session, connection, dir) {
               .trim();
             recordTurn(state, {
               text,
-              cost: message.usage.cost.total,
-              tokens: message.usage.totalTokens,
-              receipted: message.usage.cost.totalFromProvider,
+              ...usageReceipt(message),
               metered: session.metered,
-              aborted: message.stopReason === "aborted",
               complete: message.stopReason === "stop",
             });
             save();

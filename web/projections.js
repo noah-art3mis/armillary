@@ -1,6 +1,9 @@
-import { activeAssertions, knowledge } from "../domain/knowledge.js";
-import { assessment } from "./journal.js";
-import { eventTitle, eventCard, isObservation } from "./events.js";
+import { isObservation } from "../domain/premises.js";
+import { checkLabel, term } from "./check-target.js";
+import { sourcedAssertions, knowledge } from "../domain/knowledge.js";
+import { assessment } from "../projections/assessment.js";
+
+import { eventTitle, eventCard } from "./events.js";
 import { colourPaths } from "../prototype/colour-paths.js";
 
 const $ = (id) => document.getElementById(id);
@@ -12,15 +15,7 @@ function el(tag, text, className) {
   return item;
 }
 
-function term(key, t) {
-  const name =
-    key === "comparisonPeriod"
-      ? "Comparison period"
-      : key[0].toUpperCase() + key.slice(1);
-  return t(name);
-}
-
-export function qualifiers(event, t) {
+export function qualifiers(event, t, byId) {
   const body = document.createDocumentFragment();
   if (event.type === "assertion")
     body.append(
@@ -35,12 +30,7 @@ export function qualifiers(event, t) {
   for (const check of event.checks ?? []) {
     const note = el("div", null, "frame-check");
     note.append(
-      el(
-        "strong",
-        [term(check.role, t), term(check.status, t), check.value]
-          .filter(Boolean)
-          .join(" · "),
-      ),
+      el("strong", checkLabel(check, byId, t)),
       el("div", check.reason),
     );
     body.append(note);
@@ -73,10 +63,10 @@ function references(items, link) {
 
 // The canvas needs a tree. Place shared premises once, beneath the first
 // conclusion that cites them. Connections retains every other citation.
-export function evidenceCards(events, t = (s) => s) {
-  const { verdict, findings, unresolved, current } = assessment(events);
+export function evidenceCards(events, t = (s) => s, view = assessment(events)) {
+  const { verdict, findings, unresolved, current } = view;
   const root = verdict ?? events[0];
-  const index = new Map(events.map((e) => [e.id, e]));
+  const { index } = view;
   const observations = current.filter(isObservation);
   const sources = new Set(
     observations
@@ -87,7 +77,7 @@ export function evidenceCards(events, t = (s) => s) {
     root,
     ...findings,
     ...unresolved.filter((e) => e.type === "gap"),
-    ...activeAssertions(events),
+    ...sourcedAssertions(current),
     ...observations,
     ...sources,
   ];
@@ -132,16 +122,16 @@ export function evidenceCards(events, t = (s) => s) {
   return cards;
 }
 
-function categories(state, t) {
-  const { assertions, entities, matches } = knowledge(state);
-  const { current, findings, unresolved } = assessment(state.events);
+function categories(state, t, view) {
+  const { assertions, entities, matches } = knowledge(state, view);
+  const { current, findings, unresolved } = view;
   const documents = current.filter((e) => e.type === "source");
   const comparisons = {
     candidate: "Possible match",
     duplicate: "Possible repetition",
     conflict: "Possible conflict",
   };
-  const byId = new Map(state.events.map((e) => [e.id, e]));
+  const byId = view.index;
   const item = (e) => ({
     label: e.frame ? term(e.frame, t) : t("Source"),
     text: eventTitle(e, t),
@@ -204,9 +194,9 @@ export function knowledgeDialog(onInspect) {
   const query = $("browse-query"),
     tabs = $("browse-tabs");
   let category = "All";
-  function draw(state, t, number) {
-    const byId = new Map(state.events.map((e) => [e.id, e]));
-    const groups = categories(state, t);
+  function draw(state, t, number, view) {
+    const byId = view.index;
+    const groups = categories(state, t, view);
     function link(id) {
       const event = byId.get(id);
       const code = "#" + number.get(id);
@@ -277,16 +267,16 @@ export function knowledgeDialog(onInspect) {
   }
   $("close-knowledge").onclick = () => dialog.close();
   return {
-    show(state, t, number) {
+    show(state, t, number, view) {
       category = "All";
       query.value = "";
-      draw(state, t, number);
+      draw(state, t, number, view);
       content.scrollTop = 0;
       dialog.showModal();
       query.focus();
     },
-    update(state, t, number) {
-      if (dialog.open) draw(state, t, number);
+    update(state, t, number, view) {
+      if (dialog.open) draw(state, t, number, view);
     },
   };
 }

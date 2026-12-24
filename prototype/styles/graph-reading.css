@@ -1,0 +1,175 @@
+.point:is([data-kind="Fact-check"], [data-kind="Search"]) .glyph svg {
+  width: 23px;
+  height: 23px;
+}
+.map[data-view="Pyramid"]
+  .point:is([data-kind="Fact-check"], [data-kind="Search"])
+  .glyph {
+  display: block;
+  float: right;
+  color: var(--muted);
+}
+.map[data-view="Pyramid"] .glyph svg {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 640px) {
+  .map[data-view="Pyramid"]
+    .point:is([data-kind="Fact-check"], [data-kind="Search"])
+    .metadata {
+    font-size: 8px;
+    letter-spacing: 0;
+  }
+}
+.map[data-view="Pyramid"]
+  .point:not([data-kind="Source"], [data-kind="Main claim"]) {
+  max-width: var(--card-width);
+}
+
+.plane > svg {
+  overflow: visible;
+}
+#node-index {
+  padding: 0 10px 12px;
+}
+#node-index h4 {
+  font: 11px Mono;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted);
+  margin: 18px 8px 5px;
+}
+#node-index .chip {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  text-align: left;
+  align-items: baseline;
+  background: none;
+  border: none;
+  color: var(--ink);
+  font: 14px/1.4 Plex;
+  padding: 7px 8px;
+}
+#node-index code {
+  flex: none;
+  font: 12px Mono;
+}
+#node-index .chip:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  background: color-mix(in srgb, var(--a) 9%, var(--panel));
+}
+.entry > span {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+  margin-top: 4px;
+}
+.entry .chip {
+  font: 12px/1.6 Mono;
+}
+.entry .chip[aria-pressed="true"] {
+  text-decoration: underline;
+}
+#minimap {
+  pointer-events: auto;
+  box-shadow: 0 4px 14px #0004;
+}
+.relation {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.relation .chip {
+  padding: 2px 0;
+  border: none;
+  background: none;
+  text-align: left;
+  color: var(--a);
+}
+#detail[inert] #inspector .relation .chip {
+  display: inline;
+}
+@media (max-width: 760px) {
+  .graph-controls {
+    row-gap: 6px;
+  }
+  .graph-controls .quiet {
+    order: 1;
+  }
+}
+header {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+}
+.graph-controls {
+  flex-direction: column;
+  gap: 4px;
+  padding-block: 8px;
+}
+.control-row,
+.zoom-tools,
+.report-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+#open-report,
+#copy-report {
+  background: var(--a);
+  color: var(--paper);
+  font-weight: 600;
+}
+.plane {
+  transform-origin: 0 0;
+}
+.canvas .map {
+  height: calc(100dvh - var(--header-height) - var(--tools-height));
+  min-height: 430px;
+}
+.minimap-slot {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  position: sticky;
+  bottom: 12px;
+  width: max-content;
+  margin: -150px 12px 0 auto;
+  z-index: 4;
+  pointer-events: none;
+}
+:is(.minimap-slot, .token-zoom) button {
+  pointer-events: auto;
+  font: 12px Mono;
+  padding: 5px 8px;
+  background: var(--paper);
+}
+.minimap-slot #minimap {
+  width: 112px;
+  height: 76px;
+  padding: 9px;
+  margin-top: 5px;
+}
+#center-map {
+  border: 0;
+  color: var(--muted);
+}
+#center-map:hover {
+  color: var(--a);
+}
+.trace-tools {
+  position: absolute;
+  right: calc(100% + 12px);
+  bottom: 0;
+  white-space: nowrap;
+}
+#notes {
+  top: calc(var(--header-height) + 10px);
+  height: calc(100dvh - var(--header-height) - 26px);
+  max-height: none;
+}
