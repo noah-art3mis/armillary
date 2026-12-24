@@ -52,6 +52,7 @@ test("evidence tracks active premises in reverse order, even before a verdict an
     { ...verdict, links: ["other"] },
   ]);
   assert.equal(one.p.parent, "other");
+  assert.deepEqual(one.p.otherParents, ["f", "gap"]);
   assert.equal(one.f.detached, true);
   const final = evidenceCards(events);
   assert.equal(final.f.parent, "v");
@@ -84,4 +85,15 @@ test("an inactive assertion stays in the investigation without hiding its active
     "passage",
     "source",
   ]);
+});
+
+test("each observation connects to the same single source card", () => {
+  const cards = evidenceCards([
+    sample.claim,
+    sample.source,
+    { ...sample.observation, parent: "source" },
+    { ...sample.observation, id: "second", parent: "source" },
+  ]);
+  assert.equal(cards.source.parent, "observation");
+  assert.deepEqual(cards.source.otherParents, ["second"]);
 });

@@ -26,6 +26,7 @@ export type Card = {
   date?: string;
   place?: string;
   skills?: string[];
+  otherParents?: string[];
   detached?: boolean;
 };
 export type GraphPoint = SimulationNodeDatum &
@@ -277,6 +278,7 @@ export function graph(
     const el = document.createElementNS("http://www.w3.org/2000/svg", "path");
     el.setAttribute("class", "edge");
     el.dataset.target = target.id;
+    el.dataset.source = source.id;
     const assessment = records[target.id].inactive
       ? undefined
       : (records[target.id].edgeStance ?? target.el.dataset.assessment);
@@ -289,7 +291,8 @@ export function graph(
       "http://www.w3.org/2000/svg",
       "linearGradient",
     );
-    gradient.id = "fill-" + target.id;
+    gradient.id =
+      "fill-" + target.id + (target.edge ? "-via-" + source.id : "");
     gradient.setAttribute("gradientUnits", String("userSpaceOnUse"));
     for (const color of ["var(--a)", "var(--muted)"]) {
       const stop = document.createElementNS(
@@ -304,12 +307,14 @@ export function graph(
     if (assessment) svg.append(el);
     else svg.prepend(el);
 
-    target.edge = { parent: source.id, el };
+    target.edge ??= { parent: source.id, el };
     links.push({ source, target, el, gradient });
   }
   for (const p of points) {
     const { parent } = records[p.id];
     if (parent && !records[p.id].detached) connect(byId.get(parent)!, p);
+    for (const id of records[p.id].otherParents ?? [])
+      connect(byId.get(id)!, p);
   }
   decorateLinks?.(links, motion, lifecycle.signal);
   function draw() {
@@ -325,7 +330,19 @@ export function graph(
       gradient.setAttribute("y2", String(to.y));
       el.setAttribute(
         "d",
-        ["M", s.x, s.y, "L", ...t.route, t.x, t.y].join(" "),
+        [
+          "M",
+          s.x,
+          s.y,
+          "L",
+          ...(t.edge?.el === el
+            ? t.route
+            : map.dataset.view === "Pyramid" && s.y !== t.y
+              ? [s.x, (s.y + t.y) / 2, t.x, (s.y + t.y) / 2]
+              : []),
+          t.x,
+          t.y,
+        ].join(" "),
       );
     }
   }
@@ -486,8 +503,12 @@ export function graph(
     const path = new Set<string>();
     for (let id = active; id && !path.has(id); id = records[id]?.parent)
       path.add(id);
-    for (const { target, el } of links)
-      el.classList.toggle("on-path", path.has(target.id));
+    for (const { source, target, el } of links)
+      el.classList.toggle(
+        "on-path",
+        path.has(target.id) ||
+          (!!records[target.id].otherParents && source.id === active),
+      );
     map.classList.toggle("tracing", path.size > 1);
 
     for (const p of points) {

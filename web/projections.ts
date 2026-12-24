@@ -43,7 +43,7 @@ export function evidenceCards(
   ];
   const ordinal = new Map(events.map((e, i) => [e.id, i + 1]));
   const cards: Record<string, Card> = Object.create(null);
-  const parents = new Map<string, string>();
+  const parents = new Map<string, Set<string>>();
   for (const e of rows) cards[e.id] = eventCard(e, ordinal.get(e.id)!, t);
   // Allocate shared premises to the verdict's branch before detached findings.
   const ordered = new Set([root]);
@@ -55,7 +55,11 @@ export function evidenceCards(
   for (const e of ordered) {
     if (e.type === "source") continue;
     const premises = isObservation(e) ? [e.parent] : (e.links ?? []);
-    for (const id of premises) if (!parents.has(id)) parents.set(id, e.id);
+    for (const id of premises) {
+      if (!cards[id]) continue;
+      if (!parents.has(id)) parents.set(id, new Set());
+      parents.get(id)!.add(e.id);
+    }
   }
   // Collect stances along *every* evidence path before choosing layout
   // parents. Two findings may disagree about a single observation.
@@ -74,7 +78,8 @@ export function evidenceCards(
   });
   for (const [id, card] of Object.entries(cards)) {
     if (id === root.id) continue;
-    const parent = parents.get(id);
+    const [parent, ...otherParents] = parents.get(id) ?? [];
+    if (otherParents.length) card.otherParents = otherParents;
     card.parent = parent ?? root.id;
     card.detached = Boolean(verdict && !parent);
     card.edgeLabel =
