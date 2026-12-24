@@ -43,7 +43,7 @@
 <input
   type="file"
   id="archive"
-  onchange={(e) => transfers.read(e.currentTarget)}
+  onchangecapture={(e) => transfers.read(e.currentTarget)}
   accept=".json"
   hidden
 />

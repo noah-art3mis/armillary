@@ -1,8 +1,6 @@
 {
   "compilerOptions": {
     "strict": true,
-    "allowJs": true,
-    "checkJs": false,
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
@@ -18,6 +16,11 @@
     "projections/**/*.ts",
     "adapters/**/*.ts",
     "local/**/*.ts",
-    "hosted/**/*.ts"
+    "hosted/**/*.ts",
+    "bench/**/*.ts",
+    "fixtures/**/*.ts",
+    "checks/**/*.ts",
+    "web/browser/page.ts",
+    "*.ts"
   ]
 }

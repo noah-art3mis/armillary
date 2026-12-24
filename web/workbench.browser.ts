@@ -142,18 +142,22 @@ export default async (page: Page) => {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => document.fonts.ready);
     // Measure both rows in one layout after the summary resize has settled.
-    await page.waitForFunction(() => {
-      const summary = document.querySelector("#case-summary")!;
-      const claimHeight = document
-        .querySelector<HTMLElement>("#example")!
-        .style.getPropertyValue("--claim-height");
-      return (
-        parseFloat(claimHeight) === summary.getBoundingClientRect().height &&
-        Math.round(
-          document.querySelector(".map")!.getBoundingClientRect().bottom,
-        ) <= innerHeight
-      );
-    });
+    await page
+      .waitForFunction(() => {
+        const summary = document.querySelector("#case-summary")!;
+        const claimHeight = document
+          .querySelector<HTMLElement>("#example")!
+          .style.getPropertyValue("--claim-height");
+        return (
+          parseFloat(claimHeight) === summary.getBoundingClientRect().height &&
+          Math.round(
+            document.querySelector(".map")!.getBoundingClientRect().bottom,
+          ) <= innerHeight
+        );
+      })
+      .catch(() => {
+        throw Error("Resize failure at " + width);
+      });
     check(
       await page
         .locator(".graph-controls button")
@@ -638,10 +642,15 @@ export default async (page: Page) => {
   await page.click("#dismiss");
   await page.click("#play");
   await page.selectOption("#speed", "16");
-  await page.waitForFunction(
-    () =>
-      Number(document.querySelector<HTMLInputElement>("#position")!.value) > 0,
-  );
+  await page
+    .waitForFunction(
+      () =>
+        Number(document.querySelector<HTMLInputElement>("#position")!.value) >
+        0,
+    )
+    .catch(() => {
+      throw Error("Replay never started");
+    });
   await page.locator("#position").press("Home");
   await page.selectOption("#speed", "2");
   check(
@@ -956,10 +965,14 @@ export default async (page: Page) => {
       input.files = files.files;
       input.dispatchEvent(new Event("change"));
     }, title);
-    await page.waitForFunction(
-      (title) => document.querySelector("#case-title")!.textContent === title,
-      title,
-    );
+    await page
+      .waitForFunction(
+        (title) => document.querySelector("#case-title")!.textContent === title,
+        title,
+      )
+      .catch(() => {
+        throw Error("Failed archive import " + title);
+      });
     await page.click("#open-report");
     const details = page.locator("#report .report-costs");
     if (await details.evaluate((el: HTMLDetailsElement) => el.open))

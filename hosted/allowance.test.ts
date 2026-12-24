@@ -1,3 +1,15 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+import type { TestContext } from "vitest";
+import { access, type Browser } from "./access.ts";
+import type { Settings } from "./server.ts";
+import {
+  caseState,
+  fixtureDiagnostics,
+  fixtureSession,
+} from "../checks/fixtures/cases.ts";
+import { hostedSettings } from "../checks/fixtures/hosted.ts";
+import { requestMessage } from "../checks/fixtures/http.ts";
+import { present } from "../checks/fixtures/present.ts";
 import { investigator } from "../application/investigator.ts";
 import * as diagnostics from "../diagnostics.ts";
 import { tmpdir } from "node:os";
@@ -7,16 +19,12 @@ import { DatabaseSync } from "node:sqlite";
 import { allowance } from "./allowance.ts";
 import { defaultModel } from "../adapters/openrouter/catalog.ts";
 const guest = {
+  ...caseState(),
   modelId: defaultModel,
   funding: { openrouter: "guest", exa: "guest" },
-};
-const config = {
-  models: [defaultModel],
-  caseUsd: 0.2,
-  dailyUsd: 10,
-  dailyCases: 3,
-};
-function setup(t, settings = {}) {
+} as const;
+const config = hostedSettings();
+function setup(t: TestContext, settings: Partial<Settings> = {}) {
   const db = new DatabaseSync(":memory:");
   t.onTestFinished(() => db.close());
   let now = Date.now();
@@ -76,7 +84,8 @@ test("provider routing and generation bounds use only the remaining allowance", 
     request: 0,
     image: 0,
   });
-  assert.ok(payload.max_tokens > 0 && (payload.max_tokens * 0.6) / 1e6 <= 0.01);
+  const tokens = present(payload.max_tokens);
+  assert.ok(tokens > 0 && (tokens * 0.6) / 1e6 <= 0.01);
   assert.throws(() => p.model("x", defaultModel, body));
   hold.settle(0.003);
   assert.throws(() => p.reserve("x", 0.008));
@@ -127,14 +136,12 @@ test("a shared address limits concurrent and daily work independently of browser
 });
 test("only Render requests use forwarded client addresses, with normalized rotating identifiers", async (t) => {
   const { networkId, dailyNetwork } = await import("./network.ts");
-  const request = {
-    socket: { remoteAddress: "127.0.0.1" },
-    headers: {
-      "x-forwarded-for": "192.0.2.4, 198.51.100.12, 203.0.113.1",
-      "cf-connecting-ip": "198.51.100.12",
-    },
+  const request = requestMessage("GET");
+  request.headers = {
+    "x-forwarded-for": "192.0.2.4, 198.51.100.12, 203.0.113.1",
+    "cf-connecting-ip": "198.51.100.12",
   };
-  const key = (render) => networkId(request, render, "fixture");
+  const key = (render: boolean) => networkId(request, render, "fixture");
   const first = key(true);
   assert.notEqual(first, key(false));
   assert.notEqual(
@@ -152,7 +159,7 @@ test("midnight changes the admission day but keeps in-flight network locks", asy
   const { networkId, dailyNetwork } = await import("./network.ts");
   const { policy, advance, db } = setup(t);
   const p = policy();
-  const req = { socket: { remoteAddress: "198.51.100.1" } };
+  const req = requestMessage("GET", "198.51.100.1");
   const earlier = networkId(req, false, "fixture");
   const release = p.start("first", { ...guest, id: "1" }, "first", earlier);
   advance();
@@ -170,31 +177,43 @@ test("midnight changes the admission day but keeps in-flight network locks", asy
     .all();
   assert.equal(rows.length, 2);
   assert.notEqual(rows[0].owner, rows[1].owner);
-  for (const row of rows)
+  for (const row of rows) {
+    assert.ok(typeof row.day === "string");
     assert.equal(row.owner, dailyNetwork(earlier, row.day));
+  }
   assert.equal(
     db
       .prepare("SELECT count(*) AS n FROM admissions WHERE owner=?")
-      .get(earlier).n,
+      .get(earlier)?.n,
     0,
   );
 });
 test("search charges distinguish denial, receipt and replay without another request", async (t) => {
   const { fundingPolicy } = await import("./providers.ts");
   const { tools } = await import("../adapters/pi/tools.ts");
-  const { policy } = setup(t, { caseUsd: 0.008 });
-  const state = {
+  const { db, policy } = setup(t, { caseUsd: 0.008 });
+  const state = caseState({
     ...guest,
     id: "fixture",
     provider: "openrouter",
     operations: {},
-    events: [{ id: "claim", type: "claim" }],
-  };
+    events: [
+      {
+        id: "claim",
+        type: "claim",
+        title: "Airport open?",
+        at: "2026-01-01T00:00:00.000Z",
+      },
+    ],
+  });
+  const auth = access(db, config);
+  const browser = new AsyncLocalStorage<Browser>();
+  const browserSession = present(auth.visit("", () => {}));
   let calls = 0;
-  const account = fundingPolicy(
+  const funding = fundingPolicy(
     "fixture",
-    { exa: "fake", openrouter: "fake" },
-    { requireSession() {} },
+    config,
+    auth,
     policy(),
     async () => {
       calls++;
@@ -205,24 +224,24 @@ test("search charges distinguish denial, receipt and replay without another requ
       return res;
     },
     () => {},
-    { getStore: () => ({}) },
-  ).begin(state);
-  const session = {
-    state,
-    diagnostics,
+    browser,
+  );
+  const account = browser.run(browserSession, () => funding.begin(state));
+  const session = fixtureSession(state, {
+    diagnostics: { ...fixtureDiagnostics, ...diagnostics },
     research: account.research(tmpdir()),
-    save() {},
-    canSpend: () => true,
-  };
+  });
   let fail = true;
   session.save = () => {
-    if (fail && state.events.at(-1).status === "complete") {
+    if (fail && state.events.at(-1)?.status === "complete") {
       fail = false;
       throw Error("PRIVATE_MARKER");
     }
   };
-  const tool = tools(investigator(session)).find((t) => t.name === "search");
-  const search = (taskId) =>
+  const tool = present(
+    tools(investigator(session)).find((t) => t.name === "search"),
+  );
+  const search = (taskId: number) =>
     tool.execute(
       { query: "flight", parent: "claim", purpose: "lookup" },
       { taskId },
@@ -246,6 +265,10 @@ test("search charges distinguish denial, receipt and replay without another requ
   state.events.push({
     id: "e3",
     type: "search",
+    title: "Pending search",
+    parent: "claim",
+    at: "2026-01-01T00:00:00.000Z",
+    query: "flight",
     status: "pending",
     cost: 0.007,
   });

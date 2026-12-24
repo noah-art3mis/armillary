@@ -1,34 +1,40 @@
+import type { TestContext } from "vitest";
+import type { Browser } from "./access.ts";
+import { z } from "zod";
+import { hostedSettings } from "../checks/fixtures/hosted.ts";
+import { requestJSON } from "../checks/fixtures/http.ts";
+import { present } from "../checks/fixtures/present.ts";
 import { test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { access } from "./access.ts";
-const config = {
-  secret: "fictional",
-  sessionDays: 30,
-  origin: "https://test.example",
-  from: "sender@example.test",
-  resend: "fixture",
-};
-function setup(t) {
+const config = hostedSettings();
+const message = z.object({ text: z.string() });
+function setup(t: TestContext) {
   const db = new DatabaseSync(":memory:");
   t.onTestFinished(() => db.close());
   let now = Date.now();
-  const sent = [];
+  const sent: z.infer<typeof message>[] = [];
   const a = access(
     db,
     config,
-    async (url, { body }) => {
-      sent.push(JSON.parse(body));
+    async (_url, init) => {
+      sent.push(message.parse(requestJSON(init)));
       return Response.json({ id: "fake" });
     },
     () => now,
   );
   const visit = (cookie = "") => {
-    let header;
-    const session = a.visit(cookie, (v) => (header = v));
+    let header = "";
+    const session = present(
+      a.visit(cookie, (value) => {
+        header = value;
+      }),
+    );
+    assert.ok(header);
     return { ...session, cookie: header.split(";")[0], header };
   };
-  return { a, visit, sent, advance: (n) => (now += n) };
+  return { a, visit, sent, advance: (n: number) => (now += n) };
 }
 test("guest, optional sign-in, cross-device account, and sign-out isolate credentials", async (t) => {
   const { a, visit, sent } = setup(t);
@@ -39,9 +45,9 @@ test("guest, optional sign-in, cross-device account, and sign-out isolate creden
   a.setKey(alice, "exa", "guest-example");
   assert.equal(a.key(visit(alice.cookie), "exa"), "guest-example");
   assert.equal(a.key(other, "exa"), undefined);
-  const sign = async (v) => {
-    await a.send(v, "Alice@example.test");
-    const token = sent.at(-1).text.split("#sign-in=")[1];
+  const sign = async (v: Browser) => {
+    await a.send(v, "Alice@example.test", new AbortController().signal);
+    const token = present(sent.at(-1)).text.split("#sign-in=")[1];
     assert.ok(token);
     const cookie = a.signIn(v, token);
     assert.throws(() => a.signIn(other, token));
@@ -64,15 +70,21 @@ test("guest, optional sign-in, cross-device account, and sign-out isolate creden
 test("links expire, sends are throttled across browsers and addresses", async (t) => {
   const { a, visit, sent, advance } = setup(t);
   const v = visit();
-  for (let i = 0; i < 3; i++) await a.send(v, "alice@example.test");
-  await assert.rejects(a.send(visit(), "ALICE@example.test"));
-  for (let i = 0; i < 7; i++) await a.send(v, i + "@example.test");
-  await assert.rejects(a.send(v, "bob@example.test"));
+  for (let i = 0; i < 3; i++)
+    await a.send(v, "alice@example.test", new AbortController().signal);
+  await assert.rejects(
+    a.send(visit(), "ALICE@example.test", new AbortController().signal),
+  );
+  for (let i = 0; i < 7; i++)
+    await a.send(v, i + "@example.test", new AbortController().signal);
+  await assert.rejects(
+    a.send(v, "bob@example.test", new AbortController().signal),
+  );
   assert.equal(sent.length, 10);
   advance(15 * 60000);
   assert.throws(() => a.signIn(v, sent[0].text.split("#sign-in=")[1]));
   advance(3600000);
-  await a.send(v, "alice@example.test");
+  await a.send(v, "alice@example.test", new AbortController().signal);
   advance(30 * 86400000);
   assert.notEqual(visit(v.cookie).owner, v.owner);
 });
@@ -91,7 +103,7 @@ test("rotating a session invalidates all other pending links", async (t) => {
   const { a, visit, sent } = setup(t);
   const session = visit();
   for (const address of ["one@example.test", "two@example.test"])
-    await a.send(session, address);
+    await a.send(session, address, new AbortController().signal);
   const [first, second] = sent.map((s) => s.text.split("#sign-in=")[1]);
   a.signIn(session, first);
   assert.throws(() => a.signIn(session, second));
@@ -99,12 +111,12 @@ test("rotating a session invalidates all other pending links", async (t) => {
 test("email requests respect cancellation and flag unknown email delivery", async (t) => {
   const db = new DatabaseSync(":memory:");
   t.onTestFinished(() => db.close());
-  const signals = [];
+  const signals: (AbortSignal | null | undefined)[] = [];
   const a = access(db, config, async (url, init) => {
-    signals.push(init.signal);
+    signals.push(init?.signal);
     throw Error("lost response");
   });
-  const session = a.visit("", () => {});
+  const session = present(a.visit("", () => {}));
   const cancel = new AbortController();
   await assert.rejects(
     a.send(session, "a@example.test", cancel.signal),
@@ -131,11 +143,11 @@ test("expiring a signed-in session only retires its guest library", async (t) =>
   const { a, visit, sent, advance } = setup(t);
   const guest = visit();
   a.setKey(guest, "exa", "guest");
-  await a.send(guest, "user@example.test");
+  await a.send(guest, "user@example.test", new AbortController().signal);
   const signed = visit(a.signIn(guest, sent[0].text.split("#sign-in=")[1]));
   a.setKey(signed, "exa", "account");
   advance(30 * 86400000);
-  const removed = [];
+  const removed: string[] = [];
   await a.expire(async (owner) => {
     removed.push(owner);
     return true;
@@ -160,11 +172,8 @@ test("cleanup continues after a failed guest deletion and retries it later", asy
   });
   assert.equal(a.key(second, "exa"), undefined);
   assert.equal(a.key(first, "exa"), "first");
-  assert.deepEqual(logs.mock.calls[0], [
-    "Guest cleanup deferred",
-    "EBUSY",
-  ]);
-  const retried = [];
+  assert.deepEqual(logs.mock.calls[0], ["Guest cleanup deferred", "EBUSY"]);
+  const retried: string[] = [];
   await a.expire(async (owner) => {
     retried.push(owner);
     return true;

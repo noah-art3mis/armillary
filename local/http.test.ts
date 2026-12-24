@@ -1,3 +1,7 @@
+import { z } from "zod";
+import { caseState } from "../checks/fixtures/cases.ts";
+import { caseBody, configBody, responseJSON } from "../checks/fixtures/http.ts";
+import { present } from "../checks/fixtures/present.ts";
 import { test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -37,7 +41,9 @@ test("AVeriTeC lists blind claims and reveals only a matching reference on reque
     path,
     JSON.stringify([{ claim, label: "Supported", questions: ["hidden"] }]),
   );
-  assert.deepEqual(await (await pick()).json(), [{ claim, id: "averitec-0" }]);
+  assert.deepEqual(await responseJSON(await pick()), [
+    { claim, id: "averitec-0" },
+  ]);
   await writeFile(
     path,
     JSON.stringify([
@@ -49,7 +55,7 @@ test("AVeriTeC lists blind claims and reveals only a matching reference on reque
       },
     ]),
   );
-  assert.deepEqual(await (await pick()).json(), [
+  assert.deepEqual(await responseJSON(await pick()), [
     {
       claim,
       date: "2024-12-31",
@@ -58,7 +64,11 @@ test("AVeriTeC lists blind claims and reveals only a matching reference on reque
     },
   ]);
   const reference = () => fetch(origin + "/api/averitec/0");
-  assert.equal((await (await reference()).json()).label, "Supported");
+  assert.equal(
+    z.object({ label: z.string() }).parse(await responseJSON(await reference()))
+      .label,
+    "Supported",
+  );
   const rows = [{ claim }, { claim: "A different claim" }];
   await writeFile(path, JSON.stringify(rows));
   const file = join(dir, "averitec-reference.json");
@@ -70,13 +80,14 @@ test("AVeriTeC lists blind claims and reveals only a matching reference on reque
     questions: [{ question: "When?", answers: [{ answer: "Yesterday" }] }],
   };
   await writeFile(file, JSON.stringify([annotated]));
-  assert.deepEqual(await (await reference()).json(), annotated);
+  assert.deepEqual(await responseJSON(await reference()), annotated);
   assert.deepEqual(
-    await (await pick()).json(),
+    await responseJSON(await pick()),
     rows.map(({ claim }, i) => ({ claim, id: "averitec-" + i })),
   );
   assert.deepEqual(
-    (await (await fetch(origin + "/api/config")).json()).cases,
+    configBody.parse(await responseJSON(await fetch(origin + "/api/config")))
+      .cases,
     [],
   );
 });
@@ -131,7 +142,7 @@ test("case comparison joins matching metadata without exposing answers or verdic
       { claim, label: "Supported", questions: [null, { answers: [null] }] },
     ]),
   );
-  const list = await (await fetch(origin + "/api/averitec")).json();
+  const list = await responseJSON(await fetch(origin + "/api/averitec"));
   const metadata = {
     speaker: "Pat",
     location: "CA",
@@ -163,10 +174,14 @@ test("loopback browser can investigate, stream, download and delete, cross-site 
     await close();
     await rm(dir, { recursive: true });
   });
-  const request = (url, body, headers = {}) =>
+  const request = (
+    url: string,
+    body?: object,
+    headers: Record<string, string> = {},
+  ) =>
     fetch(origin + "/api/" + url, {
       method: body ? "POST" : "GET",
-      body: body && JSON.stringify(body),
+      body: body === undefined ? undefined : JSON.stringify(body),
       headers: { origin, "content-type": "application/json", ...headers },
     });
   assert.equal(
@@ -187,8 +202,10 @@ test("loopback browser can investigate, stream, download and delete, cross-site 
     time: "2026-05-12T12:00",
   });
   assert.equal(intake.status, 201);
-  const submission = await intake.json();
-  const paused = await (await request("cases/" + submission.id)).json();
+  const submission = caseBody.parse(await responseJSON(intake));
+  const paused = caseBody.parse(
+    await responseJSON(await request("cases/" + submission.id)),
+  );
   assert.equal(paused.status, "paused");
   assert.equal(paused.events[0].time, "2026-05-12T12:00");
   assert.equal(paused.events[0].place, "North Bay");
@@ -216,12 +233,19 @@ test("loopback browser can investigate, stream, download and delete, cross-site 
     400,
   );
   assert.deepEqual(
-    (await (await request("config")).json()).providers.map((p) => p.id),
+    configBody
+      .parse(await responseJSON(await request("config")))
+      .providers.map((p) => p.id),
     ["airport", "openrouter"],
   );
-  const { id, start } = await (await request("cases", sample)).json();
+  const { id, start } = caseBody.parse(
+    await responseJSON(await request("cases", sample)),
+  );
   const path = "cases/" + id;
-  assert.equal((await (await request(path)).json()).status, "paused");
+  assert.equal(
+    caseBody.parse(await responseJSON(await request(path))).status,
+    "paused",
+  );
   assert.match(
     await (await request(path + "/events")).text(),
     /"status":"paused"/,
@@ -236,11 +260,11 @@ test("loopback browser can investigate, stream, download and delete, cross-site 
     (await request(path, { action: "message", text: "" })).status,
     400,
   );
-  const saved = await (await request(path)).json();
+  const saved = caseBody.parse(await responseJSON(await request(path)));
   const file = await fetch(
-    origin + saved.events.find((e) => e.original).original,
+    origin + present(saved.events.find((e) => e.original)?.original),
   );
-  assert.match(file.headers.get("content-disposition"), /attachment/);
+  assert.match(present(file.headers.get("content-disposition")), /attachment/);
   assert.ok((await file.text()).length);
   assert.equal(
     (
@@ -266,11 +290,13 @@ test("case intake saves the chosen model and exposes only Exa availability", asy
     await close();
     await rm(dir, { recursive: true });
   });
-  const config = await (await fetch(origin + "/api/config")).json();
+  const config = configBody.parse(
+    await responseJSON(await fetch(origin + "/api/config")),
+  );
   assert.deepEqual(config.searchProviders, [
     { id: "exa", label: "Exa", available: true },
   ]);
-  const submit = (fields) =>
+  const submit = (fields: object) =>
     fetch(origin + "/api/cases", {
       method: "POST",
       headers: { origin, "content-type": "application/json" },
@@ -283,16 +309,20 @@ test("case intake saves the chosen model and exposes only Exa availability", asy
   assert.equal((await submit({ modelId: "invalid" })).status, 400);
   assert.equal((await submit({ searchProvider: "invalid" })).status, 400);
   const modelId = "meta/muse-ember-1.1";
-  const { id } = await (
-    await submit({ modelId, searchProvider: "exa" })
-  ).json();
-  const state = await (await fetch(origin + "/api/cases/" + id)).json();
+  const { id } = caseBody.parse(
+    await responseJSON(await submit({ modelId, searchProvider: "exa" })),
+  );
+  const state = caseBody.parse(
+    await responseJSON(await fetch(origin + "/api/cases/" + id)),
+  );
   assert.equal(state.modelId, modelId);
   assert.equal(state.searchProvider, "exa");
-  const blind = await (await submit({ benchmark: true })).json();
+  const blind = caseBody.parse(
+    await responseJSON(await submit({ benchmark: true })),
+  );
   assert.equal(blind.benchmark, true);
   assert.equal(blind.sampleId, undefined);
-  const sample = await (await submit({})).json();
+  const sample = caseBody.parse(await responseJSON(await submit({})));
   assert.equal(sample.modelId, "deepseek/deepseek-v4.1-flash-1214");
 });
 test("saved plan investigations are read-only after removing the provider", async (t) => {
@@ -300,12 +330,21 @@ test("saved plan investigations are read-only after removing the provider", asyn
   const { openCases } = await import("../adapters/workspace.ts");
   const dir = await mkdtemp(join(tmpdir(), "old-provider-"));
   const db = openStore(dir);
-  db.save({
-    id: "abc",
-    provider: "chatgpt",
-    status: "paused",
-    events: [{ id: "claim", type: "claim", title: "Airport" }],
-  });
+  db.save(
+    caseState({
+      id: "abc",
+      provider: "chatgpt",
+      status: "paused",
+      events: [
+        {
+          id: "claim",
+          type: "claim",
+          title: "Airport",
+          at: "2026-01-01T00:00:00.000Z",
+        },
+      ],
+    }),
+  );
   db.close();
   const app = openCases({ dir });
   t.onTestFinished(async () => {
@@ -325,11 +364,11 @@ test("the local server ignores keys from other projects", async (t) => {
     await close();
     await rm(dir, { recursive: true, force: true });
   });
-  const { providers, searchProviders } = await (
-    await fetch(origin + "/api/config")
-  ).json();
-  assert.equal(providers.find((p) => p.id === "openrouter").available, false);
-  assert.equal(searchProviders.find((p) => p.id === "exa").available, false);
+  const { providers, searchProviders } = configBody.parse(
+    await responseJSON(await fetch(origin + "/api/config")),
+  );
+  assert.equal(providers.find((p) => p.id === "openrouter")?.available, false);
+  assert.equal(searchProviders.find((p) => p.id === "exa")?.available, false);
 });
 
 test("an existing investigation can be indexed and reopened without changing the case record format", async (t) => {
@@ -338,7 +377,7 @@ test("an existing investigation can be indexed and reopened without changing the
   const dir = await mkdtemp(join(tmpdir(), "old-library-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const path = join(dir, "investigations.sqlite");
-  function write(title) {
+  function write(title: string) {
     const db = new DatabaseSync(path);
     try {
       db.exec(
@@ -379,7 +418,10 @@ test("HTTP distinguishes bad input, missing cases and internal storage failures 
     body: "PRIVATE_MARKER",
   });
   assert.equal(bad.status, 400);
-  assert.equal((await bad.json()).code, "invalid_request");
+  assert.equal(
+    z.object({ code: z.string() }).parse(await responseJSON(bad)).code,
+    "invalid_request",
+  );
   assert.equal((await fetch(url)).status, 404);
   const { DatabaseSync } = await import("node:sqlite");
   const db = new DatabaseSync(join(dir, "cases", "investigations.sqlite"));
@@ -390,9 +432,14 @@ test("HTTP distinguishes bad input, missing cases and internal storage failures 
   db.close();
   const response = await fetch(url);
   assert.equal(response.status, 500);
-  const body = await response.json();
+  const incident = z.looseObject({ incidentId: z.string() });
+  const body = incident.parse(await responseJSON(response));
   assert.equal(log.mock.calls.length, 1);
-  assert.equal(JSON.parse(log.mock.calls[0][0]).incidentId, body.incidentId);
+  assert.equal(
+    incident.parse(JSON.parse(z.string().parse(log.mock.calls[0][0])))
+      .incidentId,
+    body.incidentId,
+  );
   assert.ok(body.incidentId);
   assert.doesNotMatch(
     JSON.stringify([body, log.mock.calls[0]]),

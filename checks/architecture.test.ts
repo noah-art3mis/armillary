@@ -13,8 +13,8 @@ test("domain, projections and application stay independent of adapters", async (
     application: ["domain/", "projections/", "application/"],
   };
   const entryPoints = globSync(
-    Object.keys(layers).map((layer) => layer + "/**/*.{js,ts}"),
-  ).filter((path) => !/[.]test[.][jt]s$/.test(path));
+    Object.keys(layers).map((layer) => layer + "/**/*.ts"),
+  ).filter((path) => !/[.]test[.]ts$/.test(path));
   const inputs = await dependencies(entryPoints);
   for (const layer of Object.keys(layers))
     assert.ok(
@@ -34,13 +34,13 @@ test("domain, projections and application stay independent of adapters", async (
 });
 
 test("MCP dependencies stay confined to the benchmark harness", async () => {
-  const entryPoints = globSync("**/*.{js,ts,svelte}", {
+  const entryPoints = globSync("**/*.{ts,svelte}", {
     exclude: [
       "node_modules/**",
       "dist/**",
       "bench/**",
       "checks/**",
-      "**/*.test.{js,ts}",
+      "**/*.test.ts",
       "**/*.browser.ts",
     ],
   });

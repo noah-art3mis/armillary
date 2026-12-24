@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { archive, openArchive } from "../../projections/archive.ts";
-import { airport, failed, incomplete, running } from "./fixture.js";
+import { airport, failed, incomplete, running } from "./fixture.ts";
 
 for (const [status, prepare] of Object.entries({
   done: () => {},

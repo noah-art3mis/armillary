@@ -19,6 +19,8 @@
     "replay/**/*.ts",
     "replay/**/*.svelte",
     "ui/**/*.ts",
-    "semantics.ts"
+    "semantics.ts",
+    "checks/**/*.ts",
+    "hosted/check.browser.ts"
   ]
 }

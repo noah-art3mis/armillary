@@ -1,3 +1,10 @@
+import type { TestContext } from "vitest";
+import { z } from "zod";
+import { caseState } from "../../checks/fixtures/cases.ts";
+import { requestJSON } from "../../checks/fixtures/http.ts";
+import { present } from "../../checks/fixtures/present.ts";
+
+const fixtureDate = "2026-01-01T00:00:00.000Z";
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, readFile, rename } from "node:fs/promises";
@@ -7,7 +14,7 @@ import { tmpdir } from "node:os";
 import { verify } from "../../domain/evidence.ts";
 import { createResearch } from "./index.ts";
 
-async function scratch(t) {
+async function scratch(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), "armillary-research-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   return dir;
@@ -77,7 +84,7 @@ test("image intake retains bytes without inventing a transcript and refuses forg
 
 test("navigation stays out of research while citations and non-navigation pages survive", async (t) => {
   const reader = createResearch({ dir: await scratch(t) });
-  const upload = (body) =>
+  const upload = (body: string) =>
     reader.upload({
       name: "Notice",
       type: "text/html",
@@ -119,11 +126,17 @@ test("PDF claims are located on their page without joining across page boundarie
     download: async () => ({ mime: "application/pdf", body: bytes }),
   }).read("https://example.org/928763.pdf");
   assert.equal(direct.title, source.title);
-  assert.match(source.pages[0], /Universidade/);
-  assert.equal(verify(source, "Consultar turmas").locator, "Page 1");
+  assert.match(present(source.pages)[0], /Universidade/);
+  assert.equal(verify(source, "Consultar turmas")?.locator, "Page 1");
   assert.equal(
     verify(
-      { origin: "upload", text: "one two", pages: ["one", "two"] },
+      {
+        title: "Two pages",
+        at: fixtureDate,
+        origin: "upload",
+        text: "one two",
+        pages: ["one", "two"],
+      },
       "one two",
     ),
     null,
@@ -144,7 +157,10 @@ test("read follows public redirects, retains the original and resolves links rel
   const doc = await api.read("https://example.org/start");
   assert.equal(doc.origin, "direct");
   assert.equal(doc.url, "https://example.org/start");
-  assert.equal(doc.finalUrl, "https://example.org/public/bulletin");
+  assert.equal(
+    "finalUrl" in doc ? doc.finalUrl : undefined,
+    "https://example.org/public/bulletin",
+  );
   assert.equal(doc.title, "Airport");
   assert.equal(doc.links[0].url, "https://example.org/public/log");
   assert.deepEqual((await api.original(doc.key)).bytes, bytes);
@@ -185,7 +201,7 @@ test("no fallback request for blocked, redirected private or cancelled reads", a
 });
 
 test("search returns leads, read uses Exa text only after direct failure with explicit fallback permission", async (t) => {
-  const calls = [];
+  const calls: [string, unknown][] = [];
   const url = "https://example.org/bulletin";
   const api = createResearch({
     dir: await scratch(t),
@@ -194,9 +210,10 @@ test("search returns leads, read uses Exa text only after direct failure with ex
       throw Error("HTTP 404");
     },
     fetch: async (endpoint, init) => {
-      calls.push([endpoint, JSON.parse(init.body)]);
-      assert.equal(init.redirect, "error");
-      assert.equal(init.headers["x-api-key"], "fictional");
+      assert.ok(typeof endpoint === "string");
+      calls.push([endpoint, requestJSON(init)]);
+      assert.equal(init?.redirect, "error");
+      assert.equal(new Headers(init?.headers).get("x-api-key"), "fictional");
       return Response.json(
         endpoint.endsWith("search")
           ? {
@@ -249,7 +266,13 @@ test("a search highlight alone cannot be verified and Exa cannot substitute anot
       }),
   });
   const [lead] = (await api.search("airport")).results;
-  assert.equal(verify(lead, lead.text), null);
+  assert.equal(
+    verify(
+      { ...lead, title: lead.title ?? "", origin: "search", at: fixtureDate },
+      lead.text,
+    ),
+    null,
+  );
   await assert.rejects(
     api.read(url, { allowFallback: true }),
     /matching Exa text/,
@@ -267,8 +290,9 @@ test("direct originals survive fallback when HTML has no extractable text", asyn
   });
   const source = await api.read(url, { allowFallback: true });
   assert.equal(source.origin, "exa");
+  assert.ok("direct" in source && source.direct);
   assert.deepEqual((await api.original(source.direct.key)).bytes, body);
-  assert.equal(verify(source, "Third-party copy.").locator, "Characters 1–17");
+  assert.equal(verify(source, "Third-party copy.")?.locator, "Characters 1–17");
 });
 
 test("quote verification preserves block boundaries without breaking inline words", async (t) => {
@@ -284,15 +308,19 @@ test("quote verification preserves block boundaries without breaking inline word
   assert.equal(verify(source, "Northbound"), null);
 });
 
-test("late responses cannot publish or save cancelled work", async () => {
+test("late responses cannot publish or save cancelled work", async (t) => {
   const url = "https://example.org/archive";
   for (const stage of ["direct", "fallback", "search", "store"]) {
     const controller = new AbortController();
     const signal = controller.signal;
-    const writes = [];
+    const writes: string[] = [];
     const api = createResearch({
+      dir: await scratch(t),
       apiKey: "fictional",
       objects: {
+        async get() {
+          return assert.fail("Unexpected original lookup");
+        },
         async put(key) {
           writes.push(key);
           if (stage === "store") controller.abort();
@@ -348,6 +376,9 @@ test("failed paid requests retain the billed amount or report uncertain cost", a
   const disk = createResearch({
     ...options,
     objects: {
+      async get() {
+        return assert.fail("Unexpected original lookup");
+      },
       async put() {
         throw Error("disk full");
       },
@@ -365,17 +396,18 @@ test("failed paid requests retain the billed amount or report uncertain cost", a
 
 test("Exa receives the exclusive publication cutoff on dated searches", async (t) => {
   const endPublishedDate = "2025-01-01T00:00:00.000Z";
-  let body;
+  const request = z.object({ endPublishedDate: z.string() });
+  let body: z.infer<typeof request> | undefined;
   const api = createResearch({
     dir: await scratch(t),
     apiKey: "fictional",
     fetch: async (endpoint, init) => {
-      body = JSON.parse(init.body);
+      body = request.parse(requestJSON(init));
       return Response.json({ results: [] });
     },
   });
   await api.search("flight", { endPublishedDate });
-  assert.equal(body.endPublishedDate, endPublishedDate);
+  assert.equal(present(body).endPublishedDate, endPublishedDate);
 });
 
 test("publication cutoff filters late Exa results before snippets reach the investigator", async (t) => {
@@ -454,11 +486,16 @@ test("publication cutoff leaves undated results and reads available with a warni
     }),
   });
   const { results } = await api.search("flight", { endPublishedDate });
-  assert.match(results[0].dateWarning, /unavailable/);
+  assert.match(present(results[0].dateWarning), /unavailable/);
   const doc = await api.read(url, { endPublishedDate });
+  assert.ok("dateWarning" in doc && typeof doc.dateWarning === "string");
   assert.match(doc.dateWarning, /unavailable/);
   assert.equal(doc.text, "Departures");
-  assert.equal((await api.read(url)).dateWarning, undefined);
+  const unrestricted = await api.read(url);
+  assert.equal(
+    "dateWarning" in unrestricted ? unrestricted.dateWarning : undefined,
+    undefined,
+  );
 });
 
 test("a later embedded video or related article does not change the publication date of the page", async (t) => {
@@ -476,18 +513,46 @@ test("a later embedded video or related article does not change the publication 
   const doc = await api.read("https://example.org/flight", {
     endPublishedDate: "2025-05-13T00:00:00Z",
   });
-  assert.equal(doc.publishedDate, "2025-05-10");
+  assert.equal(
+    "publishedDate" in doc ? doc.publishedDate : undefined,
+    "2025-05-10",
+  );
 });
 test("saved PDF cards reuse the matching search title without changing the archive", async () => {
   const { snapshot } = await import("../../projections/snapshot.ts");
   const url = "https://example.org/987.pdf";
-  const state = {
-    documents: { doc: { mime: "application/pdf" } },
+  const state = caseState({
+    documents: {
+      doc: {
+        mime: "application/pdf",
+        origin: "direct",
+        text: "",
+        title: url,
+        at: fixtureDate,
+      },
+    },
     events: [
-      { type: "search", results: [{ title: "Airport closure notice", url }] },
-      { type: "source", title: url, url, id: "doc" },
+      {
+        type: "search",
+        id: "search",
+        parent: "claim",
+        title: "Closure",
+        at: fixtureDate,
+        query: "airport",
+        results: [{ title: "Airport closure notice", url }],
+      },
+      {
+        type: "source",
+        title: url,
+        url,
+        id: "doc",
+        at: fixtureDate,
+        parent: "search",
+        origin: "direct",
+        capturedAt: fixtureDate,
+      },
     ],
-  };
+  });
   assert.equal(snapshot(state).events[1].title, "Airport closure notice");
   assert.equal(state.events[1].title, url);
 });
@@ -498,16 +563,39 @@ test("annual report covers identify the publisher and period even when metadata 
     "G.6 North Bay Airport 2008/09 annual report",
     "North Bay Airport 2008/09 annual report Introduction",
   ]) {
-    const state = {
-      documents: { doc: { mime: "application/pdf", pages: [cover] } },
+    const state = caseState({
+      documents: {
+        doc: {
+          mime: "application/pdf",
+          pages: [cover],
+          origin: "direct",
+          text: cover,
+          title: url,
+          at: fixtureDate,
+        },
+      },
       events: [
         {
           type: "search",
+          id: "search",
+          parent: "claim",
+          title: "Overview",
+          at: fixtureDate,
+          query: "annual report",
           results: [{ title: "Commissioner's overview", url }],
         },
-        { type: "source", title: url, url, id: "doc" },
+        {
+          type: "source",
+          title: url,
+          url,
+          id: "doc",
+          at: fixtureDate,
+          parent: "search",
+          origin: "direct",
+          capturedAt: fixtureDate,
+        },
       ],
-    };
+    });
     assert.equal(
       snapshot(state).events[1].title,
       "North Bay Airport 2008/09 annual report",
@@ -538,7 +626,11 @@ test("pausing during PDF extraction prevents an archive write", async (t) => {
     const controller = new AbortController();
     let writes = 0;
     const reader = createResearch({
+      dir: await scratch(t),
       objects: {
+        async get() {
+          return assert.fail("Unexpected original lookup");
+        },
         put: async () => {
           writes++;
         },
@@ -565,15 +657,15 @@ test("pausing during PDF extraction prevents an archive write", async (t) => {
 });
 
 test("an active investigation uses the latest Exa key and stops sending searches after removal", async (t) => {
-  let key = "original";
-  const used = [];
+  let key: string | undefined = "original";
+  const used: (string | null)[] = [];
   const research = createResearch({
     dir: await scratch(t),
     get apiKey() {
       return key;
     },
-    fetch: async (url, { headers }) => {
-      used.push(headers["x-api-key"]);
+    fetch: async (_url, init) => {
+      used.push(new Headers(init?.headers).get("x-api-key"));
       return Response.json({ results: [] });
     },
   });

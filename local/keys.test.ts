@@ -1,3 +1,6 @@
+import type { TestContext } from "vitest";
+import { z } from "zod";
+import { caseBody, configBody } from "../checks/fixtures/http.ts";
 import { test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, stat, readFile } from "node:fs/promises";
@@ -5,12 +8,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { serve } from "./http.ts";
 
-async function library(t, env = {}) {
+async function library(t: TestContext, env: NodeJS.ProcessEnv = {}) {
   const dir = await mkdtemp(join(tmpdir(), "local-keys-"));
-  const calls = [];
-  const pending = Promise.withResolvers(),
-    started = Promise.withResolvers();
-  const verifyFetch = async (url, options) => {
+  const calls: [string, RequestInit | undefined][] = [];
+  const pending = Promise.withResolvers<void>(),
+    started = Promise.withResolvers<void>();
+  const verifyFetch: typeof fetch = async (url, options) => {
+    assert.ok(typeof url === "string");
     calls.push([url, options]);
     if (JSON.stringify(options).includes("delayed")) {
       started.resolve();
@@ -26,15 +30,16 @@ async function library(t, env = {}) {
     await server.close();
     await rm(dir, { recursive: true });
   });
-  async function request(path, options) {
+  async function request(path: string, options?: RequestInit) {
     const response = await fetch(server.origin + path, options);
     const body = await response.text();
     assert.doesNotMatch(body, /secret/);
-    return { status: response.status, data: body && JSON.parse(body) };
+    const data: unknown = body && JSON.parse(body);
+    return { status: response.status, data };
   }
   return {
     calls,
-    submit: (provider = "openrouter", id) =>
+    submit: (provider = "openrouter", id?: string) =>
       request("/api/cases" + (id ? "/" + id : ""), {
         method: "POST",
         headers: { origin: server.origin, "content-type": "application/json" },
@@ -49,8 +54,17 @@ async function library(t, env = {}) {
     dir,
     pending,
     started,
-    config: async () => (await request("/api/config")).data,
-    save: async (provider, key, origin = server.origin) =>
+    config: async () =>
+      configBody
+        .extend({
+          localKeys: z.object({ openrouter: z.string(), exa: z.string() }),
+        })
+        .parse((await request("/api/config")).data),
+    save: async (
+      provider: string,
+      key: string | null,
+      origin = server.origin,
+    ) =>
       (
         await request("/api/keys", {
           method: "POST",
@@ -67,14 +81,18 @@ async function library(t, env = {}) {
 test("Settings verifies a private OpenRouter key, activates it immediately and keeps it across restarts", async (t) => {
   const app = await library(t);
   const available = async () =>
-    (await app.config()).providers.find((p) => p.id === "openrouter").available;
+    (await app.config()).providers.find((p) => p.id === "openrouter")
+      ?.available;
   assert.equal(await available(), false);
   assert.equal(await app.save("openrouter", " secret-one "), 204);
   assert.equal(await available(), true);
   const [[url, options]] = app.calls;
   assert.equal(url, "https://openrouter.ai/api/v1/key");
-  assert.equal(options.headers.authorization, "Bearer secret-one");
-  assert.equal(options.redirect, "error");
+  assert.equal(
+    new Headers(options?.headers).get("authorization"),
+    "Bearer secret-one",
+  );
+  assert.equal(options?.redirect, "error");
   assert.equal(
     (await stat(join(app.dir, "keys", "openrouter"))).mode & 0o777,
     0o600,
@@ -89,8 +107,8 @@ test("rejected replacements preserve both keys, removal survives restart, and st
   assert.equal(await app.save("exa", "secret-search"), 204);
   const [[url, options]] = app.calls;
   assert.equal(url, "https://api.exa.ai/search");
-  assert.equal(options.headers["x-api-key"], "secret-search");
-  assert.equal(options.redirect, "error");
+  assert.equal(new Headers(options?.headers).get("x-api-key"), "secret-search");
+  assert.equal(options?.redirect, "error");
   assert.equal((await app.config()).searchProviders[0].available, true);
   assert.equal(await app.save("openrouter", "secret-first"), 204);
   assert.equal(await app.save("openrouter", "secret-next"), 204);
@@ -109,7 +127,8 @@ test("rejected replacements preserve both keys, removal survives restart, and st
   for (const id of ["openrouter", "exa"])
     assert.equal(await app.save(id, null), 204);
   assert.equal(
-    (await app.config()).providers.find((p) => p.id === "openrouter").available,
+    (await app.config()).providers.find((p) => p.id === "openrouter")
+      ?.available,
     false,
   );
   await app.restart();
@@ -144,7 +163,7 @@ test("disconnecting during verification aborts the provider request", async (t) 
   const result = app.save("exa", "delayed").catch(() => null);
   await app.started.promise;
   await app.restart();
-  const signal = app.calls[0][1].signal;
+  const signal = app.calls[0][1]?.signal;
   app.pending.resolve();
   await result;
   assert.equal(signal?.aborted, true);
@@ -157,14 +176,15 @@ test("starting and resuming live cases requires both services, examples and save
   await app.save("exa", "secret-search");
   const created = await app.submit();
   assert.equal(created.status, 201);
+  const createdCase = caseBody.parse(created.data);
   await app.restart();
   await app.save("exa", null);
-  assert.ok((await app.config()).cases.some((c) => c.id === created.data.id));
-  assert.equal((await app.submit("openrouter", created.data.id)).status, 400);
+  assert.ok((await app.config()).cases.some((c) => c.id === createdCase.id));
+  assert.equal((await app.submit("openrouter", createdCase.id)).status, 400);
   await app.save("exa", "secret-search");
   await app.save("openrouter", null);
   assert.equal((await app.submit()).status, 400);
-  assert.equal((await app.submit("openrouter", created.data.id)).status, 400);
+  assert.equal((await app.submit("openrouter", createdCase.id)).status, 400);
 });
 test("a 30 second verification deadline cancels a pending replacement without retry or loss", async (t) => {
   const app = await library(t);
@@ -177,7 +197,7 @@ test("a 30 second verification deadline cancels a pending replacement without re
   const result = app.save("exa", "delayed");
   await app.started.promise;
   timer.abort();
-  const cancelled = app.calls[1][1].signal.aborted;
+  const cancelled = app.calls[1][1]?.signal?.aborted;
   app.pending.resolve();
   const status = await result;
   assert.equal(cancelled, true);
