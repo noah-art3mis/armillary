@@ -3,6 +3,7 @@ export function cardAssessment(card: Card) {
   return card.verdict ?? card.stance;
 }
 class GraphState {
+  preview = $state.raw(new Set<string>());
   affected = $state.raw(new Set<string>());
   step = $state<string>();
   lost = $state(false);

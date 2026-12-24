@@ -56,7 +56,7 @@
 </script>
 
 <button
-  class="point"
+  class={["point", { preview: !!id && graphState.preview.has(id) }]}
   id={id && "node-" + id}
   data-type={type}
   data-kind={item.kind}

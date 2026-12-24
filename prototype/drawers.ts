@@ -1,4 +1,5 @@
 import { element as $ } from "../web/elements.ts";
+import { graphState } from "../ui/graph-state.svelte.ts";
 import type { Card } from "./graph.ts";
 
 export type Index = Record<
@@ -21,22 +22,19 @@ export function installDrawers(state: {
   function preview(target?: HTMLElement | null) {
     if (highlighted === target) return;
     highlighted = target;
-    for (const last of document.querySelectorAll(".point.preview"))
-      last.classList.remove("preview");
-    if (target && state.members?.has(target)) {
-      for (const id of state.members.get(target)!)
-        document.getElementById("node-" + id)?.classList.add("preview");
-    } else if (target?.matches("summary[data-kind]")) {
-      for (const item of target.parentElement!.querySelectorAll<HTMLElement>(
-        ".case-match",
-      ))
-        document
-          .getElementById("node-" + item.dataset.node)
-          ?.classList.add("preview");
-    } else if (target)
-      document
-        .getElementById("node-" + target.dataset.node)
-        ?.classList.add("preview");
+    const members = target && state.members?.get(target);
+    if (members) graphState.preview = new Set(members);
+    else if (target?.matches("summary[data-kind]")) {
+      const matches = target.parentElement!.querySelectorAll<HTMLElement>(
+        ".case-match[data-node]",
+      );
+      graphState.preview = new Set(
+        Array.from(matches, (item) => item.dataset.node!),
+      );
+    } else
+      graphState.preview = new Set(
+        target?.dataset.node ? [target.dataset.node] : [],
+      );
   }
   function sync() {
     const covered = compact.matches && state.open;
@@ -89,6 +87,8 @@ export function installDrawers(state: {
 
   return {
     destroy() {
+      preview();
+      panel.onpointermove = panel.onpointerover = panel.onpointerleave = null;
       lifecycle.abort();
       compact.onchange = null;
     },
