@@ -130,7 +130,7 @@ function render(data: View) {
   workspace.journal = {
     view: snapshot,
     t,
-    chip: eventButton,
+    chip,
     openReport: () => $("open-report").click(),
     citation,
   };
@@ -170,7 +170,7 @@ function notes() {
 }
 function detail() {
   const current = active();
-  syncTarget();
+
   const e = byId(workspace.selected);
   const affected = new Set(impact(current.events, workspace.selected));
   for (const id of Object.keys(graph.cards))
@@ -192,20 +192,6 @@ workspace.onRun = (control) =>
       ? { action: "pause" }
       : { action: "resume", budget: workspace.budget ?? null },
   );
-workspace.onBudget = () => {
-  const sheet = $<HTMLDialogElement>("budget-sheet");
-  const owner = getRevision();
-  $<HTMLInputElement>("amount").value = String(workspace.budget ?? "");
-  sheet.returnValue = "";
-  sheet.onclose = () => {
-    if (sheet.returnValue !== "apply" || owner !== getRevision()) return;
-    workspace.budget = $<HTMLInputElement>("amount").value
-      ? $<HTMLInputElement>("amount").valueAsNumber
-      : null;
-    render(active());
-  };
-  sheet.showModal();
-};
 
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
@@ -315,15 +301,15 @@ const draft = composer({
   t: translateKey,
   compact,
   sheet,
-  allowMotion,
-  detail,
   api,
   revision: getRevision,
   error,
   operation,
   render,
 });
-const { send, syncTarget, prepareCorrection } = draft;
+const { send, prepareCorrection } = draft;
+workspace.send = send;
+workspace.clearSelection = () => select(null);
 const dialog = reportDialog(report, {
   select,
   clearPins: (host) => pinned.clear(host),
@@ -336,7 +322,7 @@ const {
   renderInspector,
   bindPreview,
   chip,
-  eventButton,
+
   citation,
 } = createInspector({
   view,

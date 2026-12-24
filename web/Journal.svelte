@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EventChip from "./EventChip.svelte";
   const quoted = /^(?:“[^]*”|"[^]*"|«[^]*»|‘[^]*’)$/;
   import { journal, logText, type LogState, type Entry } from "./journal.ts";
   import type { LogOptions } from "./journal-view.ts";
@@ -52,23 +53,12 @@
       return previewText(text, t, host, reading, id + "-" + text.tagName);
     };
   }
-  function append(button: HTMLButtonElement) {
-    return (host: HTMLElement) => {
-      host.append(button);
-      return () => button.remove();
-    };
-  }
   function prose(text: string, markdown: boolean) {
     return (host: HTMLElement) => {
       if (markdown) host.replaceChildren(...reportBody(text).childNodes);
       else host.textContent = text;
-      annotateAnswer(host, state.events, citation);
+      if (citation) annotateAnswer(host, state.events, citation);
     };
-  }
-  function titleButton(id: string, text: string) {
-    const button = chip(id, text);
-    button.querySelector("svg")?.remove();
-    return button;
   }
   const entries = $derived(journal(state.events, view));
 </script>
@@ -83,7 +73,7 @@
         e.type === "report"),
   )}
   {const update = $derived(investigatorUpdate(e) && e.detail)}
-  {const title = $derived(titleButton(e.id, update || text))}
+  {const title = $derived(chip(e.id))}
   {const status = $derived(
     e.status === "complete"
       ? null
@@ -108,7 +98,7 @@
     data-verdict={e === verdict ? classification(e) : undefined}
   >
     <small>
-      {["#" + title.dataset.number, kind, status && t(status)]
+      {["#" + title.code, kind, status && t(status)]
         .filter(Boolean)
         .join(" · ")}
     </small>
@@ -124,7 +114,7 @@
         <summary>{t("View errors")}</summary>
         {#each errors as error}
           <div data-event={error.id}>
-            <small>#{chip(error.id).dataset.number} · {t("Tool error")}</small>
+            <small>#{chip(error.id).code} · {t("Tool error")}</small>
             <p>{eventTitle(error, t)}</p>
             <p>{error.detail}</p>
           </div>
@@ -132,11 +122,9 @@
       </details>
     {:else}
       {#snippet citations()}
-        {#if refs.length}<span
-            {@attach (host) => {
-              host.append(...refs.map((id) => citation(id)));
-            }}
-          ></span>{/if}
+        {#if refs.length}<span>
+            {#each refs as id}<EventChip item={chip(id)} citation />{/each}
+          </span>{/if}
       {/snippet}
       {#if !chat && e !== answer}
         {#if update}
@@ -144,11 +132,9 @@
             <p>{update}</p>
           </div>
         {:else}
-          <div
-            class="excerpt-wrap"
-            {@attach append(title)}
-            {@attach excerpt(e.id)}
-          ></div>
+          <div class="excerpt-wrap" {@attach excerpt(e.id)}>
+            <EventChip item={title} {text} />
+          </div>
           {@render citations()}
         {/if}
       {/if}
@@ -203,9 +189,9 @@
       {#if leads.length}
         <details data-disclosure={"leads:" + e.id}>
           <summary>{t("Links from this source")}</summary>
-          {#each leads as lead}<div
-              {@attach append(chip(lead.id))}
-            ></div>{/each}
+          {#each leads as lead}<div>
+              <EventChip item={chip(lead.id)} />
+            </div>{/each}
         </details>
       {/if}
     {/if}

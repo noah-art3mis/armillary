@@ -10,6 +10,8 @@
   import Library from "./Library.svelte";
   import CaseDialogs from "./CaseDialogs.svelte";
   import LiveReport from "./LiveReport.svelte";
+  import MessageComposer from "./MessageComposer.svelte";
+  let dialogs: CaseDialogs;
   import CaseStatus from "./CaseStatus.svelte";
 </script>
 
@@ -25,10 +27,12 @@
     canReplay={workspace.actions?.replay}
     canExport={!!workspace.view && !workspace.playback}
   >
-    {#snippet status()}<CaseStatus />{/snippet}
-  </Header><Home /><Settings /><Library /><CaseDialogs /><GraphWorkspace
-    visible={!!workspace.view}
-  >
+    {#snippet status()}<CaseStatus
+        editBudget={() => dialogs.editBudget()}
+      />{/snippet}
+  </Header><Home /><Settings /><Library /><CaseDialogs
+    bind:this={dialogs}
+  /><GraphWorkspace visible={!!workspace.view}>
     {#snippet report()}<LiveReport />{/snippet}
     {#snippet summary()}
       <h2
@@ -52,39 +56,7 @@
         id="investigation-sheet"
         class="flex min-h-0 flex-1 flex-col"
       ></div>
-      <form
-        id="compose"
-        hidden={!workspace.actions?.compose}
-        class="m-3 shrink-0 rounded-xl border border-line bg-panel overflow-hidden"
-      >
-        <div
-          id="target-row"
-          class="row p-2 gap-2 max-h-[12vh] overflow-auto"
-          hidden
-        >
-          <span
-            id="target"
-            class="min-w-0 wrap-anywhere flex-1 text-[13px] text-accent"
-          ></span><button
-            class="control compact"
-            id="clear"
-            type="button"
-            aria-label="Remove target"
-          >
-            ×
-          </button>
-        </div>
-        <div class="flex items-end p-[5px] gap-1">
-          <textarea
-            id="message"
-            class="flex-1 min-w-0 py-[6px] px-[7px] font-body text-[14px] leading-[20px] bg-transparent max-h-[22vh] overflow-x-hidden placeholder-shown:truncate"
-            aria-label="Message to the investigator"
-            placeholder="Ask about #04 or correct a detail"
-            rows="1"
-            required></textarea>
-          <button id="send" class="control compact primary">Send</button>
-        </div>
-      </form>{/snippet}
+      <MessageComposer />{/snippet}
   </GraphWorkspace>
 </main>
 <main id="token-page" hidden>

@@ -51,15 +51,15 @@
     ),
     status: "done",
   };
-  function chip(id: string, text?: string) {
+  function chip(id: string) {
     const item = records[id];
-    const button = document.createElement("button");
-    button.className = text ? "chip" : "chip citation";
-    button.dataset.number = item.code;
-    button.innerHTML = item.icon();
-    button.append(text || item.code);
-    button.onclick = () => open(id);
-    return button;
+    return {
+      id,
+      code: item.code,
+      title: item.summary,
+      icon: item.icon(),
+      open: () => open(id),
+    };
   }
 </script>
 
@@ -98,7 +98,7 @@
   <div class="token-log" data-case={logState.id}>
     <Journal
       state={logState}
-      options={{ chip, citation: chip, openReport: () => open("report") }}
+      options={{ chip, openReport: () => open("report") }}
     />
   </div>
 </section>

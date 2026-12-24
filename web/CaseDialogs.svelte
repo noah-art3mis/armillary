@@ -1,10 +1,34 @@
 <script lang="ts">
+  import { workspace } from "./workspace.svelte.ts";
+  import { flushSync } from "svelte";
+  let sheet: HTMLDialogElement;
+  let amount = $state<number>();
+  let owner: string | undefined;
+  export function editBudget() {
+    owner = workspace.view?.id;
+    flushSync(() => (amount = workspace.budget ?? undefined));
+    sheet.returnValue = "";
+    sheet.showModal();
+  }
+  function apply() {
+    if (
+      sheet.returnValue === "apply" &&
+      owner &&
+      owner === workspace.view?.id
+    ) {
+      workspace.budget = amount ?? null;
+      workspace.onFrame(workspace.view);
+    }
+  }
+
   import { transfers } from "./transfers.svelte.ts";
   import Knowledge from "./Knowledge.svelte";
 </script>
 
 <dialog
   id="budget-sheet"
+  bind:this={sheet}
+  onclose={apply}
   class="w-[min(430px,90vw)] p-[22px] bg-panel text-ink m-auto"
   aria-labelledby="budget-title"
 >
@@ -16,6 +40,7 @@
       <input
         class="control"
         id="amount"
+        bind:value={amount}
         autofocus
         type="number"
         min="0"

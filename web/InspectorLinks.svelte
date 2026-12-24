@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import EventChip from "./EventChip.svelte";
+  import type { Chip } from "./journal-view.ts";
   import type { connections } from "./events.ts";
   import type { Translate } from "./panel-search.ts";
   let {
@@ -10,24 +11,20 @@
   }: {
     items: ReturnType<typeof connections>;
     affected?: string[];
-    chip: (id: string) => HTMLButtonElement;
+    chip: (id: string) => Chip;
     t: Translate;
   } = $props();
-
-  function chips(ids: string[]) {
-    return (label: HTMLElement) => {
-      const buttons = untrack(() => ids.map((id) => chip(id)));
-      label.after(...buttons);
-      return () => buttons.forEach((b) => b.remove());
-    };
-  }
 </script>
 
 {#if affected.length}
-  <small {@attach chips(affected)}>{t("Affected conclusions")}</small>
+  <small>{t("Affected conclusions")}</small>{#each affected as id}<EventChip
+      item={chip(id)}
+    />{/each}
 {/if}
 {#each Map.groupBy(items, (item) => item.label) as [label, group]}
   <div class="connection-group">
-    <small {@attach chips(group.map((item) => item.id))}>{t(label)}</small>
+    <small>{t(label)}</small>{#each group as link}<EventChip
+        item={chip(link.id)}
+      />{/each}
   </div>
 {/each}

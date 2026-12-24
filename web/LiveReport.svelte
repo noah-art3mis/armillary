@@ -34,7 +34,8 @@
           {result}
           {model}
           {later}
-          chip={workspace.journal.citation}
+          chip={workspace.journal.chip}
+          citation={workspace.journal.citation}
           {t}
           billing={workspace.billing}
           loadReference={workspace.comparison}

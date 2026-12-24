@@ -1,4 +1,5 @@
 <script lang="ts">
+  let { editBudget }: { editBudget: () => void } = $props();
   import { workspace } from "./workspace.svelte.ts";
   import { icon } from "./icons.ts";
   const done = $derived(workspace.view?.status === "done");
@@ -54,7 +55,7 @@
   <button
     class="control compact"
     id="change-budget"
-    onclick={() => workspace.onBudget()}
+    onclick={editBudget}
     hidden={!workspace.actions?.budget}
   >
     {workspace.t("Budget")}

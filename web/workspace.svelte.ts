@@ -39,7 +39,13 @@ class Workspace {
     } catch {}
   }
   onRun!: (control: HTMLButtonElement) => void;
-  onBudget!: () => void;
+  message = $state("");
+  target = $state<string | null>();
+  send!: (
+    control: HTMLButtonElement,
+    payload: import("../application/session.ts").Action,
+  ) => void;
+  clearSelection!: () => void;
   journal = $state.raw<LogOptions>();
   comparison = $state.raw<Comparison>();
   billing = $state.raw<ReturnType<typeof costSummary>>();

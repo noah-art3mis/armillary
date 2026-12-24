@@ -1,8 +1,16 @@
 import type { Translate } from "./journal.ts";
 import { assessment } from "../projections/assessment.ts";
+export type Chip = {
+  id: string;
+  title: string;
+  code: string;
+  icon: string;
+  open: (trigger: HTMLButtonElement) => void;
+  preview?: (button: HTMLButtonElement) => void;
+};
 export type LogOptions = {
-  chip: (id: string, title?: string) => HTMLButtonElement;
-  citation: (id: string) => HTMLButtonElement;
+  chip: (id: string) => Chip;
+  citation?: (id: string) => HTMLButtonElement;
   openReport: () => void;
   view?: ReturnType<typeof assessment>;
   t?: Translate;

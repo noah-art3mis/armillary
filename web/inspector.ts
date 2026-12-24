@@ -1,5 +1,6 @@
+import type { Chip } from "./journal-view.ts";
 import { mount, unmount, flushSync, untrack } from "svelte";
-import Inspector from "./Inspector.svelte";
+import InspectorSlot from "./InspectorSlot.svelte";
 import InspectorLinks from "./InspectorLinks.svelte";
 import { workspace } from "./workspace.svelte.ts";
 import { pinnedCards } from "./pinned.ts";
@@ -47,18 +48,24 @@ export type InspectorProps = {
     links: ReturnType<typeof connections>;
     affected: string[];
     connections?: () => void;
-    chip: (id: string) => HTMLButtonElement;
+    chip: (id: string) => Chip;
   };
 };
 
 // Each surface owns one mount. Methodology borrows the detail panel and
 // temporarily detaches the investigation's nodes, so it needs its own slot.
 function inspectorSlot() {
-  let previous: ReturnType<typeof Inspector> | undefined;
+  let previous: ReturnType<typeof InspectorSlot> | undefined;
+  let host: HTMLElement | undefined;
   return (target: HTMLElement, props: InspectorProps) => {
-    if (previous) void unmount(previous);
-    target.replaceChildren();
-    previous = mount(Inspector, { target, props });
+    if (previous && host === target && target.querySelector("h3"))
+      previous.show(props);
+    else {
+      if (previous) void unmount(previous);
+      target.replaceChildren();
+      host = target;
+      previous = mount(InspectorSlot, { target, props: { initial: props } });
+    }
     flushSync();
     return { title: target.querySelector("h3")! };
   };
@@ -156,25 +163,22 @@ export function createInspector({
       e.id !== undefined ? sample : body === $("inspector") ? method : preview;
     return render(body, describe(e, code, parent));
   }
-  function chip(id: string) {
-    return eventButton(id);
-  }
-  function eventButton(id: string, text?: string) {
+  function chip(id: string): Chip {
     const event = byId(id);
-    if (event) text ??= eventTitle(event, t);
-    const b = button(text || t("Unavailable"), () => {
-      if (!byId(id)) return;
-      $<HTMLDialogElement>("relations").close();
-      if (report.open) dialog.openReference(b);
-      else drawers.reveal(id);
-      select(id);
-    });
-    b.className = "chip";
-    b.dataset.node = id;
-    b.dataset.number = numberFor(id);
-    if (event)
-      b.insertAdjacentHTML("afterbegin", icon(event.type, event.relation));
-    return b;
+    return {
+      id,
+      code: numberFor(id),
+      title: event ? eventTitle(event, t) : t("Unavailable"),
+      icon: event ? icon(event.type, event.relation) : "",
+      preview: (b) => bindPreview(b, id),
+      open(b) {
+        if (!byId(id)) return;
+        $<HTMLDialogElement>("relations").close();
+        if (report.open) dialog.openReference(b);
+        else drawers.reveal(id);
+        select(id);
+      },
+    };
   }
   const pinned = pinnedCards(byId, inspectContents);
   function pinAction(id: string, anchor: HTMLElement) {
@@ -189,9 +193,13 @@ export function createInspector({
     };
   }
   function citation(id: string, result?: SearchResult) {
-    const b = chip(id),
+    // Markdown text nodes are split in place by annotateAnswer.
+    const model = chip(id),
+      b = button("", () => model.open(b)),
       item = byId(id)!;
-    b.classList.add("citation");
+    b.className = "chip citation";
+    b.dataset.node = id;
+    b.dataset.number = model.code;
     const label = result
       ? t("Search result") + " · " + result.title
       : eventTitle(item, t);
@@ -204,8 +212,7 @@ export function createInspector({
         target?.focus();
         target?.scrollIntoView({ block: "nearest" });
       });
-    b.replaceChildren();
-    b.innerHTML = icon(item.type, item.relation);
+    b.innerHTML = model.icon;
     b.append(numberFor(id));
     bindPreview(b, id, result);
     return b;
@@ -304,7 +311,7 @@ export function createInspector({
     renderInspector,
     bindPreview,
     chip,
-    eventButton,
+
     citation,
   };
 }
