@@ -63,7 +63,7 @@ function attach(state, observations, descriptions) {
   );
 }
 
-export function capture({ state }, source, args) {
+export function capture(state, source, args) {
   const selected = select(state.documents[source.id], source, args);
   // Validate the entire extraction before writing any part of it.
   const descriptions =

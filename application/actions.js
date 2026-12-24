@@ -42,7 +42,7 @@ export function actions(session, encode) {
       if (name === "record" && args.type === "report" && session.review)
         return await reviewReport(session, args, { reserve, finish });
       if (name === "record") return finish(record(state, args));
-      if (name === "quote") return finish(capture(session, parent, args));
+      if (name === "quote") return finish(capture(state, parent, args));
       if (name === "describe") {
         const observations = [
           ...new Set([args.parent, ...(args.links ?? [])]),
