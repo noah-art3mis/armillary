@@ -1,6 +1,6 @@
-import type { transport } from "./transport.js";
+import type { transport } from "./transport.ts";
 import { element as $, node, button, externalLink } from "./elements.ts";
-import { icon } from "./icons.js";
+import { icon } from "./icons.ts";
 import { showTooltip } from "./costs.js";
 import { sourceLink } from "../projections/graph.ts";
 
@@ -11,7 +11,7 @@ export type Sample = {
   endPublishedDate?: string;
   metadata?: Record<string, string | boolean | string[] | null>;
 };
-type Reference = {
+export type Reference = {
   claim: string;
   label?: string;
   justification?: string;
@@ -229,7 +229,7 @@ export function installBenchmarks({
     search.oninput = filter;
     search.disabled = true;
     try {
-      cases = await api("/api/" + dataset);
+      cases = await api<Sample[]>("/api/" + dataset);
       if (!active()) return;
       search.disabled = false;
 
@@ -256,7 +256,9 @@ export function installBenchmarks({
     referenceDialog.querySelector(".report-sheet")!.scrollTop = 0;
     try {
       const id = encodeURIComponent(item.id.slice(dataset.length + 1));
-      const data: Reference = await api("/api/" + dataset + "/" + id);
+      const data: Reference = await api<Reference>(
+        "/api/" + dataset + "/" + id,
+      );
       if (data.claim !== item.claim) throw Error();
       renderReference(content, data);
     } catch {

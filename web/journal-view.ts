@@ -16,8 +16,8 @@ import {
 import { isObservation } from "./events.js";
 import type { InvestigationEvent as Event } from "../domain/events.ts";
 import type { costSummary } from "./costs.js";
-import { displayTime } from "./time.js";
-import { failureText } from "./transport.js";
+import { displayTime } from "./time.ts";
+import { failureText } from "./transport.ts";
 import { english } from "./language.js";
 import { annotateAnswer } from "./answer-links.js";
 import { reportBody } from "./report-markdown.js";

@@ -6,8 +6,8 @@ import { reportDetail } from "./journal.ts";
 import { caseHash } from "./home.ts";
 import { sourceLink } from "../projections/graph.ts";
 import { qualifiers } from "./projections.js";
-import { displayTime } from "./time.js";
-import { highlightedPassage } from "./excerpt.js";
+import { displayTime } from "./time.ts";
+import { highlightedPassage } from "./excerpt.ts";
 import { markdownBody, reportBody } from "./report-markdown.js";
 import { renderMedia } from "./media.js";
 type MethodItem = {

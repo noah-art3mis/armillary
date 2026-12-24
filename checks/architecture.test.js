@@ -76,6 +76,7 @@ async function dependencies(entryPoints) {
     bundle: true,
     write: false,
     outdir: "dist/check",
+    entryNames: "[dir]/[name]-[hash]",
     metafile: true,
   });
   return inputs;

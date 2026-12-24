@@ -20,7 +20,7 @@ import {
   showMethodology,
   useMethodInspector,
 } from "../prototype/methodology.js";
-import { transport, caseUrl } from "./transport.js";
+import { transport, caseUrl } from "./transport.ts";
 import { partition } from "../domain/history.ts";
 import { appendReference } from "./hosted.js";
 import { bindLabels, english, languageFor, translate } from "./language.js";
@@ -49,7 +49,7 @@ import { installLog, renderReport, clearReport } from "./journal-view.ts";
 
 import { installTransfers } from "./transfers.ts";
 import { renderTokens } from "./tokens.js";
-import { icon, nodeTypes } from "./icons.js";
+import { icon, nodeTypes } from "./icons.ts";
 import { element as $, node, button } from "./elements.ts";
 
 type View = Investigation | ReplayFrame;
@@ -273,7 +273,7 @@ async function navigate(data?: Investigation) {
     header.prepend(brand);
     const snapshot =
       route === "archive"
-        ? imported
+        ? imported!
         : (data ??
           (await api(caseUrl(decodeURIComponent(location.hash.slice(6))))));
     if (n === revision) {
@@ -773,7 +773,7 @@ function send(control: HTMLButtonElement, payload: Action) {
       sizeMessage();
       target = undefined;
     }
-    if (response.revision >= (current?.revision ?? 0)) render(response);
+    if (response.revision! >= (current?.revision ?? 0)) render(response);
   });
 }
 $("compose").onsubmit = (e) => {

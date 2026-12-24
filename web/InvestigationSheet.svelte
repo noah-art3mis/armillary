@@ -2,7 +2,7 @@
   import { Tabs } from "bits-ui";
   import { SvelteSet } from "svelte/reactivity";
   import type { Investigation } from "../domain/events.ts";
-  import { icon } from "./icons.js";
+  import { icon } from "./icons.ts";
   import {
     fold,
     search,

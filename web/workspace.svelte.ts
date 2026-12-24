@@ -5,7 +5,7 @@ import {
   type ReplayFrame,
 } from "./workspace.ts";
 import { outcome } from "./journal.ts";
-import { failureText } from "./transport.js";
+import { failureText } from "./transport.ts";
 
 type View = Investigation | ReplayFrame;
 type Translate = (label: string) => string;

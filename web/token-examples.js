@@ -1,6 +1,6 @@
 import { graphCard } from "../prototype/graph.js";
 import { mapEvents, number } from "./events.js";
-import { icon } from "./icons.js";
+import { icon } from "./icons.ts";
 import { renderLog } from "./journal-view.ts";
 
 const examples = [

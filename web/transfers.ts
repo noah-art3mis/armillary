@@ -1,6 +1,6 @@
 import { archive, graphJSON, openArchive } from "../projections/archive.ts";
 import { element as $, node } from "./elements.ts";
-import type { transport } from "./transport.js";
+import type { transport } from "./transport.ts";
 import type { Investigation } from "./workspace.ts";
 
 export function installTransfers(session: {

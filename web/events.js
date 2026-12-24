@@ -8,10 +8,10 @@ import {
   emptyTurn,
 } from "../projections/graph.ts";
 import { colourPaths } from "../prototype/colour-paths.js";
-import { displayTime } from "./time.js";
+import { displayTime } from "./time.ts";
 import { partition } from "../domain/history.ts";
 import { resolveReferences } from "../domain/references.ts";
-import { icon } from "./icons.js";
+import { icon } from "./icons.ts";
 export const isObservation = (event) =>
   ["observation", "passage"].includes(event?.type);
 export const label = (event) =>

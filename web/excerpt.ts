@@ -1,5 +1,5 @@
 // Count Unicode characters, not UTF-16 code units. A quote is never shortened.
-export function excerpt(text, quote) {
+export function excerpt(text: string, quote: string) {
   const at = text.indexOf(quote);
   if (at < 0) return null;
   const room = Math.max(0, 480 - Array.from(quote).length);
@@ -26,7 +26,7 @@ export function excerpt(text, quote) {
   };
 }
 
-export function highlightedPassage(text, quote) {
+export function highlightedPassage(text: string, quote: string) {
   const parts = excerpt(text, quote);
   if (!parts) return null;
   const p = document.createElement("p");

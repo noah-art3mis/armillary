@@ -1,5 +1,5 @@
 // Only these static paths may enter the graph glyph slot.
-const paths = {
+const paths: Record<string, string> = {
   claim: "M3 6h7v7l-4 5H3l3-5H3z M14 6h7v7l-4 5h-3l3-5h-3z",
   question:
     "M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3v.1 M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0",
@@ -19,7 +19,7 @@ const paths = {
   note: "M4 3h16v12l-6 6H4z M14 21v-6h6 M8 8h8m-8 4h4",
 };
 export const nodeTypes = Object.keys(paths);
-const actions = {
+const actions: Record<string, string> = {
   pin: "M14 3l7 7-3 1-5 5-1 4-8-8 4-1 5-5z M8 16l-6 6",
   knowledge: "M3 5q4-2 9 1 5-3 9-1v15q-4-2-9 0-5-2-9 0z M12 6v14",
   evidence: "M3 17h18v4H3z M6 10h12v4H6z M9 3h6v4H9z",
@@ -56,8 +56,10 @@ const findings = {
   supports: "M8 12l3 3 6-7 M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0",
   contradicts: "M8 8l8 8M16 8l-8 8 M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0",
 };
-export function icon(type, relation) {
-  const finding = type === "finding" && Object.hasOwn(findings, relation);
+export function icon(type: string, relation?: string) {
+  const finding =
+    type === "finding" &&
+    (relation === "supports" || relation === "contradicts");
   const path = finding
     ? findings[relation]
     : (paths[type] ?? actions[type] ?? paths.note);

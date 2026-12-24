@@ -1,5 +1,10 @@
+import type { Action, Submission } from "../application/session.ts";
+import type { Investigation } from "./workspace.ts";
+import type { Summary, Configuration } from "./home.ts";
+import type { Sample } from "./benchmarks.ts";
+import type { Translate } from "./panel-search.ts";
 import { decode } from "../projections/stream.ts";
-const messages = {
+const messages: Record<string, string> = {
   internal: "Investigation interrupted. Resume to try again.",
   save_failed: "Couldn't save the last update. Reload to see what was saved.",
   provider_auth: "Reconnect OpenRouter, then resume.",
@@ -8,18 +13,42 @@ const messages = {
   rate_limited: "The provider is busy. Wait a moment, then resume.",
   provider_unavailable: "The provider is unavailable. Try resuming later.",
 };
-export function failureText(failure, t) {
+export function failureText(
+  failure: { code: string; recovery?: string },
+  t: Translate,
+) {
   const code =
     failure.recovery === "wait" && failure.code !== "rate_limited"
       ? "provider_unavailable"
       : failure.code;
   return t(Object.hasOwn(messages, code) ? messages[code] : messages.internal);
 }
-export const caseUrl = (id) => "/api/cases/" + encodeURIComponent(id);
-export function transport(t, request = globalThis.fetch) {
-  let connection;
-  let sessionMarker;
-  async function api(url, body, method = body ? "POST" : "GET") {
+export const caseUrl = (id: string) =>
+  `/api/cases/${encodeURIComponent(id)}` as const;
+export function transport(t: Translate, request = globalThis.fetch) {
+  let connection: EventSource | null = null;
+  let sessionMarker: string | null = null;
+  function api(url: "/api/config"): Promise<Configuration>;
+  function api(url: "/api/cases/export"): Promise<Blob>;
+  function api(url: "/api/cases"): Promise<Summary[]>;
+  function api(url: "/api/cases", body: Submission): Promise<Investigation>;
+  function api(
+    url: ReturnType<typeof caseUrl>,
+    body?: Action,
+  ): Promise<Investigation>;
+  function api(
+    url: ReturnType<typeof caseUrl>,
+    body: undefined,
+    method: "DELETE",
+  ): Promise<void>;
+  function api(url: "/api/averitec"): Promise<Sample>;
+  function api<T>(url: string): Promise<T>;
+
+  async function api(
+    url: string,
+    body?: unknown,
+    method = body ? "POST" : "GET",
+  ) {
     let response;
     try {
       response = await request(url, {
@@ -69,28 +98,33 @@ export function transport(t, request = globalThis.fetch) {
     connection = null;
   }
 
-  function watch(data, update, lost) {
+  function watch(
+    data: { id: string; start?: string },
+    update: (state: Investigation) => void,
+    lost: () => void,
+  ) {
     if (connection) return;
     const ticket = data.start ? "?start=" + encodeURIComponent(data.start) : "";
     const stream = (connection = new EventSource(
       caseUrl(data.id) + "/events" + ticket,
     ));
     const readFrame = decode();
+    function fail() {
+      if (stream !== connection) return;
+      disconnect();
+      lost();
+    }
     stream.onmessage = (e) => {
       if (stream !== connection) return;
       let state;
       try {
         state = readFrame(e.data);
       } catch {
-        return stream.onerror();
+        return fail();
       }
-      update(state);
+      update(state as Investigation);
     };
-    stream.onerror = () => {
-      if (stream !== connection) return;
-      disconnect();
-      lost();
-    };
+    stream.onerror = fail;
   }
   return { api, watch, disconnect };
 }

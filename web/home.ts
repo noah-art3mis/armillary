@@ -1,24 +1,25 @@
+import type { SubmissionFile } from "../application/session.ts";
 import { installBenchmarks, type Sample } from "./benchmarks.ts";
 import { element as $, button, node } from "./elements.ts";
-import { displayTime, parseTime } from "./time.js";
-import { caseUrl, type transport } from "./transport.js";
+import { displayTime, parseTime } from "./time.ts";
+import { caseUrl, type transport } from "./transport.ts";
 import { hostedControls } from "./hosted.js";
-import { icon } from "./icons.js";
+import { icon } from "./icons.ts";
 import { installChoices } from "./models.js";
-import { thumbnail } from "./thumbnail.js";
+import { thumbnail } from "./thumbnail.ts";
 import type { Investigation } from "./workspace.ts";
 
 export const caseHash = (id: string) => "#case=" + encodeURIComponent(id);
 
-type Summary = {
+export type Summary = {
   id: string;
   title: string;
   status: string;
   updatedAt: string;
-  graph: [number, string][];
+  graph: [number, string, string?][];
 };
 type Provider = { id: string; available: boolean; reason?: string };
-type Configuration = {
+export type Configuration = {
   providers: Provider[];
   cases: Pick<Summary, "id" | "title">[];
   searchProviders: Provider[];
@@ -73,7 +74,7 @@ export function installHome(session: {
     if (e.clipboardData?.files.length) attach(e.clipboardData.files);
   };
   function encode(file: File) {
-    return new Promise((resolve, reject) => {
+    return new Promise<SubmissionFile>((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () =>
         resolve({

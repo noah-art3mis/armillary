@@ -1,5 +1,5 @@
 // Wall-clock values stay local. Server timestamps with a Z remain explicitly UTC.
-export function displayTime(value) {
+export function displayTime(value = "") {
   const match =
     /^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d:\d\d)(?::\d\d(?:\.\d+)?)?(Z|[+-]\d\d:\d\d)?)?$/.exec(
       value,
@@ -10,7 +10,7 @@ export function displayTime(value) {
     .filter(Boolean)
     .join(" ");
 }
-export function parseTime(input) {
+export function parseTime(input: string) {
   const match = /^(\d\d)[/ ](\d\d)[/ ](\d{4})\s+(\d\d):(\d\d)$/.exec(
     input.trim(),
   );

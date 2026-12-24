@@ -2,7 +2,7 @@ import { arrange } from "../prototype/layout.js";
 
 // The saved discovery tree in Constellation layout, with uniform dots
 // in place of measured cards. Only parent indexes, kinds and assessments leave the store.
-export function thumbnail(graph) {
+export function thumbnail(graph: [number, string, string?][]) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 100 80");
   svg.setAttribute("aria-hidden", "true");
@@ -16,10 +16,10 @@ export function thumbnail(graph) {
     height: 44,
   }));
   const { nodes, scale } = arrange(records, "Constellation", sizes, 100, 80);
-  function shape(tag, attrs) {
+  function shape(tag: string, attrs: Record<string, number | string>) {
     const el = document.createElementNS(svg.namespaceURI, tag);
     for (const [key, value] of Object.entries(attrs))
-      el.setAttribute(key, value);
+      el.setAttribute(key, String(value));
     svg.append(el);
   }
   for (const n of nodes) {

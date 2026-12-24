@@ -1,4 +1,4 @@
-import { icon } from "./icons.js";
+import { icon } from "./icons.ts";
 import { buttonExamples, tokenExamples } from "./token-examples.js";
 const typography = [
   "fontSize",

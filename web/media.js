@@ -1,4 +1,4 @@
-import { highlightedPassage } from "./excerpt.js";
+import { highlightedPassage } from "./excerpt.ts";
 function element(tag, text) {
   const item = document.createElement(tag);
   item.textContent = text;

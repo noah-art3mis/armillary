@@ -1,5 +1,5 @@
 import { routerModel } from "../adapters/openrouter/catalog.ts";
-import { displayTime } from "./time.js";
+import { displayTime } from "./time.ts";
 export function costRows({ events, cost, modelCost }, t = (key) => key) {
   let searches = 0,
     search = 0,

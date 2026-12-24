@@ -1,6 +1,6 @@
 <script lang="ts">
   import { workspace } from "./workspace.svelte.ts";
-  import { icon } from "./icons.js";
+  import { icon } from "./icons.ts";
   const done = $derived(workspace.view?.status === "done");
   const replaying = $derived(!!workspace.playback);
   const playLabel = $derived(workspace.t(workspace.playing ? "Pause" : "Play"));

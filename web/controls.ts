@@ -1,5 +1,5 @@
 import { element as $ } from "./elements.ts";
-import { icon } from "./icons.js";
+import { icon } from "./icons.ts";
 
 export function installControls() {
   for (const [id, type] of [

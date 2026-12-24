@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { excerpt } from "./excerpt.js";
+import { excerpt } from "./excerpt.ts";
 import { costRows, costSummary } from "./costs.js";
 test("quotes retain both ends, preserve Unicode and borrow unused space from the other side", () => {
   const quote = "Cargo left";
@@ -49,7 +49,7 @@ test("cost rows count search and reading charges once and retain other expenses"
 });
 
 test("24-hour local times round trip independently of browser locale and keep UTC cutoffs explicit", async () => {
-  const { parseTime, displayTime } = await import("./time.js");
+  const { parseTime, displayTime } = await import("./time.ts");
   assert.equal(parseTime("08/12/2025 21:00"), "2025-12-08T21:00");
   assert.equal(parseTime("29 02 2024 00:00"), "2024-02-29T00:00");
   assert.equal(displayTime("2025-12-08"), "08/12/2025");

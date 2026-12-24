@@ -1,7 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { translate } from "./language.js";
-import { transport, failureText } from "./transport.js";
+import { transport, failureText } from "./transport.ts";
 
 test("a gateway HTML response preserves status and gives localized feedback", async () => {
   const t = translate("pt-BR");

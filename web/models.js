@@ -1,4 +1,4 @@
-import { icon } from "./icons.js";
+import { icon } from "./icons.ts";
 import { routerModels, defaultModel } from "../adapters/openrouter/catalog.ts";
 
 const usd = new Intl.NumberFormat("en-US", {
