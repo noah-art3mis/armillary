@@ -70,7 +70,8 @@ async function dependencies(entryPoints: string[]) {
         },
       },
     ],
-    loader: { ".svg": "text" },
+    // Inspect the module graph without parsing Tailwind directives as plain CSS.
+    loader: { ".svg": "text", ".css": "text" },
     bundle: true,
     write: false,
     outdir: "dist/check",
