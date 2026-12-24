@@ -6,21 +6,24 @@ import { documents } from "./document-cache.js";
 test("read a page, follow only its saved links and check the actual text offline", async () => {
   const dir = mkdtempSync(tmpdir() + "/armillary-doc-");
   const root = "https://example.org/check",
-    url = "https://example.org/letter";
-  let calls = 0;
+    article = "https://example.org/snapshot/check",
+    url = "https://example.org/snapshot/letter";
+  const requests = [];
   const docs = documents(dir, async (address) => {
-    calls++;
+    requests.push(address);
+    if (address === root) return { redirect: article };
     return {
       mime: "text/html",
       body: Buffer.from(
-        address === root
-          ? '<title>Check</title><a href="/letter#part">Original</a><script>Hidden</script>'
+        address === article
+          ? '<title>Check</title><a href="letter#part">Original</a><script>Hidden</script>'
           : "<p>I have <strong>resigned</strong>.</p>",
       ),
     };
   });
   await assert.rejects(docs.follow(root, url));
   const check = await docs.read(root);
+  assert.equal(check.finalUrl, article);
   assert.equal(check.links[0].url, url);
   assert.equal(check.links[0].label, "Original");
   assert.ok(!check.text.includes("Hidden"));
@@ -36,5 +39,5 @@ test("read a page, follow only its saved links and check the actual text offline
   assert.equal(offline.match(url + "#part", "I have resigned."), true);
   assert.equal(offline.match(url, "I resigned"), false);
   assert.equal(offline.match("https://example.org/no", "Nothing"), null);
-  assert.equal(calls, 2);
+  assert.deepEqual(requests, [root, article, url]);
 });
