@@ -11,11 +11,28 @@ export default async function (page) {
       (await question.locator("p.excerpt").isVisible()),
     "Expected compact question text",
   );
+  const finding = page.locator(`#conversation [data-event="${ids.fact}"]`);
   check(
-    await page
-      .locator(`#conversation [data-event="${ids.progress}"] .chip`)
-      .evaluate((el) => getComputedStyle(el).fontWeight === "400"),
-    "Updates use regular weight",
+    await finding.evaluate((row) => {
+      const title = row
+        .querySelector(".excerpt-wrap > .chip")
+        .getBoundingClientRect();
+      const chips = row.querySelector(":scope > span").getBoundingClientRect();
+      return (
+        chips.top >= title.bottom &&
+        chips.bottom <=
+          row.querySelector("p.excerpt").getBoundingClientRect().top
+      );
+    }),
+    "Finding citations belong between the title and detail",
+  );
+  check(
+    !(await page
+      .locator(
+        `#conversation [data-event="${ids.passage}"] > span .citation[data-node="${ids.source}"]`,
+      )
+      .count()),
+    "Passage repeats its source",
   );
   const quote = page.locator(
     `#conversation [data-event="${ids.passage}"] blockquote`,

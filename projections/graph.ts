@@ -108,7 +108,7 @@ export function projectGraph(
           e.id !== selected &&
           !followed.has(e.id) &&
           e.status !== "pursued") ||
-        emptyTurn(e) ||
+        investigatorUpdate(e) ||
         (!visible(e) && !expanded.has(branch.get(e.id)!)))
     ) {
       nearest.set(e.id, parent);

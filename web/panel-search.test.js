@@ -34,3 +34,22 @@ test("node search preserves journal numbers and puts keyboard matches in group o
     ["Claim", "Source"],
   );
 });
+
+test("log search only returns updates with a journal entry", () => {
+  const events = [
+    " ",
+    "I will record the findings.",
+    "Checking the bulletin.",
+  ].map((detail, i) => ({
+    id: String(i),
+    type: "note",
+    actor: "investigator",
+    title: "Investigator",
+    detail,
+  }));
+  const result = search(events, {}, (s) => s, "log", "update");
+  assert.deepEqual(
+    result.matches.map((m) => m.title),
+    ["Checking the bulletin."],
+  );
+});

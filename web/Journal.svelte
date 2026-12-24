@@ -34,17 +34,13 @@
     const ids = new Set([...(e.links ?? []), ...sources.map((s) => s.id)]);
     if (
       e.parent &&
-      [
-        "message",
-        "correction",
-        "instruction",
-        "stop",
-        "passage",
-        "observation",
-      ].includes(e.type)
+      ["message", "correction", "instruction", "stop", "observation"].includes(
+        e.type,
+      )
     )
       ids.add(e.parent);
     for (const ref of e.references ?? []) ids.add(ref.id);
+    if (e.type === "passage" && e.parent) ids.delete(e.parent);
     return [...ids].filter((id) => !conversation.has(id));
   }
   function excerpt(id: string) {
@@ -105,7 +101,7 @@
   )}
   {const refs = $derived(references(entry))}
   <article
-    class={["entry journal-item",update && "progress-note"]}
+    class="entry journal-item"
     data-event={errors ? undefined : e.id}
     data-verdict={e === verdict ? classification(e) : undefined}
   >
@@ -133,12 +129,26 @@
         {/each}
       </details>
     {:else}
+      {#snippet citations()}
+        {#if refs.length}<span
+            {@attach (host) => {
+              host.append(...refs.map((id) => citation(id)));
+            }}
+          ></span>{/if}
+      {/snippet}
       {#if !chat && e !== answer}
-        <div
-          class="excerpt-wrap"
-          {@attach append(title)}
-          {@attach excerpt(e.id)}
-        ></div>
+        {#if update}
+          <div class="excerpt-wrap" {@attach excerpt(e.id)}>
+            <p>{update}</p>
+          </div>
+        {:else}
+          <div
+            class="excerpt-wrap"
+            {@attach append(title)}
+            {@attach excerpt(e.id)}
+          ></div>
+          {@render citations()}
+        {/if}
       {/if}
       {#if chat && (e.type === "note" || e.type === "report")}
         <div class="excerpt-wrap" {@attach excerpt(e.id)}>
@@ -187,11 +197,7 @@
         </div>
       {/if}
       {#if e.dateWarning}<small>{t(e.dateWarning)}</small>{/if}
-      {#if refs.length}<span
-          {@attach (host) => {
-            host.append(...refs.map((id) => citation(id)));
-          }}
-        ></span>{/if}
+      {#if chat || e === answer || update}{@render citations()}{/if}
       {#if leads.length}
         <details open={expanded.has(e.id)}>
           <summary>{t("Links from this source")}</summary>

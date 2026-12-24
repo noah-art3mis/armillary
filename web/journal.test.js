@@ -120,7 +120,7 @@ test("older whitespace turns stay out of log and graph without renumbering or in
   );
   const cards = mapEvents(events, new Set(["claim"]));
   assert.ok(!cards.e1);
-  assert.equal(cards.e2.code, "03");
+  assert.ok(!cards.e2);
   const state = { title: "Closed?", status: "done", events };
   assert.match(reportText(state), /No evidence/);
   assert.doesNotMatch(

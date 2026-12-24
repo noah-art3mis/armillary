@@ -1,6 +1,6 @@
 import type { Translate } from "./panel-search.ts";
 import type { Investigation } from "./workspace.ts";
-import { flushSync } from "svelte";
+import { flushSync, untrack } from "svelte";
 import { caseGraph } from "./case-graph.ts";
 import { composer } from "./composer.ts";
 import type { View, Selection, Workbench } from "./workbench.ts";
@@ -71,7 +71,7 @@ let imported: Investigation | undefined;
 const costs = costPopover($("spent"), $("cost-details"));
 const { api, watch, disconnect } = transport((key: string) => t(key));
 const byId = (id: Selection) =>
-  id ? workspace.snapshot?.index.get(id) : undefined;
+  id ? untrack(() => workspace.snapshot?.index.get(id)) : undefined;
 function active() {
   if (!workspace.view) throw new Error("No investigation open");
   return workspace.view;
