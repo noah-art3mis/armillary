@@ -1,23 +1,10 @@
-import { build } from "esbuild";
-import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { build } from "vite";
+import { svelte } from "@sveltejs/vite-plugin-svelte";
+import tailwind from "@tailwindcss/vite";
+import { readFileSync, mkdirSync, writeFileSync, copyFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { marked } from "marked";
-import postcss from "postcss";
-import tailwind from "@tailwindcss/postcss";
 const read = (file) => readFileSync(file, "utf8");
-const stylesheet = "prototype/styles.css";
-const { css } = await postcss([tailwind({ optimize: true })]).process(
-  read(stylesheet),
-  { from: stylesheet },
-);
-const bundle = await build({
-  entryPoints: ["prototype/app.js", "replay/view.js"],
-  outdir: "dist",
-  bundle: true,
-  write: false,
-  loader: { ".svg": "text" },
-  minify: true,
-});
 const fonts = [
   [
     "Fraunces",
@@ -85,52 +72,93 @@ const licenses =
   ]
     .map((pkg) => pkg + "\n" + read("node_modules/" + pkg + "/LICENSE"))
     .join("\n");
-const page = (name, style = "") =>
-  read("prototype/index.html")
-    .replace(
-      "ICON_DATA",
-      Buffer.from(
-        read("prototype/assets/horizon.svg").replace(
-          "<path",
-          '<rect width="96" height="96" rx="16" fill="#080a0f"/><path',
-        ),
-      ).toString("base64"),
-    )
-    .replace("<!-- Methodology -->", () =>
-      marked.parse(read("docs/methodology.md"), { async: false }),
-    )
-    .replace("/* STYLE */", () => fonts + css + style)
-    .replace(
-      "/* SCRIPT */",
-      () =>
-        bundle.outputFiles.find((f) => f.path.endsWith("/" + name + ".js"))
-          .text,
-    ) +
-  "\n<!--\n" +
-  licenses +
-  "\n-->";
-mkdirSync("dist", { recursive: true });
-const html = page("app", read("replay/view.css"));
-writeFileSync("dist/index.html", html);
-const replay = page("view", read("replay/view.css"));
-writeFileSync(
-  "dist/replay.html",
-  replay
-    .replace("<body>", "<body data-offline>")
-    .replace(
-      /<script>([\s\S]*?)<\/script>/,
-      (_, js) =>
-        '<script src="data:text/javascript;base64,' +
-        Buffer.from(js).toString("base64") +
-        '"></script>',
-    ),
-);
-if (process.argv.includes("--serve")) {
-  const server = createServer((req, res) => {
-    res.setHeader("Content-Type", "text/html; charset=utf-8");
-    res.end(html);
-  });
-  server.listen(0, "127.0.0.1", () =>
-    console.log("http://127.0.0.1:" + server.address().port),
+
+const template = read("ui/index.html")
+  .replace(
+    "ICON_DATA",
+    Buffer.from(
+      read("prototype/assets/horizon.svg").replace(
+        "<path",
+        '<rect width="96" height="96" rx="16" fill="#080a0f"/><path',
+      ),
+    ).toString("base64"),
+  )
+  .replace("<!-- Methodology -->", () =>
+    marked.parse(read("docs/methodology.md"), { async: false }),
   );
+async function bundle(target) {
+  const output = await build({
+    configFile: false,
+    plugins: [svelte({ configFile: false }), tailwind()],
+    build: {
+      write: false,
+      lib: { entry: target + "/main.ts", name: "Armillary", formats: ["iife"] },
+    },
+    define: { "process.env.NODE_ENV": JSON.stringify("production") },
+  });
+  const files = [output].flat().flatMap((result) => result.output);
+  const js = files.find((file) => file.type === "chunk").code;
+  const css =
+    fonts + files.find((file) => file.fileName.endsWith(".css")).source;
+  return { css, js };
+}
+async function offline(target, file) {
+  const { css, js } = await bundle(target);
+  const html =
+    template
+      .replace("<!-- HEAD -->", () => "<style>" + css + "</style>")
+      .replace("<body>", target === "replay" ? "<body data-offline>" : "<body>")
+      .replace(
+        "<!-- ENTRY -->",
+        () =>
+          '<script src="data:text/javascript;base64,' +
+          Buffer.from(js).toString("base64") +
+          '"></script>',
+      ) +
+    "\n<!--\n" +
+    licenses +
+    "\n-->";
+  writeFileSync("dist/" + file, html);
+  return html;
+}
+async function live() {
+  const out = "dist/local/";
+  mkdirSync(out, { recursive: true });
+  const { css, js } = await bundle("web");
+  for (const file of ["share.png", "touch.png"])
+    copyFileSync("prototype/assets/" + file, out + file);
+  const html = template
+    .replace(
+      "<!-- HEAD -->",
+      '<link rel="apple-touch-icon" href="/touch.png"><meta property="og:image" content="/share.png"><meta name="twitter:card" content="summary_large_image"><link rel="stylesheet" href="./app.css">',
+    )
+    .replace("<!-- ENTRY -->", '<script defer src="./app.js"></script>');
+  const notices = ["NOTICE", "LICENSE"]
+    .map((file) => read("node_modules/@paper-design/shaders/" + file))
+    .concat(
+      ["d3-celestial", "hyg-stars", "shadcn"].map((file) =>
+        read("licenses/" + file + ".txt"),
+      ),
+    );
+  writeFileSync(out + "index.html", html);
+  writeFileSync(out + "app.css", css);
+  writeFileSync(
+    out + "app.js",
+    "/*!\n" + [licenses, ...notices].join("\n") + "*/\n" + js,
+  );
+}
+mkdirSync("dist", { recursive: true });
+if (process.argv.includes("--live")) await live();
+else {
+  const html = await offline("prototype", "index.html");
+  await offline("replay", "replay.html");
+  if (process.argv.includes("--serve")) {
+    const server = createServer((req, res) => {
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.end(html);
+    });
+    server.listen(0, "127.0.0.1", () =>
+      console.log("http://127.0.0.1:" + server.address().port),
+    );
+  }
 }

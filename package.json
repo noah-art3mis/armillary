@@ -5,12 +5,12 @@
   "license": "MIT",
   "scripts": {
     "build": "node build.js",
-    "test": "node --test",
+    "test": "node --test \"**/*.test.js\" && vitest run",
     "dev": "node build.js --serve",
     "test:bench": "node --test bench/*.test.js replay/*.test.js adapters/research/documents.test.js adapters/research/pdf-env.test.js",
     "check:durable": "node --test checks/durable-airport.test.js",
     "start": "npm run build:local && node --env-file-if-exists=.env local/start.js",
-    "build:local": "npm run build && node web/build.js"
+    "build:local": "npm run build && node build.js --live"
   },
   "dependencies": {
     "@earendil-works/chord": "1.11.0",
@@ -26,19 +26,24 @@
     "franc-min": "^6.2.0",
     "ipaddr.js": "^2.5.0",
     "parse5": "^8.1.1",
-    "radix-ui": "^1.9.1",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
     "yazl": "3.3.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
-    "@tailwindcss/postcss": "^4.3.5",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^24.19.5",
+    "bits-ui": "^2.24.3",
     "esbuild": "^0.28.2",
     "marked": "^18.4.2",
-    "postcss": "^8.5.35",
     "prettier": "^3.10.3",
-    "tailwindcss": "^4.3.5"
+    "prettier-plugin-svelte": "^4.2.0",
+    "svelte": "^5.63.0",
+    "svelte-check": "^4.8.2",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
   }
 }

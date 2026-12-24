@@ -1,6 +1,3 @@
-@import "tailwindcss" source(none);
-@source "./index.html";
-
 body {
   --paper: #080a0f;
   --ink: #eceff5;
