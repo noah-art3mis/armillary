@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { icon } from "../web/icons.ts";
   import type { Snippet } from "svelte";
   let {
     status,
@@ -87,7 +88,9 @@
     </a>
 
     {#if live}
-      <button hidden={!canExport} id="save">Export data</button>
+      <button hidden={!canExport} id="save">
+        {@html icon("save")}Export data
+      </button>
       <button id="menu-library" aria-haspopup="dialog" aria-controls="saved">
         <svg
           viewBox="0 0 24 24"
@@ -105,23 +108,31 @@
           />
         </svg><span>Saved investigations</span>
       </button>
-      <button hidden={!canReplay} id="replay">Replay</button>
+      <button hidden={!canReplay} id="replay">
+        {@html icon("play")}Replay
+      </button>
       <!-- svelte-ignore a11y_consider_explicit_label (label supplied by the controller before display) -->
       <button hidden={!canExport || readonly} id="copy-link">
+        {@html icon("connect")}
         <span>Copy local case link</span>
       </button>
-      <a id="show-tokens" href="#tokens">Design tokens</a><button
-        id="settings-toggle"
-      >
+      <a id="show-tokens" href="#tokens">
+        {@html icon("tokens")}Design tokens
+      </a><button id="settings-toggle">
+        {@html icon("settings")}
         Settings
       </button>
       <details id="advanced">
-        <summary id="advanced-label">Advanced</summary>
-        <button id="hosted-sample" hidden>Random AVeriTeC item</button>
+        <summary id="advanced-label">{@html icon("advanced")}Advanced</summary>
+        <button id="hosted-sample" hidden>
+          {@html icon("shuffle")}Random AVeriTeC item
+        </button>
         <button hidden id="browse-averitec" aria-haspopup="dialog">
+          {@html icon("advanced")}
           Benchmark cases
         </button>
         <button hidden={!canExport} id="download">
+          {@html icon("download")}
           Export knowledge graph
         </button>
       </details>
@@ -140,6 +151,7 @@
       </svg>Methodology
     </a>
     {#if live}<label id="language-field">
+        {@html icon("language")}
         <span>Language</span><span class="select-field">
           <select id="language" class="control compact">
             <option value="auto">Automatic</option>

@@ -57,7 +57,12 @@
           <span
             id="target"
             class="min-w-0 wrap-anywhere flex-1 text-[13px] text-accent"
-          ></span><button id="clear" type="button" aria-label="Remove target">
+          ></span><button
+            class="control compact"
+            id="clear"
+            type="button"
+            aria-label="Remove target"
+          >
             ×
           </button>
         </div>
@@ -69,7 +74,7 @@
             placeholder="Ask about #04 or correct a detail"
             rows="1"
             required></textarea>
-          <button id="send" class="primary">Send</button>
+          <button id="send" class="control compact primary">Send</button>
         </div>
       </form>{/snippet}
   </GraphWorkspace>
@@ -85,4 +90,4 @@
   </div>
   <section id="tokens"></section>
 </main>
-<Methodology /><Overlays live />
+<Methodology live /><Overlays live />

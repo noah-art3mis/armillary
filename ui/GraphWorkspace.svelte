@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { icon } from "../web/icons.ts";
   import type { Snippet } from "svelte";
   import Report from "./Report.svelte";
   let {
@@ -16,7 +17,7 @@
       role="group"
       aria-label="Graph layout"
     >
-      <div class="control-row">
+      <div class={["control-row", { "graph-pair": live }]}>
         <button class={{ quiet: live }} data-layout="Pyramid">
           <span aria-hidden="true">△</span> Pyramid
         </button>
@@ -29,25 +30,27 @@
           <span aria-hidden="true">✺</span> Constellation
         </button>
       </div>
-      <div class="control-row">
-        {#if live}<button
-            id="open-investigation"
-            class="quiet"
-            aria-pressed="true"
-          >
+      {#if live}<div class="control-row graph-pair">
+          <button id="open-investigation" class="quiet" aria-pressed="true">
+            {@html icon("search")}
             Investigation
           </button><button
             id="open-evidence"
             class="quiet"
             aria-pressed="false"
           >
+            {@html icon("evidence")}
             Evidence
-          </button><button
+          </button>
+        </div>{/if}
+      <div class="control-row">
+        {#if live}<button
             id="view-knowledge"
             class="quiet"
             aria-haspopup="dialog"
             aria-controls="knowledge-view"
           >
+            {@html icon("knowledge")}
             Browse
           </button><button
             id="branches-toggle"
@@ -112,7 +115,9 @@
             ></button>
             <div id="inspector" aria-live="polite"></div>
             <div class="mt-3 flex items-center gap-4">
-              <button id="connections">Connections</button>
+              <button class={{ control: live, compact: live }} id="connections">
+                Connections
+              </button>
             </div>
           </section>
         </div>

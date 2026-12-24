@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { icon } from "../web/icons.ts";
   let { live }: { live: boolean } = $props();
 </script>
 
@@ -22,10 +23,14 @@
       <div id="trail"></div>
     {/if}
     <div class="report-actions">
-      <button id="dismiss-report">Dismiss</button><span
-        id="copy-status"
-        role="status"
-      ></span><button id="copy-report">Copy report</button>
+      <button class={{ control: live }} id="dismiss-report">
+        Dismiss
+      </button><span id="copy-status" role="status"></span><button
+        class={{ control: live }}
+        id="copy-report"
+      >
+        {#if live}{@html icon("copy")}{/if}Copy report
+      </button>
     </div>
   </div>
 </dialog>

@@ -41,10 +41,14 @@
     </div>
   </div>
   <div popover="manual" id="cost-details" role="tooltip"></div>
-  <button id="change-budget" hidden={!workspace.actions?.budget}>
+  <button
+    class="control compact"
+    id="change-budget"
+    hidden={!workspace.actions?.budget}
+  >
     {workspace.t("Budget")}
   </button>
-  <button id="run" hidden={!workspace.actions?.run}>
+  <button class="control compact" id="run" hidden={!workspace.actions?.run}>
     {workspace.actions?.run ? workspace.t(workspace.actions.run) : ""}
   </button>
   {#if workspace.playback}

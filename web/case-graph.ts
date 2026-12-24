@@ -159,10 +159,9 @@ export function caseGraph({
     if (selected && !cards[selected]) select(thread(active().events, selected));
     else if (selected) detail();
   };
-  const viewRow = graphTools();
+  graphTools();
   for (const id of ["open-investigation", "open-evidence"]) {
     const button = $(id);
-    viewRow.append(button);
     button.onclick = () => {
       const evidence = id === "open-evidence";
       if (Boolean(camera.projection) === evidence) return;

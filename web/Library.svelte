@@ -75,7 +75,9 @@
         aria-label="Search claims or case IDs"
         placeholder="Search claims or case IDs"
       />
-      <button class="control" id="benchmark-shuffle">Shuffle</button>
+      <button class="control" id="benchmark-shuffle">
+        {@html icon("shuffle")}Shuffle
+      </button>
     </div>
     <div class="benchmark-meta">
       <span role="status" id="benchmark-count"></span>
@@ -140,6 +142,7 @@
         hidden={!$library?.hosted || !$library?.cases?.length}
         class="control compact flex-[1_0_auto]"
       >
+        {@html icon("download")}
         Export all
       </button>
       <button
@@ -147,6 +150,7 @@
         class="control compact flex-[1_0_auto]"
         aria-describedby="zip-help"
       >
+        {@html icon("open")}
         Import data
       </button>
     </div>

@@ -1,6 +1,14 @@
+<script lang="ts">
+  let { live = false }: { live?: boolean } = $props();
+</script>
+
 <main id="methodology" hidden>
   <a href="#start">← Back to investigation</a>
-  <button id="method-toggle" popovertarget="method-outline" class="quiet">
+  <button
+    id="method-toggle"
+    popovertarget="method-outline"
+    class={["quiet", { control: live, compact: live }]}
+  >
     All topics
   </button>
   <div class="method-heading">

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { icon } from "./icons.ts";
   import { workspace } from "./workspace.svelte.ts";
   import { tagline } from "../ui/identity.ts";
 </script>
@@ -63,35 +64,46 @@
         multiple
         accept="image/*,.pdf,.txt,.md"
       />
-      <button type="button" id="attach"><span>Add files</span></button>
+      <button class="control" type="button" id="attach">
+        {@html icon("attach")}<span>Add files</span>
+      </button>
       <button
+        class="control"
         type="button"
         id="context-toggle"
         aria-expanded="false"
         aria-controls="context"
       >
+        {@html icon("time")}
         <span>Time and place</span>
       </button>
       <div id="context" class="py-2 px-3.5 text-muted" hidden>
         <div class="time-field">
           <label for="source-date">Time</label><input
+            class="control"
             id="source-date"
             placeholder="DD/MM/YYYY HH:mm"
             autocomplete="off"
           /><input
+            class="control"
             id="date-picker"
             type="datetime-local"
             aria-label="Choose date and time"
             tabindex="-1"
           /><button
+            class="control"
             type="button"
             id="pick-time"
             aria-label="Choose date and time"
-          ></button>
+          >
+            {@html icon("calendar")}
+          </button>
         </div>
-        <label>Place <input id="source-place" /></label>
+        <label>Place <input class="control" id="source-place" /></label>
       </div>
-      <button class="primary ml-auto" id="begin" type="submit">Submit</button>
+      <button class="control primary ml-auto" id="begin" type="submit">
+        {@html icon("instruction")}Submit
+      </button>
     </div>
   </form>
   <div
@@ -101,13 +113,14 @@
     <button
       id="funding-button"
       type="button"
-      class="compact"
+      class="control compact"
       aria-haspopup="dialog"
       aria-controls="settings"
     >
+      {@html icon("settings")}
       Settings
     </button><button
-      class="compact"
+      class="control compact"
       id="home-library"
       aria-haspopup="dialog"
       aria-controls="saved"
@@ -119,7 +132,7 @@
       hidden
       id="account-action"
       type="button"
-      class="compact"
+      class="control compact"
       aria-haspopup="dialog"
     ></button>
   </div>
@@ -128,7 +141,9 @@
     <p id="funding-summary" class="mt-2" hidden></p>
     <section id="guest-options" hidden>
       <p>Guest credits are unavailable.</p>
-      <button class="compact mt-2" id="use-keys">Use my keys</button>
+      <button class="control compact mt-2" id="use-keys">
+        {@html icon("settings")}Use my keys
+      </button>
     </section>
     <p id="low-storage" class="mt-2 text-accent" role="status" hidden>
       Storage is nearly full. New work is paused. You can still export or delete

@@ -13,6 +13,7 @@
       USD
       <!-- svelte-ignore a11y_autofocus (initial focus when the user opens this dialog) -->
       <input
+        class="control"
         id="amount"
         autofocus
         type="number"
@@ -27,7 +28,8 @@
       </span>
     </p>
     <div class="budget-actions">
-      <button value="apply" class="primary">Apply</button><button
+      <button value="apply" class="control primary">Apply</button><button
+        class="control"
         value="cancel"
         formnovalidate
       >
