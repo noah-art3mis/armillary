@@ -3,7 +3,7 @@
 }
 #tokens > section {
   @apply grid;
-  align-content: start;
+  @apply content-start;
   @apply gap-4 p-5 border border-line rounded-[var(--radius-control)] bg-panel;
 }
 #tokens > :is(h2, .token-audit, .token-controls, .token-colors),
@@ -66,9 +66,9 @@
 }
 #tokens .token-examples .graph-controls {
   @apply static flex;
-  flex-flow: row wrap;
+  @apply flex-row flex-wrap;
   @apply gap-2 p-0 justify-start;
-  z-index: auto;
+  @apply z-auto;
 }
 #tokens .token-examples .map {
   @apply grid grid-cols-[repeat(auto-fit,_minmax(min(100%,_15rem),_1fr))] gap-3 items-start cursor-auto overflow-visible h-auto min-h-0 touch-auto;
@@ -113,7 +113,7 @@
     @apply col-span-full;
   }
   #tokens .token-controls > div {
-    align-content: start;
+    @apply content-start;
   }
   #tokens .token-controls code {
     @apply basis-full;

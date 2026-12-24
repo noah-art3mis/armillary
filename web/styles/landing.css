@@ -92,7 +92,7 @@ body:has(#settings[data-local]) #usage-line {
 }
 :is(#claim, #message):focus {
   @apply outline-none;
-  caret-color: var(--a);
+  @apply caret-accent;
 }
 :is(#claim, #message)::selection {
   @apply bg-[color-mix(in_srgb,_var(--a)_28%,_var(--paper))] text-ink;

@@ -48,7 +48,7 @@
 
 .frame-check {
   @apply ps-(--space-3);
-  border-inline-start: 1px solid var(--line);
+  @apply border-s border-s-line;
   @apply my-2 font-body text-[14px] leading-[1.4] font-normal;
 }
 .frame-check strong {

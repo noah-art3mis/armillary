@@ -46,11 +46,11 @@ mark {
   @apply min-w-0 max-w-full overflow-x-auto;
 }
 .report-body.passage-table table {
-  overflow-wrap: normal;
+  @apply wrap-normal;
   @apply text-[13px];
 }
 .report-body.passage-table :is(th, td) {
-  overflow-wrap: normal;
+  @apply wrap-normal;
   word-break: normal;
   @apply p-1;
 }

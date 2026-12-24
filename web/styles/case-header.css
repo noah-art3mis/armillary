@@ -86,8 +86,8 @@
 #status[data-running]::before {
   content: "";
   @apply w-[1em] aspect-[1] border-2 border-[color-mix(in_srgb,_var(--a)_23%,_transparent)];
-  border-top-color: var(--a);
-  border-right-color: var(--a);
+  @apply border-t-accent;
+  @apply border-r-accent;
   @apply rounded-full;
 }
 @media (prefers-reduced-motion: no-preference) {

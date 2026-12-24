@@ -38,10 +38,10 @@
   @apply grid grid-cols-[1fr_auto] items-start gap-x-1.5;
 }
 .map[data-view="Pyramid"] .point[data-assessment] .metadata {
-  grid-area: 1/1;
+  @apply row-start-1 col-start-1;
 }
 .map[data-view="Pyramid"] .point[data-assessment] .assessment {
-  grid-area: 1/2;
+  @apply row-start-1 col-start-2;
   @apply justify-self-end text-[10px] max-w-[13ch] wrap-anywhere;
 }
 .map[data-view="Pyramid"]

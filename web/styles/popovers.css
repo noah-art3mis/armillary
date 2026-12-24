@@ -16,7 +16,7 @@
 }
 #cost-details dd {
   @apply text-right;
-  font-variant-numeric: tabular-nums;
+  @apply tabular-nums;
   @apply wrap-anywhere;
 }
 #cost-details dl:last-of-type :nth-last-child(-n + 2) {

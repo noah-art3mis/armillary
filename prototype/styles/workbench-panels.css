@@ -16,7 +16,7 @@
   }
   .point time {
     @apply text-[9px];
-    text-transform: none;
+    @apply normal-case;
     @apply tracking-[normal];
   }
   .point small {
@@ -35,7 +35,7 @@
 }
 #minimap {
   @apply w-22.5 h-13 p-0.5;
-  cursor: crosshair;
+  @apply cursor-crosshair;
   @apply bg-paper;
 }
 #minimap svg {

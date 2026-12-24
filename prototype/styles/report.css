@@ -37,7 +37,7 @@
 }
 .left .map,
 .left #detail {
-  grid-area: 1/1;
+  @apply row-start-1 col-start-1;
 }
 .left #detail {
   @apply relative self-end justify-self-center left-auto;
