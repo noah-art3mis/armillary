@@ -102,7 +102,7 @@ Open Advanced → Benchmark cases to search by claim or ID, shuffle the results 
 
 ## Install FACTCK.BR
 
-Save [FACTCKBR.tsv](https://raw.githubusercontent.com/jghm-f/FACTCK.BR/57e25d742ea14cb912069d3f6e9a0333477bc9c3/FACTCKBR.tsv) to a local directory and run `node bench/collections.js DIRECTORY ~/.armillary factck`. The importer skips empty claims and assigns each case its original 1-based data row number as the ID. Full reference shows the publisher’s rating, explanation and link when available. Because dates reflect when the fact-check was published, selecting a case leaves the claim date and search cutoff unset.
+Save [FACTCKBR.tsv](https://raw.githubusercontent.com/jghm-f/FACTCK.BR/57e25d742ea14cb912069d3f6e9a0333477bc9c3/FACTCKBR.tsv) to a local directory and run `node bench/collections.ts DIRECTORY ~/.armillary factck`. The importer skips empty claims and assigns each case its original 1-based data row number as the ID. Full reference shows the publisher’s rating, explanation and link when available. Because dates reflect when the fact-check was published, selecting a case leaves the claim date and search cutoff unset.
 
 ## Install DRUID and MultiFC
 
