@@ -58,7 +58,7 @@ const drawers = installDrawers(
   (id: string) => chip(id),
   undefined,
   [],
-  sheet.draw,
+  () => flushSync(sheet.draw),
 );
 new ResizeObserver(([entry]) => {
   $("example").style.setProperty(
