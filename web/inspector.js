@@ -9,7 +9,7 @@ import { bindPopover, hidePreview } from "../prototype/preview.js";
 import { sourceLink } from "../projections/graph.js";
 import { qualifiers } from "./projections.js";
 import { connections, eventTitle, impact, label } from "./events.js";
-import { reportDetail } from "./journal.js";
+import { reportDetail } from "./report-content.js";
 import { icon } from "./icons.js";
 import { $, button, node, externalLink } from "./dom.js";
 

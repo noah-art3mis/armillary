@@ -1,6 +1,6 @@
 import { caseRuns } from "./runs.js";
 import { dialogue } from "../domain/conversation.js";
-import { searchPrior, priorIndex } from "../domain/prior.js";
+import { caseRecall } from "./recall.js";
 import { PublicError } from "../domain/rejection.js";
 import { canSteer } from "./run.js";
 import { resolveReferences } from "../domain/references.js";
@@ -46,8 +46,8 @@ export function createCases({
     return data;
   }
   function makeSession(state, account) {
-    const { id } = state;
     const controller = new AbortController();
+    const research = account.research();
     const session = {
       diagnostics,
       watchers: new Set(),
@@ -55,62 +55,17 @@ export function createCases({
       signal: controller.signal,
       controller,
       metered: account.metered,
-      research: account.research(),
-      async copy(caseId, sourceId) {
-        const prior = current(caseId);
-        const doc = prior.documents[sourceId];
-        if (!doc?.key) throw new PublicError("Select an archived source.");
-        const dates = publicationPolicy.verifyPublication(
-          publicationPolicy.publication(
-            doc.publishedDate,
-            state.endPublishedDate,
-          ),
-          state.endPublishedDate,
-        );
-        const { bytes, mime } = await sources(prior.id).original(doc.key);
-        const saved = await session.research.upload(
-          {
-            name: doc.title,
-            type: mime,
-            data: bytes.toString("base64"),
-          },
-          session.signal,
-        );
-        return {
-          ...doc,
-          ...dates,
-          key: saved.key,
-          cost: 0,
-          fromCase: prior.id,
-          fromSource: sourceId,
-        };
-      },
-      recall({ query, caseId }) {
-        // Previous investigations are indexed only within this owner’s store.
-        const prior = (caseId ? store.list() : store.histories(id)).filter(
-          (c) =>
-            c.id !== id &&
-            !settings(c.provider).exampleTitle &&
-            !settings(state.provider).exampleTitle,
-        );
-        if (caseId) {
-          if (!prior.some((c) => c.id === caseId))
-            throw new PublicError("Previous case not found");
-          const { title, events } = current(caseId);
-          return [
-            {
-              id: caseId,
-              title,
-              events: priorIndex(
-                events,
-                state.endPublishedDate,
-                publicationPolicy,
-              ),
-            },
-          ];
-        }
-        return searchPrior(state, query, prior, publicationPolicy);
-      },
+      research,
+      ...caseRecall({
+        store,
+        current,
+        settings,
+        sources,
+        publicationPolicy,
+        state,
+        research,
+        signal: controller.signal,
+      }),
       save() {
         state.revision = (state.revision ?? 0) + 1;
         state.cost = totalCost(state);

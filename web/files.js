@@ -1,5 +1,6 @@
 import { $, node } from "./dom.js";
-import { archive, openArchive, graphJSON } from "../projections/archive.js";
+import { archive, openArchive } from "../projections/archive.js";
+import { graphJSON } from "../projections/jsonld.js";
 export function caseFiles({ api, account, t, error, current, navigate }) {
   let imported;
   $("import-case").onclick = () => {

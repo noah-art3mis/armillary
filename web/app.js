@@ -7,22 +7,24 @@ import { intake } from "./intake.js";
 import { homeScreen } from "./home.js";
 import { benchmarks } from "./benchmarks.js";
 import { caseFiles } from "./files.js";
-import { createReplay } from "./replay.js";
+import { installPlayback } from "./playback.js";
 import { knowledgeDialog } from "./projections.js";
 import { homeSky } from "./sky.js";
 import { hidePreview } from "../prototype/preview.js";
 import { useMethodInspector } from "../prototype/methodology.js";
-import { transport, failureText } from "./transport.js";
+import { transport } from "./transport.js";
 import { assessment } from "../projections/assessment.js";
 
 import { hostedControls, appendReference } from "./hosted.js";
 import { bindLabels, english, languageFor, translate } from "./language.js";
-import { costPopover, costSummary } from "./costs.js";
+import { caseStatus } from "./status.js";
 import "../prototype/chrome.js";
 import { reportDialog, investigationSheet } from "./panels.jsx";
 import { installDrawers } from "../prototype/drawers.js";
 
-import { outcome, installLog, renderReport, reportText } from "./journal.js";
+import { installLog } from "./activity-log.js";
+import { renderReport } from "./report.js";
+import { reportText } from "./report-text.js";
 import { renderTokens } from "./tokens.js";
 import { icon, nodeTypes } from "./icons.js";
 import { $, node } from "./dom.js";
@@ -53,7 +55,7 @@ const money = (n) =>
     currency: "USD",
     maximumFractionDigits: 6,
   });
-const costs = costPopover($("spent"), $("cost-details"));
+const statusBar = caseStatus({ money, error });
 const { api, watch, disconnect } = transport((key) => t(key));
 const caseHash = (id) => "#case=" + encodeURIComponent(id);
 let current,
@@ -172,66 +174,13 @@ function render(data) {
     snapshot.verdict?.id === selected
   )
     selected = verdict?.id;
-  const resumable = ["paused", "failed", "incomplete"].includes(data.status);
   if (data !== current && !replaying && current?.status !== "replaying")
     budget = data.budget;
   current = data;
   snapshot = next;
   hidePreview();
   numbers = new Map(data.events.map((e, i) => [e.id, number(i + 1)]));
-  $("example").hidden = $("case-status").hidden = $("spent").hidden = false;
-  $("copy-link").hidden = !!data.readOnly;
-  $("download").hidden = $("save").hidden = !!replaying;
-  $("play").hidden = !replaying;
-  $("replay").hidden = !!replaying || data.status === "running";
-  $("end").hidden = !replaying;
-  $("case-status").toggleAttribute("data-replaying", !!replaying);
-  $("speed-field").hidden = $("position").hidden = !replaying;
-  const state = replaying
-    ? t("Replay") + " " + (replay.step + 1) + " / " + replay.length
-    : outcome(data, snapshot);
-  const interruption =
-    data.status === "failed" &&
-    (data.failure ? failureText(data.failure, t) : data.error);
-  const statusHost =
-    data.status === "done"
-      ? $("case-summary")
-      : document.querySelector("#case-status .case-heading");
-  if ($("status").parentElement !== statusHost) statusHost.prepend($("status"));
-  $("status").replaceChildren(
-    node(data.status === "done" ? "strong" : "span", t(interruption || state)),
-    ...(data.readOnly && !replaying
-      ? [node("small", t("Read-only archive"))]
-      : []),
-  );
-  const billing = costSummary(
-    replaying ?? data,
-    budget,
-    money,
-    t,
-    document.documentElement.lang,
-  );
-  costs.render(billing);
-  $("spent").textContent =
-    money(data.cost ?? 0) +
-    (budget != null ? " / " + money(budget) : "") +
-    (data.uncertain ? " · " + t("charge unconfirmed") : "");
-  error(interruption ? "" : t(data.error));
-  const running = data.status === "running";
-  $("status").toggleAttribute("data-running", running);
-  $("status").toggleAttribute("data-paused", data.status === "paused");
-  $("run").hidden = data.readOnly || (!running && !resumable);
-  $("run").textContent = running ? t("Pause") : t("Resume");
-  $("change-budget").hidden =
-    data.readOnly || !resumable || data.provider === "airport";
-  $("open-report").hidden = false;
-  $("open-report").textContent = verdict
-    ? t("Open report")
-    : t("Provisional report");
-  $("compose").hidden =
-    !!data.readOnly || (resumable && data.status !== "incomplete");
-  $("case-title").textContent = $("case-title").title = data.title;
-  $("status").dataset.verdict = data.status === "done" ? state : "";
+  const billing = statusBar.update(data, snapshot, replay, budget, t);
   renderReport($("report-content"), data, {
     chip: citation,
     t,
@@ -243,7 +192,7 @@ function render(data) {
   graph.draw();
   notes();
   detail();
-  if (!running) disconnect();
+  if (data.status !== "running") disconnect();
   else
     watch(
       data,
@@ -333,35 +282,15 @@ document.addEventListener("keydown", (event) => {
 document.querySelector(".method-link").onclick = () => {
   document.querySelector("#methodology > a").hash = location.hash || "#start";
 };
-const replay = createReplay({
-  speed: () => Number($("speed").value),
-  changed: playbackLabel,
+const { replay, playbackLabel } = installPlayback({
+  current: () => current,
+  t: (key) => t(key),
   show(frame) {
     selected = undefined;
-    $("position").max = replay.length - 1;
-    $("position").value = replay.step;
     render(frame);
   },
+  render,
 });
-$("end").innerHTML = icon("end");
-function playbackLabel() {
-  const play = $("play");
-  play.title = replay.playing
-    ? t("Pause")
-    : replay.source
-      ? t("Play")
-      : t("Replay");
-  play.setAttribute("aria-label", play.title);
-  if (replay.source) play.innerHTML = icon(replay.playing ? "pause" : "play");
-  else play.textContent = play.title;
-}
-$("speed").onchange = replay.reschedule;
-$("position").oninput = () => replay.seek(Number($("position").value));
-$("replay").onclick = $("play").onclick = () => {
-  $("menu").hidePopover();
-  replay.toggle(current);
-};
-$("end").onclick = () => render(replay.exit());
 $("view-knowledge").onclick = () => {
   replay.pause();
   hidePreview();
@@ -381,7 +310,7 @@ const { navigate, revision: getRevision } = navigation({
   archive: () => files.imported,
   dismiss() {
     pinned.clear();
-    costs.hide();
+    statusBar.hide();
   },
   reset() {
     drawers.hideAll();
