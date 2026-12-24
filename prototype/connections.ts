@@ -1,7 +1,5 @@
-import { element as $ } from "../web/elements.ts";
-import type { LinkedNode, Reference } from "../semantics.ts";
-import { investigation, ref } from "../semantics.ts";
-import { records, relations } from "./session.ts";
+import { investigation,ref,type LinkedNode,type Reference } from "../semantics.ts";
+import {records} from "./session.ts";
 
 const { root, graph, add, claim, cite, assess } = investigation(
   records.debate.detail,
@@ -94,104 +92,71 @@ const pet = add("pet", "schema:DefinedTerm", {
 });
 for (const node of [main, dogs, cats]) node["schema:mentions"] = ref(pet);
 export const caseGraph = graph;
-export function installConnections(
-  selection: () => string,
-  chip: (id: string) => HTMLElement,
-) {
-  const dialog = $<HTMLDialogElement>("relations");
-  const list = $("relationships");
-  const nodes: LinkedNode[] = caseGraph["@graph"];
-  const byId = new Map(nodes.map((n) => [n["@id"], n]));
-  const resolve = (reference: Reference) => byId.get(reference["@id"])!;
-  const name = (node: LinkedNode) =>
-    node["schema:name"] ?? node["schema:text"] ?? node["arm:query"];
-  const download = $<HTMLAnchorElement>("download");
-  download.href = URL.createObjectURL(
-    new Blob([JSON.stringify(caseGraph, null, 2)], {
-      type: "application/ld+json",
-    }),
-  );
-  $("close-relations").onclick = () => dialog.close();
-  $("connections").onclick = () => {
-    const selected = cards[selection()];
-    list.replaceChildren();
-    for (const { predicate, to } of relations[selection()]) {
-      const row = document.createElement("div");
-      row.className = "relation";
-      const link = chip(to);
-      link.addEventListener("click", () => dialog.close(), { capture: true });
-      row.append(predicate, link);
-      list.append(row);
-    }
-    $("relations-title").textContent = "Connections · " + name(selected);
-    function line(tag: string, text: string) {
-      const el = document.createElement(tag);
-      el.textContent = text;
-      list.append(el);
-    }
-    const sections = new Map<string, string[]>();
-    function addLine(section: string, text: string) {
-      if (!sections.has(section)) sections.set(section, []);
-      sections.get(section)!.push(text);
-    }
-    const related = new Set([selected]);
+const nodes: LinkedNode[] = caseGraph["@graph"];
+const byId = new Map(nodes.map((n) => [n["@id"], n]));
+const resolve = (reference: Reference) => byId.get(reference["@id"])!;
+const name = (node: LinkedNode) =>
+  node["schema:name"] ?? node["schema:text"] ?? node["arm:query"];
+export function relationships(id: string) {
+  const selected = cards[id];
+  const sections = new Map<string, string[]>();
+  function addLine(section: string, text: string) {
+    if (!sections.has(section)) sections.set(section, []);
+    sections.get(section)!.push(text);
+  }
+  const related = new Set([selected]);
 
-    for (const node of nodes) {
-      for (const [predicate, section, label] of [
-        ["schema:appearance", "Claim wording", "appears in"],
-        ["schema:hasPart", "Claim wording", "includes"],
-        ["schema:about", "Discovery", "asks about"],
-        ["schema:citation", "Attribution", "cites"],
-        ["prov:used", "Discovery", "triggered by"],
-        ["arm:discoveredVia", "Discovery", "returned by"],
-        ["prov:wasGeneratedBy", "Discovery", "recorded by"],
-      ]) {
-        for (const link of [
-          (node[predicate] as Reference | Reference[] | undefined) ?? [],
-        ].flat()) {
-          const other = resolve(link);
-          if (related.has(node) || related.has(other))
-            addLine(section, name(node) + " " + label + " " + name(other));
-        }
+  for (const node of nodes) {
+    for (const [predicate, section, label] of [
+      ["schema:appearance", "Claim wording", "appears in"],
+      ["schema:hasPart", "Claim wording", "includes"],
+      ["schema:about", "Discovery", "asks about"],
+      ["schema:citation", "Attribution", "cites"],
+      ["prov:used", "Discovery", "triggered by"],
+      ["arm:discoveredVia", "Discovery", "returned by"],
+      ["prov:wasGeneratedBy", "Discovery", "recorded by"],
+    ]) {
+      for (const link of [
+        (node[predicate] as Reference | Reference[] | undefined) ?? [],
+      ].flat()) {
+        const other = resolve(link);
+        if (related.has(node) || related.has(other))
+          addLine(section, name(node) + " " + label + " " + name(other));
       }
-      if (node["arm:target"]) {
-        const target = resolve(node["arm:target"] as Reference);
-        const premises = (node["prov:wasDerivedFrom"] as Reference[]).map(
-          resolve,
+    }
+    if (node["arm:target"]) {
+      const target = resolve(node["arm:target"] as Reference);
+      const premises = (node["prov:wasDerivedFrom"] as Reference[]).map(
+        resolve,
+      );
+      if (target === selected || premises.includes(selected)) {
+        addLine(
+          "Assessment",
+          premises.map(name).join(" + ") +
+            " → " +
+            (target["schema:text"] ?? name(target)) +
+            " · " +
+            node["arm:relation"] +
+            " – " +
+            node["schema:description"],
         );
-        if (target === selected || premises.includes(selected)) {
-          addLine(
-            "Assessment",
-            premises.map(name).join(" + ") +
-              " → " +
-              (target["schema:text"] ?? name(target)) +
-              " · " +
-              node["arm:relation"] +
-              " – " +
-              node["schema:description"],
-          );
-        }
       }
     }
-    if (selected["schema:mentions"]) {
-      const term = resolve(selected["schema:mentions"] as Reference);
-      addLine(
-        "Word meanings",
-        name(term) +
-          " → " +
-          name(resolve(term["dsr:has_supertype"] as Reference)) +
-          ". " +
-          term["schema:description"],
-      );
-      addLine(
-        "Word meanings",
-        "These definitions explain the wording. They provide no evidence about the event.",
-      );
-    }
-    for (const [section, lines] of sections) {
-      line("h4", section);
-      for (const text of lines) line("p", text);
-    }
-    dialog.showModal();
-  };
+  }
+  if (selected["schema:mentions"]) {
+    const term = resolve(selected["schema:mentions"] as Reference);
+    addLine(
+      "Word meanings",
+      name(term) +
+        " → " +
+        name(resolve(term["dsr:has_supertype"] as Reference)) +
+        ". " +
+        term["schema:description"],
+    );
+    addLine(
+      "Word meanings",
+      "These definitions explain the wording. They provide no evidence about the event.",
+    );
+  }
+  return { name: name(selected), sections };
 }

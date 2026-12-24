@@ -1,10 +1,14 @@
-import { element as $, node as text } from "../web/elements.ts";
+import { mount, unmount } from "svelte";
+import MethodLinks from "./MethodLinks.svelte";
+import MethodReader from "./MethodReader.svelte";
+import MethodOutline from "./MethodOutline.svelte";
+import { element as $ } from "../web/elements.ts";
 import { graph, type Card } from "./graph.ts";
 import { bindPopover, hidePreview } from "./preview.ts";
 import { icon } from "../web/icons.ts";
 import horizon from "./assets/horizon.svg?raw";
 
-type Topic = Card & { href?: string; icon: () => string };
+export type Topic = Card & { href?: string; icon: () => string };
 type Renderer = (body: HTMLElement, item: Topic) => HTMLElement;
 
 const page = $("methodology");
@@ -99,22 +103,18 @@ const children = (id: string) =>
 let canvas: ReturnType<typeof graph> | null,
   selected: string | null,
   visible: Record<string, Topic>;
-let render: Renderer = (body, item) => {
-  const title = text("h3", item.label);
-  body.replaceChildren(
-    text("small", "#" + item.code + " · " + item.kind),
-    title,
-  );
-  if (item.detail) body.append(text("p", item.detail));
-  if (item.href) {
-    const link = text("a", "Original ↗");
-    link.href = item.href;
-    link.target = "_blank";
-    link.rel = "noreferrer";
-    body.append(link);
-  }
-  return title;
-};
+
+let render: Renderer | undefined;
+let detailView: Record<string, unknown> | undefined;
+let previewView: Record<string, unknown> | undefined;
+let linksView: Record<string, unknown> | undefined;
+
+function clearViews() {
+  if (detailView) void unmount(detailView);
+  if (previewView) void unmount(previewView);
+  if (linksView) void unmount(linksView);
+  detailView = previewView = linksView = undefined;
+}
 export function useMethodInspector(renderer: Renderer) {
   render = renderer;
 }
@@ -124,28 +124,28 @@ function related(id: string) {
     (key): key is string => !!key,
   );
 }
-function chip(id: string) {
-  const item = records[id];
-  const button = text("button", item.label);
-  button.className = "chip";
-  button.dataset.node = id;
-  button.dataset.number = item.code;
-  button.insertAdjacentHTML("afterbegin", item.icon());
-  button.onclick = () => {
-    dialog.close();
-    if (!visible[id]) {
-      draw(id);
-    }
-    inspect(id);
-  };
-  return button;
+function follow(id: string) {
+  dialog.close();
+  if (!visible[id]) draw(id);
+  inspect(id);
 }
 function inspect(id: string) {
   hidePreview();
   selected = id;
   canvas!.select(id);
-  render(reader, records[id]).id = "detail-title";
-  reader.append(...related(id).map(chip));
+
+  clearViews();
+  reader.replaceChildren();
+  if (render) render(reader, records[id]).id = "detail-title";
+  else
+    detailView = mount(MethodReader, {
+      target: reader,
+      props: { item: records[id], preview: false },
+    });
+  linksView = mount(MethodLinks, {
+    target: reader,
+    props: { ids: related(id), records, select: follow },
+  });
   reader.tabIndex = -1;
   panel.hidden = false;
   panel.scrollTop = 0;
@@ -162,18 +162,24 @@ function close() {
 }
 function showConnections() {
   $("relations-title").textContent = records[selected!].label;
-  $("relationships").replaceChildren(
-    ...related(selected!).flatMap((key) => [
-      text("small", records[key].kind),
-      chip(key),
-    ]),
-  );
+  const target = $("relationships");
+  target.replaceChildren();
+  const links = mount(MethodLinks, {
+    target,
+    props: {
+      ids: related(selected!),
+      records,
+      select: follow,
+      withKinds: true,
+    },
+  });
+  dialog.addEventListener("close", () => void unmount(links), { once: true });
   dialog.showModal();
 }
 function escape(e: KeyboardEvent) {
   if (
     e.key !== "Escape" ||
-    document.querySelector(":modal")! ||
+    document.querySelector(":modal") ||
     outline.matches(":popover-open")
   )
     return;
@@ -183,8 +189,7 @@ function escape(e: KeyboardEvent) {
 }
 function draw(id = active) {
   active = id;
-  for (const button of outline.querySelectorAll("button"))
-    button.setAttribute("aria-current", String(button.value === active));
+  navigation.select(active);
   close();
   canvas?.destroy();
   visible = {};
@@ -197,35 +202,32 @@ function draw(id = active) {
   for (const [id, item] of Object.entries(visible))
     bindPopover($("node-" + id), (body) => {
       if (canvas?.captured) return;
-      render(body, item);
+      if (render) render(body, item);
+      else {
+        if (previewView) void unmount(previewView);
+        previewView = mount(MethodReader, {
+          target: body,
+          props: { item, preview: true },
+        });
+      }
       return page;
     });
 }
 const narrow = matchMedia("(max-width: 850px)");
 const questions = children(root);
 let active = narrow.matches ? children(questions[0])[0] : questions[0];
-function topicButton(id: string) {
-  const button = text("button", id === root ? "All topics" : records[id].label);
-  button.className = "chip";
-  button.value = id;
-  button.onclick = () => {
-    if (outline.matches(":popover-open")) outline.hidePopover();
-    draw(id);
-  };
-  return button;
-}
-outline.append(topicButton(root));
-for (const id of questions) {
-  const group = document.createElement("section");
-  const list = document.createElement("ul");
-  for (const idea of children(id)) {
-    const row = document.createElement("li");
-    row.append(topicButton(idea));
-    list.append(row);
-  }
-  group.append(topicButton(id), list);
-  outline.append(group);
-}
+const navigation = mount(MethodOutline, {
+  target: outline,
+  props: {
+    root,
+    records,
+    children,
+    choose(id: string) {
+      if (outline.matches(":popover-open")) outline.hidePopover();
+      draw(id);
+    },
+  },
+});
 function positionOutline() {
   outline.popover = narrow.matches ? "auto" : null;
 }
@@ -254,25 +256,26 @@ function mountPanel() {
     connections.hidden = linked;
     connections.onclick = oldConnections;
     dismiss.onclick = oldClose;
+    clearViews();
     reader.replaceChildren(...original);
     home.append(panel);
     panel.hidden = hidden;
   };
 }
-let unmount: (() => void) | undefined;
+let restorePanel: (() => void) | undefined;
 export function showMethodology(show: boolean) {
   page.hidden = !show;
   if (page.hidden) {
     if (outline.matches(":popover-open")) outline.hidePopover();
-    unmount?.();
-    unmount = undefined;
+    restorePanel?.();
+    restorePanel = undefined;
     canvas?.destroy();
     canvas = null;
     heading.remove();
     body.remove();
   } else if (!canvas) {
     page.append(heading, body);
-    unmount = mountPanel();
+    restorePanel = mountPanel();
     draw();
   }
 }

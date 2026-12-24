@@ -1,11 +1,14 @@
+import { flushSync, mount, unmount } from "svelte";
+import Reader from "./Reader.svelte";
+import References from "./References.svelte";
+import Relationships from "./Relationships.svelte";
 import { element as $ } from "../web/elements.ts";
 
 import { showMethodology } from "./methodology.ts";
 import { nodePreview } from "./preview.ts";
 import { installDrawers } from "./drawers.ts";
-import { installConnections } from "./connections.ts";
+import { caseGraph, relationships } from "./connections.ts";
 import { graph } from "./graph.ts";
-import { installSources } from "./source.ts";
 import { records, returnSteps } from "./session.ts";
 import { report } from "./workbench.ts";
 import { installImport } from "../replay/import.ts";
@@ -19,22 +22,51 @@ const canvas = graph(
 let active = "main",
   frame: number;
 const detail = $("detail");
-function chip(id: string) {
-  const el = document.createElement("button");
-  el.className = "chip";
-  el.textContent = records[id].code + " " + records[id].label;
-  el.dataset.node = id;
-  el.onclick = () => {
-    drawers.reveal(id);
-    inspect(id);
-  };
-  return el;
-}
-for (const id of ["city", "police"]) $("verification").append(chip(id));
-for (const id of ["article", "video"]) $("trail").append(chip(id));
 
-installConnections(() => active, chip);
-const drawers = installDrawers(chip);
+function follow(id: string) {
+  drawers.reveal(id);
+  inspect(id);
+}
+const references = [
+  mount(References, {
+    target: $("verification"),
+    props: { ids: ["city", "police"], select: follow },
+  }),
+  mount(References, {
+    target: $("trail"),
+    props: { ids: ["article", "video"], select: follow },
+  }),
+];
+const reader = mount(Reader, { target: $("inspector") });
+const drawers = installDrawers(follow);
+const dialog = $<HTMLDialogElement>("relations");
+const download = URL.createObjectURL(
+  new Blob([JSON.stringify(caseGraph, null, 2)], {
+    type: "application/ld+json",
+  }),
+);
+$<HTMLAnchorElement>("download").href = download;
+$("close-relations").onclick = () => dialog.close();
+$("connections").onclick = () => {
+  const { name, sections } = relationships(active);
+  $("relations-title").textContent = "Connections · " + name;
+  const list = $("relationships");
+  list.replaceChildren();
+  const view = mount(Relationships, {
+    target: list,
+    props: {
+      id: active,
+      sections,
+      select(id: string) {
+        dialog.close();
+        follow(id);
+      },
+    },
+  });
+  dialog.addEventListener("close", () => void unmount(view), { once: true });
+  dialog.showModal();
+};
+
 function select(id: string) {
   active = id;
   canvas.select(id);
@@ -53,25 +85,7 @@ function inspect(id: string) {
   $("node-" + id).scrollIntoView({ block: "nearest" });
 }
 function renderDetail(id: string) {
-  const item = records[id];
-  const title = document.createElement("code");
-  title.id = "detail-title";
-  title.textContent = [item.code, item.label, item.date, item.place].join(
-    " · ",
-  );
-  const text = document.createElement("blockquote");
-  text.textContent = item.detail;
-  const inspector = $("inspector");
-  inspector.replaceChildren(title, text, item.note);
-  if (item.url) {
-    const link = document.createElement("a");
-    link.href = item.url;
-    link.textContent = "Read the source ↗";
-    link.target = "_blank";
-    link.rel = "noreferrer";
-    inspector.append(" ", link);
-  }
-
+  flushSync(() => reader.show(id));
   detail.hidden = false;
   detail.scrollTop = 0;
 }
@@ -123,7 +137,7 @@ $("skip").onclick = finish;
 motion.addEventListener("change", () => {
   if (motion.matches && !$("skip").hidden) finish();
 });
-installSources();
+
 function read() {
   const methodology = location.hash === "#methodology";
   const example = location.hash === "#springfield";
@@ -167,6 +181,8 @@ installImport(
     window.removeEventListener("hashchange", read);
     canvas.destroy();
     drawers.destroy();
+    for (const component of [...references, reader]) void unmount(component);
+    URL.revokeObjectURL(download);
     document.body.dataset.offline = "";
     const { showArchive } = await import("../replay/view.ts");
     showArchive(data);

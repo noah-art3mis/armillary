@@ -1,14 +1,17 @@
+import { mount, unmount } from "svelte";
+import NodeIndex from "./NodeIndex.svelte";
+import Conversation from "./Conversation.svelte";
 import { element as $ } from "../web/elements.ts";
 import type { Card } from "./graph.ts";
 import { records, updates } from "./session.ts";
 
-type Index = Record<
+export type Index = Record<
   string,
   Card & { groupName?: string; group?: string; indexStatus?: string }
 >;
 
 export function installDrawers(
-  chip: (id: string) => HTMLElement,
+  select: (id: string) => void,
   source: Index = records,
   history = updates,
   onLogVisibility?: () => void,
@@ -122,55 +125,29 @@ export function installDrawers(
   document
     .querySelector(".map")!
     .addEventListener("focusin", () => preview(), { signal });
-  for (const { text, refs } of history) {
-    const line = document.createElement("p");
-    line.className = "entry";
-    const links = document.createElement("span");
-    links.append(...refs.map(chip));
-    line.append(text, links);
-    $("conversation").append(line);
-  }
-  let active: string | undefined | null;
-  function index(records: Index) {
-    const list = $("node-index");
-    const ids = Object.keys(records);
-    const label = (id: string) =>
-      records[id].groupName ?? records[id].kindName ?? records[id].kind;
-    const groups = Map.groupBy(ids, label);
-    list.replaceChildren();
-    for (const [kind, items] of groups) {
-      const heading = document.createElement("h4");
-      heading.dataset.kind = records[items[0]].kind;
-      members.set(heading, items);
-      heading.textContent =
-        records[items[0]].group === "Leads"
-          ? kind + " (" + items.length + ")"
-          : kind;
-      heading.tabIndex = 0;
-      list.append(heading);
-      for (const id of items) {
-        const button = chip(id);
-        const code = document.createElement("code");
-        code.textContent = records[id].code;
-        const { summary, detail, indexStatus } = records[id];
-        const title = summary ?? detail;
-        button.replaceChildren(
-          code,
-          indexStatus ? title + " · " + indexStatus : title!,
-        );
-        button.setAttribute("aria-pressed", String(id === active));
-        list.append(button);
-      }
-    }
-  }
-  if (document.getElementById("node-index")) index(source);
+
+  const conversation = history.length
+    ? mount(Conversation, {
+        target: $("conversation"),
+        props: { history, select },
+      })
+    : null;
+  const target = document.getElementById("node-index");
+  const list = target
+    ? mount(NodeIndex, { target, props: { source, select, members } })
+    : null;
   return {
     destroy() {
+      if (conversation) void unmount(conversation);
+      if (list) void unmount(list);
+
       hideAll();
       lifecycle.abort();
       compact.onchange = null;
     },
-    index,
+    index(cards: Index) {
+      list?.index(cards);
+    },
     hideAll,
     reveal(id: string) {
       if (compact.matches && !panel.hidden) {
@@ -179,8 +156,10 @@ export function installDrawers(
       }
     },
     select(id?: string | null) {
-      active = id;
-      for (const button of panel.querySelectorAll<HTMLElement>(".chip"))
+      list?.highlight(id);
+      for (const button of panel.querySelectorAll<HTMLElement>(
+        "#conversation .chip",
+      ))
         button.setAttribute("aria-pressed", String(button.dataset.node === id));
     },
     escape(detailHidden: HTMLElement["hidden"]) {

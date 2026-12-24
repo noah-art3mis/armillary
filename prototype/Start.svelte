@@ -1,6 +1,17 @@
+<script lang="ts">
+  import SourceEditor from "./SourceEditor.svelte";
+  import type { SubmittedSource } from "./source.ts";
+  let { submit }: { submit: (source: SubmittedSource) => void } = $props();
+  let editor: SourceEditor;
+</script>
+
 <section id="start" class="canvas">
   <div class="flex flex-col items-center gap-3">
-    <button id="source-toggle" aria-haspopup="dialog">
+    <button
+      id="source-toggle"
+      onclick={() => editor.open()}
+      aria-haspopup="dialog"
+    >
       <svg
         aria-hidden="true"
         width="18"
@@ -54,41 +65,4 @@
     </div>
   </form>
 </dialog>
-<dialog id="source-dialog" aria-labelledby="source-title">
-  <button class="close" id="source-close" aria-label="Close"></button>
-  <h3 id="source-title">Add source</h3>
-  <form id="source-form">
-    <div class="source-editor">
-      <!-- svelte-ignore a11y_autofocus (initial focus when the user opens this dialog) -->
-      <textarea
-        id="source-text"
-        autofocus
-        aria-label="Source"
-        placeholder="Paste text or a link"
-        rows="3"></textarea>
-      <div id="attachments" class="flex flex-wrap gap-2"></div>
-      <div class="source-actions">
-        <details>
-          <summary>Time and place</summary>
-          <div class="context-fields">
-            <label>
-              Time
-              <input id="source-date" type="datetime-local" />
-            </label><label>Place <input id="source-place" /></label>
-          </div>
-        </details>
-
-        <label class="attach">
-          Add images<input
-            id="source-images"
-            type="file"
-            multiple
-            accept="image/*"
-          />
-        </label>
-        <button id="add-source">Add source</button>
-      </div>
-    </div>
-    <p id="source-error" role="alert"></p>
-  </form>
-</dialog>
+<SourceEditor bind:this={editor} {submit} />

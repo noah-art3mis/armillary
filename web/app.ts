@@ -55,7 +55,7 @@ const knowledge = knowledgeDialog((id: string) => {
   select(id);
 });
 const drawers = installDrawers(
-  (id: string) => chip(id),
+  (id: string) => select(id),
   undefined,
   [],
   () => flushSync(sheet.draw),
