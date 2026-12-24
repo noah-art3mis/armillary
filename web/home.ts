@@ -62,6 +62,10 @@ export function installHome(session: HomeSession) {
     },
   });
   const intake = installIntake(session, account, home, caseHash, async () => {
+    if (!dialog.hasAttribute("data-local")) {
+      dialog.showModal();
+      return false;
+    }
     if (!(await refreshSettings())) return false;
     if (connections.ready()) return true;
     connections.setup();
