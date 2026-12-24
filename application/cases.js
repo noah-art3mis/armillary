@@ -232,47 +232,53 @@ export function createCases({
         tokens: 0,
         cost: 0,
       };
-      const connection = await prepare?.(state);
-      const admitted = defer ? undefined : admit(state);
-      try {
-        await assets.allocate(id);
-        append(state, {
-          type: "claim",
-          id: "claim",
-          time,
-          place,
-          title,
-          detail: "",
-          actor: "user",
-        });
-        const reader = sources(id);
-        for (const file of files) {
+      return runs.intake(id, async () => {
+        const connection = await prepare?.(state);
+        runs.writable(id);
+        const admitted = defer ? undefined : admit(state);
+        try {
+          await assets.allocate(id);
+          append(state, {
+            type: "claim",
+            id: "claim",
+            time,
+            place,
+            title,
+            detail: "",
+            actor: "user",
+          });
+          const reader = sources(id);
+          for (const file of files) {
+            signal.throwIfAborted();
+            const source = await reader.upload(file, signal);
+            const event = registerSource(
+              state,
+              "claim",
+              source,
+              "e" + state.events.length,
+            );
+            if (!source.text && !source.mime.startsWith("image/"))
+              append(state, {
+                type: "gap",
+                title: "No readable text in " + file.name,
+                parent: event.id,
+                detail:
+                  "Check the saved original. For scanned pages, submit an image.",
+              });
+            if (source.mime.startsWith("image/")) event.status = "unread";
+          }
           signal.throwIfAborted();
-          const source = await reader.upload(file, signal);
-          const event = registerSource(
-            state,
-            "claim",
-            source,
-            "e" + state.events.length,
-          );
-          if (!source.text && !source.mime.startsWith("image/"))
-            append(state, {
-              type: "gap",
-              title: "No readable text in " + file.name,
-              parent: event.id,
-              detail:
-                "Check the saved original. For scanned pages, submit an image.",
-            });
-          if (source.mime.startsWith("image/")) event.status = "unread";
+          state.intake = true;
+          return launch(state, "Intake", { connection, admitted });
+        } catch (error) {
+          try {
+            await admitted?.release?.({ cancelIntake: true });
+          } finally {
+            await assets.remove(id);
+          }
+          throw error;
         }
-        signal.throwIfAborted();
-        state.intake = true;
-        return launch(state, "Intake", { connection, admitted });
-      } catch (error) {
-        admitted?.release?.({ cancelIntake: true });
-        await assets.remove(id);
-        throw error;
-      }
+      });
     },
     watch: runs.watch,
     ids: store.ids,

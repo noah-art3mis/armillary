@@ -87,7 +87,15 @@ test("read-only policy agrees for snapshots, exports and commands", async () => 
 
 function lifecycle(
   t,
-  { connect = () => ({}), openInvestigator, defer = false, remove = () => {} },
+  {
+    connect = () => ({}),
+    openInvestigator,
+    defer = false,
+    remove = () => {},
+    close = () => {},
+    allocate = () => {},
+    release,
+  },
 ) {
   const saved = new Map();
   const app = createCases({
@@ -96,11 +104,11 @@ function lifecycle(
       save: (s) => saved.set(s.id, structuredClone(s)),
       load: (id) => structuredClone(saved.get(id)),
       drop: (id) => saved.delete(id),
-      close() {},
+      close,
     },
-    assets: { allocate() {}, remove, sources: () => ({}) },
+    assets: { allocate, remove, sources: () => ({}) },
     settings: () => ({}),
-    admit: () => ({ connect, research: () => ({}) }),
+    admit: () => ({ connect, release, research: () => ({}) }),
     openInvestigator,
     diagnostics: {
       incident(stage, error) {
@@ -223,4 +231,51 @@ test("only the newest deferred start can run, and disconnect closes once", async
   const state = await app.act(id, { action: "pause" });
   assert.equal(state.status, "paused");
   assert.deepEqual([opened, closed], [1, 1]);
+});
+
+test("shutdown waits for a failed removal and still closes the store once", async (t) => {
+  const assets = Promise.withResolvers();
+  let closures = 0;
+  const app = lifecycle(t, {
+    defer: true,
+    remove: () => assets.promise,
+    close: () => closures++,
+  });
+  const { id } = await app.create({ text: "Airport?" });
+  const removal = assert.rejects(app.remove(id), /disk/);
+  const first = app.close(),
+    second = app.close();
+  assets.reject(Error("disk"));
+  await Promise.all([first, second, removal]);
+  assert.equal(closures, 1);
+});
+
+test("shutdown drains accepted intake, including rollback when admission release fails", async (t) => {
+  const allocation = Promise.withResolvers(),
+    started = Promise.withResolvers();
+  const calls = [];
+  const app = lifecycle(t, {
+    allocate() {
+      started.resolve();
+      return allocation.promise;
+    },
+    release() {
+      calls.push("release");
+      throw Error("billing");
+    },
+    remove() {
+      calls.push("remove");
+    },
+    close() {
+      calls.push("close");
+    },
+  });
+  const intake = assert.rejects(app.create({ text: "Airport?" }), /billing/);
+  await started.promise;
+  const first = app.close(),
+    second = app.close();
+  await Promise.resolve();
+  allocation.resolve();
+  await Promise.all([intake, first, second]);
+  assert.deepEqual(calls, ["release", "remove", "close"]);
 });
