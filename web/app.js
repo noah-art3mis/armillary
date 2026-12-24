@@ -1179,7 +1179,7 @@ function draw() {
     : mapEvents(current.events, expanded, selected, t);
 
   $("expand").hidden = Boolean(camera.projection);
-  $("branches-toggle").hidden = Boolean(camera.projection);
+  $("branches-toggle").disabled = Boolean(camera.projection);
   const toggle = $("branches-toggle");
   toggle.title = expanded.size
     ? t("Collapse all branches")

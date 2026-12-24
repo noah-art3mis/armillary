@@ -985,7 +985,11 @@ input[type="checkbox"] {
     z-index: 21;
   }
   #workbench:has(#example[data-side-log]:not([hidden])) header {
-    padding-right: calc(var(--notes-width) + var(--space-6));
+    --log-inset: calc(var(--notes-width) + var(--space-6));
+    padding-right: var(--log-inset);
+  }
+  #workbench header #menu {
+    right: var(--log-inset, var(--space-6));
   }
 }
 #star-targets {

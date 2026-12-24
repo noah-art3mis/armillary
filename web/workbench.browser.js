@@ -40,6 +40,11 @@ async (page) => {
   check(steady, "Node width jumps on first frame");
   await page.waitForSelector("#example .map:not([data-moving])");
   await page.click("#open-evidence");
+  const branches = page.locator("#branches-toggle");
+  check(
+    (await branches.isVisible()) && (await branches.isDisabled()),
+    "Keep branches visible and disabled in Evidence",
+  );
   check(
     await page.locator("#example .edge[data-leaving]").count(),
     "Edges vanished before their nodes moved",
@@ -51,6 +56,7 @@ async (page) => {
   );
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.click("#open-investigation");
+  check(await branches.isEnabled(), "Restore branch controls in Investigation");
   await page.click("#example [data-layout=Pyramid]");
   const sheet = page.locator("#notes");
   check(
@@ -177,6 +183,13 @@ async (page) => {
       const logo = await page.locator("header h1").boundingBox();
 
       const log = await sheet.boundingBox();
+      await page.click("#more");
+      const dropdown = await page.locator("#menu").boundingBox();
+      check(
+        Math.abs(dropdown.x + dropdown.width - menu.x - menu.width) < 1,
+        "Align dropdown with its trigger beside the log",
+      );
+      await page.keyboard.press("Escape");
       check(
         log.y < logo.y + logo.height &&
           (await page.locator("#more").boundingBox()).x < log.x,
