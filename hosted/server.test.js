@@ -205,22 +205,23 @@ test("hosted email sign-in rotates the browser, restores accounts and keeps gues
   assert.equal(config.hosted.email, email);
   assert.equal(config.hosted.connected.exa, true);
 });
-test("hosted evaluation accepts blind samples from all three tabs", async (t) => {
-  const { browser } = await site(
-    t,
-    async () => new Response(null, { status: 403 }),
-  );
-  const client = await browser();
-  for (const sampleId of ["averitec-0", "druid-42", "multifc-dev-example-1"]) {
+for (const sampleId of ["averitec-0", "druid-42", "multifc-dev-example-1"]) {
+  test("hosted evaluation accepts blind sample " + sampleId, async (t) => {
+    const { browser } = await site(
+      t,
+      async () => new Response(null, { status: 403 }),
+    );
+    const client = await browser();
     const res = await client("cases", {
       provider: "openrouter",
       text: "North Bay",
       sampleId,
       funding: { openrouter: "guest", exa: "guest" },
     });
+    assert.ok(res.ok);
     assert.equal((await res.json()).sampleId, sampleId);
-  }
-});
+  });
+}
 test("stale tabs cannot change a different session's credentials", async (t) => {
   const { browser } = await site(t);
   const a = await browser(),
