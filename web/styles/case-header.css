@@ -23,33 +23,9 @@
     @apply px-1 gap-1;
   }
 }
-#status:is([data-running], [data-paused]) {
-  @apply text-accent items-center justify-self-center rounded-[var(--radius-control)] py-(--space-1) px-(--space-3);
-}
-#status[data-paused] {
-  @apply text-[#ffce77];
-}
-#status[data-paused]::before {
-  content: "";
-  @apply w-[0.6em] h-[0.85em];
-  border-inline: 3px solid currentColor;
-}
-
-#status[data-running]::before {
-  content: "";
-  @apply w-[1em] aspect-[1] border-2 border-[color-mix(in_srgb,_var(--a)_23%,_transparent)];
-  @apply border-t-accent;
-  @apply border-r-accent;
-  @apply rounded-full;
-}
-@media (prefers-reduced-motion: no-preference) {
-  #status[data-running]::before {
-    animation: investigating 1s linear infinite;
-  }
-  @keyframes investigating {
-    to {
-      transform: rotate(1turn);
-    }
+@keyframes investigating {
+  to {
+    transform: rotate(1turn);
   }
 }
 header:has(.toolbar:not([hidden])) nav:first-of-type {

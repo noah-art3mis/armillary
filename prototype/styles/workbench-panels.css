@@ -2,15 +2,6 @@
   .graph-controls button {
     @apply py-[7px] px-1.5 text-[11px];
   }
-  .point small {
-    @apply text-[9px];
-  }
-  .point[data-kind="Main claim"] .summary {
-    @apply text-[13px];
-  }
-  .map[data-view="Pyramid"] .summary {
-    @apply text-[12px];
-  }
 }
 
 #detail[data-above] {

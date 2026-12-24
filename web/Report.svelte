@@ -7,7 +7,9 @@
   import Prose from "./Prose.svelte";
   import { eventTitle } from "./events.ts";
   import { isObservation } from "../domain/premises.ts";
-  import { checkLabel } from "./check-target.ts";
+  import FrameCheck from "./FrameCheck.svelte";
+  const evidenceLine =
+    "evidence-line grid items-baseline gap-y-(--space-1) gap-x-(--space-2) font-body text-[14px]/[1.45] font-normal";
   import type { assessment } from "../projections/assessment.ts";
   import type { costSummary } from "./costs.ts";
   import {
@@ -84,29 +86,49 @@
   }
 </script>
 
-{#snippet table(groups: (string | number)[][][], caption?: string)}
+{#snippet table(
+  groups: (string | number)[][][],
+  kind: "coverage" | "costs" | "rates",
+)}
   <table
     class={[
       "coverage my-4 pb-3 border-b border-line font-body text-[13px]/[1.6] font-normal",
-      caption
+      kind === "rates"
         ? "table w-full table-fixed"
         : "grid grid-flow-col items-start auto-cols-[1fr] gap-4 max-[761px]:grid-flow-row max-[761px]:gap-2",
     ]}
   >
-    {#if caption}<caption class="text-left font-semibold pb-2">
-        {caption}
+    {#if kind === "rates"}<caption class="text-left font-semibold pb-2">
+        {t("Reference rates per million tokens")}
       </caption>{/if}
     {#each groups as rows}
       <tbody
-        class={caption
-          ? "table-row-group"
-          : "table w-full max-[761px]:not-first:border-t max-[761px]:not-first:border-line max-[761px]:not-first:pt-2"}
+        class={[
+          kind === "rates"
+            ? "table-row-group"
+            : "table w-full max-[761px]:not-first:border-t max-[761px]:not-first:border-line max-[761px]:not-first:pt-2",
+          kind !== "coverage" && "table-fixed",
+          kind === "costs" && "last:[&>tr:last-child]:font-semibold",
+        ]}
       >
         {#each rows as [name, value]}
           <tr>
-            <th class="font-normal text-left text-muted" scope="row">
+            <th
+              class={[
+                "font-normal text-left text-muted",
+                kind !== "coverage" && "w-[40%]",
+              ]}
+              scope="row"
+            >
               {name}
-            </th><td class="text-right font-mono pl-2">{value}</td>
+            </th><td
+              class={[
+                "text-right font-mono pl-2",
+                kind === "coverage" ? "whitespace-nowrap" : "wrap-anywhere",
+              ]}
+            >
+              {value}
+            </td>
           </tr>
         {/each}
       </tbody>
@@ -147,17 +169,19 @@
       )}
     {/if}
     {#each event.checks ?? [] as check}
-      <div class="frame-check">
-        <strong>{checkLabel(check, (id: string) => byId.get(id), t)}</strong>
-        <div>{check.reason}</div>
-      </div>
+      <FrameCheck {check} {t} byId={(id: string) => byId.get(id)} />
     {/each}
     {#each evidence(event) as line}
       {#if "quotes" in line}
         <div
           class="evidence-source grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 mt-4"
         >
-          <div class="evidence-line">
+          <div
+            class={[
+              evidenceLine,
+              "col-span-full grid-cols-subgrid [&>.citation]:row-start-1 [&>.citation]:col-start-1",
+            ]}
+          >
             {#if line.source?.id}<EventChip
                 item={chip(line.source?.id)}
                 citation
@@ -169,7 +193,10 @@
           >
             {#each line.quotes as quote}
               <li
-                class="evidence-line relative col-span-full grid-cols-subgrid"
+                class={[
+                  evidenceLine,
+                  "relative mt-2 col-span-full grid-cols-subgrid",
+                ]}
               >
                 {#if quote.id}<EventChip item={chip(quote.id)} citation />{/if}
                 <span>{eventTitle(quote)}</span>
@@ -178,7 +205,7 @@
           </ul>
         </div>
       {:else}
-        <div class="evidence-line">
+        <div class={[evidenceLine, "mt-2 grid-cols-[auto_minmax(0,1fr)]"]}>
           {#if line.id}<EventChip item={chip(line.id)} citation />{/if}
           <span>{eventTitle(line)}</span>
         </div>
@@ -243,7 +270,7 @@
     <details class="my-3">
       <summary class="cursor-pointer text-accent">
         {t("After the report")}
-      </summary>{@render table(later)}
+      </summary>{@render table(later, "coverage")}
     </details>
   {/if}
   {#if result.previous.length}
@@ -259,23 +286,20 @@
       <summary class="cursor-pointer text-accent" onclick={revealDetails}>
         {t("Coverage")}
       </summary>
-      {@render table(coverage)}
+      {@render table(coverage, "coverage")}
     </details>
   {/if}
   <details class="report-costs my-3">
     <summary class="cursor-pointer text-accent" onclick={revealDetails}>
       {t("Model and costs")}
     </summary>
-    {@render table([settings, billing.charges])}
+    {@render table([settings, billing.charges], "costs")}
     {#each billing.notes as note}<small
         class="block mb-[5px] font-mono text-[13px]/[1.45] font-normal text-muted"
       >
         {note}
       </small>{/each}
-    {#if billing.rates.length}{@render table(
-        [billing.rates],
-        t("Reference rates per million tokens"),
-      )}{/if}
+    {#if billing.rates.length}{@render table([billing.rates], "rates")}{/if}
   </details>
 </div>
 

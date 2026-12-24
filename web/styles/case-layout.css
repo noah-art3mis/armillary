@@ -1,13 +1,6 @@
-#conversation .journal-item[aria-current="step"] > small {
-  @apply text-accent;
-}
-
 @media (max-width: 959px) {
   header:has(.toolbar:not([hidden])) nav:first-of-type {
     @apply ml-auto;
-  }
-  #case-status :is(button, strong, span) {
-    @apply text-[12px];
   }
 }
 .map[data-view="Pyramid"] .point[data-assessment] .assessment {

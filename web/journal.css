@@ -1,12 +1,6 @@
-:is(#conversation, .token-log) .journal-item.entry {
-  @apply gap-y-1 gap-x-2 mr-3.5 ml-5 py-[9px] pr-1 pl-[15px] text-[13px] leading-[1.4];
-}
 :is(#conversation, .token-log) .journal-item.entry:not(:last-child)::before {
   content: "";
   @apply absolute left-0 top-4.5 bottom-[-18px] w-[1px] bg-[color-mix(in_srgb,_var(--a)_18%,_var(--line))] pointer-events-none;
-}
-:is(#conversation, .token-log) .journal-item.entry > small {
-  @apply flex self-start min-h-4.5 font-body text-[13px] leading-[1.35] font-normal text-muted;
 }
 :is(#conversation, .token-log) .journal-item.entry .chip:not(.citation) {
   @apply flow-root wrap-anywhere p-0 border-0 text-ink font-body text-[14px] leading-[1.35] font-medium;
@@ -18,24 +12,6 @@
 }
 .journal-item .excerpt-wrap > .chip {
   @apply whitespace-normal text-left;
-}
-.journal-item :is(p, blockquote, code) {
-  @apply whitespace-pre-wrap;
-}
-.journal-report details:not(.report-costs) .coverage td {
-  @apply whitespace-nowrap;
-}
-.report-costs .coverage td {
-  @apply wrap-anywhere;
-}
-.report-costs .coverage tbody {
-  @apply table-fixed;
-}
-.report-costs .coverage th {
-  @apply w-[40%];
-}
-.report-costs .coverage:not(:has(caption)) tbody:last-child tr:last-child {
-  @apply font-semibold;
 }
 .journal-report .chip {
   @apply text-left max-w-full whitespace-normal;
@@ -97,17 +73,8 @@
   .chip:not(.citation) {
   @apply font-display text-[16px] leading-[1.25] font-semibold;
 }
-:is(#conversation, .token-log) .journal-item.entry[data-verdict] > small {
-  @apply text-[var(--verdict,_var(--muted))];
-}
 #report .report-body .citation {
   @apply m-0;
-}
-.evidence-line {
-  @apply grid grid-cols-[auto_minmax(0,_1fr)] items-baseline gap-y-(--space-1) gap-x-(--space-2) mt-2 font-body text-[14px] leading-[1.45] font-normal;
-}
-.evidence-source > .evidence-line {
-  @apply col-span-full grid-cols-[subgrid] mt-0;
 }
 .evidence-source {
   --stem: calc(var(--space-4) + var(--space-2));
@@ -117,9 +84,6 @@
   content: "";
   @apply row-start-1 col-start-1;
   @apply self-stretch justify-self-end mt-[calc(var(--chip-height)_+_var(--space-1))] mr-[calc(var(--space-4)_-_1px)] border-l border-l-[var(--branch)];
-}
-.evidence-source > .evidence-line > .citation {
-  @apply row-start-1 col-start-1;
 }
 .evidence-source li::before,
 .evidence-source li:not(:last-child)::after {

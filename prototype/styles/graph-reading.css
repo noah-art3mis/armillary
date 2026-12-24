@@ -9,13 +9,6 @@
 .map[data-view="Pyramid"] .glyph svg {
   @apply w-4 h-4;
 }
-@media (max-width: 640px) {
-  .map[data-view="Pyramid"]
-    .point:is([data-kind="Fact-check"], [data-kind="Search"])
-    .metadata {
-    @apply text-[8px] tracking-[0];
-  }
-}
 .map[data-view="Pyramid"]
   .point:not([data-kind="Source"], [data-kind="Main claim"]) {
   @apply max-w-(--card-width);

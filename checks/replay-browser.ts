@@ -64,6 +64,20 @@ export default async (page: Page) => {
   const status = await page.locator(".case [role=status]").textContent();
   if (status !== "Investigation failed")
     throw Error(status ?? "Missing investigation status");
+  const claimSummary = page.locator("#node-claim .summary");
+  const lines = await claimSummary.evaluate((el) => {
+    const original = el.textContent;
+    el.textContent = "A long fictional airport claim. ".repeat(40);
+    const height = el.getBoundingClientRect().height;
+    el.textContent = "Claim";
+    const line = el.getBoundingClientRect().height;
+    el.textContent = original;
+    return Math.round(height / line);
+  });
+  if (lines !== 3) throw Error("Expected three lines in Pyramid, got " + lines);
+  await page.click("#example [data-layout=Constellation]");
+  await claimSummary.waitFor({ state: "hidden" });
+  await page.click("#example [data-layout=Pyramid]");
   if (!(await page.locator("#share").count()))
     throw Error("missing share button");
   await page.click("#share");
@@ -112,6 +126,20 @@ export default async (page: Page) => {
   await page
     .locator("#archive-file")
     .setInputFiles("checks/fixtures/completed-replay.json");
+  const verdict = page.locator(".point[data-assessment=Refuted]").first();
+  await verdict.press("Enter");
+  const badge = page.locator("#inspector .assessment");
+  if (
+    !(await badge.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return (
+        style.borderTopWidth !== "0px" &&
+        style.color !== getComputedStyle(el.parentElement!).color
+      );
+    }))
+  )
+    throw Error("Replay verdict lost its badge or assessment color");
+  await page.click("#dismiss");
   await page.click("#open-report");
   const summary = (await page.locator("#report-summary").textContent())!;
   if (!summary.includes("Refuted") || !summary.includes("Origin unresolved"))

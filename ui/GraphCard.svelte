@@ -16,6 +16,7 @@
 </script>
 
 <script lang="ts">
+  import AssessmentBadge from "./AssessmentBadge.svelte";
   import type { Card } from "../prototype/graph.ts";
   import { onMount } from "svelte";
   import { graphState, cardAssessment } from "./graph-state.svelte.ts";
@@ -51,12 +52,25 @@
       (["Search", "Source"].includes(item.kind) ? kind : item.label) +
       tag,
   );
+  const preview = $derived(!!id && graphState.preview.has(id));
+  const summaryStyle = $derived([
+    item.kind === "Main claim" || item.kind === "Verdict"
+      ? "live:font-display live:text-[16px]/[1.25] live:font-semibold"
+      : "live:font-body live:text-[15px]/[1.35] live:font-normal",
+    item.kind === "Main claim" &&
+      "offline:font-body offline:text-[16px]/[normal] offline:font-semibold",
+    item.kind === "Question" &&
+      "offline:font-mono offline:text-[13px]/[1.35] offline:font-normal",
+    !["Main claim", "Question"].includes(item.kind) &&
+      "offline:font-display offline:text-[15px]/[1.25] offline:font-medium offline:max-[1101px]:text-[14px]",
+    "offline:max-[641px]:text-[12px]",
+  ]);
   const description = $props.id();
   const skills = $derived(item.skills?.join(" · "));
 </script>
 
 <button
-  class={["point", { preview: !!id && graphState.preview.has(id) }]}
+  class={["point", { preview }]}
   id={id && "node-" + id}
   data-type={type}
   data-kind={item.kind}
@@ -94,19 +108,43 @@
   >
     {@html item.icon?.() ?? glyphs[item.kind]}
   </span>
-  <span class="metadata"><b class="text-accent">{item.code}</b> {kind}</span>
   <span
-    class="summary my-[5px] mx-0 [.investigation_&]:line-clamp-3 [.investigation_&]:wrap-anywhere"
+    class={[
+      "metadata [.map[data-view=Pyramid]_&]:block font-mono text-[10px] tracking-[0.055em] uppercase max-[1101px]:text-[9px] max-[641px]:wrap-anywhere",
+      selected || preview || item.kind === "Idea"
+        ? "text-accent"
+        : "text-muted",
+      (item.kind === "Search" || item.kind === "Fact-check") &&
+        "max-[641px]:text-[8px] max-[641px]:tracking-normal",
+    ]}
+  >
+    <b class="text-accent">{item.code}</b>
+    {kind}
+  </span>
+  <span
+    class={[
+      "summary [.map[data-view=Pyramid]_&]:block my-[5px] mx-0 [.investigation_.map[data-view=Pyramid]_&]:line-clamp-3 [.investigation_&]:wrap-anywhere max-[641px]:wrap-anywhere",
+      summaryStyle,
+    ]}
   >
     {summary}
   </span>
-  <small>{caption}</small>
+  <small
+    class={[
+      "absolute top-[calc(100%+5px)] bg-paper py-px px-[3px] max-[641px]:text-[9px]",
+      assessment ? "text-[var(--assessment)]" : "text-ink",
+    ]}
+  >
+    {caption}
+  </small>
   <time class="hidden">
     {[item.date, item.place].filter(Boolean).join(" · ")}
   </time>
-  {#if assessment}<span class="assessment">
-      {item.assessment ?? assessment}
-    </span>{/if}
+  {#if assessment}<AssessmentBadge
+      card
+      value={assessment}
+      label={item.assessment}
+    />{/if}
   {#if skills}<span
       class="skill-tag block wrap-anywhere text-accent font-mono text-[12px]/[normal] font-normal my-[5px] mx-0"
     >

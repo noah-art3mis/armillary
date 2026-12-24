@@ -4,6 +4,8 @@
 @source "./";
 @source "../prototype/*.svelte";
 @source "../replay/*.svelte";
+@custom-variant live (.case-panels &);
+@custom-variant offline (body:not(.case-panels) &);
 @theme inline {
   --color-paper: var(--paper);
   --color-ink: var(--ink);

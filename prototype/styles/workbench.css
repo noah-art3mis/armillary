@@ -26,12 +26,6 @@ dialog h3 {
   .map[data-view="Pyramid"] .point {
     @apply p-2;
   }
-  .summary {
-    @apply text-[14px];
-  }
-  .metadata {
-    @apply text-[9px];
-  }
 }
 @media (max-width: 640px) {
   h1 {
@@ -64,12 +58,6 @@ dialog h3 {
   .map[data-view="Pyramid"]
     .point:is([data-kind="Main claim"], [data-kind="Source"]) {
     @apply w-[58%];
-  }
-  .map[data-view="Pyramid"] .summary {
-    @apply text-[12px] wrap-anywhere;
-  }
-  .metadata {
-    @apply text-[9px] wrap-anywhere;
   }
   .map:not([data-view="Pyramid"]) .point {
     @apply max-w-11 max-h-11;

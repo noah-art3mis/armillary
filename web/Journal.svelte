@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { reportLink } from "./sheet-controls.ts";
+  import { excerptStyle, reportLink } from "./sheet-controls.ts";
   import EventChip from "./EventChip.svelte";
   const quoted = /^(?:“[^]*”|"[^]*"|«[^]*»|‘[^]*’)$/;
   import { journal, logText, type LogState, type Entry } from "./journal.ts";
@@ -13,21 +13,29 @@
   import { displayTime } from "./time.ts";
   import { failureText } from "./transport.ts";
   import Prose from "./Prose.svelte";
-  const entryStyle =
-    "entry journal-item grid grid-cols-1 relative my-0 font-body font-normal *:col-span-full *:min-w-0 *:my-0";
   import Excerpt from "./Excerpt.svelte";
 
   let {
     state,
     options,
     replaying = false,
+    list = false,
     reading,
   }: {
     state: LogState;
     options: LogOptions;
     replaying?: boolean;
+    list?: boolean;
     reading?: Set<string>;
   } = $props();
+  const entryStyle = $derived([
+    "entry journal-item grid grid-cols-1 relative my-0 font-body font-normal *:col-span-full *:min-w-0 *:my-0 [&_:is(p,blockquote,code)]:whitespace-pre-wrap",
+    list
+      ? "mx-3.5 py-2 px-1 border-b border-b-line gap-[3px] text-[14px]/[1.45] text-muted"
+      : "gap-y-1 gap-x-2 mr-3.5 ml-5 py-[9px] pr-1 pl-[15px] text-[13px]/[1.4]",
+  ]);
+  const metadata =
+    "flex self-start min-h-4.5 font-body text-[13px]/[1.35] font-normal text-muted [[data-verdict]>&]:text-[var(--verdict,var(--muted))] [#conversation_[aria-current=step]>&]:text-accent";
   const { chip, citation, openReport, t = english } = $derived(options);
   const view = $derived(options.view ?? assessment(state.events));
   const { conversation, verdict, investigation } = $derived(view);
@@ -83,14 +91,14 @@
     data-event={errors ? undefined : e.id}
     data-verdict={e === verdict ? classification(e) : undefined}
   >
-    <small>
+    <small class={metadata}>
       {["#" + title.code, kind, status && t(status)]
         .filter(Boolean)
         .join(" · ")}
     </small>
     {#if errors}
       <Excerpt {t} {reading} id={e.id + "-detail"}>
-        <p class={{ excerpt: !!reading }}>
+        <p class={reading && excerptStyle}>
           {t(
             "Some actions failed. The investigator kept the evidence collected so far.",
           )}
@@ -117,7 +125,7 @@
       {#if !chat && e !== answer}
         {#if update}
           <Excerpt {t} {reading} id={e.id + "-detail"}>
-            <p class={{ excerpt: !!reading }}>{update}</p>
+            <p class={reading && excerptStyle}>{update}</p>
           </Excerpt>
         {:else}
           <Excerpt {t} {reading} id={e.id + "-title"}>
@@ -128,13 +136,13 @@
       {/if}
       {#if chat && (e.type === "note" || e.type === "report")}
         <Excerpt {t} {reading} id={e.id + "-detail"}>
-          <div class={["report-body", { excerpt: !!reading }]}>
+          <div class={["report-body", reading && excerptStyle]}>
             <Prose text={e.detail || text} events={state.events} {citation} />
           </div>
         </Excerpt>
       {:else if chat}
         <Excerpt {t} {reading} id={e.id + "-detail"}>
-          <p class={{ excerpt: !!reading }}>{update || text}</p>
+          <p class={reading && excerptStyle}>{update || text}</p>
         </Excerpt>
       {:else if e === answer || e === verdict}
         <button
@@ -155,7 +163,7 @@
           [e.query, excluded, detail].filter(Boolean).join("\n"),
         )}
         {#if description}<Excerpt {t} {reading} id={e.id + "-detail"}>
-            <p class={{ excerpt: !!reading }}>{description}</p>
+            <p class={reading && excerptStyle}>{description}</p>
           </Excerpt>{/if}
       {:else if isObservation(e)}
         {const quote = $derived(e.quote.trim())}
@@ -163,7 +171,7 @@
           <blockquote
             class={[
               "ps-0 my-0 font-body text-[13px]/[1.4] italic font-normal tracking-[normal]",
-              { excerpt: !!reading },
+              reading && excerptStyle,
             ]}
           >
             {quoted.test(quote) ? quote : "“" + quote + "”"}
@@ -171,17 +179,17 @@
         </Excerpt>
       {:else if !update && e.type !== "source" && e.detail && e.detail !== e.title && e.detail !== e.url}
         <Excerpt {t} {reading} id={e.id + "-detail"}>
-          {#if e.type === "finding"}<p class={{ excerpt: !!reading }}>
+          {#if e.type === "finding"}<p class={reading && excerptStyle}>
               <Prose
                 text={e.detail}
                 format="plain"
                 events={state.events}
                 {citation}
               />
-            </p>{:else}<p class={{ excerpt: !!reading }}>{e.detail}</p>{/if}
+            </p>{:else}<p class={reading && excerptStyle}>{e.detail}</p>{/if}
         </Excerpt>
       {/if}
-      {#if e.dateWarning}<small>{t(e.dateWarning)}</small>{/if}
+      {#if e.dateWarning}<small class={metadata}>{t(e.dateWarning)}</small>{/if}
       {#if chat || e === answer || update}{@render citations()}{/if}
       {#if leads.length}
         <details data-disclosure={"leads:" + e.id}>
@@ -198,9 +206,9 @@
 {/each}
 {#each state.failures ?? [] as failure}
   <article class={entryStyle} data-event={failure.incidentId}>
-    <small>{displayTime(failure.at)}</small>
+    <small class={metadata}>{displayTime(failure.at)}</small>
     <Excerpt {t} {reading} id={failure.incidentId + "-detail"}>
-      <p class={{ excerpt: !!reading }}>{failureText(failure, t)}</p>
+      <p class={reading && excerptStyle}>{failureText(failure, t)}</p>
     </Excerpt>
     <code
       class="wrap-anywhere text-muted font-mono text-[12px]/[1.4] font-normal"

@@ -10,3 +10,5 @@ export const costControl =
   "control compact cost font-mono whitespace-normal wrap-anywhere h-auto min-h-(--compact-height) max-[960px]:px-1";
 export const readMore =
   "read-more text-accent font-body text-[13px]/[1.4] font-normal py-0 pr-0 pl-1 border-0 bg-none bg-transparent underline underline-offset-2";
+export const excerptStyle =
+  "excerpt flow-root w-full max-h-[var(--preview-height,3lh)] overflow-hidden m-0 text-left wrap-anywhere [.reading_&]:max-h-none [&:focus-within:not(button)]:max-h-none";

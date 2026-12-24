@@ -38,7 +38,6 @@ type HomeState = {
     submit(): Promise<void>;
     deleteAttachment(attachment: Attachment): void;
     attach(files: FileList | null): void;
-    releaseDraft(): void;
     saveKey(provider: Payer, key: string | null): Promise<void>;
     chooseFunding(provider: Payer, guest: boolean): Promise<void>;
     signIn(email: string): Promise<void>;

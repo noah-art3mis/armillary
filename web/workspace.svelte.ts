@@ -89,6 +89,7 @@ class Workspace {
   billing = $state.raw<ReturnType<typeof costSummary>>();
 
   error = $state("");
+  browse = $state({ open: false, query: "", category: "All" });
   selected = $state<string | null>();
   budget = $state<number | null>();
   spending = $derived.by(() => {
@@ -156,6 +157,7 @@ class Workspace {
 
   clear() {
     this.pause();
+    this.browse.open = false;
     this.playback = undefined;
     this.selected = this.budget = undefined;
     this.error = "";

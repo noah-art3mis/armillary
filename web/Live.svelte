@@ -29,11 +29,13 @@
   import MessageComposer from "./MessageComposer.svelte";
   let dialogs: CaseDialogs;
   import Knowledge from "./Knowledge.svelte";
-  let knowledge: Knowledge;
-  let knowledgeOpen = $state(false);
-  import { onDestroy } from "svelte";
+  import { hidePreview } from "../prototype/preview.ts";
+  function showKnowledge() {
+    workspace.pause();
+    hidePreview();
+    workspace.browse = { open: true, query: "", category: "All" };
+  }
   import { graphTools } from "./controls.ts";
-  onDestroy(() => homeState.actions?.releaseDraft());
   let statusNode = $state<HTMLDivElement>();
   let toolbar = $state<HTMLDivElement>();
   $effect(() => {
@@ -152,13 +154,11 @@
   </Header><Home {logo} /><Settings /><Library /><BenchmarkPicker
     bind:this={benchmarks}
   /><CaseDialogs bind:this={dialogs} /><Knowledge
-    bind:this={knowledge}
-    bind:open={knowledgeOpen}
     preview={citationPreview}
   /><GraphWorkspace
     bind:toolbar
     onWorkspaceMount={mountGraph}
-    browse={() => knowledge.show()}
+    browse={showKnowledge}
     visible={!!workspace.view}
     detail={{
       inspector,
@@ -215,7 +215,7 @@
       </div>
       <MessageComposer />{/snippet}
   </GraphWorkspace>
-  {#if !panels.reportOpen && !methodState.visible && !knowledgeOpen}{@render citationPreview()}{/if}
+  {#if !panels.reportOpen && !methodState.visible && !workspace.browse.open}{@render citationPreview()}{/if}
   {#each panels.pins as pin (pin.key)}{#if !pin.report}<PinnedCard
         {pin}
       />{/if}{/each}

@@ -34,34 +34,6 @@
   @apply hidden;
 }
 
-.frame-check {
-  @apply basis-full min-w-0;
-  @apply ps-(--space-3);
-  @apply border-s border-s-line;
-  @apply my-2 font-body text-[14px] leading-[1.4] font-normal;
-}
-.frame-check strong {
-  @apply text-muted font-medium;
-}
-
-#notes .case-row .excerpt,
-#notes .excerpt-wrap .excerpt {
-  @apply flow-root w-full max-h-[var(--preview-height,_3lh)] overflow-hidden m-0 text-left wrap-anywhere;
-}
-#notes .case-row .excerpt {
-  font: inherit;
-  @apply text-ink;
-}
-#notes .case-row .excerpt > * {
-  @apply text-[inherit] block;
-}
-#notes .reading .excerpt,
-#notes .excerpt:focus-within:not(button) {
-  @apply max-h-none;
-}
-#notes .excerpt-wrap > button.excerpt {
-  --preview-height: 5lh;
-}
 /* Reserve space for the action only on the last visible line. */
 #notes .has-overflow .excerpt::before {
   content: "";
@@ -73,9 +45,6 @@
 }
 #conversation .excerpt-wrap .chip {
   @apply m-0;
-}
-#conversation[data-view="list"] .journal-item.entry {
-  @apply mx-3.5 py-2 px-1 border-b border-b-line gap-[3px] text-[14px] leading-[1.45] text-muted;
 }
 #conversation[data-view="list"] .journal-item.entry::before {
   content: none;
