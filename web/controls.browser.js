@@ -135,7 +135,7 @@ async (page) => {
     !(await exa.isDisabled()) ||
     (await page.innerText("#search-provider")).trim() !== "Exa" ||
     !(await page.innerText("#search-providers")).includes(
-      "ARMILLARY_EXA_API_KEY",
+      "Add an Exa key in Settings",
     )
   )
     throw Error("Unavailable Exa must explain setup");

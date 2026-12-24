@@ -104,7 +104,7 @@ body:has(#home[hidden])
 body:has(#home[hidden])
   #settings-fields
   section:has(> #search-provider):has(
-    #exa-connect[hidden] + #exa-saved[hidden]
+    #exa-external[hidden] + #exa-connect[hidden] + #exa-saved[hidden]
   ) {
   display: none;
 }

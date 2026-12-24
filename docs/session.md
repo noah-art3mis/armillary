@@ -4,7 +4,7 @@ Proposed acceptance criteria for Armillary
 
 ## Set up local access
 
-The fact-checker chooses a model on OpenRouter. The local server reads API keys from environment variables, which a local `.env` file can supply. The browser has no API key form. Web searches require a separate Exa key.
+The fact-checker chooses a model on OpenRouter. On first launch, Settings asks for an OpenRouter key for live investigations and an optional Exa key for web searches. The local server verifies and saves each key. The browser only receives its status.
 
 Armillary selects the investigator model, visual interpreter, search provider, document reader and investigation method. The first version has no advanced settings or named configurations. The fact-checker can still set a spending budget and redirect an investigation as it runs.
 
