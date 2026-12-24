@@ -7,11 +7,28 @@
     journal,
     summary,
     visible,
+    replay,
   }: {
     report?: Snippet;
     journal?: Snippet;
     summary?: Snippet;
     visible?: boolean;
+    replay?: {
+      inspector: Snippet;
+      report: Snippet;
+      trigger: Snippet;
+      log: Snippet;
+      notesTitle: string;
+      logLabel: string;
+      nodesLabel: string;
+      connections: string;
+      expanded: boolean;
+      detailHidden: boolean;
+      detailInert: boolean;
+      detailAbove?: boolean;
+      dismiss: () => void;
+      toggleConnections: () => void;
+    };
   } = $props();
   const live = $derived(!!journal);
 </script>
@@ -92,10 +109,15 @@
           >
             <path d="M4 5h6v8l-4 6H3l3-6H3V5zm11 0h6v8l-4 6h-3l3-6h-3V5z" />
           </svg>
-          Investigation log
+          {replay?.notesTitle ?? "Investigation log"}
         </button>
       </div>
-      {#if !live}<button hidden id="open-report">Open report</button>{/if}
+      {#if replay}{@render replay.trigger()}{:else if !live}<button
+          hidden
+          id="open-report"
+        >
+          Open report
+        </button>{/if}
     </div>
     {#if live}<div
         id="case-summary"
@@ -112,7 +134,11 @@
             </div>
           </div>
           <section
-            hidden
+            hidden={replay?.detailHidden ?? true}
+            inert={replay?.detailInert}
+            data-above={replay?.detailAbove === undefined
+              ? undefined
+              : String(replay.detailAbove)}
             id="detail"
             aria-labelledby="detail-title"
             class={[
@@ -120,18 +146,35 @@
               !live && "max-[760px]:[margin-block-end:var(--camera-space)]",
             ]}
           >
-            <button class="close" type="button" id="dismiss" aria-label="Close"
+            <button
+              class="close"
+              type="button"
+              id="dismiss"
+              aria-label="Close"
+              onclick={replay?.dismiss}
             ></button>
-            <div id="inspector" aria-live="polite"></div>
+            <div
+              id="inspector"
+              aria-live="polite"
+              class={{ "wrap-anywhere": !!replay }}
+            >
+              {@render replay?.inspector()}
+            </div>
             <div class="mt-3 flex items-center gap-4">
-              <button class={{ control: live, compact: live }} id="connections">
-                Connections
+              <button
+                class={{ control: live, compact: live }}
+                id="connections"
+                aria-controls={replay ? "related" : undefined}
+                aria-expanded={replay?.expanded}
+                onclick={replay?.toggleConnections}
+              >
+                {replay?.connections ?? "Connections"}
               </button>
             </div>
           </section>
         </div>
         <div class="minimap-slot">
-          {#if !live}
+          {#if !live && !replay}
             <div class="trace-tools">
               <button id="trace">Trace evidence</button><button
                 id="skip"
@@ -181,7 +224,9 @@
       <div class="notes-slot">
         <aside id="notes" hidden inert aria-labelledby="notes-title">
           <div class="flex items-center justify-between pl-4 pr-14 py-4">
-            <h3 id="notes-title">Investigation log</h3>
+            <h3 id="notes-title">
+              {replay?.notesTitle ?? "Investigation log"}
+            </h3>
             <button class="close" id="notes-close" aria-label="Close"></button>
           </div>
           {#if journal}{@render journal()}{:else}
@@ -192,7 +237,7 @@
                 aria-controls="log-panel"
                 aria-selected="true"
               >
-                Log
+                {replay?.logLabel ?? "Log"}
               </button>
               <button
                 id="nodes-tab"
@@ -201,11 +246,11 @@
                 aria-selected="false"
                 tabindex="-1"
               >
-                Nodes
+                {replay?.nodesLabel ?? "Nodes"}
               </button>
             </div>
             <div id="log-panel" role="tabpanel" aria-labelledby="log-tab">
-              <div id="conversation"></div>
+              <div id="conversation">{@render replay?.log()}</div>
             </div>
             <div
               id="node-index"
@@ -217,6 +262,8 @@
         </aside>
       </div>
     </div>
-    {#if report}{@render report()}{:else}<Report {live} />{/if}
+    {#if report}{@render report()}{:else if replay}{@render replay.report()}{:else}<Report
+        {live}
+      />{/if}
   </div>
 </section>

@@ -1,6 +1,8 @@
 import { element as $ } from "../web/elements.ts";
 
-import "./chrome.ts";
+import { mountChrome } from "./chrome.ts";
+
+export const stopChrome = mountChrome();
 
 const report = $<HTMLDialogElement>("report");
 $("open-report").onclick = () => {

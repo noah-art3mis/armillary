@@ -12,16 +12,13 @@ import { workspace, money } from "./workspace.svelte.ts";
 
 import { homeSky } from "./sky.ts";
 import { hidePreview } from "../prototype/preview.ts";
-import {
-  useMethodInspector,
-  showMethodology,
-} from "../prototype/methodology.ts";
+import { mountMethodology } from "../prototype/methodology.ts";
 import { transport } from "./transport.ts";
 import { comparison } from "./reference.ts";
 import { bindLabels, english, languageFor, translate } from "./language.ts";
 import { costPopover, costSummary } from "./costs.ts";
 import { impact } from "./events.ts";
-import "../prototype/chrome.ts";
+import { mountChrome } from "../prototype/chrome.ts";
 import { reportDialog, investigationSheet } from "./panels.ts";
 import { installDrawers } from "../prototype/drawers.ts";
 
@@ -30,6 +27,9 @@ import { reportText } from "./report-text.ts";
 import { transfers } from "./transfers.svelte.ts";
 import { renderTokens } from "./tokens.ts";
 import { element as $ } from "./elements.ts";
+
+const { showMethodology, useMethodInspector } = mountMethodology();
+mountChrome();
 
 type MethodNode = {
   code: string;

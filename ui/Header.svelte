@@ -12,6 +12,7 @@
     readonly,
     canReplay,
     canExport,
+    replay,
   }: {
     status?: Snippet;
     transfer?: typeof import("../web/transfers.svelte.ts").transfers;
@@ -23,27 +24,41 @@
     readonly?: boolean;
     canReplay?: boolean;
     canExport?: boolean;
+    replay?: {
+      menu: Snippet;
+      share: () => void;
+      shareLabel: string;
+      visible: boolean;
+    };
   } = $props();
   let advanced = $state<HTMLDetailsElement>();
-  const live = $derived(!!status);
+  const live = $derived(!!status && !replay);
 </script>
 
 <header
   class={[
     "flex flex-wrap items-center gap-2 py-3",
     live ? "pl-4 pr-(--header-end) md:pl-6" : "justify-between px-4 md:px-6",
+    replay &&
+      "grid grid-cols-[1fr_minmax(0,1fr)_1fr] max-[959px]:grid-cols-[1fr_3fr_1fr]",
   ]}
 >
-  <h1>
+  <h1 class={replay && "max-[959px]:text-[0px]"}>
     <a href="#start" class="flex items-center gap-2">
-      <span id="symbol"></span>Armillary
+      <span id="symbol" class={replay && "max-[760px]:[&_svg]:w-[23px]"}
+      ></span>Armillary
     </a>
   </h1>
 
   {@render status?.()}
-  <nav class="ml-auto flex flex-wrap items-center justify-end gap-3 sm:gap-5">
+  <nav
+    class={[
+      "ml-auto flex flex-wrap items-center justify-end gap-3 sm:gap-5",
+      replay && "col-start-3",
+    ]}
+  >
     <a
-      class="byline"
+      class={["byline", replay && "max-[760px]:hidden"]}
       href="https://simulacro.tech"
       target="_blank"
       rel="noreferrer"
@@ -62,7 +77,12 @@
         {spending}
       </button>
     {:else}
-      <button id="share" hidden aria-haspopup="dialog">
+      <button
+        id="share"
+        hidden={!replay?.visible}
+        aria-haspopup="dialog"
+        onclick={replay?.share}
+      >
         <svg
           aria-hidden="true"
           viewBox="0 0 24 24"
@@ -73,7 +93,7 @@
           stroke-width="1.7"
         >
           <path d="M12 15V3m-5 5 5-5 5 5M4 12v8h16v-8" />
-        </svg><span>Share</span>
+        </svg><span>{replay?.shareLabel ?? "Share"}</span>
       </button>
     {/if}
     <button popovertarget="menu" aria-label="Menu" id="more">
@@ -99,6 +119,7 @@
       if (e.newState === "closed" && advanced) advanced.open = false;
     }}
   >
+    {@render replay?.menu()}
     <a hidden id="new-case" href="#start">
       <svg aria-hidden="true" viewBox="0 0 24 24">
         <path d="M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M8.5 12h7M12 8.5v7" />
@@ -188,7 +209,7 @@
           Export knowledge graph
         </button>
       </details>
-    {:else}
+    {:else if !replay}
       <a id="download" download="springfield.jsonld">
         <svg aria-hidden="true" viewBox="0 0 24 24">
           <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />

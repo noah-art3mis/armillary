@@ -4,15 +4,19 @@ import References from "./References.svelte";
 import Relationships from "./Relationships.svelte";
 import { element as $ } from "../web/elements.ts";
 
-import { showMethodology } from "./methodology.ts";
+import { mountMethodology } from "./methodology.ts";
+import { standalone } from "./mount.ts";
 import { nodePreview } from "./preview.ts";
 import { installDrawers } from "./drawers.ts";
 import { caseGraph, relationships } from "./connections.ts";
 import { graph } from "./graph.ts";
 import { records, returnSteps } from "./session.ts";
-import { report } from "./workbench.ts";
+import { report, stopChrome } from "./workbench.ts";
 import { installImport } from "../replay/import.ts";
 
+const method = mountMethodology();
+const lifecycle = new AbortController();
+const { signal } = lifecycle;
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
 const canvas = graph(
   document.querySelector<HTMLElement>(".map")!,
@@ -95,15 +99,19 @@ function dismiss() {
   detail.hidden = true;
 }
 $("dismiss").onclick = dismiss;
-document.addEventListener("keydown", (event) => {
-  if (document.body.hasAttribute("data-offline")) return;
-  if (
-    event.key === "Escape" &&
-    !document.querySelector(":modal, :popover-open")
-  ) {
-    if (!drawers.escape(detail.hidden)) dismiss();
-  }
-});
+document.addEventListener(
+  "keydown",
+  (event) => {
+    if (document.body.hasAttribute("data-offline")) return;
+    if (
+      event.key === "Escape" &&
+      !document.querySelector(":modal, :popover-open")
+    ) {
+      if (!drawers.escape(detail.hidden)) dismiss();
+    }
+  },
+  { signal },
+);
 const layers = returnSteps();
 function stop() {
   cancelAnimationFrame(frame);
@@ -134,9 +142,13 @@ $("trace").onclick = () => {
   tick(start);
 };
 $("skip").onclick = finish;
-motion.addEventListener("change", () => {
-  if (motion.matches && !$("skip").hidden) finish();
-});
+motion.addEventListener(
+  "change",
+  () => {
+    if (motion.matches && !$("skip").hidden) finish();
+  },
+  { signal },
+);
 
 function read() {
   const methodology = location.hash === "#methodology";
@@ -147,7 +159,7 @@ function read() {
   $("menu").hidePopover();
   $<HTMLDialogElement>("source-dialog").close();
   clearHover();
-  showMethodology(methodology);
+  method.showMethodology(methodology);
   if (!methodology) {
     $("example").hidden = !example;
     $("custom-source").hidden = !custom;
@@ -170,21 +182,24 @@ function read() {
   document.title = methodology ? "Methodology · Armillary" : "Armillary";
   window.scrollTo(0, 0);
 }
-window.addEventListener("hashchange", read);
+window.addEventListener("hashchange", read, { signal });
 select("main");
 read();
 
-installImport(
-  async (
-    data: Parameters<typeof import("../replay/view.ts").showArchive>[0],
-  ) => {
-    window.removeEventListener("hashchange", read);
-    canvas.destroy();
-    drawers.destroy();
-    for (const component of [...references, reader]) void unmount(component);
-    URL.revokeObjectURL(download);
-    document.body.dataset.offline = "";
-    const { showArchive } = await import("../replay/view.ts");
-    showArchive(data);
-  },
-);
+installImport(async (data) => {
+  const { showReplay } = await import("../replay/mount.ts");
+  const logo =
+    $<HTMLSelectElement>("logo").value === "Horizon" ? "Horizon" : "Original";
+  lifecycle.abort();
+  stop();
+  clearHover();
+  method.destroy();
+  stopChrome();
+  canvas.destroy();
+  drawers.destroy();
+  for (const component of [...references, reader]) await unmount(component);
+  URL.revokeObjectURL(download);
+  await unmount(standalone);
+  document.body.dataset.offline = "";
+  showReplay(data, logo);
+});

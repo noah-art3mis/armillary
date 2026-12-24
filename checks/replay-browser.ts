@@ -28,7 +28,7 @@ export default async (page: Page) => {
     const transfer = new DataTransfer();
     transfer.items.add(new File([JSON.stringify(data)], "test.json"));
     control.files = transfer.files;
-    control.dispatchEvent(new Event("change"));
+    control.dispatchEvent(new Event("change", { bubbles: true }));
   }, failed);
   await page.locator(".point").first().waitFor();
   const status = await page.locator(".case [role=status]").textContent();
@@ -98,5 +98,53 @@ export default async (page: Page) => {
   const href = await page.locator("#inspector a").getAttribute("href");
   if (href !== "https://example.org/log#page=3:~:text=Airport%20open")
     throw Error("Lost saved page or quotation anchor");
+  await page.keyboard.press("Escape");
+  await page
+    .locator("#report[open] #detail:popover-open")
+    .waitFor({ state: "hidden" });
+  if (
+    !(await page
+      .locator('#verification [data-node="fact-0"]')
+      .evaluate((chip) => chip === document.activeElement))
+  )
+    throw Error(
+      "Closing the inspector did not restore its report citation focus",
+    );
+  await page.keyboard.press("Escape");
+  await page.locator("#report").waitFor({ state: "hidden" });
+
+  // Every event in this fixture has the same timestamp. Stop the clock
+  // so the first animation frame cannot finish the replay before inspection.
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 1_000));
+  const openMenu = () =>
+    page.locator("#menu").evaluate((menu: HTMLElement) => menu.showPopover());
+  await openMenu();
+  await page
+    .getByRole("button", { name: "Replay", exact: true })
+    .evaluate((button: HTMLButtonElement) => button.click());
+  if (await page.locator("#open-report").isVisible())
+    throw Error("Starting replay should hide the terminal report");
+  await openMenu();
+  await page
+    .getByRole("button", { name: "End", exact: true })
+    .evaluate((button: HTMLButtonElement) => button.click());
+  await page.clock.resume();
+  await page.locator("#open-report").waitFor();
+
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.click("#share");
+  await page.locator("#sharing[open]").waitFor();
+  await page.click("#copy-link");
+  await page.waitForFunction(
+    () => document.querySelector("#sharing output")?.textContent === "Copied",
+  );
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  const link = new URL(copied);
+  if (!link.hash.startsWith("#run="))
+    throw Error("Copied link has no saved investigation");
+  await page.goto(new URL("/replay.html" + link.hash, page.url()).href);
+  await page.locator("#open-report").waitFor();
+
   return "passed";
 };
