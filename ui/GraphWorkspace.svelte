@@ -7,12 +7,14 @@
   let {
     report,
     journal,
+    trace,
     summary,
     visible,
     replay,
   }: {
     report?: Snippet;
     journal?: Snippet;
+    trace?: { tracing: boolean; start: () => void; finish: () => void };
     summary?: Snippet;
     visible?: boolean;
     replay?: {
@@ -117,7 +119,7 @@
         </button>
       </div>
       {#if replay}{@render replay.trigger()}{:else if !live}<button
-          hidden
+          hidden={!visible}
           id="open-report"
           onclick={() => dialog?.open()}
         >
@@ -181,9 +183,12 @@
         <div class="minimap-slot">
           {#if !live && !replay}
             <div class="trace-tools">
-              <button id="trace">Trace evidence</button><button
+              <button id="trace" hidden={trace?.tracing} onclick={trace?.start}>
+                Trace evidence
+              </button><button
                 id="skip"
-                hidden
+                onclick={trace?.finish}
+                hidden={!trace?.tracing}
               >
                 Skip
               </button>

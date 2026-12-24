@@ -2,44 +2,20 @@
   import SourceEditor from "./SourceEditor.svelte";
   import type { SubmittedSource } from "./source.ts";
   import ReplayImport from "../replay/ReplayImport.svelte";
-  import { loadArchive, type Archive } from "../replay/archive.ts";
-  import { readCode } from "../replay/share.ts";
-  let error = $state("");
+  import type { ArchiveImports } from "../replay/imports.svelte.ts";
   let {
     submit,
-    openArchive,
+    visible,
+    imports,
   }: {
-    openArchive: (archive: Archive) => Promise<void>;
     submit: (source: SubmittedSource) => void;
+    visible: boolean;
+    imports: ArchiveImports;
   } = $props();
   let editor: SourceEditor;
-  async function restore(load: () => Promise<Archive>, message: string) {
-    let archive;
-    try {
-      archive = await load();
-    } catch {
-      error = message;
-      return false;
-    }
-    await openArchive(archive);
-    return true;
-  }
 </script>
 
-<ReplayImport
-  visible
-  {error}
-  fromFile={(file) =>
-    restore(
-      async () => loadArchive(JSON.parse(await file.text())),
-      "Couldn’t open this investigation. Check the file and its version.",
-    )}
-  fromCode={(code) =>
-    restore(
-      () => readCode(code),
-      "Invalid or incomplete code. Ask for a fresh copy or the JSON file.",
-    )}
->
+<ReplayImport {visible} {imports}>
   {#snippet before()}<button
       id="source-toggle"
       class="flex items-center gap-2 py-3 px-4.5 text-paper bg-accent font-semibold hover:bg-[color-mix(in_srgb,var(--a)_82%,white)] focus-visible:bg-[color-mix(in_srgb,var(--a)_82%,white)]"

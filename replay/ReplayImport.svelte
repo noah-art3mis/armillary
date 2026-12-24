@@ -1,19 +1,16 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import type { ArchiveImports } from "./imports.svelte.ts";
   let {
     before,
     after,
     visible,
-    error,
-    fromFile,
-    fromCode,
+    imports,
   }: {
     before?: Snippet;
     after?: Snippet;
     visible: boolean;
-    error: string;
-    fromFile: (file: File) => Promise<boolean>;
-    fromCode: (code: string) => Promise<boolean>;
+    imports: ArchiveImports;
   } = $props();
   let file: HTMLInputElement;
   let code = $state("");
@@ -40,7 +37,7 @@
         const chosen = input.files?.[0];
         if (!chosen) return;
         input.value = "";
-        void fromFile(chosen);
+        void imports.fromFile(chosen);
       }}
     />
     <details id="code-import">
@@ -49,7 +46,8 @@
         onsubmit={async (event) => {
           event.preventDefault();
           const submitted = code;
-          if ((await fromCode(submitted)) && submitted === code) code = "";
+          if ((await imports.fromCode(submitted)) && submitted === code)
+            code = "";
         }}
       >
         <textarea
@@ -62,7 +60,7 @@
         <button id="read-code">Open investigation</button>
       </form>
     </details>
-    <p role="alert" id="import-error">{error}</p>
+    <p role="alert" id="import-error">{imports.error}</p>
     {@render after?.()}
   </div>
 </section>

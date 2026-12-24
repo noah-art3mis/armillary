@@ -1,4 +1,5 @@
 import { flushSync, mount, unmount } from "svelte";
+import { showReplay } from "../replay/mount.ts";
 import Reader from "./Reader.svelte";
 import References from "./References.svelte";
 import Relationships from "./Relationships.svelte";
@@ -114,21 +115,18 @@ document.addEventListener(
 const layers = returnSteps();
 function stop() {
   cancelAnimationFrame(frame);
-  if (!$("skip").hidden) canvas.fill([]);
-  $("skip").hidden = true;
-  $("trace").hidden = false;
+  if (standalone.setTracing(false)) canvas.fill([]);
 }
 function finish() {
   stop();
   canvas.fill(layers.flat());
   select("main");
 }
-$("trace").onclick = () => {
+standalone.configureTrace(() => {
   dismiss();
   canvas.recenter();
   if (motion.matches) return finish();
-  $("skip").hidden = false;
-  $("trace").hidden = true;
+  standalone.setTracing(true);
   const duration = 850;
   const start = performance.now();
   function tick(now: number) {
@@ -139,36 +137,24 @@ $("trace").onclick = () => {
     frame = requestAnimationFrame(tick);
   }
   tick(start);
-};
-$("skip").onclick = finish;
+}, finish);
 motion.addEventListener(
   "change",
   () => {
-    if (motion.matches && !$("skip").hidden) finish();
+    if (motion.matches && standalone.isTracing()) finish();
   },
   { signal },
 );
 
 function read() {
-  const methodology = location.hash === "#methodology";
-  const example = location.hash === "#springfield";
-  const custom = location.hash === $("custom-source").dataset.route;
-  if (location.hash.startsWith("#source") && !custom)
-    history.replaceState(null, "", "#start");
+  const { methodology, example } = flushSync(() =>
+    standalone.navigate(location.hash),
+  );
   $("menu").hidePopover();
   $<HTMLDialogElement>("source-dialog").close();
   clearHover();
   method.showMethodology(methodology);
-  if (!methodology) {
-    $("example").hidden = !example;
-    $("custom-source").hidden = !custom;
-    $("start").hidden = example || custom;
-    $("new-case").hidden = !example && !custom;
-    $("download").hidden = $("open-report").hidden = !example;
-    document.querySelector<HTMLAnchorElement>("#methodology > a")!.hash =
-      example ? "springfield" : custom ? location.hash : "start";
-    if (!example) dismiss();
-  }
+  if (!methodology && !example) dismiss();
   if (!example) {
     drawers.hideAll();
     stop();
@@ -177,7 +163,6 @@ function read() {
     $<HTMLDetailsElement>("appearance").open = false;
   }
 
-  $("workbench").hidden = methodology;
   document.title = methodology ? "Methodology · Armillary" : "Armillary";
   window.scrollTo(0, 0);
 }
@@ -186,7 +171,7 @@ select("main");
 read();
 
 standalone.onArchive(async (data) => {
-  const { showReplay } = await import("../replay/mount.ts");
+  if (signal.aborted) return;
   const logo =
     $<HTMLSelectElement>("logo").value === "Horizon" ? "Horizon" : "Original";
   lifecycle.abort();

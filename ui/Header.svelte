@@ -161,7 +161,7 @@
   >
     {@render replay?.menu()}
     <a
-      hidden={!live || home}
+      hidden={!!replay || home}
       id={live ? "menu-new-case" : "new-case"}
       href="#start"
       onclick={() => {
@@ -259,7 +259,7 @@
         </button>
       </details>
     {:else if !replay}
-      <a id="download" download="springfield.jsonld">
+      <a id="download" hidden={!canExport} download="springfield.jsonld">
         <svg aria-hidden="true" viewBox="0 0 24 24">
           <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
         </svg>Download graph

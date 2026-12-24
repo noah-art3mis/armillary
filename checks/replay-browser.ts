@@ -23,6 +23,36 @@ export default async (page: Page) => {
     metrics: { status: "failed", toolCalls: 0 },
     report: null,
   };
+  const viewer = page.url();
+  await page.goto(new URL("/", viewer).href);
+  await page.evaluate((data) => {
+    const control = document.querySelector<HTMLInputElement>("#archive-file")!;
+    const transfer = new DataTransfer();
+    const file = new File([""], "delayed.json");
+    file.text = () =>
+      new Promise((resolve) =>
+        window.addEventListener(
+          "release-import",
+          () => resolve(JSON.stringify(data)),
+          { once: true },
+        ),
+      );
+    transfer.items.add(file);
+    control.files = transfer.files;
+    control.dispatchEvent(new Event("change", { bubbles: true }));
+  }, failed);
+  await page.click("#show-example");
+  await page.locator("#node-main").waitFor();
+  await page.evaluate(() => window.dispatchEvent(new Event("release-import")));
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => done())),
+      ),
+  );
+  if (!(await page.isVisible("#node-main")))
+    throw Error("A stale file upload replaced Springfield");
+  await page.goto(viewer);
   await page.evaluate((data) => {
     const control = document.querySelector<HTMLInputElement>("#archive-file")!;
     const transfer = new DataTransfer();
@@ -146,5 +176,29 @@ export default async (page: Page) => {
   await page.goto(new URL("/replay.html" + link.hash, page.url()).href);
   await page.locator("#open-report").waitFor();
 
+  await page.click("#node-claim");
+  await page.locator("#inspector blockquote").first().waitFor();
+  await page.click("#more");
+  await page.click(".method-link");
+  await page.locator("#methodology").waitFor();
+  await page.goBack();
+  await page.locator("#node-claim").waitFor();
+  const backPreservedPin = await page
+    .locator("#inspector blockquote")
+    .first()
+    .isVisible();
+  await page.evaluate(() => {
+    location.hash = "#run=broken";
+  });
+  await page.waitForFunction(
+    () => document.getElementById("import-error")?.textContent,
+  );
+  if (
+    !(await page.isVisible("#import-error")) ||
+    (await page.isVisible("#node-claim"))
+  )
+    throw Error("Broken replay link left the prior archive on screen");
+  if (!backPreservedPin)
+    throw Error("Returning to the same replay link discarded the pinned claim");
   return "passed";
 };

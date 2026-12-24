@@ -10,7 +10,37 @@
   export function onArchive(handler: typeof show) {
     show = handler;
   }
+  import { ArchiveImports } from "../replay/imports.svelte.ts";
+  const imports = new ArchiveImports((data) => show(data));
   let source = $state.raw<SubmittedSource>();
+  let route = $state("#start"),
+    back = $state("#start");
+  const example = $derived(route === "#springfield");
+  const custom = $derived(!!source && route === source.route);
+  let tracing = $state(false);
+  let trace: () => void, finish: () => void;
+  export function configureTrace(start: () => void, end: () => void) {
+    trace = start;
+    finish = end;
+  }
+  export function setTracing(value: boolean) {
+    const prior = tracing;
+    tracing = value;
+    return prior;
+  }
+  export function isTracing() {
+    return tracing;
+  }
+  export function navigate(hash: string) {
+    imports.cancel();
+    if (hash.startsWith("#source") && hash !== source?.route) {
+      hash = "#start";
+      history.replaceState(null, "", hash);
+    }
+    route = hash;
+    if (hash !== "#methodology") back = example || custom ? hash : "#start";
+    return { example, methodology: hash === "#methodology" };
+  }
   function submit(next: SubmittedSource) {
     source = next;
     location.hash = next.route;
@@ -21,15 +51,18 @@
   });
 </script>
 
-<main id="workbench">
-  <Header /><Start
+<main id="workbench" hidden={route === "#methodology"}>
+  <Header home={!example && !custom} canExport={example} /><Start
     {submit}
-    openArchive={(archive) => show(archive)}
-  /><GraphWorkspace />
+    visible={!example && !custom}
+    {imports}
+  /><GraphWorkspace
+    visible={example}
+    trace={{ tracing, start: () => trace(), finish: () => finish() }}
+  />
   <section
-    hidden
+    hidden={!custom}
     id="custom-source"
-    data-route={source?.route}
     class="wrap-anywhere mx-auto max-w-3xl p-6"
   >
     <div class="flex flex-wrap items-center gap-4">
@@ -63,4 +96,4 @@
     </a>
   </section>
 </main>
-<Methodology /><Overlays live={false} />
+<Methodology {back} /><Overlays live={false} />

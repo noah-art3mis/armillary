@@ -12,7 +12,8 @@
   import { reader } from "../prototype/reader.ts";
   import { icon } from "../web/icons.ts";
   import { loadArchive, timeline, type Archive } from "./archive.ts";
-  import { readCode, readLink } from "./share.ts";
+  import { ArchiveImports } from "./imports.svelte.ts";
+  import { readLink } from "./share.ts";
   import { playTimeline } from "./playback.ts";
   import { replayView, type ReplayView } from "./view.ts";
   import ReplayImport from "./ReplayImport.svelte";
@@ -32,7 +33,7 @@
   let selected = $state<string | null>(null);
   let hover = $state<{ id: string; above: boolean } | null>(null);
   let expanded = $state(false);
-  let error = $state("");
+  let activeLink = $state<string>();
   let copyStatus = $state("");
   let archivedInspector = $state.raw<ReplayView | null>(null);
 
@@ -69,7 +70,7 @@
   let cancelPlayback: (() => void) | undefined;
   let hoverTimer: ReturnType<typeof setTimeout> | undefined;
   let returnChip: HTMLButtonElement | undefined;
-  let imports = 0;
+  const imports = new ArchiveImports(show);
   let ready = $state(false);
   let update = $state(0);
 
@@ -224,44 +225,20 @@
     clearCase();
     archive = restored;
     cursor = timeline(restored).length - 1;
-    error = "";
+    activeLink = location.hash.startsWith("#run=") ? location.hash : undefined;
   }
 
-  async function restore(load: () => Promise<Archive>, failure: string) {
-    const request = ++imports;
-    try {
-      const restored = await load();
-      if (request !== imports) return false;
-      show(restored);
-      return true;
-    } catch {
-      if (request === imports) error = failure;
-      return false;
-    }
-  }
-
-  function fromCode(code: string) {
-    return restore(
-      () => readCode(code),
-      "Invalid or incomplete code. Ask for a fresh copy or the JSON file.",
-    );
-  }
-
-  function fromFile(file: File) {
-    return restore(
-      async () => loadArchive(JSON.parse(await file.text())),
-      "Couldn’t open this investigation. Check the file and its version.",
-    );
-  }
-
-  function reset() {
-    imports++;
+  function clearArchive() {
+    imports.cancel();
+    activeLink = undefined;
     clearCase();
     drawers.hideAll();
     menu.hidePopover();
     archive = null;
     cursor = 0;
-    error = "";
+  }
+  function reset() {
+    clearArchive();
     if (location.hash)
       history.replaceState(null, "", location.pathname + location.search);
   }
@@ -439,12 +416,12 @@
     const methodology = mountMethodology();
 
     function readRoute(first = false) {
+      imports.cancel();
       const hash = location.hash;
       const onMethodology = hash === "#methodology";
       menu.hidePopover();
       clearHover();
       if (onMethodology) {
-        imports++;
         closeReport();
         archivedInspector = view;
         route = "methodology";
@@ -455,14 +432,16 @@
         archivedInspector = null;
       }
       if (hash.startsWith("#run=")) {
-        void restore(
+        if (hash === activeLink && archive) return;
+        if (archive) clearArchive();
+        void imports.restore(
           () => readLink(hash),
           "Couldn’t open this link. Ask for the full link or the JSON file.",
         );
       } else if (first) {
         const embedded = document.querySelector("#recording");
         if (embedded)
-          void restore(
+          void imports.restore(
             async () => loadArchive(JSON.parse(embedded.textContent ?? "")),
             "Couldn’t open this investigation. Check the file and its version.",
           );
@@ -481,7 +460,7 @@
 
     return () => {
       lifecycle.abort();
-      imports++;
+      imports.cancel();
       pause();
       clearHover();
       methodology.destroy();
@@ -602,7 +581,7 @@
       visible: !!archive,
     }}
   />
-  <ReplayImport visible={!archive} {error} {fromFile} {fromCode} />
+  <ReplayImport visible={!archive} {imports} />
   <GraphWorkspace
     visible={!!archive}
     replay={{
@@ -629,6 +608,6 @@
     }}
   />
 </main>
-<Methodology />
+<Methodology back={activeLink ?? "#start"} />
 <Overlays live={false} />
 <ReplayShare {archive} {t} bind:this={share} />
