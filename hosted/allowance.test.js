@@ -258,13 +258,15 @@ test("search charges distinguish denial, receipt and replay without another requ
 test("failed guest admission leaves every identity's allowance intact", (t) => {
   const { db, policy } = setup(t);
   const p = policy();
-  db.exec(`CREATE TRIGGER reject_browser BEFORE INSERT ON admissions WHEN NEW.owner='browser'
+  db.exec(`CREATE TRIGGER reject_second BEFORE INSERT ON admissions
+ WHEN EXISTS (SELECT 1 FROM admissions WHERE investigation = NEW.investigation)
  BEGIN SELECT RAISE(ABORT,'write interrupted'); END;`);
   assert.throws(
     () => p.start("owner", { ...guest, id: "failed" }, "browser"),
     /write interrupted/,
   );
   assert.equal(p.usage("owner").remaining, 3);
+  assert.equal(p.usage("browser").remaining, 3);
 });
 
 test("a rejected model request leaves its payload untouched", (t) => {
