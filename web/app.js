@@ -1,3 +1,4 @@
+import { createReplay } from "./replay.js";
 import { pinnedCards } from "./pinned.js";
 import { evidenceCards, knowledgeDialog, qualifiers } from "./projections.js";
 import { homeSky } from "./sky.js";
@@ -21,7 +22,6 @@ import { pulse } from "./pulse.js";
 import { graph } from "../prototype/graph.js";
 import { extractedLink, sourceLink, thread } from "../projections/graph.js";
 import {
-  replayStops,
   mapEvents,
   eventTitle,
   number,
@@ -81,11 +81,7 @@ new ResizeObserver(([entry]) => {
 }).observe($("case-summary"));
 
 let cards = {},
-  imported,
-  replaying,
-  stops = [],
-  timer,
-  step = 0;
+  imported;
 const node = (tag, text) => {
   const el = document.createElement(tag);
   el.textContent = text;
@@ -962,8 +958,8 @@ async function navigate(data) {
   const n = ++revision;
   disconnect();
   const toTokens = !account.enabled && location.hash === "#tokens";
-  if (!toTokens) replaying = null;
-  pauseReplay();
+  if (toTokens) replay.pause();
+  else replay.exit();
   const toCase =
     location.hash.startsWith("#case=") ||
     (location.hash === "#archive" && imported);
@@ -1070,6 +1066,7 @@ window.addEventListener("pageshow", (e) => {
   if (e.persisted) navigate();
 });
 function render(data) {
+  const replaying = replay.source;
   setLanguage(replaying ?? data);
   const { verdict } = partition(data.events);
   if (
@@ -1094,7 +1091,7 @@ function render(data) {
   $("case-status").toggleAttribute("data-replaying", !!replaying);
   $("speed-field").hidden = $("position").hidden = !replaying;
   const state = replaying
-    ? t("Replay") + " " + (step + 1) + " / " + stops.length
+    ? t("Replay") + " " + (replay.step + 1) + " / " + replay.length
     : outcome(data);
   const interruption =
     data.status === "failed" &&
@@ -1201,7 +1198,8 @@ function draw() {
   canvas = graph(
     map,
     (id, event) => {
-      if (!event.detail || event.pointerType === "touch" || timer) select(id);
+      if (!event.detail || event.pointerType === "touch" || replay.playing)
+        select(id);
     },
     () => select(null),
     cards,
@@ -1218,7 +1216,7 @@ function draw() {
   for (const id of Object.keys(cards)) bindPreview($("node-" + id), id);
   const latest = current.events.at(-1);
   if (
-    (current.status === "running" || replaying) &&
+    (current.status === "running" || replay.source) &&
     ["investigator", "reader", "reviewer"].includes(latest?.actor)
   )
     $("node-" + latest.id)?.setAttribute("data-agent", "");
@@ -1233,7 +1231,7 @@ function refreshAfterDrag(event) {
   });
 }
 function select(id) {
-  if (id && timer) pauseReplay();
+  if (id) replay.pause();
   hidePreview();
   const leavingLink = selected !== id && extractedLink(byId(selected));
   selected = id;
@@ -1286,7 +1284,7 @@ const pinned = pinnedCards({
 });
 function pinAction(id, anchor) {
   const pin = button(t("Pin"), () => {
-    if (timer) pauseReplay();
+    replay.pause();
     pinned.add(id, anchor);
     if (anchor === panel) {
       if (report.contains(panel)) closeReference();
@@ -1324,7 +1322,8 @@ function bindPreview(b, id, result) {
   bindPopover(
     b,
     (body) => {
-      if (b.classList.contains("point") && (canvas.captured || timer)) return;
+      if (b.classList.contains("point") && (canvas.captured || replay.playing))
+        return;
       const item = byId(id);
       if (!item || report.contains(panel)) return;
       renderInspector(body, item, numbers.get(id), byId(item.parent));
@@ -1363,7 +1362,7 @@ function notes() {
     openReport: () => $("open-report").click(),
     citation,
   });
-  if (replaying) {
+  if (replay.source) {
     const row = $("conversation").lastElementChild;
     row?.setAttribute("aria-current", "step");
     if (row)
@@ -1799,62 +1798,35 @@ $("menu").addEventListener("toggle", (event) => {
     account.enabled ? "Copy private case link" : "Copy local case link",
   );
 });
-function pauseReplay() {
-  clearInterval(timer);
-  timer = null;
-  setPlayback(false);
-}
+const replay = createReplay({
+  speed: () => Number($("speed").value),
+  changed: playbackLabel,
+  show(frame) {
+    selected = undefined;
+    $("position").max = replay.length - 1;
+    $("position").value = replay.step;
+    render(frame);
+  },
+});
 $("end").innerHTML = icon("end");
-function setPlayback(playing) {
+function playbackLabel() {
   const play = $("play");
-  play.title = playing ? t("Pause") : replaying ? t("Play") : t("Replay");
+  play.title = replay.playing
+    ? t("Pause")
+    : replay.source
+      ? t("Play")
+      : t("Replay");
   play.setAttribute("aria-label", play.title);
-  if (replaying) play.innerHTML = icon(playing ? "pause" : "play");
+  if (replay.source) play.innerHTML = icon(replay.playing ? "pause" : "play");
   else play.textContent = play.title;
 }
-function startPlayback() {
-  clearInterval(timer);
-  setPlayback(true);
-  timer = setInterval(() => showStep(step + 1), 850 / Number($("speed").value));
-}
-$("speed").onchange = () => {
-  if (timer) startPlayback();
-};
-function showStep(i) {
-  selected = undefined;
-  step = i;
-  $("position").value = i;
-  render({
-    ...replaying,
-    readOnly: true,
-    status: "replaying",
-    events: replaying.events.slice(0, stops[step]),
-  });
-  if (step === stops.length - 1) pauseReplay();
-}
-$("position").oninput = () => {
-  pauseReplay();
-  showStep(Number($("position").value));
-};
+$("speed").onchange = replay.reschedule;
+$("position").oninput = () => replay.seek(Number($("position").value));
 $("replay").onclick = $("play").onclick = () => {
   $("menu").hidePopover();
-  if (timer) return pauseReplay();
-  if (!replaying || step === stops.length - 1) {
-    replaying = current.readOnly && replaying ? replaying : current;
-    stops = replayStops(replaying.events);
-    $("position").max = stops.length - 1;
-    showStep(0);
-  }
-  if (step < stops.length - 1) {
-    startPlayback();
-  }
+  replay.toggle(current);
 };
-$("end").onclick = () => {
-  const original = replaying;
-  replaying = null;
-  pauseReplay();
-  render(original);
-};
+$("end").onclick = () => render(replay.exit());
 const toolbar = document.querySelector("#example .graph-controls");
 const layoutRow = toolbar.querySelector(".control-row");
 const viewRow = document.createElement("div");
@@ -1893,7 +1865,7 @@ for (const id of ["open-investigation", "open-evidence"]) {
   };
 }
 $("view-knowledge").onclick = () => {
-  if (timer) pauseReplay();
+  replay.pause();
   hidePreview();
   knowledge.show(current, t, numbers);
 };
@@ -1911,7 +1883,7 @@ function setLanguage(data) {
   document.documentElement.lang = locale = next;
   t = translate(locale);
   applyLabels(t);
-  setPlayback(!!timer);
+  playbackLabel();
 }
 language.onchange = () => {
   try {
