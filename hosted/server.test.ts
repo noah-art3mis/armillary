@@ -638,3 +638,19 @@ test("model authentication failure reaches the saved case without raw OpenRouter
     /PRIVATE_MARKER/,
   );
 });
+
+test("hosted health reports the searchable public index size without claim text", async (t) => {
+  const { importChecks } = await import("../adapters/sqlite/claim-checks.ts");
+  const dir = await mkdtemp(join(tmpdir(), "published-"));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, "published.sqlite");
+  const row = {
+    "@type": "ClaimReview",
+    url: "https://example.org/fictional",
+    claimReviewed: "North Bay airport reopened.",
+  };
+  importChecks(path, [row, row]);
+  const { origin } = await site(t, undefined, { ARMILLARY_CLAIM_INDEX: path });
+  const status = await (await fetch(origin + "/healthz")).json();
+  assert.deepEqual(status, { ok: true, storageLow: false, publishedChecks: 1 });
+});

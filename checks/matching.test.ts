@@ -218,3 +218,37 @@ test("Google import propagates cancellation across pages and stops at permanent 
     /403/,
   );
 });
+
+test("FACTCK.BR imports public claim wording, publication day and publisher without ratings", async (t) => {
+  const { importFactck } = await import("../local/factck.ts");
+  const { claimIndex } = await library(t);
+  const tsv = [
+    "URL\tAuthor\tdatePublished\tclaimReviewed\treviewBody\talternativeName",
+    "https://aosfatos.org/example\thttps:www.aosfatos.org\t2019-04-01\tNorth Bay closed.\tPrivate\tFalse",
+    "https://apublica.org/example\tbad\t2017-02-14\tNorth Bay reopened.\tPrivate\tTrue",
+    "https://piaui.folha.uol.com.br/lupa/example\tbad\t2018-09-02 02:00:00\tBay airport closed.\tPrivate\tFalse",
+    "https://apublica.org/blank\tbad\t2017-02-14\t \tPrivate\tFalse",
+  ].join("\n");
+  importFactck(claimIndex, tsv);
+  const rows = findChecks(claimIndex, "bay").sort((a, b) => {
+    assert.ok(a.date && b.date);
+    return a.date.localeCompare(b.date);
+  });
+  assert.deepEqual(
+    rows.map((r) => [r.publisher, r.date]),
+    [
+      ["Truco (Agência Pública)", "2017-02-14"],
+      ["Agência Lupa", "2018-09-02"],
+      ["Aos Fatos", "2019-04-01"],
+    ],
+  );
+  assert.deepEqual(findChecks(claimIndex, "North closed"), [
+    {
+      claim: "North Bay closed.",
+      url: "https://aosfatos.org/example",
+      publisher: "Aos Fatos",
+      date: "2019-04-01",
+    },
+  ]);
+  assert.deepEqual(findChecks(claimIndex, "Private"), []);
+});

@@ -27,6 +27,12 @@ The Blueprint funds DeepSeek V4.1 Flash 1214 for guests. The defaults allow thre
 
 Armillary reserves funds before sending requests. It caps model routing at $0.15 per million input tokens and $0.60 per million output tokens, estimates input from request bytes and reduces output to fit the remaining balance. A missing receipt keeps the reservation. Actual charges can differ from estimates. Set provider-side limits as well. Requests including encoded uploads must fit in 16 MiB.
 
+## Public claim index
+
+The hosted Docker image ships with 1,300 Portuguese-language fact-checks from [FACTCK.BR](https://github.com/jghm-f/FACTCK.BR/tree/57e25d742ea14cb912069d3f6e9a0333477bc9c3), published by Agência Lupa, Aos Fatos and Truco (Agência Pública) between 2016 and 2019 ([MIT licence](../licenses/FACTCK.BR.txt)). The build indexes only records with claim text, storing the claim wording, source URL, publisher and publication date – ratings and review articles are excluded.
+
+The investigator retrieves these leads with `prior`, except for benchmark samples and cases with a publication cutoff. To replace the bundled index, set `ARMILLARY_CLAIM_INDEX` to another SQLite file. `/healthz` reports the number of public records loaded at startup in `publishedChecks`.
+
 ## Benchmark cases
 
 Open **Advanced → Benchmark cases** to browse AVeriTeC, DRUID and MultiFC. The browser downloads the selected release directly from Hugging Face without credentials or a referrer, so Hugging Face sees the visitor's IP address. Searches and full references stay in the browser. Choosing **Use as example** fills a draft. Submitting it sends the claim, benchmark ID and any date to Armillary so the completed report can be compared with its reference. Editing the claim clears the benchmark link.
