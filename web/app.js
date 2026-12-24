@@ -113,7 +113,7 @@ let current,
   revision = 0;
 const expanded = new Set();
 let allBranches = false;
-const byId = (id) => current.events.find((e) => e.id === id);
+const byId = (id) => current?.events.find((e) => e.id === id);
 const camera = {
   held: false,
   hold() {
@@ -1449,7 +1449,7 @@ function renderInspector(body, e, code, parent, onCorrect) {
     body.append(externalLink(title, url));
   }
   const media = renderMedia(body, e, onCorrect, t);
-  body.append(qualifiers(e, t));
+  body.append(qualifiers(e, t, byId));
   if (e.uncertainty)
     body.append(node("small", t("Uncertainty") + " · " + e.uncertainty));
   if (e.time || e.place)

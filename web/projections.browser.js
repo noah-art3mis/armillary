@@ -17,6 +17,12 @@ async (page) => {
           roles: { time: "12 May" },
           missing: ["location"],
         },
+        {
+          frame: "event",
+          title: "Passenger traffic",
+          roles: {},
+          missing: ["location"],
+        },
       ],
     },
     {
@@ -61,6 +67,13 @@ async (page) => {
       relation: "contradicts",
       links: ["a"],
       checks: [
+        {
+          target: "q",
+          scope: 1,
+          role: "location",
+          status: "immaterial",
+          reason: "One airport only.",
+        },
         {
           target: "a",
           role: "participants",
@@ -158,6 +171,10 @@ async (page) => {
     check(
       (await page.innerText("#inspector")).includes("Any operator counts."),
       "Missing interpretation of a qualifier",
+    );
+    check(
+      (await page.innerText("#inspector")).includes("Passenger traffic"),
+      "Missing scope of the location check",
     );
     const pinAction = page.locator("#detail [data-pin]");
     check(await pinAction.isVisible(), "Keyboard and touch need a pin action");

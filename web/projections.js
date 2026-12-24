@@ -1,3 +1,4 @@
+import { checkTarget } from "./check-target.js";
 import { activeAssertions, knowledge } from "../domain/knowledge.js";
 import { assessment } from "./journal.js";
 import { eventTitle, eventCard, isObservation } from "./events.js";
@@ -20,7 +21,7 @@ function term(key, t) {
   return t(name);
 }
 
-export function qualifiers(event, t) {
+export function qualifiers(event, t, byId) {
   const body = document.createDocumentFragment();
   if (event.type === "assertion")
     body.append(
@@ -37,7 +38,12 @@ export function qualifiers(event, t) {
     note.append(
       el(
         "strong",
-        [term(check.role, t), term(check.status, t), check.value]
+        [
+          checkTarget(check, byId),
+          term(check.role, t),
+          term(check.status, t),
+          check.value,
+        ]
           .filter(Boolean)
           .join(" · "),
       ),
