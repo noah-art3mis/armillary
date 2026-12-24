@@ -12,8 +12,6 @@ import { displayTime } from "./time.js";
 import { partition } from "../domain/history.js";
 import { resolveReferences } from "../domain/references.js";
 import { icon } from "./icons.js";
-export const isObservation = (event) =>
-  ["observation", "passage"].includes(event?.type);
 export const label = (event) =>
   ({
     claim: "Claim",

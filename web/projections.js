@@ -1,6 +1,7 @@
+import { isObservation } from "../domain/premises.js";
 import { activeAssertions, knowledge } from "../domain/knowledge.js";
 import { assessment } from "./journal.js";
-import { eventTitle, eventCard, isObservation } from "./events.js";
+import { eventTitle, eventCard } from "./events.js";
 import { colourPaths } from "../prototype/colour-paths.js";
 
 const $ = (id) => document.getElementById(id);

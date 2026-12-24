@@ -85,3 +85,20 @@ export function validateReferences(state, args, inactive, operation) {
   }
   return parent;
 }
+
+export const isObservation = (event) =>
+  ["observation", "passage"].includes(event?.type);
+// Only use premises reachable from this decision. An unrelated finding
+// elsewhere in the history cannot settle a comparison or resolve a gap.
+export function premises(byId, links) {
+  const result = new Map();
+  const pending = [...links].reverse();
+  while (pending.length) {
+    const item = byId.get(pending.pop());
+    if (!active(item) || result.has(item.id)) continue;
+    result.set(item.id, item);
+    if (["finding", "assertion"].includes(item.type))
+      for (const link of item.links.toReversed()) pending.push(link);
+  }
+  return [...result.values()];
+}

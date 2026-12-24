@@ -1,3 +1,4 @@
+import { premises } from "./premises.js";
 import { partition } from "./history.js";
 import { active, dependsOnMissing, validCheck } from "./dependencies.js";
 import { PublicError } from "./rejection.js";
@@ -161,21 +162,6 @@ export const checksSchema = {
     additionalProperties: false,
   },
 };
-
-// Only use premises reachable from this decision. An unrelated finding
-// elsewhere in the history cannot settle a comparison or resolve a gap.
-function premises(byId, links) {
-  const result = new Map();
-  const pending = [...links];
-  while (pending.length) {
-    const item = byId.get(pending.pop());
-    if (!active(item) || result.has(item.id)) continue;
-    result.set(item.id, item);
-    if (["finding", "assertion"].includes(item.type))
-      for (const link of item.links) pending.push(link);
-  }
-  return [...result.values()];
-}
 
 function checkComparison(obligations, report, evidence) {
   if (report.classification === "Not Enough Evidence") return;

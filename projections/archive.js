@@ -1,3 +1,4 @@
+import { isObservation } from "../domain/premises.js";
 import { classifications } from "../domain/classifications.js";
 import { partition, restoreHistory } from "../domain/history.js";
 import {
@@ -218,7 +219,7 @@ function snapshot(input) {
       if (e.type !== "claim" || e.id !== "claim" || e.parent)
         throw Error("Missing original claim");
     } else if (!parent || e.type === "claim") throw Error("Invalid thread");
-    if (["observation", "passage"].includes(e.type))
+    if (isObservation(e))
       verifyObservation(e, parent);
     if (e.scopes) {
       if (e.type !== "question") throw Error("Invalid scope");

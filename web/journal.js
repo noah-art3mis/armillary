@@ -1,3 +1,4 @@
+import { isObservation } from "../domain/premises.js";
 import { assessHistory } from "../domain/dependencies.js";
 import { displayTime } from "./time.js";
 import { failureText } from "./transport.js";
@@ -9,7 +10,6 @@ import { reportBody } from "./report-markdown.js";
 import { emptyTurn, sourceLink } from "../projections/graph.js";
 import {
   openLead,
-  isObservation,
   housekeeping,
   eventTitle,
   label,
