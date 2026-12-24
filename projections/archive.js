@@ -275,7 +275,7 @@ function snapshot(input) {
   restoreHistory(data);
   const history = [];
   let structured = false;
-  for (const e of data.events) {
+  for (const e of partition(data.events).investigation) {
     if (e.scopes || e.type === "assertion" || e.material !== undefined)
       structured = true;
     const inactive = ["stopped", "outdated"].includes(e.status);

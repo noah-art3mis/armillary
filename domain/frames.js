@@ -1,9 +1,5 @@
-import {
-  active,
-  assessHistory,
-  dependsOnMissing,
-  validCheck,
-} from "./dependencies.js";
+import { partition } from "./history.js";
+import { active, dependsOnMissing, validCheck } from "./dependencies.js";
 import { PublicError } from "./rejection.js";
 import { classifications } from "./classifications.js";
 
@@ -215,7 +211,7 @@ function checkComparison(obligations, report, evidence) {
   }
 }
 
-export function validateAssessment(events, event) {
+export function validateAssessment(history, event) {
   const { type, role, material, resolves, links = [] } = event;
   if (
     !["finding", "report", "gap"].includes(type) &&
@@ -225,6 +221,7 @@ export function validateAssessment(events, event) {
     material === undefined
   )
     return;
+  const { investigation: events, gaps, obligations } = partition(history);
   const byId = new Map(events.map((e) => [e.id, e]));
   if (event.checks !== undefined) {
     if (type !== "finding" || !Array.isArray(event.checks))
@@ -281,9 +278,9 @@ export function validateAssessment(events, event) {
   if (resolves !== undefined) {
     if (type !== "finding" || !Array.isArray(resolves) || !resolves.length)
       throw new PublicError("Only a finding can resolve open gaps.");
-    const { gaps: open } = assessHistory(events);
+
     for (const id of resolves) {
-      const gap = open.get(id);
+      const gap = gaps.get(id);
       if (!gap || (gap.role && gap.role !== role))
         throw new PublicError(
           "Use an open gap and its matching role: " +
@@ -318,7 +315,7 @@ export function validateAssessment(events, event) {
     !links.some((id) => active(byId.get(id)) && byId.get(id).type === "finding")
   )
     throw new PublicError("A definitive verdict requires a sourced finding.");
-  const { gaps, obligations } = assessHistory(events);
+
   for (const gap of gaps.values())
     if (
       gap.material &&

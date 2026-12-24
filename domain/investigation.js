@@ -1,8 +1,5 @@
-import {
-  dependsOnParent,
-  checksOrResolves,
-  reconcileHistory,
-} from "./dependencies.js";
+import { reconcileHistory } from "./history.js";
+import { dependsOnParent, checksOrResolves } from "./dependencies.js";
 import { validateAssessment, scopeStatements } from "./frames.js";
 import { PublicError } from "./rejection.js";
 export function append(state, event) {

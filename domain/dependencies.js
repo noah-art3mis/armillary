@@ -107,7 +107,3 @@ export function assessHistory(events) {
     verdict,
   };
 }
-
-export function reconcileHistory(events) {
-  for (const e of assessHistory(events).stale) e.status = "outdated";
-}

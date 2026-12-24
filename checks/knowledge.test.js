@@ -487,3 +487,19 @@ test("archives and JSON-LD retain the scope addressed by each check", () => {
   );
   assert.equal(row["arm:checks"].at(-1)["arm:scopeIndex"], 1);
 });
+test("knowledge includes evidence gathered from a gap raised against a superseded report", () => {
+  const { state, append, report } = caseFile();
+  const previous = append({
+    type: "report",
+    parent: "claim",
+    status: "outdated",
+  });
+  const gap = append({ type: "gap", parent: previous, material: true });
+  const assertion = report("3 departures");
+  const source = state.events.find((e) => e.type === "source");
+  source.parent = gap;
+  assert.deepEqual(
+    knowledge(state).assertions.map((a) => [a.id, a.sources]),
+    [[assertion, [source.id]]],
+  );
+});

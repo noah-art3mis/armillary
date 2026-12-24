@@ -1,4 +1,4 @@
-import { assessHistory, reconcileHistory, active } from "./dependencies.js";
+import { assessHistory, active } from "./dependencies.js";
 // Keep the original event stream and numbering for replay. Older sessions
 // sometimes recorded a second report underneath a conversational question.
 export function partition(events) {
@@ -44,6 +44,12 @@ export function followUp(events) {
     return last;
 }
 
+export function reconcileHistory(events) {
+  const { stale, verdict } = partition(events);
+  for (const e of stale) e.status = "outdated";
+  return verdict;
+}
+
 export function completion(events) {
   return partition(events).verdict ? "done" : "incomplete";
 }
@@ -68,7 +74,7 @@ export function restoreHistory(state) {
       rejected.add(e.id);
     }
   }
-  reconcileHistory(state.events);
-  if (state.status === "done") state.status = completion(state.events);
+  const verdict = reconcileHistory(state.events);
+  if (state.status === "done" && !verdict) state.status = "incomplete";
   return state;
 }

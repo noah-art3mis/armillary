@@ -522,3 +522,43 @@ test("a stored check without a scope cannot validate a multi-scope verdict on re
   assert.equal(restoreHistory(state).status, "incomplete");
   assert.equal(partition(state.events).verdict, undefined);
 });
+test("a failed source cannot silently hide an accepted comparison", async () => {
+  const { record, state, describe } = investigation();
+  state.events[1].status = "failed";
+  const q = await record("question", [], { parent: "e1", scopes: [describe] });
+  assert.ok(q.error);
+  assert.equal(
+    state.events.some((e) => e.type === "question"),
+    false,
+  );
+  const gap = await record("gap", [], { parent: "e1" });
+  assert.ok(partition(state.events).gaps.has(gap.id));
+});
+test("a conversational comparison never becomes a verdict obligation on reload or later work", async () => {
+  const { record, state, describe, capture } = investigation();
+  const [a] = (await capture()).assertions;
+  const f = await record("finding", [a.id], { relation: "supports" });
+  const r = await record("report", [f.id], { classification: "Supported" });
+  const scope = {
+    id: "comparison",
+    type: "question",
+    scopes: [
+      {
+        ...describe,
+        missing: ["unit", "baseline", "comparisonPeriod", "coverage"],
+      },
+    ],
+  };
+  state.events.push(
+    { id: "msg", type: "message", intent: "question", actor: "user" },
+    { ...scope, parent: "msg" },
+    { id: "answer", type: "note", parent: "msg", actor: "investigator" },
+  );
+  state.status = "done";
+  assert.equal(partition(state.events).verdict.id, r.id);
+  assert.equal(restoreHistory(state).status, "done");
+  assert.equal(
+    (await record("report", [f.id], { classification: "Supported" })).type,
+    "report",
+  );
+});
