@@ -45,3 +45,150 @@ Move layout, spacing, sizing, typography, borders, colors and interaction varian
 Capture the same fictional airport investigation after reload at 1440 × 900 and 390 × 844, comparing the graph, log, source links, report, settings and replay, and use Springfield for the standalone prototype. Exercise a live stream while reading earlier entries, then switch cases and confirm that no state carries over. Verify delayed configuration and uploads, credential cancellation, stale responses and benchmark isolation.
 
 Audit tracked source extensions, the files covered by the TypeScript projects, stale imports and any remaining direct DOM rendering or custom CSS. Run `npm ci` on Node 24, `npm run check`, `npm test`, `npm run build`, `npm run build:local`, distribution checks, hosted and local browser checks and `git diff --check`. Run the container smoke tests in CI, and record any failures and resolutions in the PR. Reconcile concurrent changes, get an independent review and leave the combined PR open for the owner, since deployment requires separate authorization.
+
+## Implementation and regression checks
+
+### Source inventory
+
+The integrated tree holds 299 TypeScript files, including 69 Vitest suites, and 55 Svelte components, with no tracked JavaScript left. Of the 115 JavaScript paths in the starting inventory, 114 now end in `.ts` at the same location. PR #99 retired `hosted/reference.test.js` when introducing the shared benchmark picker, and the same migration covers its sample code and tests. The file map below records every original path.
+
+The server project uses `NodeNext` module resolution and the browser project uses Vite resolution, both with strict mode enabled. `checks/typescript.test.ts` compares their combined file lists against Git, so adding JavaScript, dropping strict mode or leaving a tracked module outside both projects fails CI. Handwritten SVG paths stay in the components and `web/icons.ts`, and database code continues to use parameterized SQL.
+
+### State and rendering
+
+- `web/home-state.svelte.ts` coordinates account and provider state, which Home, Settings and Library read directly. A configuration response arriving after navigation cannot overwrite a newer result, even on failure. Intake captures the submitted text, attachments and benchmark choice before awaiting credentials.
+- `web/workspace.svelte.ts` owns the active view, budget, assessment, selection, draft and playback. `MessageComposer` handles input and keyboard events, while `InvestigationSheet` and `LiveReport` stay mounted across updates. `web/journal-view.ts` follows new entries only while the reader is at the end, and changing cases resets disclosures.
+- `ui/Header.svelte` owns theme and logo selection, and `ui/Report.svelte` owns report buttons and clipboard feedback. `Replay.svelte` supplies the offline report and controls playback, while `ReplayImport.svelte` handles both entry points. `SourceEditor.svelte` owns source files and previews. Language changes update through reactive labels.
+- The graph still measures nodes, handles pointer gestures and draws connections. During a running investigation, the camera follows the newest card on a single branch until the reader takes control, while completed cases and multiple branches keep the overview. Browser APIs still handle focus, native dialogs, scrolling, WebGL, clipboard access and object URLs, and the Markdown renderer keeps its restricted element set.
+
+### Styling and delivery
+
+Tailwind utilities live on components and in shared rules using `@apply`. The remaining stylesheets cover theme variables, fonts, shared controls, selectors for generated content, graph layout, animation, responsive states and browser-specific rules.
+
+For a manual visual check, reload North Bay Airport at 1440 × 900 and 390 × 844, inspect the graph and log, then open the report and a source. Switch themes, enable reduced motion and confirm that a selected node stays readable.
+
+Run `npm ci` on Node 24. Use `npm run dev` for the prototype, where Vite serves the Svelte entry and updates components in place. Use `npm run build` for the portable index and replay pages and `npm run build:local` for the investigator bundle, since a development server cannot verify that the portable pages work standalone.
+
+1. Run `npm run check`, `npm test` and `git diff --check`. The test suite covers the source inventory, imports, persistence, airport fixtures and benchmark readers.
+2. After both builds, run `node checks/distribution.ts`. Install the Playwright CLI version pinned in the workflow, then run `node checks/standalone-smoke.ts` to verify Springfield, offline replay, navigation and graph dragging. The runner stages the fictional archive in a disposable directory.
+3. Run `node checks/hosted-smoke.ts` and `node checks/local-smoke.ts` for the hosted and local workflows, covering credential cancellation, stale requests, benchmark selection, the camera and stream updates. The browser checks use fixtures and simulated providers, and CI also boots both containers.
+
+## File map
+
+| Starting path                                | Integrated path                              |
+| -------------------------------------------- | -------------------------------------------- |
+| `adapters/http/stream.test.js`               | `adapters/http/stream.test.ts`               |
+| `adapters/openrouter/index.test.js`          | `adapters/openrouter/index.test.ts`          |
+| `adapters/openrouter/review.test.js`         | `adapters/openrouter/review.test.ts`         |
+| `adapters/research/documents.test.js`        | `adapters/research/documents.test.ts`        |
+| `adapters/research/index.test.js`            | `adapters/research/index.test.ts`            |
+| `adapters/research/pdf-env.test.js`          | `adapters/research/pdf-env.test.ts`          |
+| `adapters/sqlite/investigations.test.js`     | `adapters/sqlite/investigations.test.ts`     |
+| `application/actions.test.js`                | `application/actions.test.ts`                |
+| `application/cases.test.js`                  | `application/cases.test.ts`                  |
+| `application/investigator.test.js`           | `application/investigator.test.ts`           |
+| `bench/access.js`                            | `bench/access.ts`                            |
+| `bench/averitec.js`                          | `bench/averitec.ts`                          |
+| `bench/benchmark.test.js`                    | `bench/benchmark.test.ts`                    |
+| `bench/collections.js`                       | `bench/collections.ts`                       |
+| `bench/collections.test.js`                  | `bench/collections.test.ts`                  |
+| `bench/document-cache.js`                    | `bench/document-cache.ts`                    |
+| `bench/document-cache.test.js`               | `bench/document-cache.test.ts`               |
+| `bench/document-grade.js`                    | `bench/document-grade.ts`                    |
+| `bench/document.js`                          | `bench/document.ts`                          |
+| `bench/document.test.js`                     | `bench/document.test.ts`                     |
+| `bench/ev2r.js`                              | `bench/ev2r.ts`                              |
+| `bench/ev2r.test.js`                         | `bench/ev2r.test.ts`                         |
+| `bench/grade.js`                             | `bench/grade.ts`                             |
+| `bench/historical.js`                        | `bench/historical.ts`                        |
+| `bench/historical.test.js`                   | `bench/historical.test.ts`                   |
+| `bench/investigation.js`                     | `bench/investigation.ts`                     |
+| `bench/investigation.test.js`                | `bench/investigation.test.ts`                |
+| `bench/ollama.js`                            | `bench/ollama.ts`                            |
+| `bench/pair.js`                              | `bench/pair.ts`                              |
+| `bench/schedule/pages.js`                    | `bench/schedule/pages.ts`                    |
+| `bench/score.js`                             | `bench/score.ts`                             |
+| `bench/score.test.js`                        | `bench/score.test.ts`                        |
+| `bench/search.js`                            | `bench/search.ts`                            |
+| `bench/server.js`                            | `bench/server.ts`                            |
+| `bench/submission.js`                        | `bench/submission.ts`                        |
+| `build.js`                                   | `build.ts`                                   |
+| `checks/architecture.test.js`                | `checks/architecture.test.ts`                |
+| `checks/browser-session.js`                  | `checks/browser-session.ts`                  |
+| `checks/browser.js`                          | `checks/browser.ts`                          |
+| `checks/camera.js`                           | `checks/camera.ts`                           |
+| `checks/distribution.js`                     | `checks/distribution.ts`                     |
+| `checks/durable-airport.js`                  | `checks/durable-airport.ts`                  |
+| `checks/durable-airport.test.js`             | `checks/durable-airport.test.ts`             |
+| `checks/fixtures/interrupt-airport.js`       | `checks/fixtures/interrupt-airport.ts`       |
+| `checks/frames.test.js`                      | `checks/frames.test.ts`                      |
+| `checks/graph-drag.js`                       | `checks/graph-drag.ts`                       |
+| `checks/hosted-smoke.js`                     | `checks/hosted-smoke.ts`                     |
+| `checks/investigator/budget.test.js`         | `checks/investigator/budget.test.ts`         |
+| `checks/investigator/evidence.test.js`       | `checks/investigator/evidence.test.ts`       |
+| `checks/investigator/fixtures.js`            | `checks/investigator/fixtures.ts`            |
+| `checks/investigator/lifecycle.test.js`      | `checks/investigator/lifecycle.test.ts`      |
+| `checks/investigator/messages.test.js`       | `checks/investigator/messages.test.ts`       |
+| `checks/investigator/research.test.js`       | `checks/investigator/research.test.ts`       |
+| `checks/investigator/uploads.test.js`        | `checks/investigator/uploads.test.ts`        |
+| `checks/knowledge.test.js`                   | `checks/knowledge.test.ts`                   |
+| `checks/local-smoke.js`                      | `checks/local-smoke.ts`                      |
+| `checks/matching.test.js`                    | `checks/matching.test.ts`                    |
+| `checks/navigation.js`                       | `checks/navigation.ts`                       |
+| `checks/replay-browser.js`                   | `checks/replay-browser.ts`                   |
+| `checks/report-review.test.js`               | `checks/report-review.test.ts`               |
+| `checks/review-runtime.test.js`              | `checks/review-runtime.test.ts`              |
+| `domain/history.test.js`                     | `domain/history.test.ts`                     |
+| `domain/investigation.test.js`               | `domain/investigation.test.ts`               |
+| `fixtures/airport.js`                        | `fixtures/airport.ts`                        |
+| `hosted/access.test.js`                      | `hosted/access.test.ts`                      |
+| `hosted/allowance.test.js`                   | `hosted/allowance.test.ts`                   |
+| `hosted/check.browser.js`                    | `hosted/check.browser.ts`                    |
+| `hosted/reference.test.js`                   | Retired in PR #99                            |
+| `hosted/server.test.js`                      | `hosted/server.test.ts`                      |
+| `local/credentials.test.js`                  | `local/credentials.test.ts`                  |
+| `local/http.test.js`                         | `local/http.test.ts`                         |
+| `local/keys.test.js`                         | `local/keys.test.ts`                         |
+| `prototype/layout.test.js`                   | `prototype/layout.test.ts`                   |
+| `prototype/motion.test.js`                   | `prototype/motion.test.ts`                   |
+| `prototype/session.test.js`                  | `prototype/session.test.ts`                  |
+| `prototype/source.test.js`                   | `prototype/source.test.ts`                   |
+| `replay/archive.test.js`                     | `replay/archive.test.ts`                     |
+| `replay/share.test.js`                       | `replay/share.test.ts`                       |
+| `replay/trail.test.js`                       | `replay/trail.test.ts`                       |
+| `semantics.test.js`                          | `semantics.test.ts`                          |
+| `web/benchmarks.test.js`                     | `web/benchmarks.test.ts`                     |
+| `web/browser/benchmark-picker.scenario.js`   | `web/browser/benchmark-picker.scenario.ts`   |
+| `web/browser/completed-report.scenario.js`   | `web/browser/completed-report.scenario.ts`   |
+| `web/browser/evidence-inspector.scenario.js` | `web/browser/evidence-inspector.scenario.ts` |
+| `web/browser/failed-submission.scenario.js`  | `web/browser/failed-submission.scenario.ts`  |
+| `web/browser/fixture.js`                     | `web/browser/fixture.ts`                     |
+| `web/browser/fixture.test.js`                | `web/browser/fixture.test.ts`                |
+| `web/browser/incomplete-report.scenario.js`  | `web/browser/incomplete-report.scenario.ts`  |
+| `web/browser/live-updates.scenario.js`       | `web/browser/live-updates.scenario.ts`       |
+| `web/browser/local-keys.scenario.js`         | `web/browser/local-keys.scenario.ts`         |
+| `web/browser/provider-settings.scenario.js`  | `web/browser/provider-settings.scenario.ts`  |
+| `web/browser/run.js`                         | `web/browser/run.ts`                         |
+| `web/browser/saved-library.scenario.js`      | `web/browser/saved-library.scenario.ts`      |
+| `web/browser/stale-picker.scenario.js`       | `web/browser/stale-picker.scenario.ts`       |
+| `web/build.test.js`                          | `web/build.test.ts`                          |
+| `web/context.test.js`                        | `web/context.test.ts`                        |
+| `web/controls.browser.js`                    | `web/controls.browser.ts`                    |
+| `web/events.test.js`                         | `web/events.test.ts`                         |
+| `web/follow.browser.js`                      | `web/follow.browser.ts`                      |
+| `web/journal.test.js`                        | `web/journal.test.ts`                        |
+| `web/language.test.js`                       | `web/language.test.ts`                       |
+| `web/models.test.js`                         | `web/models.test.ts`                         |
+| `web/panel-search.test.js`                   | `web/panel-search.test.ts`                   |
+| `web/portable.test.js`                       | `web/portable.test.ts`                       |
+| `web/projections.browser.js`                 | `web/projections.browser.ts`                 |
+| `web/projections.test.js`                    | `web/projections.test.ts`                    |
+| `web/pulse.browser.js`                       | `web/pulse.browser.ts`                       |
+| `web/pulse.test.js`                          | `web/pulse.test.ts`                          |
+| `web/replay.test.js`                         | `web/replay.test.ts`                         |
+| `web/sky.test.js`                            | `web/sky.test.ts`                            |
+| `web/star-cards.test.js`                     | `web/star-cards.test.ts`                     |
+| `web/tokens.test.js`                         | `web/tokens.test.ts`                         |
+| `web/transport.test.js`                      | `web/transport.test.ts`                      |
+| `web/workbench.browser.js`                   | `web/workbench.browser.ts`                   |
+| `web/workspace.test.js`                      | `web/workspace.test.ts`                      |
