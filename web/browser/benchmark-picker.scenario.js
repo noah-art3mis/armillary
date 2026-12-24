@@ -313,7 +313,20 @@ export default async function (page) {
     "Example ignored filter, inherited draft context or submitted",
   );
   await page.click("#context-toggle");
+  await page.setInputFiles("#files", {
+    name: "note.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("abc"),
+  });
+  await page.evaluate(() => {
+    const read = FileReader.prototype.readAsDataURL;
+    FileReader.prototype.readAsDataURL = function (file) {
+      window.finishRead = () => read.call(this, file);
+    };
+  });
   await page.click("#begin");
+  await page.fill("#claim", "An unrelated draft");
+  await page.evaluate(() => window.finishRead());
   await page.waitForSelector("#activity");
   check(
     requests[0]?.benchmark === true && !requests[0].sampleId,

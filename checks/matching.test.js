@@ -138,3 +138,53 @@ test("earlier case titles match reordered keywords without declaring identical c
   ]);
   assert.deepEqual(searchPrior({ events: [] }, "   ", history, {}), []);
 });
+test("blind cases cannot discover, inspect or copy a previous investigation", async () => {
+  const { caseRecall } = await import("../application/recall.ts");
+  const previous = {
+    id: "previous",
+    title: "Bay judges nominated",
+    events: [{ type: "finding", title: "False" }],
+  };
+  for (const flag of [{ benchmark: true }, { sampleId: "averitec-42" }]) {
+    const { recall, copy } = caseRecall({
+      state: { id: "current", events: [], ...flag },
+      store: { histories: () => [previous], list: () => [previous] },
+      settings: () => ({}),
+      current: () => previous,
+      publicationPolicy: {},
+    });
+    assert.deepEqual(recall({ query: "Bay" }), []);
+    assert.throws(
+      () => recall({ query: "Bay", caseId: previous.id }),
+      /Previous case not found/,
+    );
+    await assert.rejects(
+      copy(previous.id, "source"),
+      /Previous case not found/,
+    );
+  }
+});
+test("Google import propagates cancellation across pages and stops at permanent failures", async () => {
+  const controller = new AbortController();
+  await assert.rejects(
+    googleChecks(
+      "public",
+      "key",
+      async (url, options) => {
+        assert.equal(options.signal, controller.signal);
+        controller.abort();
+        return Response.json({ nextPageToken: "another" });
+      },
+      controller.signal,
+    ),
+    { name: "AbortError" },
+  );
+  await assert.rejects(
+    googleChecks(
+      "public",
+      "key",
+      async () => new Response(null, { status: 403 }),
+    ),
+    /403/,
+  );
+});

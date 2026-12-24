@@ -66,14 +66,8 @@ export function createCases<C extends Connection>({
       controller,
       metered: account.metered,
       research,
-      matchClaims:
-        state.benchmark ||
-        state.sampleId ||
-        state.endPublishedDate ||
-        settings(state.provider).exampleTitle
-          ? undefined
-          : matchClaims,
       ...caseRecall({
+        matchClaims,
         store,
         current,
         settings,

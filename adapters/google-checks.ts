@@ -24,6 +24,7 @@ export async function googleChecks(
   query: string,
   key: string,
   request = fetch,
+  signal?: AbortSignal,
 ) {
   if (!key || !query.trim())
     throw Error("Specify a public query and GOOGLE_FACT_CHECK_API_KEY");
@@ -34,9 +35,11 @@ export async function googleChecks(
   const feed = [];
   const seen = new Set<string>();
   for (;;) {
+    signal?.throwIfAborted();
     const response = await request(url, {
       headers: { "X-Goog-Api-Key": key },
       redirect: "error",
+      signal,
     });
     if (!response.ok)
       throw Error("Google Fact Check search failed (" + response.status + ")");
