@@ -113,6 +113,11 @@ body:not(:has(#settings[data-local]))
   :is(#usage-line, #open-privacy) {
   display: none;
 }
+body:has(#settings[data-local]) #usage-line {
+  flex-basis: 100%;
+  margin: 0;
+  text-wrap: balance;
+}
 @media (min-width: 720px) {
   #usage-line {
     margin-right: auto;
