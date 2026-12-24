@@ -1,3 +1,4 @@
+import { append } from "./events.js";
 import { reviewReport } from "./review.js";
 import { researchActions } from "./research.js";
 import { operations } from "./operations.js";
@@ -5,13 +6,7 @@ import { capture, organize } from "../domain/observation.js";
 import { PublicError } from "../domain/rejection.js";
 import { dialogue } from "../domain/conversation.js";
 import { validateReferences } from "../domain/premises.js";
-import {
-  append,
-  node,
-  record,
-  inactive,
-  classify,
-} from "../domain/investigation.js";
+import { record, inactive, classify } from "../domain/investigation.js";
 
 export function actions(session, encode) {
   const { state } = session;
@@ -41,18 +36,16 @@ export function actions(session, encode) {
       const parent = validateReferences(state, args, inactive, name);
       if (name === "record" && args.type === "report" && session.review)
         return await reviewReport(session, args, { reserve, finish });
-      if (name === "record") return finish(record(state, args));
-      if (name === "quote") return finish(capture(session, parent, args));
-      if (name === "describe") {
-        const observations = [
-          ...new Set([args.parent, ...(args.links ?? [])]),
-        ].map((id) => node(state, id));
-        for (const item of observations)
-          if (item.type !== "observation" || inactive(state, item))
-            throw new PublicError(
-              item.id + " must be a current observation. Use quote first.",
-            );
-        return finish(organize(state, observations, args.assertions));
+      const at = new Date().toISOString();
+      if (name === "record") return finish(record(state, args, at));
+      if (name === "quote" || name === "describe") {
+        const { events, reply } =
+          name === "quote"
+            ? capture(state, parent, args, at)
+            : organize(state, args, at);
+        for (const event of events) state.events.push(event);
+        if (events.length) state.updatedAt = at;
+        return finish(reply);
       }
 
       return await research(name, args, { reserve, finish });

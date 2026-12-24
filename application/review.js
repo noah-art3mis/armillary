@@ -1,9 +1,10 @@
 import { active } from "../domain/dependencies.js";
 import { isObservation } from "../domain/premises.js";
-import { append, record } from "../domain/investigation.js";
+import { append } from "./events.js";
+import { record } from "../domain/investigation.js";
 import { validateAssessment } from "../domain/frames.js";
 import { partition } from "../domain/history.js";
-import { beginTurn, recordTurn } from "../domain/turn.js";
+import { startTurn, receiveTurn } from "./turns.js";
 import { PublicError } from "../domain/rejection.js";
 import { admitWork } from "./run.js";
 
@@ -119,7 +120,7 @@ function verified(objections, decisions) {
 }
 
 export async function reviewReport(session, draft, { reserve, finish }) {
-  const { state, signal, save } = session;
+  const { state, signal } = session;
   const history = partition(state.events);
   validateAssessment(history, draft);
   if (session.reviewUnavailable)
@@ -156,14 +157,10 @@ export async function reviewReport(session, draft, { reserve, finish }) {
       signal.throwIfAborted();
       if (changed()) throw Error("Evidence changed");
       if (!admitWork(session, 0)) throw Error("Review paused");
-      if (session.metered) {
-        beginTurn(state);
-        save();
-      }
-      const result = await session.review(stage, data, signal, (receipt) => {
-        recordTurn(state, { ...receipt, metered: session.metered });
-        save();
-      });
+      startTurn(session);
+      const result = await session.review(stage, data, signal, (receipt) =>
+        receiveTurn(session, receipt),
+      );
       signal.throwIfAborted();
       return result;
     };
@@ -188,7 +185,7 @@ export async function reviewReport(session, draft, { reserve, finish }) {
         true,
       );
     }
-    return finish(record(state, draft));
+    return finish(record(state, draft, new Date().toISOString()));
   } catch (error) {
     if (state.modelPending) {
       state.uncertain = true;

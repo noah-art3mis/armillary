@@ -1,3 +1,4 @@
+import { investigator } from "../application/investigator.js";
 import { completion, restoreHistory, partition } from "../domain/history.js";
 
 import test from "node:test";
@@ -17,7 +18,10 @@ function investigation(doc = {}) {
     documents: { e1: { origin: "upload", text: quote, ...doc } },
   };
   const actions = Object.fromEntries(
-    tools({ state, save() {}, diagnostics }).map((t) => [t.name, t]),
+    tools(investigator({ state, save() {}, diagnostics })).map((t) => [
+      t.name,
+      t,
+    ]),
   );
   let id = 0;
   async function call(name, args, taskId = ++id) {

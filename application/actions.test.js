@@ -1,3 +1,5 @@
+import { restoreHistory } from "../domain/history.js";
+import { revise } from "../domain/investigation.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { actions } from "./actions.js";
@@ -118,8 +120,6 @@ test("a budget stop prevents dispatch of later cheaper operations in the same ru
   assert.equal((await execute("read", args, "two")).error, true);
   assert.equal(reads, 0);
 });
-import { revise } from "../domain/investigation.js";
-import { restoreHistory } from "../domain/history.js";
 
 function investigation() {
   return {
@@ -205,4 +205,28 @@ test("a parallel checkpoint cannot cause a second prior source copy", async () =
     1,
   );
   assert.deepEqual(await replay("prior", args, "copy"), result);
+});
+
+test("a superseded copy records the source but never offers it as current evidence", async () => {
+  const state = investigation();
+  const copying = Promise.withResolvers(),
+    release = Promise.withResolvers();
+  const run = executor(state, {
+    recall: () => [{ id: "previous" }],
+    copy() {
+      copying.resolve();
+      return release.promise;
+    },
+  });
+  const first = run(
+    "prior",
+    { ...query, caseId: "previous", sourceId: "source" },
+    "copy",
+  );
+  await copying.promise;
+  revise(state, "claim", "outdated");
+  release.resolve({ title: "Airport register", text: "Open" });
+  const reply = await first;
+  assert.equal(state.events.at(-1).status, "outdated");
+  assert.equal(reply.error, true);
 });

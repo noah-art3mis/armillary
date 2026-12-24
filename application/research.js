@@ -1,127 +1,49 @@
+import {
+  planResearch,
+  settleResearch,
+  failedResearch,
+} from "../domain/research.js";
 import { admitWork } from "./run.js";
 import { PublicError } from "../domain/rejection.js";
 import { dialogue } from "../domain/conversation.js";
-import { append, inactive } from "../domain/investigation.js";
-import { registerSource } from "./sources.js";
+import { inactive, node } from "../domain/investigation.js";
+import { append, registerSource } from "./events.js";
 
 export function researchActions(session) {
-  const { state, research, save } = session;
+  const { state, research } = session;
   let unavailable;
   return async function execute(name, args, { reserve, finish }) {
     let pending;
     try {
-      if (name === "prior") {
-        const cases = await session.recall(args);
-        const event = append(state, {
-          type: "note",
-          title: "Earlier investigations",
-          detail: args.purpose,
-          parent: args.parent,
-          query: args.query,
-          cases: cases.map((c) => c.id),
-        });
-        if (args.sourceId && args.caseId) {
-          pending = event;
-          event.status = "pending";
-          reserve(event);
-          const doc = await session.copy(args.caseId, args.sourceId);
-          const source = registerSource(
-            state,
-            event.id,
-            doc,
-            "e" + state.events.length,
-          );
-          if (event.status === "pending") event.status = "complete";
-          else source.status = event.status;
-          return finish({ ...source, regions: doc.regions });
-        }
-        return finish({ id: event.id, cases });
-      }
       if (name === "search" && unavailable) return finish(unavailable, true);
-      const estimate = name === "search" ? research.prices.search : 0;
-      if (!admitWork(session, estimate)) {
+      // Owner-scoped SQLite recall is synchronous. Reserve the copy before yielding.
+      const cases = name === "prior" ? session.recall(args) : undefined;
+      const plan = planResearch(name, args, cases, research.prices);
+      if (plan.estimate !== undefined && !admitWork(session, plan.estimate))
         throw new PublicError(
           "Budget reached. Ask to resume with a revised budget.",
         );
+      const event = append(state, plan.event);
+      if (!plan.work) return finish({ id: event.id, cases });
+      pending = event.id;
+      reserve(event);
+      const result = await perform(session, plan.work, pending);
+      const current = node(state, pending);
+      const decision = settleResearch(state, current, plan.work.kind, result);
+      Object.assign(current, decision.update);
+      if (!decision.sourceId)
+        return finish(decision.error ?? current, !!decision.error);
+      const source = registerSource(state, pending, result, decision.sourceId);
+      if (decision.error) {
+        source.status = current.status;
+        return finish(decision.error, true);
       }
-      pending = append(state, {
-        type: name === "search" ? "search" : "note",
-        title: args.purpose,
-        detail: args.query ?? args.url,
-        parent: args.parent,
-        query: args.query,
-        url: args.url,
-        status: "pending",
-        actor: "reader",
-        cost: estimate,
-      });
-      reserve(pending);
-      const signal = session.signal;
-      if (name === "search") {
-        const { results, cost, excludedByDate } = await research.search(
-          args.query,
-          {
-            signal,
-            endPublishedDate: state.endPublishedDate,
-          },
-        );
-        pending.cost = cost;
-        pending.results = results;
-        if (excludedByDate) pending.excludedByDate = excludedByDate;
-        pending.detail = results.length
-          ? results.map((r) => r.title || r.url).join("\n")
-          : "No results for this query.";
-        if (pending.status === "outdated")
-          return finish("The question changed during search.", true);
-        if (pending.status === "stopped")
-          return finish("This thread is stopped.", true);
-        pending.status = "complete";
-        return finish(pending);
-      }
-      const doc = await research.read(args.url, {
-        signal,
-        allowFallback: true,
-        endPublishedDate: state.endPublishedDate,
-        beforeFallback() {
-          signal.throwIfAborted();
-          if (
-            dialogue(state.events).turn.kind === "classify" ||
-            inactive(state, pending)
-          )
-            throw new PublicError("The question changed before fallback.");
-          if (!admitWork(session, research.prices.read)) {
-            throw new PublicError("No budget for a fallback copy.");
-          }
-          pending.cost = research.prices.read;
-          save();
-        },
-      });
-      pending.cost = 0;
-      const source = registerSource(
-        state,
-        pending.id,
-        doc,
-        "source-" + pending.id,
-      );
-      if (["stopped", "outdated"].includes(pending.status)) {
-        source.status = pending.status;
-        return finish("This thread is stopped.", true);
-      }
-      pending.status = "complete";
-      const leads = (doc.links ?? [])
-        .filter((link) => !state.events.some((e) => e.url === link.url))
-        .map((link) =>
-          append(state, {
-            type: "lead",
-            parent: source.id,
-            status: "open",
-            actor: "reader",
-            url: link.url,
-            title: link.label || link.url,
-            detail: "Linked from " + source.title,
-          }),
-        );
-      return finish({ ...source, outgoing: leads });
+      if (decision.leads)
+        return finish({
+          ...source,
+          outgoing: decision.leads.map((lead) => append(state, lead)),
+        });
+      return finish({ ...source, regions: result.regions });
     } catch (error) {
       if (!pending) throw error;
       const reason =
@@ -129,10 +51,9 @@ export function researchActions(session) {
           ? "Investigation paused."
           : session.diagnostics.safeMessage(name, error);
 
-      pending.status = inactive(state, pending) ?? "failed";
+      const current = node(state, pending);
+      Object.assign(current, failedResearch(state, current, reason, error));
       if (error.uncertain) state.uncertain = true;
-      pending.cost = error.cost ?? (error.uncertain ? pending.cost : 0);
-      pending.detail = reason + (error.uncertain ? " Charge unconfirmed." : "");
       if (error instanceof PublicError && error.searchUnavailable) {
         unavailable = {
           error: reason,
@@ -144,4 +65,27 @@ export function researchActions(session) {
       return finish(reason, true);
     }
   };
+}
+function perform(session, work, id) {
+  const { state, research, signal } = session;
+  const options = { signal, endPublishedDate: state.endPublishedDate };
+  if (work.kind === "copy") return session.copy(work.caseId, work.sourceId);
+  if (work.kind === "search") return research.search(work.query, options);
+  return research.read(work.url, {
+    ...options,
+    allowFallback: true,
+    beforeFallback() {
+      signal.throwIfAborted();
+      const current = node(state, id);
+      if (
+        dialogue(state.events).turn.kind === "classify" ||
+        inactive(state, current)
+      )
+        throw new PublicError("The question changed before fallback.");
+      if (!admitWork(session, research.prices.read))
+        throw new PublicError("No budget for a fallback copy.");
+      current.cost = research.prices.read;
+      session.save();
+    },
+  });
 }

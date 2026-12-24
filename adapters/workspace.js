@@ -1,3 +1,4 @@
+import { investigator } from "../application/investigator.js";
 import * as publicationPolicy from "./research/publication.js";
 import * as diagnostics from "../diagnostics.js";
 
@@ -79,7 +80,9 @@ export function openCases({
         blocked: account?.blocked,
       };
     },
-    openInvestigator: (session, connection) =>
-      runtime(session, connection, path(session.state.id)),
+    openInvestigator(session, connection) {
+      session.review = connection.review;
+      return runtime(investigator(session), connection, path(session.state.id));
+    },
   });
 }

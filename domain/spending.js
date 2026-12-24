@@ -4,8 +4,7 @@ export function totalCost(state) {
   );
 }
 export function canSpend(state, amount) {
-  return (
-    state.budget == null ||
-    (state.cost < state.budget && state.cost + amount <= state.budget)
-  );
+  if (state.budget == null) return true;
+  const cost = totalCost(state);
+  return cost < state.budget && cost + amount <= state.budget;
 }
