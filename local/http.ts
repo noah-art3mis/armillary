@@ -93,7 +93,7 @@ export async function serve({
         return await servePage(req, res, path, origin);
       }
       const dataset = path.match(
-        /^\/api\/(druid|multifc-(?:dev|test|train))(?:\/([\w-]+))?$/,
+        /^\/api\/(factck|druid|multifc-(?:dev|test|train))(?:\/([\w-]+))?$/,
       );
       if (method === "GET" && dataset) {
         try {

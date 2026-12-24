@@ -68,6 +68,22 @@ export const datasets = [
     description:
       "Claims from multiple fact-checking publishers, each with its own rating system (dev set only).",
   },
+  {
+    id: "factck",
+    name: "FACTCK.BR",
+    credit: "FACTCK.BR · jghm-f",
+    licence: [
+      "MIT",
+      "https://github.com/jghm-f/FACTCK.BR/blob/57e25d742ea14cb912069d3f6e9a0333477bc9c3/LICENSE",
+    ],
+    columns: [
+      ["checker", "Fact-checker"],
+      ["published", "Fact-check date"],
+    ],
+    url: "https://github.com/jghm-f/FACTCK.BR",
+    description:
+      "Brazilian fact-checks in Portuguese. Dates are publication dates and do not set a search cutoff.",
+  },
 ];
 export function credits(dataset: (typeof datasets)[number]) {
   const links = [externalLink(dataset.credit + " ↗", dataset.url)];

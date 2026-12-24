@@ -102,7 +102,7 @@
       <details id="advanced">
         <summary id="advanced-label">Advanced</summary>
         <button hidden id="browse-averitec" aria-haspopup="dialog">
-          <span>Benchmark cases<small hidden id="benchmark-provider" class="block text-muted">Downloads from Hugging Face</small></span>
+          <span>Benchmark cases<small hidden id="benchmark-provider" class="block text-muted">Downloads from Hugging Face or GitHub</small></span>
         </button>
         <button id="download">Export knowledge graph</button>
       </details>
