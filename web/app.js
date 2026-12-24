@@ -1,3 +1,8 @@
+import { displayTime } from "./time.js";
+import { intake } from "./intake.js";
+import { homeScreen } from "./home.js";
+import { benchmarks } from "./benchmarks.js";
+import { caseFiles } from "./files.js";
 import { createReplay } from "./replay.js";
 import { pinnedCards } from "./pinned.js";
 import { evidenceCards, knowledgeDialog, qualifiers } from "./projections.js";
@@ -12,12 +17,9 @@ import { partition } from "../domain/history.js";
 import { hostedControls, appendReference } from "./hosted.js";
 import { bindLabels, english, languageFor, translate } from "./language.js";
 import { annotateAnswer } from "./answer-links.js";
-import { displayTime, parseTime } from "./time.js";
-import { thumbnail } from "./thumbnail.js";
 import { highlightedPassage } from "./excerpt.js";
-import { costPopover, costSummary, showTooltip } from "./costs.js";
+import { costPopover, costSummary } from "./costs.js";
 import { markdownBody, reportBody } from "./report-markdown.js";
-import { installChoices } from "./models.js";
 import { pulse } from "./pulse.js";
 import { graph } from "../prototype/graph.js";
 import { extractedLink, sourceLink, thread } from "../projections/graph.js";
@@ -42,11 +44,9 @@ import {
   reportText,
 } from "./journal.js";
 import { renderMedia } from "./media.js";
-import { archive, openArchive, graphJSON } from "../projections/archive.js";
 import { renderTokens } from "./tokens.js";
 import { icon, nodeTypes } from "./icons.js";
 import { $, button, node, externalLink } from "./dom.js";
-import { renderReference } from "./reference.js";
 let t = english;
 const message = $("message");
 const compact = matchMedia("(max-width: 959px)");
@@ -81,8 +81,7 @@ new ResizeObserver(([entry]) => {
   );
 }).observe($("case-summary"));
 
-let cards = {},
-  imported;
+let cards = {};
 const money = (n) =>
   Number(n).toLocaleString("en-US", {
     style: "currency",
@@ -98,7 +97,6 @@ let current,
   target,
   budget,
   activity = false,
-  files = [],
   revision = 0;
 const expanded = new Set();
 let allBranches = false;
@@ -125,52 +123,6 @@ async function operation(control, task) {
   } finally {
     control.disabled = false;
   }
-}
-let thumbnails = [];
-function attachments() {
-  for (const url of thumbnails) URL.revokeObjectURL(url);
-  thumbnails = [];
-  $("uploads").replaceChildren(
-    ...files.map((file, i) => {
-      const remove = button(file.name + " ×", () => {
-        files.splice(i, 1);
-        attachments();
-      });
-      if (file.type.startsWith("image/")) {
-        const image = node("img", "");
-        image.alt = "";
-        image.src = URL.createObjectURL(file);
-        thumbnails.push(image.src);
-        remove.prepend(image);
-      }
-      return remove;
-    }),
-  );
-}
-function attach(list) {
-  files.push(...list);
-  attachments();
-}
-$("attach").onclick = () => $("files").click();
-$("files").onchange = (e) => {
-  attach(e.target.files);
-  e.target.value = "";
-};
-$("claim").onpaste = (e) => {
-  if (e.clipboardData.files.length) attach(e.clipboardData.files);
-};
-function encode(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () =>
-      resolve({
-        name: file.name,
-        type: file.type,
-        data: reader.result.split(",")[1],
-      });
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
 }
 for (const [id, type] of [
   ["begin", "instruction"],
@@ -200,9 +152,7 @@ for (const [id, type] of [
   ["copy-report", "copy"],
 ])
   $(id).insertAdjacentHTML("afterbegin", icon(type));
-let submitting = false;
-let caseTitles = new Map(),
-  numbers = new Map();
+let numbers = new Map();
 for (const field of document.querySelectorAll(
   "#home button:not(.text-action),#home input:not([type=file]),#home select,#budget-sheet input,#budget-sheet button,#report .report-actions button",
 ))
@@ -211,59 +161,12 @@ for (const control of document.querySelectorAll(
   "#method-toggle,.toolbar button,#compose button,#activity,#connections,#expand",
 ))
   control.classList.add("control", "compact");
-const timeInput = $("source-date"),
-  picker = $("date-picker");
-$("pick-time").onclick = () => {
-  picker.value = parseTime(timeInput.value) ?? "";
-  if (picker.showPicker) picker.showPicker();
-  else picker.click();
-};
-picker.oninput = () => {
-  timeInput.value = displayTime(picker.value);
-};
-timeInput.onchange = () => {
-  const time = parseTime(timeInput.value);
-  if (time) timeInput.value = displayTime(time);
-};
-$("context-toggle").onclick = () => {
-  $("context").hidden = !$("context").hidden;
-  $("context-toggle").setAttribute("aria-expanded", !$("context").hidden);
-};
 const header = document.querySelector("#workbench header");
 const brand = header.querySelector("h1");
 brand.append(document.querySelector(".beta-label"));
 document
   .querySelector("#home-footer nav")
   .prepend(header.querySelector(".byline"));
-$("new-case").hidden = false;
-const newInvestigation = $("new-case").cloneNode(true);
-newInvestigation.id = "menu-new-case";
-newInvestigation.onclick = () => $("menu").hidePopover();
-$("new-case").before(newInvestigation);
-$("cases").before($("new-case"));
-$("case-title").after($("open-report"));
-$("open-report").classList.add("control", "compact", "primary", "report-link");
-$("new-case").onclick = $("close-saved").onclick = () => $("saved").close();
-$("saved").onclick = (e) => {
-  if (
-    e.target === $("saved") &&
-    e.clientX < $("saved").getBoundingClientRect().left
-  )
-    $("saved").close();
-};
-$("home-library").prepend(
-  $("menu-library").querySelector("svg").cloneNode(true),
-);
-for (const id of ["menu-library", "home-library"]) {
-  $(id).onclick = () => {
-    $("menu").hidePopover();
-    $("backup-error").textContent = "";
-    $("zip-help").hidden = !account.enabled;
-    $("guest-history").hidden = !account.enabled || account.signedIn;
-    $("saved").showModal();
-    showCases();
-  };
-}
 function tokens() {
   renderTokens($("tokens"), renderInspector);
   const list = node("section", "");
@@ -285,205 +188,6 @@ $("token-theme").onclick = () => {
 };
 $("show-tokens").onclick = () =>
   ($("tokens-back").hash = location.hash || "#start");
-const deletion = $("delete-case");
-function confirmDeletion(trigger, id) {
-  const confirm = $("confirm-delete");
-  confirm.onclick = () =>
-    operation(confirm, async () => {
-      deletion.hidePopover();
-      await api(caseUrl(id), undefined, "DELETE");
-      if (current?.id === id) location.hash = "";
-      else await showCases();
-    });
-  deletion.onbeforetoggle = (event) =>
-    trigger.setAttribute("aria-expanded", event.newState === "open");
-  deletion.showPopover({ source: trigger });
-  const box = trigger.getBoundingClientRect();
-  const gap = parseFloat(
-    getComputedStyle(deletion).getPropertyValue("--space-2"),
-  );
-  deletion.style.left = Math.max(gap, box.right - deletion.offsetWidth) + "px";
-  const above = box.top - gap - deletion.offsetHeight;
-  deletion.style.top =
-    (box.bottom + gap + deletion.offsetHeight <= innerHeight
-      ? box.bottom + gap
-      : Math.max(gap, above)) + "px";
-}
-$("saved").addEventListener("scroll", () => deletion.hidePopover());
-window.addEventListener("resize", () => deletion.hidePopover());
-function providerSettings(provider) {
-  $("access").textContent = t(provider?.reason) ?? "";
-}
-async function home() {
-  const n = revision;
-  const { providers, cases, searchProviders, hosted } =
-    await api("/api/config");
-  if (n !== revision) return;
-  account.update(hosted);
-  caseTitles = new Map(cases.map((c) => [c.id, c.title]));
-  const live = providers.filter((p) => p.id !== "airport");
-  const select = $("provider");
-  installChoices(account.models(live), searchProviders, t);
-  const update = () => {
-    const p = live.find((p) => p.id === select.value);
-    providerSettings(p);
-    $("begin").disabled = submitting;
-    $("begin").dataset.available = String(!!p?.available);
-  };
-  select.onchange = update;
-  update();
-  $("home").hidden = !!current;
-}
-const previews = new WeakMap();
-const visible = new IntersectionObserver((entries) => {
-  for (const { target, isIntersecting } of entries)
-    if (isIntersecting && target.isConnected && previews.has(target)) {
-      visible.unobserve(target);
-      target.replaceWith(thumbnail(previews.get(target)));
-    }
-});
-$("saved").addEventListener("close", () => visible.disconnect());
-let listRequest = 0;
-async function showCases() {
-  const request = ++listRequest;
-  const active = () => request === listRequest && $("saved").open;
-  visible.disconnect();
-  $("cases").replaceChildren();
-  $("empty").hidden = $("export-all").hidden = true;
-  $("list-error").textContent = "";
-  $("list-loading").hidden = false;
-  let cases;
-  try {
-    cases = await api("/api/cases");
-  } catch (e) {
-    if (active()) $("list-error").textContent = e.message;
-    return;
-  } finally {
-    if (active()) $("list-loading").hidden = true;
-  }
-  if (!active()) return;
-  caseTitles = new Map(cases.map((c) => [c.id, c.title]));
-  $("cases").replaceChildren(
-    ...cases.map((c) => {
-      const row = node("div", "");
-      const link = node("a");
-      const title = node("span", c.title);
-      const slot = document.createElementNS(
-        "http://www.w3.org/2000/svg",
-        "svg",
-      );
-      slot.setAttribute("aria-hidden", "true");
-      previews.set(slot, c.graph);
-      visible.observe(slot);
-      link.append(slot, title);
-      link.href = caseHash(c.id);
-      link.onclick = () => $("saved").close();
-      const timestamp = node(
-        "small",
-        t(c.status) +
-          " · " +
-          new Date(c.updatedAt).toLocaleString(
-            document.documentElement.lang === "en"
-              ? "en-GB"
-              : document.documentElement.lang,
-            {
-              dateStyle: "short",
-              timeStyle: "short",
-              hourCycle: "h23",
-            },
-          ),
-      );
-      const remove = button("", () => confirmDeletion(remove, c.id));
-      remove.classList.add("delete-case");
-      remove.setAttribute("aria-label", t("Delete investigation"));
-      remove.setAttribute("aria-expanded", "false");
-      remove.setAttribute("aria-controls", deletion.id);
-      remove.innerHTML = icon("delete");
-      row.append(link, timestamp, remove);
-      return row;
-    }),
-  );
-  $("empty").hidden = cases.length > 0;
-  $("export-all").hidden = !account.enabled || !cases.length;
-}
-async function create() {
-  if (submitting || $("begin").disabled) return;
-  const n = revision;
-  const input = $("claim").value;
-  const text = input.trim();
-  const provider = $("provider").value;
-  const modelId = $("provider").dataset.modelId;
-  const searchProvider = $("search-provider").value;
-  const limit = $("budget");
-  if (!limit.validity.valid) {
-    $("settings").showModal();
-    limit.reportValidity();
-    return;
-  }
-  const amount = limit.value ? limit.valueAsNumber : undefined;
-  const draftTime = timeInput.value;
-  const time = parseTime(draftTime),
-    place = $("source-place").value.trim();
-  if (draftTime.trim() && !time) {
-    if ($("context").hidden) $("context-toggle").click();
-    timeInput.focus();
-    return error(t("Enter a valid local date and time (DD/MM/YYYY HH:mm)."));
-  }
-  const endPublishedDate =
-    (!$("sample-id").hidden && $("sample-id").dataset.cutoff) ||
-    (time ? new Date(time).toISOString() : undefined);
-  const uploads = [...files];
-  if (!text && !uploads.length)
-    return error(t("Enter a claim or attach a file."));
-  submitting = true;
-  $("begin").disabled = true;
-  error("");
-  try {
-    const encoded = await Promise.all(uploads.map(encode));
-    if (n !== revision) return;
-    const data = await api("/api/cases", {
-      provider,
-      modelId,
-      searchProvider,
-      text,
-      files: encoded,
-      funding: account.funding(),
-      sampleId:
-        account.enabled && !$("sample-id").hidden
-          ? $("sample-id").dataset.id
-          : undefined,
-      endPublishedDate,
-      time:
-        time ||
-        (!$("sample-id").hidden && $("sample-id").dataset.date) ||
-        undefined,
-      place: place || undefined,
-      budget: amount,
-    });
-    if (n !== revision) return;
-    files = files.filter((f) => !uploads.includes(f));
-    attachments();
-    if (timeInput.value === draftTime) timeInput.value = "";
-    if ($("source-place").value.trim() === place) $("source-place").value = "";
-    if ($("claim").value === input) {
-      $("claim").value = "";
-      $("sample-id").hidden = true;
-    }
-    history.pushState(null, "", caseHash(data.id));
-    navigate(data);
-  } catch (e) {
-    if (
-      n === revision &&
-      account.enabled &&
-      (e.code === "guest_limit" || e.status === 507)
-    )
-      await home().catch(() => {});
-    if (n === revision) error(e.message);
-  } finally {
-    submitting = false;
-    $("begin").disabled = false;
-  }
-}
 for (const [field, submit] of [
   ["claim", "begin"],
   ["message", "send"],
@@ -500,397 +204,7 @@ for (const [field, submit] of [
     if (!event.repeat && !$(submit).disabled) $(submit).click();
   });
 }
-$("submit-case").onsubmit = (e) => {
-  e.preventDefault();
-  if ($("begin").dataset.available === "false") $("settings").showModal();
-  else create();
-};
-$("claim").oninput = () => ($("sample-id").hidden = true);
 
-const comparisonColumns = [
-  ["speaker", "Speaker"],
-  ["reportingSource", "Reporting source"],
-  ["location", "Location"],
-  ["types", "Claim type"],
-  ["strategies", "Checking strategy"],
-  ["answerTypes", "Answer types"],
-  ["formats", "Source formats"],
-  ["reannotation", "Required reannotation"],
-];
-const benchmark = $("benchmark");
-const datasets = [
-  {
-    id: "averitec",
-    name: "AVeriTeC",
-    columns: comparisonColumns,
-    url: "https://fever.ai/dataset/averitec.html",
-    description:
-      "Claims with questions, answers and web sources explaining each verdict (dev set only).",
-  },
-  {
-    id: "druid",
-    name: "DRUID",
-    columns: [
-      ["claimant", "Claimant or subject"],
-      ["passages", "Passages"],
-      ["sources", "Sources"],
-      ["earliest", "Earliest evidence"],
-      ["latest", "Latest evidence"],
-    ],
-    url: "https://huggingface.co/datasets/copenlu/druid",
-    description:
-      "Evidence passages annotated for relevance and whether they support or contradict a claim (single split).",
-  },
-  {
-    id: "multifc-dev",
-    name: "MultiFC",
-    columns: [
-      ["linkHost", "Link host"],
-      ["speaker", "Speaker"],
-      ["checker", "Fact-checker"],
-      ["categories", "Categories"],
-      ["published", "Fact-check date"],
-    ],
-    url: "https://huggingface.co/datasets/pszemraj/multi_fc",
-    description:
-      "Claims from multiple fact-checking publishers, each with its own rating system (dev set only).",
-  },
-];
-let selectedDataset = datasets[0];
-const datasetTabs = datasets.map((dataset, index) => {
-  const tab = node("button", dataset.name);
-  tab.id = "tab-" + dataset.id;
-  tab.className = "dataset-tab";
-  tab.setAttribute("role", "tab");
-  tab.setAttribute("aria-controls", "benchmark-panel");
-  tab.onclick = () => {
-    if (dataset === selectedDataset) return;
-    selectedDataset = dataset;
-    loadCases();
-  };
-  tab.onkeydown = (event) => {
-    const last = datasetTabs.length - 1;
-    const next = {
-      ArrowLeft: index === 0 ? last : index - 1,
-      ArrowRight: index === last ? 0 : index + 1,
-      Home: 0,
-      End: last,
-    }[event.key];
-    if (next === undefined) return;
-    event.preventDefault();
-    datasetTabs[next].focus();
-    datasetTabs[next].click();
-  };
-  $("benchmark-tabs").append(tab);
-  return tab;
-});
-const resizeCases = new ResizeObserver(() => {
-  if (benchmark.open) $("benchmark-list").onscroll?.();
-});
-benchmark.onclose = () => resizeCases.disconnect();
-$("close-benchmark").onclick = () => benchmark.close();
-$("hosted-sample").onclick = () => {
-  $("menu").hidePopover();
-  if (submitting) return;
-  const owner = revision;
-  operation($("hosted-sample"), async () => {
-    const item = await api("/api/averitec");
-    if (owner === revision) await openSample(item);
-  });
-};
-$("browse-averitec").onclick = () => {
-  $("menu").hidePopover();
-  if (submitting) return;
-  benchmark.showModal();
-  loadCases();
-};
-async function loadCases() {
-  const { id: dataset, description, url, columns } = selectedDataset;
-  datasetTabs.forEach((tab, index) => {
-    const selected = datasets[index] === selectedDataset;
-    tab.tabIndex = selected ? 0 : -1;
-    tab.setAttribute("aria-selected", String(selected));
-    if (selected) $("benchmark-panel").setAttribute("aria-labelledby", tab.id);
-  });
-  $("benchmark-description").querySelector("span").textContent = t(description);
-  $("benchmark-description").querySelector("a").href = url;
-
-  const list = $("benchmark-list"),
-    search = $("benchmark-search"),
-    shuffle = $("benchmark-shuffle"),
-    count = $("benchmark-count");
-  const table = node("table"),
-    header = table.createTHead(),
-    titles = header.insertRow();
-  table.dataset.benchmark = dataset;
-  table.setAttribute("aria-labelledby", "tab-" + dataset);
-  for (const title of [
-    "Claim",
-    ...columns.map(([, label]) => label),
-    "Options",
-  ]) {
-    const th = node("th", t(title));
-    th.scope = "col";
-    titles.append(th);
-  }
-  list.replaceChildren(table);
-  search.value = "";
-  search.oninput = shuffle.onclick = null;
-  shuffle.disabled = true;
-  count.textContent = t("Loading…");
-  list.onscroll = null;
-  resizeCases.disconnect();
-  const active = () => benchmark.open && search.oninput === filter;
-  let cases;
-  const rows = new Map();
-  function filter() {
-    hideTip();
-    const query = search.value.trim().toLowerCase();
-    const matches = [];
-    cases.forEach((item, index) => {
-      if ((item.id + " " + item.claim).toLowerCase().includes(query))
-        matches.push(index);
-    });
-    count.textContent = matches.length
-      ? matches.length + " / " + cases.length
-      : t("No matching cases");
-    shuffle.disabled = matches.length < 2;
-    shuffle.onclick = () => {
-      // Shuffle only matching positions, always leading with a different case.
-      for (let i = 0; i < matches.length - 1; i++) {
-        const start = i === 0 ? 1 : i;
-        const j = start + Math.floor(Math.random() * (matches.length - start));
-        const a = matches[i],
-          b = matches[j];
-        [cases[a], cases[b]] = [cases[b], cases[a]];
-      }
-      filter();
-    };
-    table.replaceChildren(header);
-    table.hidden = !matches.length;
-    list.scrollTop = 0;
-    let index = 0;
-    function fill() {
-      while (
-        index < matches.length &&
-        list.scrollHeight <= list.scrollTop + list.clientHeight + 1
-      ) {
-        const item = cases[matches[index++]];
-        if (!rows.has(item)) rows.set(item, caseRow(item, dataset, columns));
-        table.append(rows.get(item));
-      }
-    }
-    list.onscroll = fill;
-    resizeCases.observe(list);
-    resizeCases.observe(table);
-    fill();
-  }
-  search.oninput = filter;
-  search.disabled = true;
-  try {
-    cases = await api("/api/" + dataset);
-    if (!active()) return;
-    search.disabled = false;
-
-    filter();
-  } catch (e) {
-    if (!active()) return;
-    list.textContent = t(e.message);
-    count.textContent = "";
-  }
-}
-
-const referenceDialog = $("benchmark-reference");
-$("dismiss-reference").onclick = $("close-reference").onclick = () =>
-  referenceDialog.close();
-async function openReference(item, dataset) {
-  const content = node("div");
-  $("reference-body").replaceChildren(content);
-  $("reference-claim").textContent = item.claim;
-  $("reference-id").textContent = [item.id, item.date]
-    .filter(Boolean)
-    .join(" · ");
-  content.textContent = t("Loading…");
-  referenceDialog.showModal();
-  referenceDialog.querySelector(".report-sheet").scrollTop = 0;
-  try {
-    const id = encodeURIComponent(item.id.slice(dataset.length + 1));
-    const data = await api("/api/" + dataset + "/" + id);
-    if (data.claim !== item.claim) throw Error();
-    content.replaceChildren(
-      node("strong", data.label ?? t("No reference verdict")),
-    );
-    renderReference(content, data, t);
-  } catch {
-    content.textContent = t(
-      dataset === "averitec"
-        ? "Reference unavailable. Save the full development set as ~/.armillary/averitec-reference.json."
-        : "Dataset unavailable",
-    );
-  }
-}
-
-const tip = $("benchmark-tip");
-function hideTip() {
-  tip.hidePopover();
-}
-$("benchmark-list").addEventListener("scroll", hideTip);
-window.addEventListener("resize", hideTip);
-benchmark.addEventListener("close", hideTip);
-referenceDialog.addEventListener("close", hideTip);
-benchmark.addEventListener("cancel", (event) => {
-  if (tip.matches(":popover-open")) {
-    event.preventDefault();
-    hideTip();
-  }
-});
-function option(label, description, glyph, action) {
-  const title = t(label);
-  const control = button("", () => {
-    hideTip();
-    action();
-  });
-  control.setAttribute("aria-label", title);
-  control.innerHTML = icon(glyph);
-  control.append(node("span", title));
-  function show() {
-    tip.replaceChildren(node("strong", title), node("div", t(description)));
-    showTooltip(control, tip);
-  }
-  control.onpointerenter = (e) => {
-    if (e.pointerType !== "touch") show();
-  };
-  control.onpointerleave = control.onblur = hideTip;
-  control.onfocus = show;
-  control.setAttribute("aria-description", t(description));
-  return control;
-}
-
-function caseRow(item, dataset, columns) {
-  const group = node("tbody"),
-    row = group.insertRow(),
-    claim = row.insertCell();
-  claim.append(
-    node(
-      "small",
-      [item.id, item.date || t("No date cutoff")].filter(Boolean).join(" · "),
-    ),
-    node("p", item.claim),
-  );
-  for (const [key, label] of columns) {
-    const td = row.insertCell(),
-      value = item.metadata?.[key];
-    td.dataset.label = t(label);
-    if (
-      key === "categories" &&
-      value?.startsWith("['") &&
-      value.endsWith("']")
-    ) {
-      td.textContent = value.slice(2, -2).split("', '").join(", ");
-    } else if (Array.isArray(value) && value.length) {
-      for (const text of value) td.append(node("div", text));
-    } else
-      td.textContent =
-        typeof value === "boolean"
-          ? t(value ? "Yes" : "No")
-          : value === "" || value == null || Array.isArray(value)
-            ? "–"
-            : value;
-  }
-  const options = row.insertCell();
-  options.className = "case-options";
-  const use = option(
-    "Use as example",
-    "Load this example without starting an investigation.",
-    "correction",
-    () => openSample(item),
-  );
-  const full = option(
-    "Full reference",
-    "View the original verdict and supporting material.",
-    "report",
-    () => openReference(item, dataset),
-  );
-  full.setAttribute("aria-haspopup", "dialog");
-  options.append(use, full);
-  row.onclick = (event) => {
-    if (event.target.closest("button")) return;
-    const selection = window.getSelection();
-    if (
-      selection &&
-      !selection.isCollapsed &&
-      selection.containsNode(row, true)
-    )
-      return;
-    full.focus({ preventScroll: true });
-    full.click();
-  };
-  return group;
-}
-
-async function openSample(item) {
-  if (submitting) return;
-  if (
-    message.value &&
-    !confirm(t("Discard your unsent message and open this claim?"))
-  )
-    return;
-  const claim = $("claim"),
-    time = $("source-date"),
-    place = $("source-place");
-  if (
-    ((claim.value && $("sample-id").hidden) ||
-      files.length ||
-      time.value ||
-      place.value) &&
-    !confirm(
-      t("Replace the current claim, files, time and place with this example?"),
-    )
-  )
-    return;
-  benchmark.close();
-  files = [];
-  attachments();
-  time.value = place.value = "";
-  claim.value = item.claim;
-  $("sample-id").dataset.id = item.id;
-  $("sample-id").dataset.date = item.date ?? "";
-  $("sample-id").dataset.cutoff = item.endPublishedDate ?? "";
-  $("sample-id").textContent =
-    item.id +
-    (item.endPublishedDate
-      ? " · Exa · " +
-        t("Published before") +
-        " " +
-        displayTime(item.endPublishedDate)
-      : " · " + t("No date cutoff"));
-  $("sample-id").hidden = false;
-  if ($("home").hidden) {
-    history.pushState(null, "", "#start");
-    await navigate();
-  }
-  if (!$("home").hidden) claim.focus();
-}
-
-$("settings-toggle").onclick = async () => {
-  $("menu").hidePopover();
-  if (current) {
-    const owner = revision;
-    try {
-      const { providers, hosted } = await api("/api/config");
-      if (owner !== revision) return;
-      account.update(hosted);
-      providerSettings(providers.find((p) => p.id === current.provider));
-    } catch (e) {
-      error(e.message);
-      return;
-    }
-  }
-  $("settings").showModal();
-};
-$("open-privacy").onclick = () => $("privacy").showModal();
-$("close-privacy").onclick = () => $("privacy").close();
-$("close-settings").onclick = () => $("settings").close();
 let methodPin;
 async function navigate(data) {
   const fromCase = !!current && !$("example").hidden && !$("workbench").hidden;
@@ -906,7 +220,7 @@ async function navigate(data) {
   else replay.exit();
   const toCase =
     location.hash.startsWith("#case=") ||
-    (location.hash === "#archive" && imported);
+    (location.hash === "#archive" && files.imported);
   const toHome =
     !toCase && !["#tokens", "#methodology"].includes(location.hash);
   const flight = navigateSky?.(
@@ -920,7 +234,7 @@ async function navigate(data) {
     revealHome = await flight;
     if (n !== revision) return;
   }
-  referenceDialog.close();
+  $("benchmark-reference").close();
   pinned.clear();
   $("knowledge-view").close();
   $("benchmark").close();
@@ -990,7 +304,7 @@ async function navigate(data) {
     header.prepend(brand);
     const snapshot =
       location.hash === "#archive"
-        ? imported
+        ? files.imported
         : (data ??
           (await api(caseUrl(decodeURIComponent(location.hash.slice(6))))));
     if (n === revision) {
@@ -1422,7 +736,7 @@ function renderInspector(body, e, code, parent, onCorrect) {
     if (result.text) body.append(markdownBody(result.text));
   }
   for (const id of e.cases ?? []) {
-    const link = node("a", caseTitles.get(id) ?? t("Earlier case") + " " + id);
+    const link = node("a", library.title(id) ?? t("Earlier case") + " " + id);
     link.href = caseHash(id);
     body.append(link);
   }
@@ -1663,78 +977,6 @@ $("copy-report").onclick = async () => {
     );
   }
 };
-$("import-case").onclick = () => {
-  $("backup-error").textContent = "";
-  $("archive").click();
-};
-$("archive").onchange = async () => {
-  const file = $("archive").files[0];
-  $("archive").value = "";
-  if (!file) return;
-  try {
-    const value = openArchive(await file.text());
-    imported = value;
-    history.pushState(null, "", "#archive");
-    navigate();
-  } catch {
-    const warning = t("Choose a saved Armillary case data file.");
-    if ($("saved").open) $("backup-error").textContent = warning;
-    else error(warning);
-  }
-};
-function download(contents, name, type) {
-  const link = node("a", "");
-  link.href = URL.createObjectURL(new Blob([contents], { type }));
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href));
-}
-$("export-all").onclick = async () => {
-  const button = $("export-all");
-  button.disabled = true;
-  $("backup-error").textContent = "";
-  try {
-    download(
-      await api("/api/cases/export"),
-      "armillary.zip",
-      "application/zip",
-    );
-  } catch {
-    $("backup-error").textContent = t("Export failed. Try again.");
-  } finally {
-    button.disabled = false;
-  }
-};
-$("save").onclick = () => {
-  $("menu").hidePopover();
-  download(archive(current), "case.json", "application/json");
-};
-$("download").onclick = () => {
-  $("menu").hidePopover();
-  download(graphJSON(current), "graph.jsonld", "application/ld+json");
-};
-$("copy-link").onclick = async () => {
-  try {
-    await navigator.clipboard.writeText(location.href);
-    $("copy-link").querySelector("span").textContent = t(
-      account.enabled ? "Copied" : "Copied · opens on this device",
-    );
-  } catch {
-    error(
-      t(
-        account.enabled
-          ? "Copy the address from your browser."
-          : "Copy this local address from your browser.",
-      ),
-    );
-  }
-};
-$("menu").addEventListener("toggle", (event) => {
-  if (event.newState === "closed") $("advanced").open = false;
-  $("copy-link").querySelector("span").textContent = t(
-    account.enabled ? "Copy private case link" : "Copy local case link",
-  );
-});
 const replay = createReplay({
   speed: () => Number($("speed").value),
   changed: playbackLabel,
@@ -1806,6 +1048,50 @@ $("view-knowledge").onclick = () => {
   hidePreview();
   knowledge.show(current, t, numbers);
 };
+
+const translateKey = (key) => t(key);
+const getRevision = () => revision,
+  getCase = () => current;
+const account = hostedControls(api, translateKey, home);
+const submission = intake({
+  api,
+  account,
+  t: translateKey,
+  revision: getRevision,
+  error,
+  navigate,
+  home,
+  caseHash,
+});
+const library = homeScreen({
+  api,
+  t: translateKey,
+  operation,
+  revision: getRevision,
+  account,
+  caseHash,
+  current: getCase,
+  intake: submission,
+  error,
+});
+function home() {
+  return library.home();
+}
+benchmarks({
+  api,
+  t: translateKey,
+  operation,
+  revision: getRevision,
+  intake: submission,
+});
+const files = caseFiles({
+  api,
+  account,
+  t: translateKey,
+  error,
+  current: getCase,
+  navigate,
+});
 const language = $("language"),
   applyLabels = bindLabels(document.body);
 const preferenceKey = "armillary.language";
@@ -1845,7 +1131,7 @@ useMethodInspector((body, item) =>
     item.code,
   ),
 );
-const account = hostedControls(api, (key) => t(key), home);
+
 setLanguage(null);
 async function boot() {
   try {
