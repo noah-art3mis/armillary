@@ -221,6 +221,7 @@
             hidden={replay?.detailHidden ?? !detail?.visible}
             inert={replay?.detailInert ?? detail?.above !== undefined}
             data-above={replay?.detailAbove ?? detail?.above}
+            data-workspace-detail
             id={methodState.visible ? undefined : "detail"}
             aria-labelledby="detail-title"
             class={[

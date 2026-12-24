@@ -1,5 +1,5 @@
 import { hidePreview } from "../prototype/preview.ts";
-const element = (id: string) => document.getElementById(id)!;
+import { workspaceDetail } from "../ui/graph-state.svelte.ts";
 
 export function reportDialog(
   report: HTMLDialogElement,
@@ -25,7 +25,7 @@ export function reportDialog(
     },
     { capture: true, signal },
   );
-  const panel = element("detail"),
+  const panel = workspaceDetail(),
     panelHome = panel.parentNode!;
   let returnChip: HTMLButtonElement | undefined;
   function closeReference() {
@@ -70,6 +70,16 @@ export function reportDialog(
     closeReference,
     report,
     panel,
-    destroy: () => lifecycle.abort(),
+    destroy() {
+      lifecycle.abort();
+      clearPins(report);
+      // Restore nodes borrowed by the native top layer before binding a replacement dialog.
+      const preview = report.querySelector("#citation-preview");
+      if (preview) document.getElementById("workbench")!.append(preview);
+      if (report.contains(panel) && panelHome.isConnected) {
+        panel.removeAttribute("popover");
+        panelHome.append(panel);
+      }
+    },
   };
 }

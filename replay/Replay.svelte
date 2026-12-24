@@ -7,7 +7,10 @@
   import Report from "../ui/Report.svelte";
   import { mountMethodology } from "../prototype/methodology.ts";
   import type { Logo } from "../prototype/chrome.ts";
-  import { workbenchControls } from "../ui/graph-state.svelte.ts";
+  import {
+    workbenchControls,
+    workspaceDetail,
+  } from "../ui/graph-state.svelte.ts";
   import { graph, type Camera } from "../prototype/graph.ts";
   import Journal from "../prototype/Journal.svelte";
   import { Journal as JournalState } from "../prototype/journal.svelte.ts";
@@ -345,7 +348,7 @@
       bindings = new AbortController();
       const { signal } = bindings;
       map = query(".canvas .map");
-      panel = query("#detail");
+      panel = workspaceDetail();
       panelHome = panel.parentElement!;
       conversation = query("#conversation");
       menu = query("#menu");
@@ -392,6 +395,11 @@
     workbenchControls.reconnect = () => {
       if (map.isConnected && report.isConnected) return;
       bindings.abort();
+      if (report.contains(panel)) {
+        panel.removeAttribute("popover");
+        panelHome.append(panel);
+        returnChip = undefined;
+      }
       drawers.destroy();
       connect();
       update++;

@@ -31,4 +31,11 @@ export class GraphControls {
   center?: () => void;
   navigate?: (event: MouseEvent) => void;
 }
+export function workspaceDetail() {
+  const panel = document.querySelector<HTMLElement>(
+    "#example [data-workspace-detail]",
+  );
+  if (!panel) throw Error("Missing workspace inspector");
+  return panel;
+}
 export const workbenchControls = new GraphControls();

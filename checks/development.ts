@@ -131,6 +131,16 @@ async function verifyUpdates(
         "/ui/" + name + ".svelte",
       );
       assert.ok(mod);
+      if (name === "Report" && mode !== "development")
+        await check(async (page) => {
+          await page.click("#open-report");
+          const citation = page
+            .locator("#report .citation,#report [data-node^=citation-]")
+            .first();
+          await citation.focus();
+          await citation.press("Enter");
+          await page.locator("#report #detail").waitFor();
+        });
       edit(name);
       await client.reloadModule(mod);
       if (name === "GraphCard")
@@ -142,6 +152,11 @@ async function verifyUpdates(
           await page
             .locator("#report[data-edited]")
             .waitFor({ state: "attached" });
+          if (
+            !(await page.locator("#citation-preview").count()) ||
+            !(await page.locator("#example #detail").count())
+          )
+            throw Error("Report replacement lost workbench elements");
           await page.click("#open-report");
           await page.locator("#report[open]").waitFor();
           await page.click("#dismiss-report");

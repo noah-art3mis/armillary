@@ -5,7 +5,10 @@ import { element as $ } from "../web/elements.ts";
 import { mountMethodology } from "./methodology.ts";
 import { standalone } from "./mount.ts";
 import { nodePreview } from "./preview.ts";
-import { workbenchControls } from "../ui/graph-state.svelte.ts";
+import {
+  workbenchControls,
+  workspaceDetail,
+} from "../ui/graph-state.svelte.ts";
 import { graph } from "./graph.ts";
 import { records, returnSteps } from "./session.ts";
 let report = $<HTMLDialogElement>("report");
@@ -32,7 +35,7 @@ function redraw() {
 }
 let active = "main",
   frame: number;
-let detail = $("detail");
+let detail = workspaceDetail();
 
 function follow(id: string) {
   drawers.reveal(id);
@@ -52,7 +55,7 @@ workbenchControls.reconnect = () => {
   clearHover();
   drawers.destroy();
   drawers = standalone.connect(follow, dismiss);
-  detail = $("detail");
+  detail = workspaceDetail();
   redraw();
 };
 function inspect(id: string) {
