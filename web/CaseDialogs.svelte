@@ -30,7 +30,7 @@
   id="budget-sheet"
   bind:this={sheet}
   onclose={apply}
-  class="w-[min(430px,90vw)] p-[22px] bg-panel text-ink m-auto"
+  class="w-[min(430px,90vw)] p-[22px] border border-line rounded-xl bg-panel text-ink m-auto"
   aria-labelledby="budget-title"
 >
   <form method="dialog">
@@ -39,7 +39,7 @@
       USD
       <!-- svelte-ignore a11y_autofocus (initial focus when the user opens this dialog) -->
       <input
-        class="control"
+        class="control block w-full mt-2 [appearance:textfield]"
         id="amount"
         bind:value={amount}
         autofocus
@@ -54,7 +54,7 @@
         {labels.t("The new amount applies when you resume.")}
       </span>
     </p>
-    <div class="budget-actions">
+    <div class="budget-actions flex flex-row-reverse justify-end gap-2">
       <button value="apply" class="control primary">
         {labels.t("Apply")}
       </button><button class="control" value="cancel" formnovalidate>

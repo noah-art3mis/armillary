@@ -65,6 +65,7 @@
 
 <dialog
   id="saved"
+  class="border border-line text-ink bg-panel p-6 m-0 top-0 right-0 bottom-0 left-auto max-h-none h-dvh w-[min(420px,96vw)] max-w-none overflow-auto backdrop:bg-[#0007]"
   aria-labelledby="saved-title"
   bind:this={saved}
   onclose={() => visible?.disconnect()}
@@ -78,7 +79,9 @@
   }}
 >
   <div>
-    <h3 id="saved-title">{labels.t("Saved investigations")}</h3>
+    <h3 id="saved-title" class="pr-(--compact-height) mb-4">
+      {labels.t("Saved investigations")}
+    </h3>
     <button
       id="close-saved"
       onclick={() => saved.close()}
@@ -136,6 +139,7 @@
   </p>
   <a
     id="new-case"
+    class="grid grid-cols-[72px_minmax(0,1fr)_auto] gap-x-2 gap-y-1 border-t border-line wrap-anywhere items-center py-4 text-accent no-underline font-body text-[15px] leading-[1.4] font-normal hover:bg-(--hover) focus-visible:bg-(--hover)"
     href="#start"
     onclick={() => saved.close()}
     hidden={homeState.visible}
@@ -148,27 +152,29 @@
     {#if $library}
       {#each $library.cases ?? [] as item (item.id)}
         <div
-          class="grid grid-cols-[72px_minmax(0,1fr)_auto] gap-x-2 gap-y-1 py-2 wrap-anywhere"
+          class="grid grid-cols-[72px_minmax(0,1fr)_auto] gap-x-2 gap-y-1 py-2 border-t border-line wrap-anywhere"
         >
           <a
             href={caseHash(item.id)}
-            class="grid grid-cols-subgrid grid-rows-subgrid"
+            class="grid grid-cols-subgrid grid-rows-subgrid row-start-1 row-end-3 col-start-1 col-end-3 rounded-(--radius-control) font-body text-[15px] leading-[1.4] font-normal text-ink no-underline hover:bg-(--hover) hover:text-accent focus-visible:bg-(--hover) focus-visible:text-accent"
             onclick={() => saved.close()}
           >
             <svg
               aria-hidden="true"
               viewBox="0 0 100 80"
-              class="self-center w-full text-accent"
+              class="row-span-2 self-center w-full text-accent"
               {@attach preview(item.graph)}
             ></svg>
             <span class="pt-2 self-end">{item.title}</span>
           </a>
-          <small class="pb-2 text-muted text-balance pointer-events-none">
+          <small
+            class="pb-2 row-start-2 col-start-2 font-mono text-[12px] leading-[1.4] font-normal text-muted text-balance pointer-events-none"
+          >
             {$library.t(item.status)} · {timestamp(item.updatedAt)}
           </small>
           <button
             type="button"
-            class="control compact delete-case grid place-items-center self-center"
+            class="control compact delete-case row-start-1 row-end-3 col-start-3 size-(--control-height) p-0 bg-transparent border-0 text-muted hover:bg-(--hover) hover:text-ink focus-visible:bg-(--hover) focus-visible:text-ink aria-expanded:bg-(--hover) aria-expanded:text-ink [&_svg]:size-4.5 [&_svg]:stroke-current [&_svg]:stroke-[1.75] [&_svg]:fill-none grid place-items-center self-center"
             aria-label={$library.t("Delete investigation")}
             aria-expanded={pending === item.id}
             aria-controls="delete-case"
@@ -180,7 +186,7 @@
       {/each}
     {/if}
   </div>
-  <p id="empty" hidden={$library?.cases?.length !== 0}>
+  <p id="empty" class="text-muted" hidden={$library?.cases?.length !== 0}>
     {labels.t("No saved investigations")}
   </p>
   <div
@@ -194,13 +200,15 @@
     aria-labelledby="delete-title"
     aria-describedby="delete-description"
   >
-    <h4 id="delete-title">{labels.t("Delete investigation")}</h4>
-    <p id="delete-description">
+    <h4 id="delete-title" class="text-[16px] font-semibold">
+      {labels.t("Delete investigation")}
+    </h4>
+    <p id="delete-description" class="mt-2 mb-4 wrap-anywhere text-muted">
       {labels.t(
         "Permanently deletes this investigation and its stored files. External copies are not affected.",
       )}
     </p>
-    <div>
+    <div class="flex justify-end gap-2">
       <!-- svelte-ignore a11y_autofocus (initial focus when the user opens this dialog) -->
       <button
         class="control"
