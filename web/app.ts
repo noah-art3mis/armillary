@@ -26,9 +26,8 @@ import { reportDialog, investigationSheet } from "./panels.ts";
 import { installDrawers } from "../prototype/drawers.ts";
 
 import { reportText } from "./report-text.ts";
-import { installLog, renderReport } from "./journal-view.ts";
 
-import { installTransfers } from "./transfers.ts";
+import { transfers } from "./transfers.svelte.ts";
 import { renderTokens } from "./tokens.ts";
 import { element as $ } from "./elements.ts";
 
@@ -117,25 +116,27 @@ function render(data: View) {
   const snapshot = workspace.show(data, t);
   hidePreview();
 
-  // Geometry is read synchronously by the graph and journal below.
-  flushSync();
-  const billing = costSummary(
+  workspace.billing = costSummary(
     replaying ?? data,
     workspace.budget,
     money,
     t,
     document.documentElement.lang,
   );
-  costs.render(billing);
+
   error(workspace.interruption ? "" : t(data.error ?? ""));
   const running = data.status === "running";
-  renderReport($("report-content"), data, {
-    loadReference: comparison(data, api, account.enabled),
-    chip: citation,
-    t,
-    billing,
+  workspace.comparison = comparison(data, api, account.enabled);
+  workspace.journal = {
     view: snapshot,
-  });
+    t,
+    chip: eventButton,
+    openReport: () => $("open-report").click(),
+    citation,
+  };
+  // The graph reads toolbar geometry and journal positions synchronously.
+  flushSync();
+  costs.refresh();
   graph.draw();
   notes();
   detail();
@@ -156,19 +157,10 @@ function render(data: View) {
       },
     );
 }
-const renderConversation = installLog($("conversation"));
 function notes() {
-  const current = active();
-  renderConversation(current, {
-    view: view.snapshot,
-    t,
-    chip: eventButton,
-    openReport: () => $("open-report").click(),
-    citation,
-  });
   if (workspace.playback) {
     const row = $("conversation").lastElementChild;
-    row?.setAttribute("aria-current", "step");
+
     if (row instanceof HTMLElement)
       document
         .getElementById("node-" + row.dataset.event)
@@ -188,31 +180,19 @@ function detail() {
   $("detail").hidden = !e;
   if (e) inspect(e);
 }
-const logStyle = $<HTMLSelectElement>("log-style");
-const logKey = "armillary.logView";
-try {
-  if (localStorage.getItem(logKey) === "timeline") logStyle.value = "timeline";
-} catch {}
-$("conversation").dataset.view = logStyle.value;
-logStyle.onchange = () => {
-  $("conversation").dataset.view = logStyle.value;
-  try {
-    localStorage.setItem(logKey, logStyle.value);
-  } catch {}
-};
 const allowMotion = matchMedia("(prefers-reduced-motion: no-preference)");
 const navigateSky = homeSky(
   document.querySelector<HTMLCanvasElement>("canvas.sky")!,
   allowMotion,
 );
-$<HTMLButtonElement>("run").onclick = () =>
+workspace.onRun = (control) =>
   send(
-    $<HTMLButtonElement>("run"),
+    control,
     active().status === "running"
       ? { action: "pause" }
       : { action: "resume", budget: workspace.budget ?? null },
   );
-$("change-budget").onclick = () => {
+workspace.onBudget = () => {
   const sheet = $<HTMLDialogElement>("budget-sheet");
   const owner = getRevision();
   $<HTMLInputElement>("amount").value = String(workspace.budget ?? "");
@@ -242,7 +222,7 @@ document.querySelector<HTMLAnchorElement>(".method-link")!.onclick = () => {
   document.querySelector<HTMLAnchorElement>("#methodology > a")!.hash =
     location.hash || "#start";
 };
-installTransfers({
+transfers.session = {
   api,
   error,
   t: (key) => t(key),
@@ -257,12 +237,9 @@ installTransfers({
     history.pushState(null, "", "#archive");
     navigate();
   },
-});
-workspace.onFrame = render;
-$("replay").onclick = () => {
-  $("menu").hidePopover();
-  workspace.toggle();
 };
+workspace.onFrame = render;
+
 const { navigate, revision: getRevision } = navigation({
   api,
   disconnect,
@@ -385,6 +362,8 @@ function setLanguage(data: View | null) {
   if (next === locale) return;
   document.documentElement.lang = locale = next;
   t = translate(locale);
+  workspace.t = t;
+  workspace.locale = next;
   applyLabels(t);
 }
 language.onchange = () => {

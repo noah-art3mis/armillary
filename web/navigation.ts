@@ -2,7 +2,6 @@ import { element as $ } from "./elements.ts";
 import { caseUrl, type transport } from "./transport.ts";
 import { workspace } from "./workspace.svelte.ts";
 import { hidePreview } from "../prototype/preview.ts";
-import { clearReport } from "./journal-view.ts";
 import { clearTokens } from "./tokens.ts";
 import type { homeSky } from "./sky.ts";
 import type { Investigation } from "./workspace.ts";
@@ -115,7 +114,7 @@ export function navigation({
     clearTokens();
     $("workbench").inert = false;
     $<HTMLDialogElement>("report").close();
-    clearReport($("report-content"));
+
     $<HTMLDialogElement>("relations").close();
     $("menu").hidePopover();
     $("detail").hidden = true;

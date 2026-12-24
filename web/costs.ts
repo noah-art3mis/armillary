@@ -145,25 +145,10 @@ export function costPopover(trigger: HTMLElement, panel: HTMLElement) {
       hide();
   });
   window.addEventListener("resize", hide);
-  function render({ config, charges, notes }: ReturnType<typeof costSummary>) {
-    function list(rows: Rows) {
-      const dl = document.createElement("dl");
-      for (const [label, value] of rows) {
-        const dt = document.createElement("dt"),
-          dd = document.createElement("dd");
-        dt.textContent = label;
-        dd.textContent = value;
-        dl.append(dt, dd);
-      }
-      return dl;
-    }
-    panel.replaceChildren(list(config), list(charges));
-    for (const text of notes) {
-      const note = document.createElement("small");
-      note.textContent = text;
-      panel.append(note);
-    }
-    if (panel.matches(":popover-open")) show();
-  }
-  return { render, hide };
+  return {
+    hide,
+    refresh() {
+      if (panel.matches(":popover-open")) show();
+    },
+  };
 }

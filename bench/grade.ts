@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { referenceRow } from "./averitec.ts";
+import { referenceRow } from "./samples.ts";
 import { claimDate } from "./samples.ts";
 import { validatePrediction } from "./submission.ts";
 import { modes } from "./access.ts";

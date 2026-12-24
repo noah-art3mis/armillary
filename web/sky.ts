@@ -1,8 +1,6 @@
 import { element as $ } from "./elements.ts";
-import { renderStar } from "./star-cards.ts";
 import { catalog } from "./star-data.ts";
 import { figures, chart } from "./constellations.ts";
-import { showTooltip } from "./costs.ts";
 import {
   ShaderMount,
   meshGradientFragmentShader,
@@ -64,103 +62,18 @@ function paper(
 
 function starButtons() {
   const tip = $("star-tip");
-  const layer = $("star-targets");
-  const stars = [];
-  let active: HTMLButtonElement | undefined,
-    dismissal: ReturnType<typeof setTimeout> | undefined;
-  function leave() {
-    clearTimeout(dismissal);
-    dismissal = setTimeout(() => {
-      if (!tip.matches(":hover, :focus-within")) hide();
-    }, 200);
-  }
-  tip.onpointerenter = () => clearTimeout(dismissal);
-  tip.onpointerleave = leave;
-  tip.addEventListener("focusout", (e) => {
-    if (!tip.contains(e.relatedTarget as Node | null)) hide();
-  });
-  function hide() {
-    clearTimeout(dismissal);
-    active?.setAttribute("aria-expanded", "false");
-    active = undefined;
-    tip.hidePopover();
-  }
-  for (const figure of figures) {
-    const group = chart(figure).map((point) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.setAttribute("aria-label", point.name);
-      button.setAttribute("aria-controls", tip.id);
-      button.setAttribute("aria-haspopup", "dialog");
-      button.setAttribute("aria-expanded", "false");
-      layer.append(button);
-      function show() {
-        clearTimeout(dismissal);
-        if (active === button) return;
-        active?.setAttribute("aria-expanded", "false");
-        active = button;
-        button.setAttribute("aria-expanded", "true");
-        renderStar(tip, point, figure);
-        showTooltip(button, tip);
-      }
-      function nearest(e: MouseEvent) {
-        // Adjacent belt stars share part of their touch targets on phones.
-        let best = Infinity,
-          reveal = show;
-        for (const star of group) {
-          const r = star.button.getBoundingClientRect();
-          const distance = Math.hypot(
-            e.clientX - r.left - r.width / 2,
-            e.clientY - r.top - r.height / 2,
-          );
-          if (distance < best) {
-            best = distance;
-            reveal = star.show;
-          }
-        }
-        reveal();
-      }
-      button.onpointerenter = button.onpointermove = (e) => {
-        if (e.pointerType !== "touch") nearest(e);
-      };
-      button.onpointerleave = (e) => {
-        if (e.pointerType !== "touch") leave();
-      };
-      button.onfocus = show;
-      button.onclick = (e) => (e.detail ? nearest(e) : show());
-      button.onblur = (e) => {
-        if (!tip.contains(e.relatedTarget as Node | null)) leave();
-      };
-      button.onkeydown = (e) => {
-        if (e.key === "Tab" && !e.shiftKey && active === button) {
-          e.preventDefault();
-          tip.querySelector("a")!.focus();
-        }
-      };
-      return {
+  return {
+    hide: () => tip.hidePopover(),
+    stars: figures.map((figure) =>
+      chart(figure).map((point) => ({
         ...point,
-        button,
-        show,
+        button: $<HTMLButtonElement>("star-" + point.hip),
         highlight: point.hip === figure.highlight,
         color: catalog[point.hip][2],
-      };
-    });
-    stars.push(group);
-  }
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && active) {
-      if (tip.contains(document.activeElement))
-        active.focus({ preventScroll: true });
-      hide();
-    }
-  });
-  document.addEventListener("pointerdown", (e) => {
-    if (e.target !== active && !tip.contains(e.target as Node | null)) hide();
-  });
-  window.addEventListener("scroll", hide);
-  return { stars, hide };
+      })),
+    ),
+  };
 }
-
 // CSS runs the same timeline backwards on return, including the fade.
 function travelAnimation(element: HTMLElement) {
   return element

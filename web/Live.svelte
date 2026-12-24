@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { transfers } from "./transfers.svelte.ts";
   import { workspace } from "./workspace.svelte.ts";
   import Header from "../ui/Header.svelte";
   import GraphWorkspace from "../ui/GraphWorkspace.svelte";
@@ -8,12 +9,18 @@
   import Settings from "./Settings.svelte";
   import Library from "./Library.svelte";
   import CaseDialogs from "./CaseDialogs.svelte";
+  import LiveReport from "./LiveReport.svelte";
   import CaseStatus from "./CaseStatus.svelte";
 </script>
 
 <main id="workbench">
   <Header
+    transfer={transfers}
+    t={workspace.t}
     spending={workspace.spending}
+    onReplay={() => workspace.toggle()}
+    logStyle={workspace.logStyle}
+    onStyle={(value) => workspace.setLogStyle(value)}
     readonly={workspace.view?.readOnly}
     canReplay={workspace.actions?.replay}
     canExport={!!workspace.view && !workspace.playback}
@@ -22,6 +29,7 @@
   </Header><Home /><Settings /><Library /><CaseDialogs /><GraphWorkspace
     visible={!!workspace.view}
   >
+    {#snippet report()}<LiveReport />{/snippet}
     {#snippet summary()}
       <h2
         class="w-[min(100%,25em)] min-w-0 p-0 text-left text-pretty wrap-anywhere font-display font-semibold text-[18px] max-[960px]:text-[16px] leading-[1.3]"

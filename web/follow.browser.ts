@@ -70,7 +70,15 @@ export default async (page: Page) => {
   }
   await openCase();
   await checkLatest("on first open");
+  const first = await log.locator("article").first().elementHandle();
+  const costs = page.locator("#report-content .report-costs");
+  await costs.evaluate((el) => el.setAttribute("open", ""));
   await update();
+  if (
+    !(await first.evaluate((el) => el.isConnected)) ||
+    !(await costs.evaluate((el) => el.hasAttribute("open")))
+  )
+    throw Error("Streaming replaced the journal or closed report costs");
   await checkLatest("after a result");
   const offset = await log.evaluate((el) => {
     el.scrollTop = el.clientHeight;

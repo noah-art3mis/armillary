@@ -5,7 +5,7 @@ import { z } from "zod";
 import { partition } from "../domain/history.ts";
 import { openArchive } from "../projections/archive.ts";
 import { format } from "../projections/archive-schema.ts";
-import { referenceQuestion } from "./averitec.ts";
+import { referenceQuestion } from "./samples.ts";
 import type { InvestigationEvent as Event } from "../domain/events.ts";
 
 const fact = z.strictObject({

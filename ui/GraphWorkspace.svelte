@@ -3,10 +3,16 @@
   import type { Snippet } from "svelte";
   import Report from "./Report.svelte";
   let {
+    report,
     journal,
     summary,
     visible,
-  }: { journal?: Snippet; summary?: Snippet; visible?: boolean } = $props();
+  }: {
+    report?: Snippet;
+    journal?: Snippet;
+    summary?: Snippet;
+    visible?: boolean;
+  } = $props();
   const live = $derived(!!journal);
 </script>
 
@@ -211,6 +217,6 @@
         </aside>
       </div>
     </div>
-    <Report {live} />
+    {#if report}{@render report()}{:else}<Report {live} />{/if}
   </div>
 </section>

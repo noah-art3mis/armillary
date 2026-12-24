@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StarTargets from "./StarTargets.svelte";
   import { icon } from "./icons.ts";
   import { workspace } from "./workspace.svelte.ts";
   import { tagline } from "../ui/identity.ts";
@@ -177,15 +178,5 @@
       </button>
     </nav>
   </footer>
-  <div id="star-targets"></div>
-  <div id="star-tip" popover="manual" role="dialog" aria-labelledby="star-name">
-    <div class="star-heading">
-      <strong id="star-name"></strong><small></small>
-      <span class="star-figure"></span><span class="star-bayer"></span>
-    </div>
-    <p class="star-fact"></p>
-    <dl></dl>
-    <div class="spectrum" aria-hidden="true"></div>
-    <nav aria-label="Sources"></nav>
-  </div>
+  <StarTargets />
 </section>

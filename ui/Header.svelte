@@ -3,17 +3,28 @@
   import type { Snippet } from "svelte";
   let {
     status,
+    transfer,
+    t = (key) => key,
     spending,
+    onReplay,
+    logStyle,
+    onStyle,
     readonly,
     canReplay,
     canExport,
   }: {
     status?: Snippet;
+    transfer?: typeof import("../web/transfers.svelte.ts").transfers;
+    t?: (key: string) => string;
     spending?: string;
+    onReplay?: () => void;
+    logStyle?: string;
+    onStyle?: (style: string) => void;
     readonly?: boolean;
     canReplay?: boolean;
     canExport?: boolean;
   } = $props();
+  let advanced = $state<HTMLDetailsElement>();
   const live = $derived(!!status);
 </script>
 
@@ -80,7 +91,14 @@
       </svg>
     </button>
   </nav>
-  <nav id="menu" popover>
+  <nav
+    id="menu"
+    popover
+    ontoggle={(e) => {
+      transfer?.toggle();
+      if (e.newState === "closed" && advanced) advanced.open = false;
+    }}
+  >
     <a hidden id="new-case" href="#start">
       <svg aria-hidden="true" viewBox="0 0 24 24">
         <path d="M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M8.5 12h7M12 8.5v7" />
@@ -88,7 +106,11 @@
     </a>
 
     {#if live}
-      <button hidden={!canExport} id="save">
+      <button
+        hidden={!canExport}
+        id="save"
+        onclick={() => transfer?.save(false)}
+      >
         {@html icon("save")}Export data
       </button>
       <button id="menu-library" aria-haspopup="dialog" aria-controls="saved">
@@ -108,13 +130,34 @@
           />
         </svg><span>Saved investigations</span>
       </button>
-      <button hidden={!canReplay} id="replay">
+      <button
+        hidden={!canReplay}
+        id="replay"
+        onclick={(event) => {
+          event.currentTarget.closest<HTMLElement>("#menu")?.hidePopover();
+          onReplay?.();
+        }}
+      >
         {@html icon("play")}Replay
       </button>
       <!-- svelte-ignore a11y_consider_explicit_label (label supplied by the controller before display) -->
-      <button hidden={!canExport || readonly} id="copy-link">
+      <button
+        hidden={!canExport || readonly}
+        id="copy-link"
+        onclick={() => transfer?.copy()}
+      >
         {@html icon("connect")}
-        <span>Copy local case link</span>
+        <span>
+          {t(
+            transfer?.copied
+              ? transfer.hosted
+                ? "Copied"
+                : "Copied · opens on this device"
+              : transfer?.hosted
+                ? "Copy private case link"
+                : "Copy local case link",
+          )}
+        </span>
       </button>
       <a id="show-tokens" href="#tokens">
         {@html icon("tokens")}Design tokens
@@ -122,7 +165,7 @@
         {@html icon("settings")}
         Settings
       </button>
-      <details id="advanced">
+      <details id="advanced" bind:this={advanced}>
         <summary id="advanced-label">{@html icon("advanced")}Advanced</summary>
         <button hidden id="browse-averitec" aria-haspopup="dialog">
           {@html icon("advanced")}
@@ -136,7 +179,11 @@
             </small>
           </span>
         </button>
-        <button hidden={!canExport} id="download">
+        <button
+          hidden={!canExport}
+          id="download"
+          onclick={() => transfer?.save(true)}
+        >
           {@html icon("download")}
           Export knowledge graph
         </button>
@@ -190,7 +237,11 @@
       </label>
       {#if live}
         <label>
-          Log view<select id="log-style">
+          Log view<select
+            id="log-style"
+            value={logStyle}
+            onchange={(event) => onStyle?.(event.currentTarget.value)}
+          >
             <option value="list">List</option>
             <option value="timeline">Timeline</option>
           </select>

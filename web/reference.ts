@@ -1,32 +1,19 @@
 import type { View } from "./workbench.ts";
 import type { HomeSession } from "./home.ts";
-export type Reference = {
-  claim: string;
-  label?: string;
-  justification?: string;
-  original_claim_url?: string;
-  cached_original_claim_url?: string;
-  fact_checking_article?: string;
-  evidence?: Array<{
-    id: string;
-    relevant: boolean;
-    stance: string;
-    gold: boolean;
-    date: string;
-    text: string;
-    url?: string;
-  }>;
-  questions?: Array<{
-    question: string;
-    answers?: Array<{
-      answer: string;
-      boolean_explanation?: string;
-      answer_type?: string;
-      source_medium?: string;
-      source_url?: string;
-      cached_source_url?: string;
-    }>;
-  }>;
+import type { z } from "zod";
+import type {
+  collectionReference,
+  referenceQuestion,
+} from "../bench/samples.ts";
+export type Reference = Pick<
+  z.infer<typeof collectionReference>,
+  "claim" | "label" | "evidence"
+> & {
+  justification?: string | null;
+  original_claim_url?: string | null;
+  cached_original_claim_url?: string | null;
+  fact_checking_article?: string | null;
+  questions?: z.infer<typeof referenceQuestion>[];
 };
 
 import { datasets } from "./benchmarks.ts";

@@ -5,6 +5,25 @@ export const datedRow = z.object({
   claim: z.unknown(),
   claim_date: z.string().nullish(),
 });
+const answer = z.looseObject({
+  answer: z.string().nullish(),
+  boolean_explanation: z.string().nullish(),
+  source_url: z.string().nullish(),
+  cached_source_url: z.string().nullish(),
+  answer_type: z.string().nullish(),
+  source_medium: z.string().nullish(),
+});
+export const referenceQuestion = z.looseObject({
+  question: z.string(),
+  answers: z.array(answer),
+});
+export const referenceRow = datedRow.extend({
+  claim: z.string(),
+  label: z.string().optional(),
+  questions: z.array(referenceQuestion).optional(),
+  justification: z.string().nullish(),
+  location_ISO_code: z.string().nullish(),
+});
 export type DatedCase = {
   id: string;
   claim: string;

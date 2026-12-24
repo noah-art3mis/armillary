@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { transfers } from "./transfers.svelte.ts";
   import Knowledge from "./Knowledge.svelte";
 </script>
 
@@ -39,4 +40,10 @@
   </form>
 </dialog>
 <Knowledge />
-<input type="file" id="archive" accept=".json" hidden />
+<input
+  type="file"
+  id="archive"
+  onchange={(e) => transfers.read(e.currentTarget)}
+  accept=".json"
+  hidden
+/>

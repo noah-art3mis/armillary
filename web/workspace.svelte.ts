@@ -1,3 +1,13 @@
+import type { LogOptions } from "./journal-view.ts";
+import type { Comparison } from "./reference.ts";
+import type { costSummary } from "./costs.ts";
+const logKey = "armillary.logView";
+function logStyle() {
+  try {
+    if (localStorage.getItem(logKey) === "timeline") return "timeline";
+  } catch {}
+  return "list";
+}
 import { number } from "./events.ts";
 import {
   Playback,
@@ -20,6 +30,20 @@ export const money = (n: number) =>
   });
 
 class Workspace {
+  locale = $state("en");
+  logStyle = $state(logStyle());
+  setLogStyle(value: string) {
+    this.logStyle = value;
+    try {
+      localStorage.setItem(logKey, value);
+    } catch {}
+  }
+  onRun!: (control: HTMLButtonElement) => void;
+  onBudget!: () => void;
+  journal = $state.raw<LogOptions>();
+  comparison = $state.raw<Comparison>();
+  billing = $state.raw<ReturnType<typeof costSummary>>();
+
   error = $state("");
   selected = $state<string | null>();
   budget = $state<number | null>();
@@ -91,6 +115,9 @@ class Workspace {
     this.playback = undefined;
     this.selected = this.budget = undefined;
     this.error = "";
+    this.journal = undefined;
+    this.billing = undefined;
+    this.comparison = undefined;
     this.snapshot = undefined;
     this.view = undefined;
   }

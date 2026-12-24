@@ -17,12 +17,12 @@
   let {
     state,
     options,
-    expanded,
+    replaying = false,
     reading,
   }: {
     state: LogState;
     options: LogOptions;
-    expanded: Set<string>;
+    replaying?: boolean;
     reading?: Set<string>;
   } = $props();
   const { chip, citation, openReport, t = english } = $derived(options);
@@ -70,9 +70,10 @@
     button.querySelector("svg")?.remove();
     return button;
   }
+  const entries = $derived(journal(state.events, view));
 </script>
 
-{#each journal(state.events, view) as entry}
+{#each entries as entry, i (entry.errors ? "errors" : "event:" + entry.event.id)}
   {const { event: e, errors, leads } = $derived(entry)}
   {const { role, text } = $derived(logText(e, t))}
   {const chat = $derived(conversation.has(e.id))}
@@ -102,6 +103,7 @@
   {const refs = $derived(references(entry))}
   <article
     class="entry journal-item"
+    aria-current={replaying && i === entries.length - 1 ? "step" : undefined}
     data-event={errors ? undefined : e.id}
     data-verdict={e === verdict ? classification(e) : undefined}
   >
@@ -118,7 +120,7 @@
           )}
         </p>
       </div>
-      <details data-disclosure="errors" open={expanded.has("errors")}>
+      <details data-disclosure="errors">
         <summary>{t("View errors")}</summary>
         {#each errors as error}
           <div data-event={error.id}>
@@ -199,10 +201,7 @@
       {#if e.dateWarning}<small>{t(e.dateWarning)}</small>{/if}
       {#if chat || e === answer || update}{@render citations()}{/if}
       {#if leads.length}
-        <details
-          data-disclosure={"leads:" + e.id}
-          open={expanded.has("leads:" + e.id)}
-        >
+        <details data-disclosure={"leads:" + e.id}>
           <summary>{t("Links from this source")}</summary>
           {#each leads as lead}<div
               {@attach append(chip(lead.id))}

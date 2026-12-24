@@ -99,7 +99,6 @@
     <Journal
       state={logState}
       options={{ chip, citation: chip, openReport: () => open("report") }}
-      expanded={new Set()}
     />
   </div>
 </section>

@@ -40,15 +40,31 @@
       {/if}
     </div>
   </div>
-  <div popover="manual" id="cost-details" role="tooltip"></div>
+  <div popover="manual" id="cost-details" role="tooltip">
+    {#if workspace.billing}
+      {#each [workspace.billing.config, workspace.billing.charges] as rows}
+        <dl>
+          {#each rows as [name, value]}<dt>{name}</dt>
+            <dd>{value}</dd>{/each}
+        </dl>
+      {/each}
+      {#each workspace.billing.notes as note}<small>{note}</small>{/each}
+    {/if}
+  </div>
   <button
     class="control compact"
     id="change-budget"
+    onclick={() => workspace.onBudget()}
     hidden={!workspace.actions?.budget}
   >
     {workspace.t("Budget")}
   </button>
-  <button class="control compact" id="run" hidden={!workspace.actions?.run}>
+  <button
+    class="control compact"
+    id="run"
+    onclick={(event) => workspace.onRun(event.currentTarget)}
+    hidden={!workspace.actions?.run}
+  >
     {workspace.actions?.run ? workspace.t(workspace.actions.run) : ""}
   </button>
   {#if workspace.playback}

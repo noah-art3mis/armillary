@@ -25,9 +25,6 @@
     t,
     billing,
     loadReference,
-    historyOpen,
-    coverageOpen,
-    costsOpen,
   }: {
     state: ReportState;
     result: ReturnType<typeof assessment>;
@@ -37,9 +34,6 @@
     t: Translate;
     billing: ReturnType<typeof costSummary>;
     loadReference?: Comparison;
-    historyOpen: boolean;
-    coverageOpen: boolean;
-    costsOpen: boolean;
   } = $props();
 
   const verdict = $derived(result.verdict);
@@ -212,18 +206,18 @@
     </details>
   {/if}
   {#if result.previous.length}
-    <details class="report-history" open={historyOpen}>
+    <details class="report-history">
       <summary>{t("Earlier assessments")}</summary>
       {#each result.previous as old}{@render entry(old)}{/each}
     </details>
   {/if}
   {#if coverage.length}
-    <details class="report-coverage" open={coverageOpen}>
+    <details class="report-coverage">
       <summary onclick={revealDetails}>{t("Coverage")}</summary>
       {@render table(coverage)}
     </details>
   {/if}
-  <details class="report-costs" open={costsOpen}>
+  <details class="report-costs">
     <summary onclick={revealDetails}>{t("Model and costs")}</summary>
     {@render table([settings, billing.charges])}
     {#each billing.notes as note}<small>{note}</small>{/each}
