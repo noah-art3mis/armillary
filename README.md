@@ -16,6 +16,8 @@ Run `npm ci` and `npm start` with Node.js 24, then open the printed address.
 
 Requires Node.js 24. Run `npm ci` and `npm run dev`, then open the local address printed in the terminal. Run `npm test` for checks and `npm run build` to produce a standalone page in `dist/index.html`.
 
+Run `npm run dev:replay` for the offline viewer or `npm run dev:live` for the investigator. All three development servers support Vite hot updates. The live server starts in a temporary workspace with no provider keys and removes that workspace on a normal shutdown. Try it with the fictional North Bay Airport example. Run `npm start` to work with your saved investigations.
+
 The prototype makes no live searches or model calls. Select **Trace evidence** to follow published checks of the Springfield rumour back to the main claim, and open any card to inspect its connections. Select **Open report** below the graph controls to read the findings. In the menu, **Download graph** exports a [JSON-LD file](docs/ontology.md) and **Submit source** lets you add text, links or images in the current tab.
 
 ## Offline replay
