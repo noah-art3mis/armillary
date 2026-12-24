@@ -137,6 +137,7 @@ export function impact(events, id) {
 export function connections(events, id, view = assessment(events)) {
   const event = view.index.get(id);
   const related = [];
+  if (investigatorUpdate(event)) return related;
   // Only link the captures when an extracted reference led to the same URL.
   const { conversation } = view;
   const { index } = view;
@@ -161,7 +162,12 @@ export function connections(events, id, view = assessment(events)) {
     if (source.id === id) related.push({ id: citing.id, label: "Cited by" });
   }
   for (const e of events) {
-    if (conversation.has(e.id) || e.type === "execution" || extractedLink(e))
+    if (
+      conversation.has(e.id) ||
+      investigatorUpdate(e) ||
+      e.type === "execution" ||
+      extractedLink(e)
+    )
       continue;
     if (event.links?.includes(e.id))
       related.push({ id: e.id, label: "Evidence" });

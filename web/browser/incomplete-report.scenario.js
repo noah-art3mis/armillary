@@ -25,17 +25,31 @@ export default async function (page) {
     await page.isHidden(`[data-event="${ids.explanation}"] .read-more`),
     "Short cited answer must fit",
   );
-  const progress = page.locator(`[data-event="${ids.progress}"]`);
+  const progress = page.locator(`#conversation [data-event="${ids.progress}"]`);
   check(
-    (await progress.locator("button").first().innerText()) ===
+    (await progress.locator("p.excerpt").innerText()) ===
       "Checking the date of the departure." &&
       !(await progress.innerText()).includes("Investigator"),
     "Show the update once without the generic actor title",
   );
-  const update = progress.locator("button").first();
+  const update = progress.locator("p.excerpt");
   check(
     await update.evaluate((el) => getComputedStyle(el).fontWeight === "400"),
     "Updates use regular weight",
+  );
+  const search = page.getByRole("searchbox");
+  await search.fill("date of the departure");
+  const hit = page.locator(`.case-row [data-node="${ids.progress}"]`);
+  check(
+    !(await hit.innerText()).includes("Investigator"),
+    "Unexpected actor title in update results",
+  );
+  await hit.click();
+  check(
+    (await progress.isVisible()) &&
+      (await page.isHidden("#detail")) &&
+      (await page.isHidden("#node-" + ids.progress)),
+    "Return to the update in the log",
   );
   const size = () => update.evaluate((el) => getComputedStyle(el).fontSize);
   await page.mouse.move(0, 0);

@@ -1,5 +1,7 @@
+import { investigatorUpdate } from "../domain/conversation.ts";
 import type { InvestigationEvent } from "../domain/events.ts";
-import { eventTitle, label, number } from "./events.js";
+import { emptyTurn } from "../projections/graph.ts";
+import { eventTitle, housekeeping, label, number } from "./events.js";
 
 export type Cards = Record<string, { groupName: string; indexStatus?: string }>;
 export type Translate = (text: string) => string;
@@ -10,6 +12,7 @@ export type Match = {
   code: string;
   status?: string;
   detail?: string;
+  update: boolean;
 };
 
 const typeOrder = [
@@ -39,10 +42,12 @@ export function search(
   const matches: Match[] = [];
   let total = 0;
   for (const [i, event] of events.entries()) {
+    if (emptyTurn(event) || housekeeping(event)) continue;
     const card = cards[event.id];
     if (order !== "log" && !card && event.type !== "observation") continue;
     total++;
-    const title = eventTitle(event, t);
+    const update = investigatorUpdate(event);
+    const title = update && event.detail ? event.detail : eventTitle(event, t);
     const kind = order !== "log" && card ? card.groupName : t(label(event));
     const code = "#" + number(i + 1);
     if (term) {
@@ -63,6 +68,7 @@ export function search(
     }
     matches.push({
       id: event.id,
+      update,
       title,
       kind,
       code,

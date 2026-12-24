@@ -1,6 +1,7 @@
 <script lang="ts">
   import { caseTab, caseQuery } from "./sheet-controls.ts";
   import { previewText } from "./read-more.js";
+  import { tick } from "svelte";
   import { Tabs } from "bits-ui";
   import { SvelteSet } from "svelte/reactivity";
   import type { Investigation } from "../domain/events.ts";
@@ -61,8 +62,21 @@
       : null,
   );
 
-  function choose(item: Match) {
+  async function choose(item: Match) {
     if (!results) return;
+    if (item.update) {
+      const entry = document.querySelector<HTMLElement>(
+        `#conversation article[data-event="${CSS.escape(item.id)}"]`,
+      );
+      if (entry) {
+        showLog();
+        await tick();
+        entry.tabIndex = -1;
+        entry.focus({ preventScroll: true });
+        entry.scrollIntoView({ block: "center" });
+      }
+      return;
+    }
     cursor = results.matches.indexOf(item);
     inspect(item.id);
   }
@@ -85,7 +99,9 @@
         {item.code} · {item.kind}{item.status ? " · " + item.status : ""}
       </small>
       <span class="excerpt">
-        <strong>{item.title}</strong>
+        {#if item.update}<span class="text-(--muted)">
+            {item.title}
+          </span>{:else}<strong>{item.title}</strong>{/if}
         {#if item.detail && item.detail !== item.title}<span
             class="text-(--muted)"
           >

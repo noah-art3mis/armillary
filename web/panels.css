@@ -346,16 +346,10 @@
 #conversation[data-view="list"] .journal-item.entry::before {
   content: none;
 }
-#conversation[data-view="list"]
-  .journal-item.entry:not(.progress-note)
-  .excerpt-wrap
-  > .chip {
+#conversation[data-view="list"] .journal-item.entry .excerpt-wrap > .chip {
   font: 600 14px/1.35 var(--font-body);
   color: var(--a);
 }
 #notes .case-row strong {
   color: var(--a);
-}
-#conversation .journal-item.entry.progress-note .excerpt-wrap > .chip {
-  font-weight: 400;
 }

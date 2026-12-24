@@ -76,7 +76,7 @@ function logEntry(
     ((e.type === "note" && conversation.has(e.parent)) || e.type === "report");
   const update = investigatorUpdate(e) && e.detail;
   const title = chip(e.id, update || text);
-  if (update) article.classList.add("progress-note");
+
   const status =
     e.status === "complete"
       ? null
@@ -128,7 +128,7 @@ function logEntry(
     );
     return article;
   }
-  if (!chat && e !== answer) article.append(title);
+  if (!chat && e !== answer) article.append(update ? el("p", update) : title);
   if (chat && (e.type === "note" || e.type === "report")) {
     const body = reportBody(e.detail || text);
     annotateAnswer(body, events, citation);
@@ -169,23 +169,20 @@ function logEntry(
   if (e.dateWarning) article.append(el("small", t(e.dateWarning)));
   const refs = new Set([...(e.links ?? []), ...sources.map((s) => s.id)]);
   if (
-    [
-      "message",
-      "correction",
-      "instruction",
-      "stop",
-      "passage",
-      "observation",
-    ].includes(e.type) &&
+    ["message", "correction", "instruction", "stop", "observation"].includes(
+      e.type,
+    ) &&
     e.parent
   )
     refs.add(e.parent);
   for (const ref of e.references ?? []) refs.add(ref.id);
+  if (e.type === "passage" && e.parent) refs.delete(e.parent);
   for (const id of refs) if (conversation.has(id)) refs.delete(id);
   if (refs.size) {
     const links = el("span");
     links.append(...Array.from(refs, (id) => citation(id)));
-    article.append(links);
+    if (title.parentElement === article) title.after(links);
+    else article.append(links);
   }
   if (leads.length) {
     const more = disclosure(t("Links from this source"));
