@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { preview } from "vite";
@@ -13,6 +13,9 @@ try {
   if (!url) throw Error("Missing Vite preview URL");
   const dir = await mkdtemp(join(tmpdir(), "armillary-standalone-"));
   try {
+    const archive = "checks/fixtures/completed-replay.json";
+    await mkdir(join(dir, "checks/fixtures"), { recursive: true });
+    await copyFile(archive, join(dir, archive));
     for (const [name, path, expected] of [
       ["browser", "", "Browser checks passed"],
       ["replay-browser", "replay.html"],
