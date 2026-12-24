@@ -1,0 +1,165 @@
+<script lang="ts">
+  import type { Snippet } from "svelte";
+  let { status }: { status?: Snippet } = $props();
+  const live = $derived(!!status);
+</script>
+
+<header
+  class={[
+    "flex flex-wrap items-center gap-2 py-3",
+    live ? "pl-4 pr-(--header-end) md:pl-6" : "justify-between px-4 md:px-6",
+  ]}
+>
+  <h1>
+    <a href="#start" class="flex items-center gap-2">
+      <span id="symbol"></span>Armillary
+    </a>
+  </h1>
+
+  {@render status?.()}
+  <nav class="ml-auto flex flex-wrap items-center justify-end gap-3 sm:gap-5">
+    <a
+      class="byline"
+      href="https://simulacro.tech"
+      target="_blank"
+      rel="noreferrer"
+    >
+      by simulacro.tech
+    </a>
+
+    {#if live}
+      <!-- svelte-ignore a11y_consider_explicit_label (label supplied by the controller before display) -->
+      <button
+        hidden
+        id="spent"
+        class="control compact cost"
+        aria-describedby="cost-details"
+      ></button>
+    {:else}
+      <button id="share" hidden aria-haspopup="dialog">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          width="18"
+          height="18"
+          stroke="currentColor"
+          fill="none"
+          stroke-width="1.7"
+        >
+          <path d="M12 15V3m-5 5 5-5 5 5M4 12v8h16v-8" />
+        </svg><span>Share</span>
+      </button>
+    {/if}
+    <button popovertarget="menu" aria-label="Menu" id="more">
+      <svg
+        aria-hidden="true"
+        width="20"
+        height="20"
+        viewBox="0 0 20 20"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.6"
+        stroke-linecap="round"
+      >
+        <path d="M2 4h16M2 10h16M2 16h16" />
+      </svg>
+    </button>
+  </nav>
+  <nav id="menu" popover>
+    <a hidden id="new-case" href="#start">
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <path d="M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M8.5 12h7M12 8.5v7" />
+      </svg>New investigation
+    </a>
+
+    {#if live}
+      <button id="save">Export data</button>
+      <button id="menu-library" aria-haspopup="dialog" aria-controls="saved">
+        <svg
+          viewBox="0 0 24 24"
+          width="18"
+          height="18"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          aria-hidden="true"
+        >
+          <rect x="2" y="4" width="20" height="5" rx="1" />
+          <path
+            stroke-linecap="round"
+            d="M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9M9 13h6"
+          />
+        </svg><span>Saved investigations</span>
+      </button>
+      <button hidden id="replay">Replay</button>
+      <!-- svelte-ignore a11y_consider_explicit_label (label supplied by the controller before display) -->
+      <button id="copy-link"><span>Copy local case link</span></button>
+      <a id="show-tokens" href="#tokens">Design tokens</a><button
+        id="settings-toggle"
+      >
+        Settings
+      </button>
+      <details id="advanced">
+        <summary id="advanced-label">Advanced</summary>
+        <button id="hosted-sample" hidden>Random AVeriTeC item</button>
+        <button hidden id="browse-averitec" aria-haspopup="dialog">
+          Benchmark cases
+        </button>
+        <button id="download">Export knowledge graph</button>
+      </details>
+    {:else}
+      <a id="download" download="springfield.jsonld">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
+        </svg>Download graph
+      </a>
+    {/if}
+    <a class="method-link" href="#methodology">
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <path
+          d="M12 6Q8 3 2.5 4.5v14Q8 17 12 20q4-3 9.5-1.5v-14Q16 3 12 6v14"
+        />
+      </svg>Methodology
+    </a>
+    {#if live}<label id="language-field">
+        <span>Language</span><span class="select-field">
+          <select id="language" class="control compact">
+            <option value="auto">Automatic</option>
+            <option value="en">English</option>
+            <option value="pt-BR">Português (Brasil)</option>
+            <option value="es">Español</option>
+          </select>
+        </span>
+      </label>
+    {/if}
+    <details id="appearance">
+      <summary>
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path
+            d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 3v18M15 6v12M18 8v8"
+          />
+        </svg>Appearance
+      </summary>
+      <label>
+        Theme
+        <select aria-label="Theme" id="theme">
+          <option>Polaris</option>
+          <option>Antares</option>
+        </select>
+      </label><label>
+        Logo
+        <select aria-label="Logo" id="logo">
+          <option>Original</option>
+          <option>Horizon</option>
+        </select>
+      </label>
+      {#if live}<label>
+          Animate connections<input
+            type="checkbox"
+            id="animate-connections"
+            checked
+          />
+        </label>{/if}
+    </details>
+  </nav>
+</header>

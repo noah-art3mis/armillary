@@ -3,7 +3,7 @@ import { mkdtempSync, rmdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { investigateHistorical } from "./averitec.js";
 
@@ -51,7 +51,7 @@ test("runner waits for the submitted case and returns the saved investigation", 
 
 test("the historical CLI requires dedicated Armillary credentials before opening data", (t) => {
   const home = mkdtempSync(join(tmpdir(), "historical-cli-"));
-  t.after(() => rmdirSync(home));
+  t.onTestFinished(() => rmdirSync(home));
   const run = (env) =>
     spawnSync(
       process.execPath,

@@ -1,9 +1,9 @@
-import { investigator } from "../application/investigator.js";
-import test from "node:test";
+import { investigator } from "../application/investigator.ts";
+import { test } from "vitest";
 import assert from "node:assert/strict";
-import { tools } from "../adapters/pi/tools.js";
-import { completion } from "../domain/history.js";
-import * as diagnostics from "../diagnostics.js";
+import { tools } from "../adapters/pi/tools.ts";
+import { completion } from "../domain/history.ts";
+import * as diagnostics from "../diagnostics.ts";
 
 const draft = {
   type: "report",
@@ -273,7 +273,7 @@ test("same verdict with different links is a substantive change even if repair i
 });
 
 test("portable archives preserve review outcomes without retaining the rejected draft", async () => {
-  const { archive, openArchive } = await import("../projections/archive.js");
+  const { archive, openArchive } = await import("../projections/archive.ts");
   const { submit, state } = investigation((stage) => {
     if (stage === "fidelity") return { checks };
     if (stage === "challenge") return { objections };

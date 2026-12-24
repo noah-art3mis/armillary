@@ -115,9 +115,3 @@
   text-underline-offset: 3px;
   padding-block: var(--space-1);
 }
-#submit-case,
-#home-actions,
-#home-footer {
-  position: relative;
-  z-index: 1;
-}

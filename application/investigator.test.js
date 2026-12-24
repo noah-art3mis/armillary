@@ -1,6 +1,6 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
-import { investigator } from "./investigator.js";
+import { investigator } from "./investigator.ts";
 
 test("model dispatch checkpoints before a retry and the answer settles against the current question", () => {
   const state = { events: [], tokens: 0, modelCost: 0 };

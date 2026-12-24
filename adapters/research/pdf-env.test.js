@@ -1,16 +1,16 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { extract } from "./documents.js";
+import { extract } from "./documents.ts";
 test(
   "the PDF subprocess receives no server credentials",
   { skip: process.platform === "win32" },
   async (t) => {
     const dir = await mkdtemp(join(tmpdir(), "pdf-helper-"));
     const env = process.env;
-    t.after(() => {
+    t.onTestFinished(() => {
       process.env = env;
       return rm(dir, { recursive: true });
     });

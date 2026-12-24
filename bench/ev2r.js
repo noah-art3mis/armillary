@@ -1,9 +1,9 @@
-import { premises, isObservation } from "../domain/premises.js";
+import { premises, isObservation } from "../domain/premises.ts";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { partition } from "../domain/history.js";
-import { archive, openArchive } from "../projections/archive.js";
+import { partition } from "../domain/history.ts";
+import { archive, openArchive } from "../projections/archive.ts";
 
 const fact = z.strictObject({
   id: z.string(),

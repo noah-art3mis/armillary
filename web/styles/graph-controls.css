@@ -1,4 +1,3 @@
-
 .graph-controls .graph-pair {
   gap: 0;
   background: var(--panel);
@@ -29,6 +28,6 @@
     z-index: 21;
   }
   #workbench:has(#example[data-side-log]:not([hidden])) header {
-    padding-right: calc(var(--notes-width) + var(--space-6));
+    --header-end: calc(var(--notes-width) + var(--space-6));
   }
 }

@@ -1,6 +1,6 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
-import { createCases } from "./cases.js";
+import { createCases } from "./cases.ts";
 
 test("a case runs, reopens and resumes through injected ports alone", async () => {
   const saved = new Map(),
@@ -119,7 +119,7 @@ function lifecycle(
       },
     },
   });
-  t.after(() => app.close());
+  t.onTestFinished(() => app.close());
   return app;
 }
 test("shutdown stops steering before close starts and does not publish a terminal state early", async (t) => {

@@ -1,6 +1,6 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
-import { extract, publicAddress, retrieve } from "./documents.js";
+import { extract, publicAddress, retrieve } from "./documents.ts";
 test("readers reject nonpublic destinations and credentials", async () => {
   for (const ip of ["127.0.0.1", "10.2.3.4", "::1", "::ffff:169.254.169.254"])
     assert.equal(publicAddress(ip), false);

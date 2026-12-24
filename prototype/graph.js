@@ -77,6 +77,7 @@ export function graphCard(item) {
   return el;
 }
 
+/** @param {Record<string, { kind: string, label: string, code: string }>} [records] */
 export function graph(
   map,
   onSelect,

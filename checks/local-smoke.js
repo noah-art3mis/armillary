@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bundleScenario, scenarios } from "../web/browser/run.js";
-import { serve } from "../local/http.js";
+import { serve } from "../local/http.ts";
 import { browserSession } from "./browser-session.js";
 
 const dir = await mkdtemp(join(tmpdir(), "armillary-local-"));

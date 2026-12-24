@@ -1,7 +1,7 @@
 import { graph } from "./graph.js";
 import { bindPopover, hidePreview } from "./preview.js";
-import { icon } from "../web/icons.js";
-import horizon from "./assets/horizon.svg";
+import { icon } from "../web/icons.ts";
+import horizon from "./assets/horizon.svg?raw";
 
 const page = document.getElementById("methodology");
 const outline = page.querySelector("#method-outline");
@@ -13,7 +13,7 @@ const dismiss = $("dismiss"),
   connections = $("connections");
 
 const map = page.querySelector(".map");
-const source = page.querySelector("template").content;
+const source = $("method-data").content;
 page.querySelector("h1").textContent = source.querySelector("h1").textContent;
 const workbench = document.getElementById("workbench");
 for (const name of ["Pyramid", "Constellation"]) {

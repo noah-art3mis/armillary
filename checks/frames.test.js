@@ -1,11 +1,11 @@
-import { investigator } from "../application/investigator.js";
-import { completion, restoreHistory, partition } from "../domain/history.js";
+import { investigator } from "../application/investigator.ts";
+import { completion, restoreHistory, partition } from "../domain/history.ts";
 
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
-import { tools } from "../adapters/pi/tools.js";
-import { revise } from "../domain/investigation.js";
-import * as diagnostics from "../diagnostics.js";
+import { tools } from "../adapters/pi/tools.ts";
+import { revise } from "../domain/investigation.ts";
+import * as diagnostics from "../diagnostics.ts";
 
 function investigation(doc = {}) {
   const quote = "Revenue fell by 60%.";
@@ -284,7 +284,7 @@ test("an open material gap cannot be closed by relabeling the missing assertion 
   assert.ok(attempt.error);
 });
 test("the investigator gets explicit instructions on extraction, attribution, missing roles and repair", async () => {
-  const { instructions } = await import("../adapters/pi/prompt.js");
+  const { instructions } = await import("../adapters/pi/prompt.ts");
   for (const word of [
     "scopes",
     "assertions",

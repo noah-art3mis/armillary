@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { fake, input, setup } from "./fixtures.js";
 
@@ -138,7 +138,7 @@ test("a follow-up question cannot run research or replace the report, even with 
     ],
   );
   assert.equal(result.events.at(-1).detail, "The dates were missing.");
-  const { graphJSON } = await import("../../projections/jsonld.js");
+  const { graphJSON } = await import("../../projections/jsonld.ts");
   assert.equal(graphJSON(result), graphJSON(original));
   await app.act(id, { action: "message", text: "Revise the report." });
   assert.equal((await app.idle(id)).events.at(-1).title, "Revised");

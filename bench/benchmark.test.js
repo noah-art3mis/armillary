@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { prepare, compare } from "./grade.js";
 import { searchIndex } from "./search.js";
@@ -132,7 +132,7 @@ test("isolated benchmark MCP cannot widen scope or cite unseen material", async 
       ],
     }),
   );
-  t.after(() => c.close());
+  t.onTestFinished(() => c.close());
   const run = async (name, args = {}, error = false) => {
     const r = await c.callTool({ name, arguments: args });
     assert.equal(!!r.isError, error, r.content[0].text);
@@ -280,7 +280,7 @@ test("same driver checks matched cases with and without a scoped SQLite collecti
     );
   });
   await new Promise((ok) => model.listen(0, "127.0.0.1", ok));
-  t.after(() => model.close());
+  t.onTestFinished(() => model.close());
   await promisify(execFile)(
     process.execPath,
     [

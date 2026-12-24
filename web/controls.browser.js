@@ -310,6 +310,14 @@ async (page) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const issues = [];
   await page.click("#open-report");
+  const palette = await sky.evaluate((canvas) => {
+    const style = getComputedStyle(canvas);
+    return ["--sky-cool", "--sky-warm"].every((key) =>
+      style.getPropertyValue(key).trim(),
+    );
+  });
+  if (!palette)
+    throw Error("Missing sky colors when switching themes from a case");
   const chip = page.locator("#report .citation").first();
   if ((await chip.boundingBox())?.height !== 18)
     throw Error("Oversized citation");

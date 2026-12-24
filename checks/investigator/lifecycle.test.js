@@ -1,8 +1,8 @@
-import test from "node:test";
+import { test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { openCases } from "../../adapters/workspace.js";
-import { createResearch } from "../../adapters/research/index.js";
+import { openCases } from "../../adapters/workspace.ts";
+import { createResearch } from "../../adapters/research/index.ts";
 import { recorded } from "../../fixtures/airport.js";
 import { fake, input, setup } from "./fixtures.js";
 
@@ -103,7 +103,7 @@ test("a paused case reopens without work, then continues only on explicit resume
   assert.equal((await app.act(id, { action: "pause" })).status, "paused");
   await app.close();
   const viewer = openCases({ dir, ...options });
-  t.after(() => viewer.close());
+  t.onTestFinished(() => viewer.close());
   assert.equal(viewer.get(id).status, "paused");
   await assert.rejects(viewer.act(id, { action: "message", text: "Find it" }));
   assert.equal(turns, 1);
@@ -178,7 +178,7 @@ test("a failed terminal save ends the stream without claiming durable completion
     "CREATE TRIGGER fail BEFORE INSERT ON investigations WHEN json_extract(new.data,'$.status')!='running' BEGIN SELECT RAISE(FAIL,'PRIVATE_MARKER'); END",
   );
   db.close();
-  const log = t.mock.method(console, "error", () => {});
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const { id } = await app.create({ provider: "airport" });
   const states = [];
   app.watch(id, (s) => states.push(s));
@@ -189,12 +189,9 @@ test("a failed terminal save ends the stream without claiming durable completion
   assert.equal(app.busy(), false);
   assert.equal(app.get(id).status, "paused");
   assert.equal(log.mock.calls.length, 1);
-  assert.match(
-    log.mock.calls[0].arguments[0],
-    new RegExp(result.failure.incidentId),
-  );
+  assert.match(log.mock.calls[0][0], new RegExp(result.failure.incidentId));
   assert.doesNotMatch(
-    JSON.stringify([states, log.mock.calls[0].arguments]),
+    JSON.stringify([states, log.mock.calls[0]]),
     /PRIVATE_MARKER/,
   );
 });

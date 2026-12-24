@@ -1,10 +1,10 @@
-import { assessment } from "../projections/assessment.js";
-import test from "node:test";
+import { assessment } from "../projections/assessment.ts";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { mapEvents } from "./events.js";
-import { outcome } from "./report-content.js";
-import { reportText } from "./report-text.js";
-import { journal, logText } from "./journal.js";
+import { outcome } from "./report-content.ts";
+import { reportText } from "./report-text.ts";
+import { journal, logText } from "./journal.ts";
 
 test("only a completed investigation with an active report shows a verdict", () => {
   const report = {

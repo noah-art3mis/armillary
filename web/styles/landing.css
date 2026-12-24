@@ -4,6 +4,8 @@
   min-height: 100dvh;
   isolation: isolate;
   position: relative;
+}
+#home {
   --sky-cool: #0c343f;
   --sky-warm: #30251d;
 }
@@ -52,21 +54,8 @@ body:has(#home:not([hidden])) :is(#menu-new-case, #new-case) {
     }
   }
 }
-#home:not([hidden]) {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-}
 #home {
-  width: min(860px, 92vw);
-  margin: clamp(40px, 12vh, 140px) auto 0;
-}
-#home-brand {
-  display: grid;
-  justify-items: center;
-  text-align: center;
-  gap: var(--space-2);
-  margin-bottom: clamp(32px, 6vh, 64px);
+  margin-top: clamp(40px, 12vh, 140px);
 }
 #home-brand h1 {
   position: relative;
@@ -101,25 +90,8 @@ body:has(#home:not([hidden])) :is(#menu-new-case, #new-case) {
   background: color-mix(in srgb, var(--a) 8%, var(--paper));
   overflow-wrap: normal;
 }
-#home-footer {
-  margin-top: auto;
-  padding-block: var(--space-5);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-3);
-  font: 13px/1.45 var(--font-body);
-  color: var(--muted);
-}
 #home-footer nav {
-  font-size: 15px;
-  flex-wrap: wrap;
-  display: flex;
-  width: 100%;
   justify-content: space-between;
-  align-items: center;
-  gap: var(--space-4);
 }
 #home-footer nav > :is(a, button) {
   font: inherit;
@@ -139,9 +111,6 @@ body:has(#home:not([hidden])) :is(#menu-new-case, #new-case) {
   display: none;
 }
 @media (min-width: 720px) {
-  #home-footer nav {
-    width: auto;
-  }
   #usage-line {
     margin-right: auto;
   }
@@ -178,16 +147,6 @@ body:has(#home:not([hidden])) :is(#menu-new-case, #new-case) {
     outline-offset: -2px;
   }
 }
-#submit-case,
-#compose {
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--panel);
-  overflow: hidden;
-}
-#claim {
-  font-size: 18px;
-}
 .row {
   flex-wrap: wrap;
   padding: 12px;
@@ -204,38 +163,10 @@ body:has(#home:not([hidden])) :is(#menu-new-case, #new-case) {
   margin-inline: 14px;
   color: var(--muted);
 }
-#uploads {
-  color: var(--muted);
-  font-size: 14px;
-  margin-top: 8px;
-}
-#uploads:empty {
-  display: none;
-}
 #uploads button {
   margin: 0 5px;
 }
 
-#error {
-  margin: 0;
-  padding: 10px 20px;
-  border-bottom: 1px solid var(--a);
-  background: var(--panel);
-}
-#target {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  flex: 1;
-  font-size: 13px;
-  color: var(--a);
-}
-#budget-sheet {
-  width: min(430px, 90vw);
-  padding: 22px;
-  background: var(--panel);
-  color: var(--ink);
-  margin: auto;
-}
 #budget-sheet :is(p, h3, label) {
   display: block;
   margin-bottom: 18px;
@@ -259,10 +190,6 @@ body:has(#home:not([hidden])) :is(#menu-new-case, #new-case) {
 :is(#inspector, .token-inspector),
 #relationships {
   overflow-wrap: anywhere;
-}
-#context {
-  padding: 8px 14px;
-  color: var(--muted);
 }
 #context label {
   display: block;

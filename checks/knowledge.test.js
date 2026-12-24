@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { archive, openArchive } from "../projections/archive.js";
-import { graphJSON } from "../projections/jsonld.js";
+import { archive, openArchive } from "../projections/archive.ts";
+import { graphJSON } from "../projections/jsonld.ts";
 import { recorded } from "../fixtures/airport.js";
-import { openCases } from "../adapters/workspace.js";
-import { openStore } from "../adapters/sqlite/investigations.js";
-import { knowledge, priorMatches } from "../domain/knowledge.js";
+import { openCases } from "../adapters/workspace.ts";
+import { openStore } from "../adapters/sqlite/investigations.ts";
+import { knowledge, priorMatches } from "../domain/knowledge.ts";
 
 function caseFile() {
   const events = [
@@ -156,7 +156,7 @@ test("prior finds role values in the owner's saved investigations and forgets th
         }),
     },
   });
-  t.after(async () => {
+  t.onTestFinished(async () => {
     await app.close();
     await rm(dir, { recursive: true, force: true });
   });

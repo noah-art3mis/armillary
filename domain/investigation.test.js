@@ -1,8 +1,8 @@
-import { capture } from "./observation.js";
-import test from "node:test";
+import { capture } from "./observation.ts";
+import { test } from "vitest";
 import assert from "node:assert/strict";
-import { append, register, revise } from "./investigation.js";
-import { canSpend, totalCost } from "./spending.js";
+import { append, register, revise } from "./investigation.ts";
+import { canSpend, totalCost } from "./spending.ts";
 
 test("a correction invalidates dependent evidence and keeps incurred costs", () => {
   const at = "2026-01-01T00:00:00.000Z";

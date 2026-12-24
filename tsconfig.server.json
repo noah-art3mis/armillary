@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "module": "NodeNext",
+    "target": "ES2024",
+    "types": ["node"],
+    "skipLibCheck": true
+  },
+  "include": [
+    "domain/**/*.ts",
+    "application/**/*.ts",
+    "projections/**/*.ts",
+    "adapters/**/*.ts",
+    "local/**/*.ts",
+    "hosted/**/*.ts"
+  ]
+}

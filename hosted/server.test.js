@@ -1,10 +1,10 @@
-import test from "node:test";
+import { test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { start } from "./server.js";
-import { defaultModel, routerModels } from "../adapters/openrouter/catalog.js";
+import { start } from "./server.ts";
+import { defaultModel, routerModels } from "../adapters/openrouter/catalog.ts";
 const env = {
   ARMILLARY_SECRET: "fictional",
   GUEST_ALLOWED_MODELS: defaultModel,
@@ -41,7 +41,7 @@ async function site(
     preview: true,
     ...options,
   });
-  t.after(async () => {
+  t.onTestFinished(async () => {
     await server.close();
     await rm(dir, { recursive: true, force: true });
   });
@@ -129,7 +129,7 @@ for (const fail of [false, true])
       ? "a failed model settlement logs safely and retains the hold"
       : "paid model dispatch uses capped request and reconciles the actual receipt",
     async (t) => {
-      const log = t.mock.method(console, "error", () => {});
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
       let called;
       const { browser, dir } = await site(t, async (url, init) => {
         const body = JSON.parse(init.body);
@@ -182,8 +182,8 @@ for (const fail of [false, true])
       if (fail) {
         assert.ok(charge.amount > 3000000);
         assert.equal(log.mock.calls.length, 1);
-        assert.match(log.mock.calls[0].arguments[0], /model_settlement/);
-        assert.doesNotMatch(log.mock.calls[0].arguments[0], /PRIVATE_MARKER/);
+        assert.match(log.mock.calls[0][0], /model_settlement/);
+        assert.doesNotMatch(log.mock.calls[0][0], /PRIVATE_MARKER/);
       } else assert.equal(charge.amount, 3000000);
     },
   );
@@ -275,7 +275,7 @@ test("API activity refreshes the cookie and delayed writes lose authority at log
   assert.match(config.headers.get("set-cookie") ?? "", /Max-Age=2592000/);
 });
 test("an exhausted guest cannot start upload processing", async (t) => {
-  const { openCases } = await import("../adapters/workspace.js");
+  const { openCases } = await import("../adapters/workspace.ts");
   const dir = await mkdtemp(join(tmpdir(), "quota-intake-"));
   let uploads = 0;
   const app = openCases({
@@ -292,7 +292,7 @@ test("an exhausted guest cannot start upload processing", async (t) => {
       },
     }),
   });
-  t.after(async () => {
+  t.onTestFinished(async () => {
     await app.close();
     await rm(dir, { recursive: true, force: true });
   });
@@ -421,7 +421,7 @@ test("new guest cookies on one address cannot reset sponsorship using forged for
 });
 test("hosted startup never borrows unscoped provider credentials", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "no-shared-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const tryStart = async () => {
     const app = await start({
       dir,
@@ -470,7 +470,7 @@ test("share images use the hosted origin and are public, with no library cookie"
   const { origin } = await site(t);
   const html = await (await fetch(origin)).text();
   assert.ok(html.includes('property="og:url" content="' + origin + '/"'));
-  const tagline = html.match(/class="tagline">([^<]+)/)[1];
+  const tagline = "Observable AI fact checking";
   assert.ok(html.includes(`property="og:description" content="${tagline}"`));
   assert.ok(html.includes(`name="description" content="${tagline}"`));
   assert.ok(
@@ -485,7 +485,9 @@ test("share images use the hosted origin and are public, with no library cookie"
       const width = png.readUInt32BE(16);
       const height = png.readUInt32BE(20);
       assert.ok(html.includes(`property="og:image:width" content="${width}"`));
-      assert.ok(html.includes(`property="og:image:height" content="${height}"`));
+      assert.ok(
+        html.includes(`property="og:image:height" content="${height}"`),
+      );
     }
   }
 });
@@ -561,7 +563,7 @@ test("configuration lists titles without loading graphs, the library includes gr
 });
 
 test("model authentication failure reaches the saved case without raw OpenRouter content", async (t) => {
-  const log = t.mock.method(console, "error", () => {});
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const { browser } = await site(t, async () =>
     Response.json({ error: { message: "PRIVATE_MARKER" } }, { status: 401 }),
   );
@@ -579,7 +581,7 @@ test("model authentication failure reaches the saved case without raw OpenRouter
   assert.equal(state.failure.stage, "model");
   assert.equal(state.failure.recovery, "wait");
   assert.doesNotMatch(
-    JSON.stringify([stream, state, log.mock.calls.map((c) => c.arguments)]),
+    JSON.stringify([stream, state, log.mock.calls]),
     /PRIVATE_MARKER/,
   );
 });

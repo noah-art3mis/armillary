@@ -6,6 +6,8 @@ Follow a rumour back through the articles and messages that repeated it. Inspect
 
 Both the local and hosted apps run investigations with Pi Durable. See [local setup](docs/local-investigator.md) and [hosting](docs/hosting.md).
 
+Armillary uses Svelte 5, TypeScript, Tailwind CSS 4 and Vite. Run `npm run check` to type-check and `npm test` to run Vitest.
+
 Run `npm ci` and `npm start` with Node.js 24, then open the printed address.
 
 ## Try the prototype

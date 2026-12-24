@@ -6,8 +6,8 @@ import {
   extract,
   normalizeDocumentText,
   retrieve,
-} from "../adapters/research/documents.js";
-import { PublicError } from "../domain/rejection.js";
+} from "../adapters/research/documents.ts";
+import { PublicError } from "../domain/rejection.ts";
 
 export function documents(dir, download) {
   const folder = join(dir, "documents");
