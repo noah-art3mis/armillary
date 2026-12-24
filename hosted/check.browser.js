@@ -376,7 +376,7 @@ async (page) => {
     const stalled = Promise.withResolvers();
     await page.route("https://huggingface.co/**", (route) => {
       if (++attempts === 1) {
-        stalled.resolve();
+        stalled.resolve(route);
         return;
       }
       return route.fulfill({
@@ -391,8 +391,9 @@ async (page) => {
       .locator("#report details summary")
       .filter({ hasText: "Compare with AVeriTeC" });
     await compare.click();
-    await stalled.promise;
+    const stalledRoute = await stalled.promise;
     await page.keyboard.press("Escape");
+    await stalledRoute.abort();
     await page.click("#open-report");
     check(
       !(await compare.evaluate((node) => node.parentElement.open)),
