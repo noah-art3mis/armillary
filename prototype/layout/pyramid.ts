@@ -68,10 +68,8 @@ export function pyramid({
     LayoutNode,
     { items: LayoutNode[]; width: number; height: number }
   >();
-  for (const parent of order) {
-    if (parent.kind !== "Source") continue;
-    const items = parent.children.filter((n) => n.kind === "Evidence");
-    if (items.length < 2) continue;
+  function stackColumn(items: LayoutNode[]) {
+    if (items.length < 2) return;
     const stack = {
       items,
       width: Math.max(...items.map((n) => n.width)),
@@ -81,6 +79,18 @@ export function pyramid({
     };
     for (const n of items) stacks.set(n, stack);
   }
+  for (const parent of order)
+    if (parent.kind === "Source")
+      stackColumn(parent.children.filter((n) => n.kind === "Evidence"));
+  // Keep discovery order even when consecutive findings cite different assertions.
+  const findings = order.filter(
+    (n) => n.kind === "Finding" && byId.get(n.parent)?.kind === "Evidence",
+  );
+  for (const items of Map.groupBy(findings, (n) => {
+    const parent = byId.get(n.parent)!;
+    return stacks.get(parent) ?? parent;
+  }).values())
+    stackColumn(items);
   const rows = new Map<number, LayoutNode[]>();
   for (const node of order) {
     const stack = stacks.get(node);
@@ -150,7 +160,9 @@ export function pyramid({
       let y = top;
       for (const passage of stack.items) {
         passage.y = y + passage.height / 2;
-        passage.route = [...route, left, junction, left, passage.y];
+        const origin = byId.get(passage.parent)!;
+        const incoming = from ? [start, origin.y, start, junction] : route;
+        passage.route = [...incoming, left, junction, left, passage.y];
         y += passage.height + passageGap;
       }
     }

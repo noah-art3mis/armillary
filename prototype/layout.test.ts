@@ -552,3 +552,27 @@ test("Pyramid routes expanded verdict branches clear of the claim and investigat
     for (let i = 1; i < n.route.length; i += 2)
       assert.ok(n.route[i] < claim.y - claim.height / 2);
 });
+
+test("Pyramid stacks findings from the same evidence column and preserves each assertion connector", () => {
+  const cards: LayoutCards = {
+    s: { kind: "Source" },
+    a: { kind: "Evidence", parent: "s" },
+    b: { kind: "Evidence", parent: "s" },
+    f: { kind: "Finding", parent: "a" },
+    g: { kind: "Finding", parent: "b" },
+    h: { kind: "Finding", parent: "a" },
+  };
+  const {
+    nodes: [, , b, f, g, h],
+  } = arrange(
+    cards,
+    "Pyramid",
+    Object.keys(cards).map((id) => ({ id, width: 90, height: 60 })),
+    800,
+    600,
+  );
+  assert.equal(g.x, f.x);
+  assert.equal(h.x, f.x);
+  assert.ok(f.y + f.height < g.y && g.y + g.height < h.y);
+  assert.equal(g.route[1], b.y);
+});
