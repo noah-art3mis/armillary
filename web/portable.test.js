@@ -201,7 +201,7 @@ test("JSON-LD maps checked quotations, assessments and reports separately from s
 });
 
 test("an archive preserves reused document counts without exposing case IDs", async (t) => {
-  const { reportText } = await import("./journal.js");
+  const { reportText } = await import("./report-text.js");
   const state = await airport(t);
   for (const e of state.events.filter((e) => e.type === "source")) {
     e.fromCase = "private-case-id";

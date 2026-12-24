@@ -2,7 +2,9 @@ import { assessment } from "../projections/assessment.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mapEvents } from "./events.js";
-import { journal, outcome, logText } from "./journal.js";
+import { outcome } from "./report-content.js";
+import { reportText } from "./report-text.js";
+import { journal, logText } from "./journal.js";
 
 test("only a completed investigation with an active report shows a verdict", () => {
   const report = {
@@ -105,7 +107,6 @@ test("keep earlier verdicts separate from current evidence, unanswered questions
   assert.deepEqual(pending.leads, []);
   assert.equal(assessment([...events, current]).verdict, current);
 });
-import { reportText } from "./journal.js";
 test("older whitespace turns stay out of log and graph without renumbering or inventing a verdict", () => {
   const root = { id: "claim", type: "claim", title: "Closed?" };
   const blank = {
@@ -590,8 +591,7 @@ test("an active resolution closes a gap and revising it reopens the gap", () => 
   );
 });
 
-test("copying a finding includes the original quotation and URL once across shared assertions", async () => {
-  const { reportText } = await import("./journal.js");
+test("copying a finding includes the original quotation and URL once across shared assertions", () => {
   const text = reportText({
     title: "Airport",
     status: "done",

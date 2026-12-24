@@ -18,3 +18,9 @@ export function externalLink(title, url) {
   link.rel = "noopener noreferrer";
   return link;
 }
+
+export function disclosure(title) {
+  const details = node("details");
+  details.append(node("summary", title));
+  return details;
+}
