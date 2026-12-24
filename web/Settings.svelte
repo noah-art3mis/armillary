@@ -22,6 +22,9 @@
   <button id="close-settings" class="close" aria-label="Close settings"
   ></button>
   <div id="settings-fields">
+    <p id="local-notice" hidden>
+      Don’t share keys with your AI agent. Saved locally without encryption.
+    </p>
     <p id="guest-start">
       Start with guest credits. You only need API keys to use your own credits.
     </p>
@@ -42,10 +45,22 @@
         <span></span>
       </button>
       <p id="access"></p>
+      <p role="status" class="key-error" id="openrouter-error"></p>
+      <p id="openrouter-external" hidden>Set outside Armillary</p>
       <form id="openrouter-connect" hidden>
+        <p id="openrouter-hint" hidden>
+          <span>Required for live investigations.</span>
+          <a
+            href="https://openrouter.ai/settings/keys"
+            target="_blank"
+            rel="noreferrer"
+            >Get a key</a
+          >
+        </p>
         <div>
           <input
             id="openrouter-key"
+            aria-describedby="openrouter-hint"
             type="password"
             required
             class="control compact"
@@ -58,6 +73,9 @@
         </div>
       </form>
       <div id="openrouter-saved" hidden>
+        <button class="control compact" id="replace-openrouter" hidden>
+          Replace key
+        </button>
         <label>
           <input type="checkbox" id="openrouter-guest" /> Use guest credits
         </label><button class="control compact" id="forget-openrouter">
@@ -81,10 +99,22 @@
       >
         <span></span>
       </button>
+      <p role="status" class="key-error" id="exa-error"></p>
+      <p id="exa-external" hidden>Set outside Armillary</p>
       <form id="exa-connect" hidden>
+        <p id="exa-hint" hidden>
+          <span>Optional. Testing runs a search that may cost money.</span>
+          <a
+            href="https://dashboard.exa.ai/api-keys"
+            target="_blank"
+            rel="noreferrer"
+            >Get a key</a
+          >
+        </p>
         <div>
           <input
             id="exa-key"
+            aria-describedby="exa-hint"
             type="password"
             required
             class="control compact"
@@ -95,6 +125,9 @@
         </div>
       </form>
       <div id="exa-saved" hidden>
+        <button class="control compact" id="replace-exa" hidden>
+          Replace key
+        </button>
         <label>
           <input type="checkbox" id="exa-guest" /> Use guest credits
         </label><button class="control compact" id="forget-exa">
@@ -171,7 +204,7 @@
     <tbody></tbody>
   </table>
   <footer hidden>
-    <p>Set ARMILLARY_EXA_API_KEY on the local server to enable web search.</p>
+    <p>Add an Exa key in Settings to enable web search.</p>
   </footer>
 </dialog>
 <dialog id="models" class="provider-picker" aria-labelledby="models-title">

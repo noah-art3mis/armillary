@@ -23,6 +23,7 @@ export type Configuration = {
   providers: Provider[];
   cases: Pick<Summary, "id" | "title">[];
   searchProviders: Provider[];
+  localKeys?: Record<string, "missing" | "external" | "saved">;
   hosted: Parameters<ReturnType<typeof hostedControls>["update"]>[0];
 };
 
@@ -39,29 +40,44 @@ export function installHome(session: HomeSession) {
   const { api, operation, error, t } = session;
   const account = hostedControls(api, t, home);
   const intake = installIntake(session, account, home, caseHash);
+  let initial = true;
   let caseTitles = new Map<string, string>();
   function providerSettings(provider?: Provider) {
     $("access").textContent = provider?.reason ? t(provider.reason) : "";
   }
   async function home() {
     const n = session.revision;
-    const { providers, cases, searchProviders, hosted }: Configuration =
-      await api("/api/config");
+    const {
+      providers,
+      cases,
+      searchProviders,
+      hosted,
+      localKeys,
+    }: Configuration = await api("/api/config");
     if (n !== session.revision) return;
-    account.update(hosted);
+    account.update(hosted, localKeys);
     caseTitles = new Map(cases.map((c) => [c.id, c.title]));
     const live = providers.filter((p) => p.id !== "airport");
     const select = $<HTMLButtonElement>("provider");
     installChoices(account.models(live), searchProviders, t);
     const update = () => {
       const p = live.find((p) => p.id === select.value);
-      providerSettings(p);
+      providerSettings(localKeys ? undefined : p);
       $<HTMLButtonElement>("begin").disabled = intake.submitting;
       $<HTMLButtonElement>("begin").dataset.available = String(!!p?.available);
     };
     select.onchange = update;
     update();
     $("home").hidden = !!session.current;
+    if (
+      initial &&
+      !session.current &&
+      !cases.length &&
+      localKeys?.openrouter === "missing" &&
+      !location.hash
+    )
+      $<HTMLDialogElement>("settings").showModal();
+    initial = false;
   }
   $<HTMLButtonElement>("hosted-sample").onclick = () => {
     $("menu").hidePopover();
@@ -83,11 +99,14 @@ export function installHome(session: HomeSession) {
     if (session.current) {
       const owner = session.revision;
       try {
-        const { providers, hosted }: Configuration = await api("/api/config");
+        const { providers, hosted, localKeys }: Configuration =
+          await api("/api/config");
         if (owner !== session.revision) return;
-        account.update(hosted);
+        account.update(hosted, localKeys);
         providerSettings(
-          providers.find((p) => p.id === session.current?.provider),
+          localKeys
+            ? undefined
+            : providers.find((p) => p.id === session.current?.provider),
         );
       } catch (e) {
         error(e instanceof Error ? e.message : String(e));

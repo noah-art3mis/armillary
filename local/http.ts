@@ -1,3 +1,5 @@
+import { createResearch } from "../adapters/research/index.ts";
+import { localKeys } from "./keys.ts";
 import type { AddressInfo } from "node:net";
 import {
   acceptsRequest,
@@ -19,25 +21,40 @@ export async function serve({
   dir,
   collectionDir = dir,
   env = process.env,
+  container = false,
+  verifyFetch,
 }: {
   dir: string;
   collectionDir?: string;
   env?: NodeJS.ProcessEnv;
+  container?: boolean;
+  verifyFetch?: typeof fetch;
 }) {
   const server = createServer();
-  server.listen(Number(env.ARMILLARY_PORT ?? 0), "127.0.0.1");
+  server.listen(
+    Number(env.ARMILLARY_PORT ?? 0),
+    container ? "0.0.0.0" : "127.0.0.1",
+  );
   await once(server, "listening");
   const host = "127.0.0.1:" + (server.address() as AddressInfo).port,
     origin = "http://" + host;
-  let providers: Awaited<ReturnType<typeof createProviders>>,
+  let keys: ReturnType<typeof localKeys>,
+    providers: Awaited<ReturnType<typeof createProviders>>,
     app: ReturnType<typeof openCases>;
   try {
-    providers = await createProviders({ env });
+    keys = localKeys(dir, env, verifyFetch);
+    providers = await createProviders({ env: keys.runtime });
     app = openCases({
       dir: join(dir, "cases"),
       defer: true,
       providers,
-      apiKey: env.ARMILLARY_EXA_API_KEY,
+      research: ({ dir }) =>
+        createResearch({
+          dir,
+          get apiKey() {
+            return keys.runtime.ARMILLARY_EXA_API_KEY;
+          },
+        }),
     });
   } catch (error) {
     server.close();
@@ -97,14 +114,23 @@ export async function serve({
           });
         }
       }
+      if (method === "POST" && path === "/api/keys") {
+        const controller = new AbortController();
+        res.once("close", () => {
+          if (!res.writableFinished) controller.abort();
+        });
+        await keys.save(await readJson(() => json(req)), controller.signal);
+        return reply(204);
+      }
       if (method === "GET" && path === "/api/config")
         return reply(200, {
           cases: app.titles(),
+          localKeys: keys.status,
           searchProviders: [
             {
               id: "exa",
               label: "Exa",
-              available: Boolean(env.ARMILLARY_EXA_API_KEY?.trim()),
+              available: keys.status.exa !== "missing",
             },
           ],
           providers: [

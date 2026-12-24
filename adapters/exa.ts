@@ -10,7 +10,7 @@ export const searchCost = 0.007,
   readCost = 0.001;
 type Result = SearchResult & { id?: string; highlights?: string[] };
 export function exa(
-  apiKey: string | undefined,
+  currentKey: () => string | undefined,
   fetch: typeof globalThis.fetch,
   authorizeSearch?: (
     amount: number,
@@ -24,6 +24,7 @@ export function exa(
     estimate: number,
     consume: (results: Result[]) => T | Promise<T>,
   ) {
+    const apiKey = currentKey();
     if (!apiKey?.trim()) {
       const error = new PublicError(
         "Exa search is unavailable. Set ARMILLARY_EXA_API_KEY on the local server.",

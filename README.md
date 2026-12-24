@@ -4,6 +4,8 @@ Follow a rumour back through the articles and messages that repeated it. Inspect
 
 ## How to use Armillary
 
+[Install Armillary with Docker](INSTALL.md). Ask your agent to follow the guide and open Armillary. Enter your keys in Settings yourself.
+
 Both the local and hosted apps run investigations with Pi Durable. See [local setup](docs/local-investigator.md) and [hosting](docs/hosting.md).
 
 Armillary uses Svelte 5, TypeScript, Tailwind CSS 4 and Vite. Run `npm run check` to type-check and `npm test` to run Vitest.

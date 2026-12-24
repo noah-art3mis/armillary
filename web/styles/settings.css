@@ -25,6 +25,13 @@
   color: var(--muted);
   margin-top: var(--space-1);
 }
+#settings-fields form a {
+  white-space: nowrap;
+}
+#settings-fields .key-error:empty {
+  display: none;
+}
+#settings-fields .key-error,
 #settings-fields #provider-message:not(:empty) {
   color: var(--a);
   margin-top: var(--space-3);

@@ -4,7 +4,11 @@ Use Node.js 24. Run `npm ci` and `npm start`, then open the printed address.
 
 ## Check a real claim
 
-Use dedicated keys in your shell or a private `.env` file in this checkout. Restart the server after changing credentials. Armillary ignores the generic `OPENROUTER_API_KEY` and `EXA_API_KEY` variables. If either `~/.config/armillary/openrouter-key` or `~/.config/armillary/exa-key` exists, the local server uses only those files for provider credentials. Keep each file private and put one key in each.
+Open Settings to add, replace or remove your keys. OpenRouter is required for live investigations. Exa is optional. Testing an Exa key runs a search for “armillary sphere” and may incur a charge. Armillary stores keys unencrypted under `~/.armillary/local/keys` or in the Docker library volume. Anyone with access to those files can read them. Removing a key in Settings does not revoke it with the provider. Changes in Settings do not require a restart.
+
+Dedicated keys supplied by the server take precedence for each provider and appear as read-only in Settings. Restart after changing server credentials.
+
+Use dedicated keys in your shell or a private `.env` file in this checkout. Armillary ignores the generic `OPENROUTER_API_KEY` and `EXA_API_KEY` variables. If either `~/.config/armillary/openrouter-key` or `~/.config/armillary/exa-key` exists, the local server uses only those files for provider credentials. Keep each file private and put one key in each.
 
 | Setting                        | Purpose                                                                 |
 | ------------------------------ | ----------------------------------------------------------------------- |

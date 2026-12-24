@@ -29,6 +29,12 @@ export function transport(t: Translate, request = globalThis.fetch) {
   let connection: EventSource | null = null;
   let sessionMarker: string | null = null;
   function api(url: "/api/config"): Promise<Configuration>;
+  function api(
+    url: "/api/keys",
+    body: { provider: string; key: string | null },
+    method: "POST",
+    signal?: AbortSignal,
+  ): Promise<void>;
   function api(url: "/api/cases/export"): Promise<Blob>;
   function api(url: "/api/cases"): Promise<Summary[]>;
   function api(url: "/api/cases", body: Submission): Promise<Investigation>;
@@ -48,10 +54,12 @@ export function transport(t: Translate, request = globalThis.fetch) {
     url: string,
     body?: unknown,
     method = body ? "POST" : "GET",
+    signal?: AbortSignal,
   ) {
     let response;
     try {
       response = await request(url, {
+        signal,
         method,
         headers: {
           "Content-Type": "application/json",
