@@ -1,6 +1,8 @@
+import { element as $ } from "../web/elements.ts";
+
 // The preview never selects a node or steals focus from the workbench.
-export function nodePreview(detail, render) {
-  let timer;
+export function nodePreview(detail: HTMLElement, render: (id: string) => void) {
+  let timer: ReturnType<typeof setTimeout>;
   function clear() {
     clearTimeout(timer);
     if (!detail.inert) return;
@@ -8,9 +10,9 @@ export function nodePreview(detail, render) {
     detail.inert = false;
     delete detail.dataset.above;
   }
-  function bind(records) {
+  function bind(records: object) {
     for (const id of Object.keys(records)) {
-      const node = document.getElementById("node-" + id);
+      const node = $("node-" + id);
       node.onpointerenter = (e) => {
         if (
           e.pointerType === "touch" ||
@@ -27,7 +29,7 @@ export function nodePreview(detail, render) {
           )
             return;
           detail.inert = true;
-          detail.dataset.above = node.dataset.below === "false";
+          detail.dataset.above = String(node.dataset.below === "false");
           render(id);
         }, 550);
       };
@@ -38,14 +40,17 @@ export function nodePreview(detail, render) {
   return { clear, bind };
 }
 
-const $ = (id) => document.getElementById(id);
 export function hidePreview() {
   $("citation-preview").hidePopover();
 }
 
 // The renderer supplies content and its top-layer host. Graph cards share
 // positioning, touch handling and pointer transfer with report citations.
-export function bindPopover(b, render, result) {
+export function bindPopover(
+  b: HTMLElement,
+  render: (body: HTMLDivElement) => HTMLElement | null | undefined,
+  result?: { url?: string },
+) {
   const card = b.classList.contains("point");
   const show = () => {
     if (card && (!$("detail").hidden || document.querySelector(":modal")))
@@ -64,7 +69,7 @@ export function bindPopover(b, render, result) {
       area?.querySelector(".graph-controls")?.getBoundingClientRect().bottom ??
         area?.getBoundingClientRect().top ??
         0,
-      area?.closest("main").querySelector("header")?.getBoundingClientRect()
+      area?.closest("main")!.querySelector("header")?.getBoundingClientRect()
         .bottom ?? 0,
     );
     const bottomEdge = Math.min(
@@ -81,7 +86,7 @@ export function bindPopover(b, render, result) {
     pop.showPopover();
     pop.scrollTop = 0;
     if (result)
-      Array.from(body.querySelectorAll(":scope > a"))
+      Array.from(body.querySelectorAll<HTMLAnchorElement>(":scope > a"))
         .find((a) => a.href === result.url)
         ?.scrollIntoView({ block: "nearest" });
     pop.style.left =
@@ -98,7 +103,7 @@ export function bindPopover(b, render, result) {
         above ? Math.ceil(r.top) - pop.offsetHeight : Math.floor(r.bottom),
       ) + "px";
     pop.onpointerleave = (e) => {
-      if (!b.contains(e.relatedTarget)) hidePreview();
+      if (!b.contains(e.relatedTarget as Node | null)) hidePreview();
     };
   };
   // Closing an inspector can uncover a card beneath a stationary pointer.
@@ -111,8 +116,9 @@ export function bindPopover(b, render, result) {
       show();
   });
   if (!card) b.onfocus = show;
-  b.onblur = b.onpointerleave = (e) => {
-    if (!$("citation-preview").contains(e.relatedTarget)) hidePreview();
+  b.onblur = b.onpointerleave = (e: FocusEvent | PointerEvent) => {
+    if (!$("citation-preview").contains(e.relatedTarget as Node | null))
+      hidePreview();
   };
   if (card) {
     b.addEventListener("pointermove", (event) => {

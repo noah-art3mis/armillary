@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { layoutEase } from "./motion.js";
+import { layoutEase } from "./motion.ts";
 test("layout easing settles smoothly at both ends and moves forward without overshoot", () => {
   assert.equal(layoutEase(0), 0);
   assert.equal(layoutEase(1), 1);

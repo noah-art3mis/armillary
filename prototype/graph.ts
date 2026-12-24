@@ -1,11 +1,57 @@
-import { snapshot, transitions } from "./motion.js";
-import { pan } from "./viewport.js";
+import type { SimulationNodeDatum } from "d3-force";
+import type { XY, Pins, Anchors } from "./layout/types.ts";
+import { snapshot, transitions } from "./motion.ts";
+import { pan } from "./viewport.ts";
 import { forceSimulation, forceX, forceY, forceCollide } from "d3-force";
-import { records as sample } from "./session.js";
+import { records as sample } from "./session.ts";
+import { createLayout } from "./layout/index.ts";
 
-import { createLayout } from "./layout/index.js";
+export type Card = {
+  kind: string;
+  label: string;
+  code: string;
+  parent?: string;
+  thread?: string;
+  inactive?: string;
+  summary?: string;
+  detail?: string;
+  assessment?: string;
+  stance?: string;
+  edgeStance?: string;
+  edgeLabel?: string;
+  edge?: string;
+  icon?: () => string;
+  verdict?: string;
+  kindName?: string;
+  date?: string;
+  place?: string;
+  skills?: string[];
+  detached?: boolean;
+};
+export type GraphPoint = SimulationNodeDatum &
+  XY & {
+    id: string;
+    el: HTMLButtonElement;
+    width: number;
+    height: number;
+    route: number[];
+    edge?: { parent: string; el: SVGPathElement };
+  };
+type GraphLink = {
+  source: GraphPoint;
+  target: GraphPoint;
+  el: SVGPathElement;
+  gradient: SVGLinearGradientElement;
+};
+export type Camera = {
+  held?: boolean;
+  hold: () => void;
+  arrange?: ReturnType<typeof createLayout>;
+  positions?: Map<string, Pins>;
+};
+
 const dragTolerance = 6; // CSS pixels from pointer-down, independent of map zoom.
-const glyphs = {
+const glyphs: Record<string, string> = {
   Action: "↗",
   Finding: "◆",
   Source: "✦",
@@ -20,7 +66,7 @@ const glyphs = {
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M13 21H4V3h10l5 5v2M14 3v5h5M8 8h2M8 12h3"/><circle cx="16" cy="16" r="4"/><path d="m19 19 3 3"/></svg>',
 };
 
-export function graphCard(item) {
+export function graphCard(item: Card) {
   const el = document.createElement("button");
   el.className = "point";
 
@@ -35,12 +81,13 @@ export function graphCard(item) {
   const heading = kind === item.label ? kind : kind + " · " + item.label;
   el.innerHTML =
     '<span class="glyph" aria-hidden="true"></span><span class="metadata"><b></b></span><span class="summary"></span><small></small><time></time>';
-  el.querySelector(".glyph").innerHTML =
+  el.querySelector(".glyph")!.innerHTML =
     typeof item.icon === "function" ? item.icon() : glyphs[item.kind];
-  el.querySelector("b").textContent = item.code;
-  el.querySelector(".metadata").append(" " + kind);
-  el.querySelector(".summary").textContent = item.summary ?? item.detail;
-  el.querySelector("small").textContent =
+  el.querySelector("b")!.textContent = item.code;
+  el.querySelector(".metadata")!.append(" " + kind);
+  el.querySelector(".summary")!.textContent =
+    item.summary ?? item.detail ?? null;
+  el.querySelector("small")!.textContent =
     (item.code && !/^\d+$/.test(item.code) ? item.code + " · " : "") +
     (["Search", "Source"].includes(item.kind) ? kind : item.label);
   if (assessment) {
@@ -48,9 +95,9 @@ export function graphCard(item) {
     tag.className = "assessment";
     tag.textContent = item.assessment ?? assessment;
     el.append(tag);
-    el.querySelector("small").append(" · " + tag.textContent);
+    el.querySelector("small")!.append(" · " + tag.textContent);
   }
-  el.querySelector("time").textContent = [item.date, item.place]
+  el.querySelector("time")!.textContent = [item.date, item.place]
     .filter(Boolean)
     .join(" · ");
   if (item.skills?.length) {
@@ -77,24 +124,29 @@ export function graphCard(item) {
   return el;
 }
 
-/** @param {Record<string, { kind: string, label: string, code: string }>} [records] */
 export function graph(
-  map,
-  onSelect,
-  dismiss,
-  records = sample,
-  previous,
-  camera,
-  decorateLinks,
+  map: HTMLElement,
+  onSelect: (id: string, event: PointerEvent) => void,
+  dismiss: () => void,
+  records: Record<string, Card> = sample,
+  previous?: ReturnType<typeof snapshot> | null,
+  camera?: Camera,
+  decorateLinks?: (
+    links: GraphLink[],
+    motion: MediaQueryList,
+    signal: AbortSignal,
+  ) => void,
 ) {
   const arrange = camera ? (camera.arrange ??= createLayout()) : createLayout();
-  const placements = camera ? (camera.positions ??= new Map()) : new Map();
-  let origin, captured;
+  const placements = camera
+    ? (camera.positions ??= new Map<string, Pins>())
+    : new Map<string, Pins>();
+  let origin: XY, captured: HTMLButtonElement | undefined;
   // Project an obstructed drag onto the edge of the neighbouring label.
   // Keep the last clear position if the projection hits another neighbour.
-  function clearDrag(point, x, y) {
+  function clearDrag(point: GraphPoint, x: number, y: number) {
     const others = points.filter((other) => other !== point);
-    const hit = (p) =>
+    const hit = (p: GraphPoint) =>
       Math.abs(x - p.x) < (p.width + point.width) / 2 &&
       Math.abs(y - p.y) < (p.height + point.height) / 2;
     const obstacle = others.find(hit);
@@ -108,25 +160,26 @@ export function graph(
     else y = obstacle.y + Math.sign(dy || point.y - obstacle.y || 1) * height;
     return others.some(hit) ? point : { x, y };
   }
-  function movePoint(point) {
-    const view = map.dataset.view;
+  function movePoint(point: GraphPoint) {
+    const view = map.dataset.view!;
     previous = snapshot(points, viewport);
-    const pinned = placements.get(view) ?? new Map();
+    const pinned = placements.get(view) ?? new Map<string, XY>();
     pinned.set(point.id, { x: point.x - origin.x, y: point.y - origin.y });
     placements.set(view, pinned);
     signature = undefined;
     layout(view);
   }
   const lifecycle = new AbortController();
-  const plane = map.querySelector(".plane");
+  const plane = map.querySelector<HTMLElement>(".plane")!;
   const viewport = pan(map, plane, dismiss, lifecycle.signal, camera?.hold);
-  const svg = map.querySelector("svg");
+  const svg = map.querySelector("svg")!;
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const points = Object.entries(records).map(([id, item]) => {
     const el = graphCard(item);
     el.id = "node-" + id;
     plane.append(el);
-    const p = { id, el };
+    // D3 assigns initial coordinates and the first layout supplies dimensions and routes.
+    const p = { id, el } as GraphPoint;
     function focusCard() {
       camera?.hold();
       viewport.anchor(
@@ -153,7 +206,7 @@ export function graph(
         focusCard();
       }
     };
-    let press,
+    let press: (XY & { id: number }) | undefined,
       dragged = false;
     el.onclick = (event) => {
       if (!dragged || event.detail === 0) onSelect(id, event);
@@ -210,17 +263,17 @@ export function graph(
       if (map.dataset.view !== "Pyramid") return movePoint(p);
       if (motion.matches) {
         signature = undefined;
-        layout(map.dataset.view);
+        layout(map.dataset.view!);
       } else sim.alphaTarget(0);
     };
     return p;
   });
   const byId = new Map(points.map((p) => [p.id, p]));
-  const links = [];
-  const defs = document.createElementNS(svg.namespaceURI, "defs");
+  const links: GraphLink[] = [];
+  const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
   svg.prepend(defs);
-  function connect(source, target) {
-    const el = document.createElementNS(svg.namespaceURI, "path");
+  function connect(source: GraphPoint, target: GraphPoint) {
+    const el = document.createElementNS("http://www.w3.org/2000/svg", "path");
     el.setAttribute("class", "edge");
     el.dataset.target = target.id;
     const assessment = records[target.id].inactive
@@ -232,13 +285,16 @@ export function graph(
     }
 
     const gradient = document.createElementNS(
-      svg.namespaceURI,
+      "http://www.w3.org/2000/svg",
       "linearGradient",
     );
     gradient.id = "fill-" + target.id;
-    gradient.setAttribute("gradientUnits", "userSpaceOnUse");
+    gradient.setAttribute("gradientUnits", String("userSpaceOnUse"));
     for (const color of ["var(--a)", "var(--muted)"]) {
-      const stop = document.createElementNS(svg.namespaceURI, "stop");
+      const stop = document.createElementNS(
+        "http://www.w3.org/2000/svg",
+        "stop",
+      );
       stop.style.stopColor = color;
       gradient.append(stop);
     }
@@ -252,7 +308,7 @@ export function graph(
   }
   for (const p of points) {
     const { parent } = records[p.id];
-    if (parent && !records[p.id].detached) connect(byId.get(parent), p);
+    if (parent && !records[p.id].detached) connect(byId.get(parent)!, p);
   }
   decorateLinks?.(links, motion, lifecycle.signal);
   function draw() {
@@ -262,10 +318,10 @@ export function graph(
     }
     for (const { source: s, target: t, el, gradient } of links) {
       const [from, to] = t.id === "main" ? [s, t] : [t, s];
-      gradient.setAttribute("x1", from.x);
-      gradient.setAttribute("y1", from.y);
-      gradient.setAttribute("x2", to.x);
-      gradient.setAttribute("y2", to.y);
+      gradient.setAttribute("x1", String(from.x));
+      gradient.setAttribute("y1", String(from.y));
+      gradient.setAttribute("x2", String(to.x));
+      gradient.setAttribute("y2", String(to.y));
       el.setAttribute(
         "d",
         ["M", s.x, s.y, "L", ...t.route, t.x, t.y].join(" "),
@@ -277,27 +333,33 @@ export function graph(
     .velocityDecay(0.75)
     .force("collide", forceCollide(32))
     .on("tick", draw);
-  const scope = map.closest("main");
-  const overview = scope.querySelector('[data-camera="minimap"] g');
-  function drawOverview(anchors) {
+  const scope = map.closest("main")!;
+  const overview = scope.querySelector('[data-camera="minimap"] g')!;
+  function drawOverview(anchors: Anchors) {
     overview.replaceChildren();
     for (const { source, target } of links) {
-      const line = document.createElementNS(svg.namespaceURI, "line");
+      const line = document.createElementNS(
+        "http://www.w3.org/2000/svg",
+        "line",
+      );
       for (const [index, p] of [source, target].entries()) {
         const [x, y] = anchors[p.id];
-        line.setAttribute("x" + (index + 1), x);
-        line.setAttribute("y" + (index + 1), y * 0.6);
+        line.setAttribute("x" + (index + 1), String(x));
+        line.setAttribute("y" + (index + 1), String(y * 0.6));
       }
       overview.append(line);
     }
     for (const p of points) {
-      const dot = document.createElementNS(svg.namespaceURI, "circle");
+      const dot = document.createElementNS(
+        "http://www.w3.org/2000/svg",
+        "circle",
+      );
       dot.id = "mini-" + p.id;
       if (p.el.dataset.assessment)
         dot.dataset.assessment = p.el.dataset.assessment;
-      dot.setAttribute("cx", anchors[p.id][0]);
-      dot.setAttribute("cy", anchors[p.id][1] * 0.6);
-      dot.setAttribute("r", 3);
+      dot.setAttribute("cx", String(anchors[p.id][0]));
+      dot.setAttribute("cy", String(anchors[p.id][1] * 0.6));
+      dot.setAttribute("r", String(3));
       dot.classList.toggle(
         "selected",
         p.el.getAttribute("aria-pressed") === "true",
@@ -306,9 +368,9 @@ export function graph(
     }
   }
   const animation = transitions(map, points, draw);
-  let signature;
-  const controls = scope.querySelectorAll("[data-layout]");
-  function layout(view, animate = false) {
+  let signature: string | undefined;
+  const controls = scope.querySelectorAll<HTMLElement>("[data-layout]");
+  function layout(view: string, animate = false) {
     const source = previous ?? (animate ? snapshot(points, viewport) : null);
     const changed = map.dataset.view !== view;
     previous = null;
@@ -319,9 +381,12 @@ export function graph(
     if (!width || !height) return;
     const cards = view === "Pyramid";
     for (const button of controls)
-      button.setAttribute("aria-pressed", button.dataset.layout === view);
+      button.setAttribute(
+        "aria-pressed",
+        String(button.dataset.layout === view),
+      );
     const dimensions = points.map(({ id, el }) => {
-      const label = el.querySelector("small");
+      const label = el.querySelector("small")!;
       return {
         id,
         boxWidth: el.offsetWidth,
@@ -347,9 +412,9 @@ export function graph(
       height,
       placements.get(view),
     );
-    origin = nodes.find((n) => !n.parent);
+    origin = nodes.find((n) => !n.parent)!;
     sim.stop().alphaTarget(0);
-    const fitted = {};
+    const fitted: Anchors = {};
     nodes.forEach(({ x, y, id }, i) => {
       Object.assign(points[i], { vx: 0, vy: 0, fx: null, fy: null });
       fitted[id] = [((x * scale) / width) * 100, ((y * scale) / height) * 100];
@@ -360,14 +425,14 @@ export function graph(
     viewport.measure(fitted, scale);
     drawOverview(fitted);
 
-    const latest = nodes.at(-1);
+    const latest = nodes.at(-1)!;
     const threads = new Set(
       Object.values(records)
         .map((r) => r.thread)
         .filter(Boolean),
     );
     if (camera?.held && source?.has(nodes[0].id) && !animate) {
-      const prior = source.get(nodes[0].id);
+      const prior = source.get(nodes[0].id)!;
       viewport.anchor(nodes[0], prior.x, prior.y, prior.width / nodes[0].width);
     } else if (
       camera &&
@@ -411,18 +476,18 @@ export function graph(
       }
   }
   for (const button of controls)
-    button.onclick = () => layout(button.dataset.layout, true);
+    button.onclick = () => layout(button.dataset.layout!, true);
   layout(map.dataset.view || "Pyramid");
   document.fonts.ready.then(() => {
-    if (!lifecycle.signal.aborted) layout(map.dataset.view);
+    if (!lifecycle.signal.aborted) layout(map.dataset.view!);
   });
-  const resize = new ResizeObserver(() => layout(map.dataset.view));
+  const resize = new ResizeObserver(() => layout(map.dataset.view!));
   resize.observe(map);
-  motion.addEventListener("change", () => layout(map.dataset.view), {
+  motion.addEventListener("change", () => layout(map.dataset.view!), {
     signal: lifecycle.signal,
   });
-  function select(active) {
-    const path = new Set();
+  function select(active?: string | null) {
+    const path = new Set<string>();
     for (let id = active; id && !path.has(id); id = records[id]?.parent)
       path.add(id);
     for (const { target, el } of links)
@@ -430,21 +495,21 @@ export function graph(
     map.classList.toggle("tracing", path.size > 1);
 
     for (const p of points) {
-      p.el.setAttribute("aria-pressed", p.id === active);
+      p.el.setAttribute("aria-pressed", String(p.id === active));
       document
         .getElementById("mini-" + p.id)
         ?.classList.toggle("selected", p.id === active);
       if (p.id === active) viewport.reveal(p.el);
     }
   }
-  function fill(completed, current = [], progress = 0) {
+  function fill(completed: string[], current: string[] = [], progress = 0) {
     for (const { target, el, gradient } of links) {
       const filling = current.includes(target.id);
       el.classList.toggle("lit", completed.includes(target.id));
       el.classList.toggle("filling", filling);
       if (filling) {
         for (const stop of gradient.children)
-          stop.setAttribute("offset", progress);
+          stop.setAttribute("offset", String(progress));
         el.style.stroke = "url(#" + gradient.id + ")";
       } else el.style.removeProperty("stroke");
     }

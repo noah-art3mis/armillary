@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { records, returnSteps } from "./session.js";
+import { records, returnSteps } from "./session.ts";
 import examples from "../examples/veritrace.json" with { type: "json" };
 
 test("VeriTrace's Springfield wording remains distinguishable from the verification record", () => {

@@ -1,5 +1,5 @@
 import examples from "../examples/veritrace.json" with { type: "json" };
-const debate = examples.find((e) => e.id === "springfield");
+const debate = examples.find((e) => e.id === "springfield")!;
 const transcript =
   "https://www.presidency.ucsb.edu/documents/presidential-debate-philadelphia-pennsylvania";
 const reports =
@@ -8,7 +8,23 @@ const footageUrl =
   "https://politifact.com/factchecks/2024/sep/12/instagram-posts/arrest-of-a-canton-ohio-woman-unrelated-to-baseles/";
 
 // This teaching example replays published reporting. The source is an abridged excerpt.
-export const records = {
+type SampleCard = {
+  code: string;
+  label: string;
+  kind: string;
+  detail: string;
+  note: string;
+  date: string;
+  place: string;
+  parent?: string;
+  edge?: string;
+  cites?: string;
+  url?: string;
+  summary?: string;
+  verdict?: string;
+  stance?: string;
+};
+export const records: Record<string, SampleCard> = {
   debate: {
     place: "Philadelphia, PA",
     code: "S1",
@@ -147,13 +163,13 @@ export const records = {
 // Edges are identified by the child on each drawn link. The source and both
 // subclaims converge on the main claim in the final step.
 export function returnSteps(items = records) {
-  const layers = [];
-  const depths = new Map();
-  function depth(id) {
+  const layers: string[][] = [];
+  const depths = new Map<string, number>();
+  function depth(id: string): number {
     const item = items[id];
     if (!item.parent || item.kind === "Main claim") return 0;
     if (!depths.has(id)) depths.set(id, depth(item.parent) + 1);
-    return depths.get(id);
+    return depths.get(id)!;
   }
   for (const id of Object.keys(items)) {
     const d = depth(id);
@@ -194,7 +210,7 @@ export const updates = [
     refs: ["video"],
   },
 ];
-const inverse = {
+const inverse: Record<string, string> = {
   states: "stated in",
   includes: "part of",
   raises: "raised by",
@@ -203,10 +219,11 @@ const inverse = {
   returns: "returned by",
   cites: "cited by",
 };
-export const relations = Object.fromEntries(
-  Object.keys(records).map((id) => [id, []]),
-);
-function link(from, predicate, to) {
+export const relations: Record<
+  string,
+  { predicate: string; to: string; reverse?: boolean }[]
+> = Object.fromEntries(Object.keys(records).map((id) => [id, []]));
+function link(from: string, predicate: string, to: string) {
   relations[from].push({ predicate, to });
   relations[to].push({
     predicate: inverse[predicate],
@@ -215,6 +232,6 @@ function link(from, predicate, to) {
   });
 }
 for (const [id, item] of Object.entries(records)) {
-  if (item.parent) link(item.parent, item.edge, id);
+  if (item.parent) link(item.parent, item.edge!, id);
   if (item.cites) link(id, "cites", item.cites);
 }

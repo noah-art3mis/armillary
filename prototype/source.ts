@@ -1,8 +1,17 @@
+import type { LinkedNode } from "./linked-data.ts";
+import { element as $ } from "../web/elements.ts";
+
 import { investigation } from "../semantics.js";
 
-export function sourceGraph(text, images, { date, place } = {}) {
+export function sourceGraph(
+  text: string,
+  images: string[],
+  { date, place }: { date?: string; place?: string } = {},
+) {
   if (!text.trim() && !images.length) return null;
-  const { root, graph } = investigation(text, "S1");
+  const data = investigation(text, "S1");
+  const root: LinkedNode = data.root;
+  const graph = data.graph;
   if (date) root["schema:temporalCoverage"] = date;
   if (place)
     root["schema:spatialCoverage"] = {
@@ -25,16 +34,15 @@ export function sourceGraph(text, images, { date, place } = {}) {
 }
 
 export function installSources() {
-  const $ = (id) => document.getElementById(id);
-  const input = $("source-text"),
-    editor = $("source-form"),
+  const input = $<HTMLTextAreaElement>("source-text"),
+    editor = $<HTMLFormElement>("source-form"),
     attachments = $("attachments");
-  const dialog = $("source-dialog");
+  const dialog = $<HTMLDialogElement>("source-dialog");
   $("source-toggle").onclick = () => dialog.showModal();
   $("source-close").onclick = () => dialog.close();
-  const pending = new Set();
-  let download;
-  function attach(file) {
+  const pending = new Set<HTMLElement>();
+  let download: string | undefined;
+  function attach(file: File) {
     if (!file) return;
     const image = new Image();
     image.alt = file.name;
@@ -48,7 +56,7 @@ export function installSources() {
     const reader = new FileReader();
     const done = () => {
       pending.delete(figure);
-      $("add-source").disabled = !!pending.size;
+      $<HTMLButtonElement>("add-source").disabled = !!pending.size;
     };
     remove.onclick = () => {
       figure.remove();
@@ -61,25 +69,26 @@ export function installSources() {
       $("source-error").textContent = "This image could not be opened.";
     };
     pending.add(figure);
-    $("add-source").disabled = true;
+    $<HTMLButtonElement>("add-source").disabled = true;
     reader.onerror = image.onerror = failed;
     image.onload = done;
     reader.onload = () => {
-      image.src = reader.result;
+      image.src = reader.result as string;
     };
     if (!file.type.startsWith("image/")) failed();
     else reader.readAsDataURL(file);
   }
-  $("source-images").onchange = (e) => {
-    for (const file of e.target.files) attach(file);
-    e.target.value = "";
+  const picker = $<HTMLInputElement>("source-images");
+  picker.onchange = () => {
+    for (const file of picker.files!) attach(file);
+    picker.value = "";
   };
   editor.onpaste = (e) => {
-    if (e.clipboardData.files.length) insert(e, e.clipboardData);
+    if (e.clipboardData?.files.length) insert(e, e.clipboardData);
   };
   editor.ondragover = (e) => e.preventDefault();
-  editor.ondrop = (e) => insert(e, e.dataTransfer);
-  function insert(e, transfer) {
+  editor.ondrop = (e) => insert(e, e.dataTransfer!);
+  function insert(e: Event, transfer: DataTransfer) {
     e.preventDefault();
     for (const file of transfer.files) attach(file);
     const text = transfer.getData("text/plain");
@@ -89,8 +98,8 @@ export function installSources() {
   editor.onsubmit = (event) => {
     event.preventDefault();
     const images = [...attachments.querySelectorAll("img")];
-    const date = $("source-date").value,
-      place = $("source-place").value.trim();
+    const date = $<HTMLInputElement>("source-date").value,
+      place = $<HTMLInputElement>("source-place").value.trim();
     const graph = sourceGraph(
       input.value,
       images.map((img) => img.src),
@@ -103,7 +112,9 @@ export function installSources() {
 
     $("source-copy").textContent = input.value;
     $("source-links").replaceChildren();
-    for (const url of graph["@graph"][0]["schema:url"]) {
+    for (const url of (graph["@graph"][0] as LinkedNode)[
+      "schema:url"
+    ] as string[]) {
       const link = document.createElement("a");
       link.href = url;
       link.textContent = url;
@@ -118,7 +129,7 @@ export function installSources() {
         type: "application/ld+json",
       }),
     );
-    $("source-download").href = download;
+    $<HTMLAnchorElement>("source-download").href = download;
     $("source-context").textContent =
       (date || "Unknown date") + " · " + (place || "Unknown place");
     $("source-error").textContent = "";
@@ -126,6 +137,6 @@ export function installSources() {
     editor.reset();
     attachments.replaceChildren();
     $("custom-source").dataset.route = "#source/" + crypto.randomUUID();
-    location.hash = $("custom-source").dataset.route;
+    location.hash = $("custom-source").dataset.route!;
   };
 }

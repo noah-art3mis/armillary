@@ -1,26 +1,35 @@
-import { records, updates } from "./session.js";
+import { element as $ } from "../web/elements.ts";
+import type { Card } from "./graph.ts";
+import { records, updates } from "./session.ts";
+
+type Index = Record<
+  string,
+  Card & { groupName?: string; group?: string; indexStatus?: string }
+>;
 
 export function installDrawers(
-  chip,
-  source = records,
+  chip: (id: string) => HTMLElement,
+  source: Index = records,
   history = updates,
-  onLogVisibility,
+  onLogVisibility?: () => void,
 ) {
-  const $ = (id) => document.getElementById(id);
   const lifecycle = new AbortController();
   const { signal } = lifecycle;
   const panel = $("notes"),
     toggle = $("notes-toggle"),
     close = $("notes-close");
   const compact = matchMedia("(max-width: 959px)");
-  const tabs = [$("log-tab"), $("nodes-tab")].filter(Boolean);
-  function activate(tab) {
+  const tabs = [
+    document.getElementById("log-tab"),
+    document.getElementById("nodes-tab"),
+  ].filter((tab) => tab !== null);
+  function activate(tab: HTMLElement) {
     preview();
     for (const item of tabs) {
       const selected = item === tab;
-      item.setAttribute("aria-selected", selected);
+      item.setAttribute("aria-selected", String(selected));
       item.tabIndex = selected ? 0 : -1;
-      $(item.getAttribute("aria-controls")).hidden = !selected;
+      $(item.getAttribute("aria-controls")!).hidden = !selected;
     }
   }
   for (const tab of tabs) {
@@ -38,30 +47,36 @@ export function installDrawers(
       next.focus();
     };
   }
-  const members = new WeakMap();
-  let highlighted;
-  function preview(target) {
+  const members = new WeakMap<HTMLElement, string[]>();
+  let highlighted: HTMLElement | null | undefined;
+  function preview(target?: HTMLElement | null) {
     if (highlighted === target) return;
     highlighted = target;
     for (const last of document.querySelectorAll(".point.preview"))
       last.classList.remove("preview");
-    if (members.has(target)) {
-      for (const id of members.get(target))
-        $("node-" + id)?.classList.add("preview");
+    if (target && members.has(target)) {
+      for (const id of members.get(target)!)
+        document.getElementById("node-" + id)?.classList.add("preview");
     } else if (target?.matches("summary[data-kind]")) {
-      for (const item of target.parentElement.querySelectorAll(".case-match"))
-        $("node-" + item.dataset.node)?.classList.add("preview");
+      for (const item of target.parentElement!.querySelectorAll<HTMLElement>(
+        ".case-match",
+      ))
+        document
+          .getElementById("node-" + item.dataset.node)
+          ?.classList.add("preview");
     } else if (target)
-      $("node-" + target.dataset.node)?.classList.add("preview");
+      document
+        .getElementById("node-" + target.dataset.node)
+        ?.classList.add("preview");
   }
   function sync() {
     const covered = compact.matches && !panel.hidden;
-    document.querySelector(".left").inert = covered;
+    document.querySelector<HTMLElement>(".left")!.inert = covered;
     if (covered) close.focus({ preventScroll: true });
   }
-  function show(open) {
+  function show(open: boolean) {
     panel.hidden = panel.inert = !open;
-    toggle.setAttribute("aria-expanded", open);
+    toggle.setAttribute("aria-expanded", String(open));
     if (!open) activate(tabs[0]);
     onLogVisibility?.();
     sync();
@@ -73,18 +88,21 @@ export function installDrawers(
   function hideAll() {
     show(false);
   }
-  toggle.onclick = () => show(panel.hidden);
+  toggle.onclick = () => show(!!panel.hidden);
   close.onclick = dismiss;
   panel.onpointermove = panel.onpointerover = ({ target }) =>
     preview(
-      target.closest(".chip,[data-kind]") ||
-        target.closest(".entry")?.querySelector(".chip"),
+      (target as Element).closest<HTMLElement>(".chip,[data-kind]") ||
+        (target as Element)
+          .closest<HTMLElement>(".entry")
+          ?.querySelector(".chip"),
     );
   panel.onpointerleave = () =>
     preview(panel.querySelector(".chip:focus-visible,h4:focus-visible"));
   panel.addEventListener(
     "focusin",
-    ({ target }) => preview(target.closest(".chip,[data-kind]")),
+    ({ target }) =>
+      preview((target as Element).closest<HTMLElement>(".chip,[data-kind]")),
     { signal },
   );
   panel.addEventListener("focusout", () => preview(), { signal });
@@ -95,14 +113,14 @@ export function installDrawers(
       if (
         compact.matches &&
         !panel.hidden &&
-        !target.closest(".notes-slot,button.quiet")
+        !(target as Element).closest<HTMLElement>(".notes-slot,button.quiet")
       )
         hideAll();
     },
     { signal },
   );
   document
-    .querySelector(".map")
+    .querySelector(".map")!
     .addEventListener("focusin", () => preview(), { signal });
   for (const { text, refs } of history) {
     const line = document.createElement("p");
@@ -112,11 +130,11 @@ export function installDrawers(
     line.append(text, links);
     $("conversation").append(line);
   }
-  let active;
-  function index(records) {
+  let active: string | undefined | null;
+  function index(records: Index) {
     const list = $("node-index");
     const ids = Object.keys(records);
-    const label = (id) =>
+    const label = (id: string) =>
       records[id].groupName ?? records[id].kindName ?? records[id].kind;
     const groups = Map.groupBy(ids, label);
     list.replaceChildren();
@@ -138,14 +156,14 @@ export function installDrawers(
         const title = summary ?? detail;
         button.replaceChildren(
           code,
-          indexStatus ? title + " · " + indexStatus : title,
+          indexStatus ? title + " · " + indexStatus : title!,
         );
-        button.setAttribute("aria-pressed", id === active);
+        button.setAttribute("aria-pressed", String(id === active));
         list.append(button);
       }
     }
   }
-  if ($("node-index")) index(source);
+  if (document.getElementById("node-index")) index(source);
   return {
     destroy() {
       hideAll();
@@ -154,18 +172,18 @@ export function installDrawers(
     },
     index,
     hideAll,
-    reveal(id) {
+    reveal(id: string) {
       if (compact.matches && !panel.hidden) {
         hideAll();
-        $("node-" + id)?.focus({ preventScroll: true });
+        document.getElementById("node-" + id)?.focus({ preventScroll: true });
       }
     },
-    select(id) {
+    select(id?: string | null) {
       active = id;
-      for (const button of panel.querySelectorAll(".chip"))
-        button.setAttribute("aria-pressed", button.dataset.node === id);
+      for (const button of panel.querySelectorAll<HTMLElement>(".chip"))
+        button.setAttribute("aria-pressed", String(button.dataset.node === id));
     },
-    escape(detailHidden) {
+    escape(detailHidden: HTMLElement["hidden"]) {
       const focused =
         panel.contains(document.activeElement) ||
         toggle === document.activeElement;

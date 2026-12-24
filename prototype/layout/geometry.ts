@@ -1,11 +1,12 @@
-export function side(a, b, p) {
+import type { XY } from "./types.ts";
+export function side(a: XY, b: XY, p: XY) {
   return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
 }
-export function crosses(a, b, c, d) {
+export function crosses(a: XY, b: XY, c: XY, d: XY) {
   return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
 }
 
-export function distanceToSegment(p, a, b) {
+export function distanceToSegment(p: XY, a: XY, b: XY) {
   const dx = b.x - a.x,
     dy = b.y - a.y;
   const t = Math.max(

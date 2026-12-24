@@ -1,21 +1,30 @@
-export function pan(map, plane, dismiss, signal, hold = () => {}) {
-  const control = (name) =>
-    map.closest("main").querySelector('[data-camera="' + name + '"]');
+import type { XY, Anchors } from "./layout/types.ts";
+export function pan(
+  map: HTMLElement,
+  plane: HTMLElement,
+  dismiss: () => void,
+  signal: AbortSignal,
+  hold = () => {},
+) {
+  const control = (name: string) =>
+    map
+      .closest("main")!
+      .querySelector<HTMLElement>('[data-camera="' + name + '"]')!;
   const center = control("center-map");
   const mini = control("minimap");
-  const frame = mini.querySelector("rect");
+  const frame = mini.querySelector("rect")!;
   const toggle = control("pan-mode");
   toggle.onclick = () => {
     const enabled = map.classList.toggle("panning");
-    toggle.setAttribute("aria-pressed", enabled);
+    toggle.setAttribute("aria-pressed", String(enabled));
   };
   let x = 0,
     y = 0,
-    start;
-  let extent,
+    start: XY & { moved: boolean };
+  let extent: { left: number; right: number; top: number; bottom: number },
     fit = 1,
     zoom = 1;
-  function measure(anchors, scale) {
+  function measure(anchors: Anchors, scale: number) {
     fit = scale;
     const coords = Object.values(anchors);
     extent = {
@@ -26,7 +35,7 @@ export function pan(map, plane, dismiss, signal, hold = () => {}) {
     };
     reset();
   }
-  function move(dx, dy) {
+  function move(dx: number, dy: number) {
     x = dx;
     y = dy;
     plane.style.scale = String(fit * zoom);
@@ -34,16 +43,16 @@ export function pan(map, plane, dismiss, signal, hold = () => {}) {
     const w = map.clientWidth * zoom,
       h = map.clientHeight * zoom;
     if (w && h) {
-      frame.setAttribute("x", (-100 * x) / w);
-      frame.setAttribute("y", (-60 * y) / h);
-      frame.setAttribute("width", 100 / zoom);
-      frame.setAttribute("height", 60 / zoom);
+      frame.setAttribute("x", String((-100 * x) / w));
+      frame.setAttribute("y", String((-60 * y) / h));
+      frame.setAttribute("width", String(100 / zoom));
+      frame.setAttribute("height", String(60 / zoom));
       const vx = (-100 * x) / w,
         vy = (-60 * y) / h;
       const left = Math.min(extent.left, vx) - 4,
         top = Math.min(extent.top, vy) - 4;
       mini
-        .querySelector("svg")
+        .querySelector("svg")!
         .setAttribute(
           "viewBox",
           [
@@ -54,16 +63,21 @@ export function pan(map, plane, dismiss, signal, hold = () => {}) {
           ].join(" "),
         );
     }
-    for (const point of plane.querySelectorAll(".point")) {
-      point.dataset.below =
-        point.offsetTop * fit * zoom + y <= map.clientHeight / 2;
+    for (const point of plane.querySelectorAll<HTMLElement>(".point")) {
+      point.dataset.below = String(
+        point.offsetTop * fit * zoom + y <= map.clientHeight / 2,
+      );
     }
   }
   const reset = () => {
     zoom = 1;
     move(0, 0);
   };
-  function magnify(ratio, cx = map.clientWidth / 2, cy = map.clientHeight / 2) {
+  function magnify(
+    ratio: number,
+    cx = map.clientWidth / 2,
+    cy = map.clientHeight / 2,
+  ) {
     if (!(ratio > 0 && Number.isFinite(zoom * ratio) && zoom * ratio > 0))
       return;
     hold();
@@ -90,8 +104,8 @@ export function pan(map, plane, dismiss, signal, hold = () => {}) {
     },
     { signal, passive: false },
   );
-  let distance;
-  function pinch(event) {
+  let distance: number | undefined;
+  function pinch(event: TouchEvent) {
     if (event.touches.length !== 2) {
       distance = undefined;
       return;
@@ -109,7 +123,12 @@ export function pan(map, plane, dismiss, signal, hold = () => {}) {
     }
     distance = next;
   }
-  for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"])
+  for (const type of [
+    "touchstart",
+    "touchmove",
+    "touchend",
+    "touchcancel",
+  ] as const)
     map.addEventListener(type, pinch, { signal, passive: false });
   control("zoom-in").onclick = () => magnify(1.25);
   control("zoom-out").onclick = () => magnify(1 / 1.25);
@@ -117,16 +136,16 @@ export function pan(map, plane, dismiss, signal, hold = () => {}) {
   mini.onclick = (event) => {
     hold();
     if (!event.detail) return reset();
-    const svg = mini.querySelector("svg");
+    const svg = mini.querySelector("svg")!;
     const target = new DOMPoint(event.clientX, event.clientY).matrixTransform(
-      svg.getScreenCTM().inverse(),
+      svg.getScreenCTM()!.inverse(),
     );
     move(
       (0.5 - (zoom * target.x) / 100) * map.clientWidth,
       (0.5 - (zoom * target.y) / 60) * map.clientHeight,
     );
   };
-  map.closest(".canvas").addEventListener(
+  map.closest<HTMLElement>(".canvas")!.addEventListener(
     "keydown",
     (event) => {
       if (event.key === "Home") {
@@ -141,7 +160,7 @@ export function pan(map, plane, dismiss, signal, hold = () => {}) {
       (event.pointerType === "touch" && !map.classList.contains("panning")) ||
       event.button !== 0 ||
       !event.isPrimary ||
-      event.target.closest("button")
+      (event.target as Element).closest("button")
     )
       return;
     start = { x: event.clientX - x, y: event.clientY - y, moved: false };
@@ -156,7 +175,7 @@ export function pan(map, plane, dismiss, signal, hold = () => {}) {
   map.onpointerup = (event) => {
     if (map.hasPointerCapture(event.pointerId) && !start.moved) dismiss();
   };
-  function reveal(point) {
+  function reveal(point: HTMLElement) {
     const box = point.getBoundingClientRect();
     const bounds = map.getBoundingClientRect();
     if (
@@ -173,7 +192,8 @@ export function pan(map, plane, dismiss, signal, hold = () => {}) {
   map.addEventListener(
     "focusin",
     (event) => {
-      if (event.target.matches(".point")) reveal(event.target);
+      if (event.target instanceof HTMLElement && event.target.matches(".point"))
+        reveal(event.target);
     },
     { signal },
   );
@@ -181,7 +201,7 @@ export function pan(map, plane, dismiss, signal, hold = () => {}) {
     reset,
     reveal,
     measure,
-    anchor(node, sx, sy, scale) {
+    anchor(node: XY, sx: number, sy: number, scale: number) {
       zoom = scale / fit;
       move(sx - node.x * scale, sy - node.y * scale);
     },

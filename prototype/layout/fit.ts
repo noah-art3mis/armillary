@@ -1,4 +1,10 @@
-export function fit(graph, view, width, height) {
+import type { LayoutTree } from "./types.ts";
+export function fit(
+  graph: LayoutTree,
+  view: string,
+  width: number,
+  height: number,
+) {
   const { nodes } = graph;
   const xs = [],
     ys = [];

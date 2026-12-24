@@ -1,19 +1,25 @@
-import { showMethodology } from "./methodology.js";
-import { nodePreview } from "./preview.js";
-import { installDrawers } from "./drawers.js";
-import { installConnections } from "./connections.js";
-import { graph } from "./graph.js";
-import { installSources } from "./source.js";
-import { records, returnSteps } from "./session.js";
-import { report } from "./workbench.js";
+import { element as $ } from "../web/elements.ts";
+
+import { showMethodology } from "./methodology.ts";
+import { nodePreview } from "./preview.ts";
+import { installDrawers } from "./drawers.ts";
+import { installConnections } from "./connections.ts";
+import { graph } from "./graph.ts";
+import { installSources } from "./source.ts";
+import { records, returnSteps } from "./session.ts";
+import { report } from "./workbench.ts";
 import { installImport } from "../replay/import.js";
-const $ = (id) => document.getElementById(id);
+
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
-const canvas = graph(document.querySelector(".map"), inspect, dismiss);
+const canvas = graph(
+  document.querySelector<HTMLElement>(".map")!,
+  inspect,
+  dismiss,
+);
 let active = "main",
-  frame;
+  frame: number;
 const detail = $("detail");
-function chip(id) {
+function chip(id: string) {
   const el = document.createElement("button");
   el.className = "chip";
   el.textContent = records[id].code + " " + records[id].label;
@@ -29,14 +35,14 @@ for (const id of ["article", "video"]) $("trail").append(chip(id));
 
 installConnections(() => active, chip);
 const drawers = installDrawers(chip);
-function select(id) {
+function select(id: string) {
   active = id;
   canvas.select(id);
   drawers.select(id);
 }
 const { clear: clearHover, bind } = nodePreview(detail, renderDetail);
 bind(records);
-function inspect(id) {
+function inspect(id: string) {
   clearHover();
   if (report.open) report.close();
   stop();
@@ -46,7 +52,7 @@ function inspect(id) {
   detail.scrollIntoView({ block: "nearest" });
   $("node-" + id).scrollIntoView({ block: "nearest" });
 }
-function renderDetail(id) {
+function renderDetail(id: string) {
   const item = records[id];
   const title = document.createElement("code");
   title.id = "detail-title";
@@ -104,7 +110,7 @@ $("trace").onclick = () => {
   $("trace").hidden = true;
   const duration = 850;
   const start = performance.now();
-  function tick(now) {
+  function tick(now: number) {
     const position = Math.max(0, now - start) / duration;
     const step = Math.floor(position);
     if (step >= layers.length) return finish();
@@ -125,7 +131,7 @@ function read() {
   if (location.hash.startsWith("#source") && !custom)
     history.replaceState(null, "", "#start");
   $("menu").hidePopover();
-  $("source-dialog").close();
+  $<HTMLDialogElement>("source-dialog").close();
   clearHover();
   showMethodology(methodology);
   if (!methodology) {
@@ -134,19 +140,16 @@ function read() {
     $("start").hidden = example || custom;
     $("new-case").hidden = !example && !custom;
     $("download").hidden = $("open-report").hidden = !example;
-    document.querySelector("#methodology > a").hash = example
-      ? "springfield"
-      : custom
-        ? location.hash
-        : "start";
+    document.querySelector<HTMLAnchorElement>("#methodology > a")!.hash =
+      example ? "springfield" : custom ? location.hash : "start";
     if (!example) dismiss();
   }
   if (!example) {
     drawers.hideAll();
     stop();
     report.close();
-    $("relations").close();
-    $("appearance").open = false;
+    $<HTMLDialogElement>("relations").close();
+    $<HTMLDetailsElement>("appearance").open = false;
   }
 
   $("workbench").hidden = methodology;
@@ -157,11 +160,15 @@ window.addEventListener("hashchange", read);
 select("main");
 read();
 
-installImport(async (data) => {
-  window.removeEventListener("hashchange", read);
-  canvas.destroy();
-  drawers.destroy();
-  document.body.dataset.offline = "";
-  const { showArchive } = await import("../replay/view.js");
-  showArchive(data);
-});
+installImport(
+  async (
+    data: Parameters<typeof import("../replay/view.js").showArchive>[0],
+  ) => {
+    window.removeEventListener("hashchange", read);
+    canvas.destroy();
+    drawers.destroy();
+    document.body.dataset.offline = "";
+    const { showArchive } = await import("../replay/view.js");
+    showArchive(data);
+  },
+);

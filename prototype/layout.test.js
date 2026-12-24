@@ -1,7 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { records } from "./session.js";
-import { arrange, createLayout } from "./layout/index.js";
+import { records } from "./session.ts";
+import { arrange, createLayout } from "./layout/index.ts";
 test("stream updates reuse unchanged geometry but not a new parent, size or drag", () => {
   const layout = createLayout();
   const graph = {

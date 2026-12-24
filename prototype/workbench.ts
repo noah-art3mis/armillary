@@ -1,11 +1,13 @@
-import "./chrome.js";
-const $ = (id) => document.getElementById(id);
-const report = $("report");
+import { element as $ } from "../web/elements.ts";
+
+import "./chrome.ts";
+
+const report = $<HTMLDialogElement>("report");
 $("open-report").onclick = () => {
   $("copy-status").textContent = "";
   $("menu").hidePopover();
   report.showModal();
-  document.querySelector(".report-sheet").scrollTop = 0;
+  document.querySelector(".report-sheet")!.scrollTop = 0;
 };
 $("report").addEventListener("click", (event) => {
   if (event.target !== report) return;
@@ -23,17 +25,17 @@ $("copy-report").onclick = async () => {
   const summary = report.querySelector("#report-summary");
   const text = summary
     ? [
-        document.getElementById("report-title").textContent,
+        $("report-title").textContent,
         ...Array.from(summary.children, (node) =>
           node.id === "report-source"
             ? [
-                node.innerText,
+                (node as HTMLElement).innerText,
                 ...Array.from(node.querySelectorAll("a"), (link) => link.href),
               ].join("\n")
-            : node.innerText,
+            : (node as HTMLElement).innerText,
         ),
         ...Array.from(
-          document.querySelectorAll("#verification p"),
+          document.querySelectorAll<HTMLElement>("#verification p"),
           (p) => p.innerText,
         ),
       ]
@@ -41,7 +43,7 @@ $("copy-report").onclick = async () => {
         .join("\n\n")
     : Array.from(
         report
-          .querySelector(".report-sheet")
+          .querySelector(".report-sheet")!
           .querySelectorAll("h3, blockquote, small, p"),
         (el) => el.textContent,
       ).join("\n\n");

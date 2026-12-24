@@ -94,7 +94,18 @@ const pt = {
   Investigating: "Investigando",
   "Saved investigation": "Investigação salva",
 };
-export function reader(report, preference, claim = "") {
+export function reader(
+  report:
+    | {
+        language?: string;
+        facts?: { text: string }[];
+        labels?: Record<string, string> | null;
+      }
+    | null
+    | undefined,
+  preference?: string | null,
+  claim = "",
+) {
   const language =
     preference ??
     report?.language ??
@@ -102,11 +113,11 @@ export function reader(report, preference, claim = "") {
       ? "pt"
       : "en");
   const code = new Intl.Locale(language).language;
-  const labels =
+  const labels: Record<string, string> =
     code === "pt" ? pt : code === "en" ? {} : (report?.labels ?? {});
   return {
     language,
     code,
-    t: (key) => (Object.hasOwn(labels, key) ? labels[key] : key),
+    t: (key: string) => (Object.hasOwn(labels, key) ? labels[key] : key),
   };
 }

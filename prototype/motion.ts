@@ -1,7 +1,15 @@
+import type { GraphPoint } from "./graph.ts";
+import type { LayoutNode } from "./layout/types.ts";
+import type { pan } from "./viewport.ts";
 import { easeBackOut } from "d3-ease";
 
+type Snapshot = ReturnType<typeof snapshot>;
+
 // Keep geometry in screen coordinates across zoom changes and interrupted transitions.
-export function snapshot(points, viewport) {
+export function snapshot(
+  points: GraphPoint[],
+  viewport: ReturnType<typeof pan>,
+) {
   const { x, y, scale } = viewport.transform();
   return new Map(
     points
@@ -22,11 +30,11 @@ export function snapshot(points, viewport) {
 }
 
 // Pad the shorter polyline with repeated endpoints, preserving every bend at rest.
-function tween(node, source, scale) {
+function tween(node: LayoutNode, source: Snapshot, scale: number) {
   const from = source.get(node.id);
   // New nodes grow at their destination. Only size may overshoot.
   if (!from)
-    return (point, t, pop) => {
+    return (point: GraphPoint, t: number, pop: number) => {
       point.x = node.x;
       point.y = node.y;
       point.route = node.route;
@@ -36,11 +44,11 @@ function tween(node, source, scale) {
     };
   const first = from.edge?.parent === node.parent ? from.route : [];
   // Labels enlarge the collision box, not the button being animated.
-  const sx = from.box.width / (scale * node.boxWidth);
-  const sy = from.box.height / (scale * node.boxHeight);
+  const sx = from.box.width / (scale * node.boxWidth!);
+  const sy = from.box.height / (scale * node.boxHeight!);
   const count = Math.max(first.length, node.route.length);
-  return (point, t) => {
-    const mix = (a, b) => (a / scale) * (1 - t) + b * t;
+  return (point: GraphPoint, t: number) => {
+    const mix = (a: number, b: number) => (a / scale) * (1 - t) + b * t;
     point.x = mix(from.x, node.x);
     point.y = mix(from.y, node.y);
     point.width = mix(from.width, node.width);
@@ -60,19 +68,23 @@ function tween(node, source, scale) {
   };
 }
 
-export function transitions(map, points, draw) {
-  let frame;
-  let leaving = [],
-    entering = [];
-  function fadeEdges(source, scale) {
+export function transitions(
+  map: HTMLElement,
+  points: GraphPoint[],
+  draw: () => void,
+) {
+  let frame: number;
+  let leaving: ((t: number) => void)[] = [],
+    entering: SVGPathElement[] = [];
+  function fadeEdges(source: Snapshot, scale: number) {
     const current = new Map(points.map((p) => [p.id, p]));
-    const svg = map.querySelector("svg");
+    const svg = map.querySelector("svg")!;
     for (const [id, old] of source) {
       const edge = old.edge;
       if (!edge || current.get(id)?.edge?.parent === edge.parent) continue;
       const parent = source.get(edge.parent);
       if (!parent) continue;
-      const path = edge.el.cloneNode(false);
+      const path = edge.el.cloneNode(false) as SVGPathElement;
       path.removeAttribute("data-target");
       path.setAttribute("aria-hidden", "true");
       path.dataset.leaving = "";
@@ -99,7 +111,7 @@ export function transitions(map, points, draw) {
     }
     entering = points
       .filter((p) => p.edge && p.edge.parent !== source.get(p.id)?.edge?.parent)
-      .map((p) => p.edge.el);
+      .map((p) => p.edge!.el);
   }
   function cancel() {
     cancelAnimationFrame(frame);
@@ -110,7 +122,7 @@ export function transitions(map, points, draw) {
     entering = [];
     map.removeAttribute("data-moving");
   }
-  function start(source, nodes, scale) {
+  function start(source: Snapshot | null, nodes: LayoutNode[], scale: number) {
     cancel();
     const finish = () => {
       cancel();
@@ -124,7 +136,7 @@ export function transitions(map, points, draw) {
     fadeEdges(source, scale);
     const moves = nodes.map((n) => tween(n, source, scale));
     const began = performance.now();
-    function tick(now) {
+    function tick(now: number) {
       const elapsed = Math.max(0, now - began) / 360;
       if (elapsed >= 1) return finish();
       const t = layoutEase(elapsed);
@@ -142,6 +154,6 @@ export function transitions(map, points, draw) {
 }
 
 // Zero velocity and acceleration at both endpoints keep arrivals gentle.
-export function layoutEase(t) {
+export function layoutEase(t: number) {
   return t * t * t * (10 + t * (6 * t - 15));
 }

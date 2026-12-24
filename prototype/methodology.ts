@@ -1,26 +1,30 @@
-import { graph } from "./graph.js";
-import { bindPopover, hidePreview } from "./preview.js";
+import { element as $, node as text } from "../web/elements.ts";
+import { graph, type Card } from "./graph.ts";
+import { bindPopover, hidePreview } from "./preview.ts";
 import { icon } from "../web/icons.ts";
 import horizon from "./assets/horizon.svg?raw";
 
-const page = document.getElementById("methodology");
-const outline = page.querySelector("#method-outline");
-const $ = (id) => document.getElementById(id);
+type Topic = Card & { href?: string; icon: () => string };
+type Renderer = (body: HTMLElement, item: Topic) => HTMLElement;
+
+const page = $("methodology");
+const outline = page.querySelector<HTMLElement>("#method-outline")!;
+
 const reader = $("inspector");
 const panel = $("detail");
-const dialog = $("relations");
+const dialog = $<HTMLDialogElement>("relations");
 const dismiss = $("dismiss"),
   connections = $("connections");
 
-const map = page.querySelector(".map");
-const source = $("method-data").content;
-page.querySelector("h1").textContent = source.querySelector("h1").textContent;
-const workbench = document.getElementById("workbench");
+const map = page.querySelector<HTMLElement>(".map")!;
+const source = $<HTMLTemplateElement>("method-data").content;
+page.querySelector("h1")!.textContent = source.querySelector("h1")!.textContent;
+const workbench = $("workbench");
 for (const name of ["Pyramid", "Constellation"]) {
   const button = workbench
-    .querySelector('[data-layout="' + name + '"]')
+    .querySelector('[data-layout="' + name + '"]')!
     .cloneNode(true);
-  page.querySelector(".method-switch").append(button);
+  page.querySelector(".method-switch")!.append(button);
 }
 for (const name of [
   "zoom-out",
@@ -30,16 +34,23 @@ for (const name of [
   "minimap",
 ]) {
   const control = workbench
-    .querySelector('[data-camera="' + name + '"]')
-    .cloneNode(true);
+    .querySelector('[data-camera="' + name + '"]')!
+    .cloneNode(true) as Element;
   control.removeAttribute("id");
-  page.querySelector(".method-camera").append(control);
+  page.querySelector(".method-camera")!.append(control);
 }
 
 // Each section groups ideas. Each list item describes how one reference
 // relates to the idea directly above it in docs/methodology.md.
-const records = {};
-function add(label, kind, parent, glyph, detail, href) {
+const records: Record<string, Topic> = {};
+function add(
+  label: string,
+  kind: string,
+  parent: string | undefined,
+  glyph: string,
+  detail?: string,
+  href?: string,
+) {
   const id = "method-" + Object.keys(records).length;
   records[id] = {
     label,
@@ -56,7 +67,7 @@ function add(label, kind, parent, glyph, detail, href) {
   return id;
 }
 const root = add("Armillary", "Methodology", undefined, horizon);
-let section, idea;
+let section: string | undefined, idea: string | undefined;
 for (const el of source.children) {
   if (el.tagName === "H2") {
     section = add(el.textContent, "Question", root, icon("question"));
@@ -66,11 +77,11 @@ for (const el of source.children) {
       "Idea",
       section,
       icon("finding"),
-      el.nextElementSibling.textContent,
+      el.nextElementSibling!.textContent,
     );
   } else if (el.tagName === "UL") {
     for (const entry of el.children) {
-      const link = entry.querySelector("a");
+      const link = entry.querySelector("a")!;
       link.remove();
       add(
         link.textContent,
@@ -83,15 +94,12 @@ for (const el of source.children) {
     }
   }
 }
-const children = (id) =>
+const children = (id: string) =>
   Object.keys(records).filter((key) => records[key].parent === id);
-let canvas, selected, visible;
-function text(tag, value) {
-  const el = document.createElement(tag);
-  el.textContent = value;
-  return el;
-}
-let render = (body, item) => {
+let canvas: ReturnType<typeof graph> | null,
+  selected: string | null,
+  visible: Record<string, Topic>;
+let render: Renderer = (body, item) => {
   const title = text("h3", item.label);
   body.replaceChildren(
     text("small", "#" + item.code + " · " + item.kind),
@@ -107,14 +115,16 @@ let render = (body, item) => {
   }
   return title;
 };
-export function useMethodInspector(renderer) {
+export function useMethodInspector(renderer: Renderer) {
   render = renderer;
 }
 
-function related(id) {
-  return [records[id].parent, ...children(id)].filter(Boolean);
+function related(id: string) {
+  return [records[id].parent, ...children(id)].filter(
+    (key): key is string => !!key,
+  );
 }
-function chip(id) {
+function chip(id: string) {
   const item = records[id];
   const button = text("button", item.label);
   button.className = "chip";
@@ -130,10 +140,10 @@ function chip(id) {
   };
   return button;
 }
-function inspect(id) {
+function inspect(id: string) {
   hidePreview();
   selected = id;
-  canvas.select(id);
+  canvas!.select(id);
   render(reader, records[id]).id = "detail-title";
   reader.append(...related(id).map(chip));
   reader.tabIndex = -1;
@@ -147,22 +157,23 @@ function close() {
   const prior = selected;
   selected = null;
   canvas?.select(null);
-  if (prior) $("node-" + prior)?.focus({ preventScroll: true });
+  if (prior)
+    document.getElementById("node-" + prior)?.focus({ preventScroll: true });
 }
 function showConnections() {
-  $("relations-title").textContent = records[selected].label;
+  $("relations-title").textContent = records[selected!].label;
   $("relationships").replaceChildren(
-    ...related(selected).flatMap((key) => [
+    ...related(selected!).flatMap((key) => [
       text("small", records[key].kind),
       chip(key),
     ]),
   );
   dialog.showModal();
 }
-function escape(e) {
+function escape(e: KeyboardEvent) {
   if (
     e.key !== "Escape" ||
-    document.querySelector(":modal") ||
+    document.querySelector(":modal")! ||
     outline.matches(":popover-open")
   )
     return;
@@ -177,7 +188,7 @@ function draw(id = active) {
   close();
   canvas?.destroy();
   visible = {};
-  function visit(id, parent, thread) {
+  function visit(id: string, parent?: string, thread?: string) {
     visible[id] = { ...records[id], parent, thread };
     for (const child of children(id)) visit(child, id, thread ?? child);
   }
@@ -185,7 +196,7 @@ function draw(id = active) {
   canvas = graph(map, inspect, close, visible);
   for (const [id, item] of Object.entries(visible))
     bindPopover($("node-" + id), (body) => {
-      if (canvas.captured) return;
+      if (canvas?.captured) return;
       render(body, item);
       return page;
     });
@@ -193,7 +204,7 @@ function draw(id = active) {
 const narrow = matchMedia("(max-width: 850px)");
 const questions = children(root);
 let active = narrow.matches ? children(questions[0])[0] : questions[0];
-function topicButton(id) {
+function topicButton(id: string) {
   const button = text("button", id === root ? "All topics" : records[id].label);
   button.className = "chip";
   button.value = id;
@@ -220,18 +231,18 @@ function positionOutline() {
 }
 narrow.addEventListener("change", positionOutline);
 positionOutline();
-const heading = page.querySelector(".method-heading");
-const body = page.querySelector(".method-body");
+const heading = page.querySelector(".method-heading")!;
+const body = page.querySelector(".method-body")!;
 // Borrow the workbench's inspector for this route, preserving a pinned
 // investigation and its event handlers across history navigation.
 function mountPanel() {
-  const home = panel.parentNode;
+  const home = panel.parentNode!;
   const original = [...reader.childNodes];
   const oldClose = dismiss.onclick,
     oldConnections = connections.onclick;
   const hidden = panel.hidden,
     linked = connections.hidden;
-  map.parentNode.append(panel);
+  map.parentNode!.append(panel);
   connections.hidden = false;
   connections.onclick = showConnections;
   dismiss.onclick = close;
@@ -248,8 +259,8 @@ function mountPanel() {
     panel.hidden = hidden;
   };
 }
-let unmount;
-export function showMethodology(show) {
+let unmount: (() => void) | undefined;
+export function showMethodology(show: boolean) {
   page.hidden = !show;
   if (page.hidden) {
     if (outline.matches(":popover-open")) outline.hidePopover();

@@ -1,7 +1,8 @@
+import type { LayoutTree, LayoutNode } from "./types.ts";
 // The main fork shares a horizontal connector. Each branch owns a column,
 // with one indented line per generation so descendants stay beside their parent.
 // A discovery can be cited from several threads. It keeps its original column.
-export function columns({ root, nodes, groups, byId }) {
+export function columns({ root, nodes, groups, byId }: LayoutTree) {
   const stride = Math.max(...nodes.map((n) => n.width)) + 68;
   root.x = 0;
   root.y = 0;
@@ -16,7 +17,7 @@ export function columns({ root, nodes, groups, byId }) {
   }
   for (const column of groups.values()) {
     for (const [i, node] of column.entries()) {
-      const parent = byId.get(node.parent);
+      const parent = byId.get(node.parent)!;
       if (parent === column[i - 1]) continue;
       const left = node.x - stride / 2 + 14;
       if (parent === root) {
@@ -37,7 +38,12 @@ export function columns({ root, nodes, groups, byId }) {
 
 // Reserve a card's lane when it appears. Adding a leaf to an earlier
 // branch must not switch the whole tree from rows to stacked columns.
-export function pyramid({ order, root, byId, verdict }) {
+export function pyramid({
+  order,
+  root,
+  byId,
+  verdict,
+}: Pick<LayoutTree, "order" | "root" | "byId" | "verdict">) {
   // Work in discovery order. A later sibling must not reverse the direction
   // in which an existing fork has already grown.
   // Reserve one lane per set of sibling passages, even when findings
@@ -50,7 +56,7 @@ export function pyramid({ order, root, byId, verdict }) {
     // Mirror the verdict's whole subtree above the claim, including its rails.
     const above = new Set([verdict]);
     for (const node of order)
-      if (above.has(byId.get(node.parent))) above.add(node);
+      if (above.has(byId.get(node.parent)!)) above.add(node);
     pyramid({ order: [...above], root: verdict, byId });
     for (const node of above) {
       node.y = -rowGap - node.y;
@@ -58,7 +64,10 @@ export function pyramid({ order, root, byId, verdict }) {
     }
     order = order.filter((node) => !above.has(node));
   }
-  const stacks = new Map();
+  const stacks = new Map<
+    LayoutNode,
+    { items: LayoutNode[]; width: number; height: number }
+  >();
   for (const parent of order) {
     if (parent.kind !== "Source") continue;
     const items = parent.children.filter((n) => n.kind === "Evidence");
@@ -72,7 +81,7 @@ export function pyramid({ order, root, byId, verdict }) {
     };
     for (const n of items) stacks.set(n, stack);
   }
-  const rows = new Map();
+  const rows = new Map<number, LayoutNode[]>();
   for (const node of order) {
     const stack = stacks.get(node);
     if (stack && stack.items[0] !== node) {
@@ -80,11 +89,11 @@ export function pyramid({ order, root, byId, verdict }) {
       continue;
     }
     if (!rows.has(node.depth)) rows.set(node.depth, []);
-    const row = rows.get(node.depth);
+    const row = rows.get(node.depth)!;
     const parent = node === root ? undefined : byId.get(node.parent);
     node.x = parent?.x ?? 0;
     if (parent) {
-      const above = rows.get(parent.depth);
+      const above = rows.get(parent.depth)!;
       const growLeft =
         above.some((n) => n.x > parent.x) && !above.some((n) => n.x < parent.x);
       const direction = growLeft ? -1 : 1;
@@ -103,15 +112,15 @@ export function pyramid({ order, root, byId, verdict }) {
   let top = 0;
   for (const row of rows.values()) {
     const height = Math.max(...row.map((n) => (stacks.get(n) ?? n).height));
-    const junctions = new Map();
+    const junctions = new Map<string | undefined, number>();
     // Interior forks can outgrow the gap between neighbours. Give overlapping
     // horizontal connectors separate tracks within the existing row gutter.
-    const tracks = [];
+    const tracks: [number, number][][] = [];
     for (const [id, children] of Map.groupBy(row, (n) => n.parent)) {
       if (children[0] === root) continue;
-      const parent = byId.get(id);
+      const parent = byId.get(id)!;
       const left = Math.min(parent.x, children[0].x);
-      const right = Math.max(parent.x, children.at(-1).x);
+      const right = Math.max(parent.x, children.at(-1)!.x);
       let track = 0;
       while (
         tracks[track]?.some(([start, end]) => start <= right && left <= end)
@@ -124,8 +133,9 @@ export function pyramid({ order, root, byId, verdict }) {
       node.y = top + height / 2;
       if (node === root) continue;
       const junction =
-        top - (rowGap * (junctions.get(node.parent) + 1)) / (tracks.length + 1);
-      const parent = byId.get(node.parent);
+        top -
+        (rowGap * (junctions.get(node.parent)! + 1)) / (tracks.length + 1);
+      const parent = byId.get(node.parent)!;
       const from = stacks.get(parent);
       const start = from ? parent.x + from.width / 2 + railGap : parent.x;
       const route = from

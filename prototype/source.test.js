@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { sourceGraph } from "./source.js";
+import { sourceGraph } from "./source.ts";
 test("standalone sources preserve posts, links and images independently of the example", () => {
   const text = "A post <b>quoted</b> https://example.org/post/5";
   const [node] = sourceGraph(text, ["data:image/png;base64,AA=="])["@graph"];

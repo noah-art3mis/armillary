@@ -1,5 +1,7 @@
+import { element as $ } from "../web/elements.ts";
+import type { LinkedNode, Reference } from "./linked-data.ts";
 import { investigation, ref } from "../semantics.js";
-import { records, relations } from "./session.js";
+import { records, relations } from "./session.ts";
 
 const { root, graph, add, claim, cite, assess } = investigation(
   records.debate.detail,
@@ -14,7 +16,7 @@ const question = add("question", ["schema:Question", "prov:Entity"], {
   "schema:text": records.question.detail,
 });
 
-function evidence(id, type) {
+function evidence(id: string, type: string): LinkedNode {
   return add(id, [type, "prov:Entity"], { "schema:text": records[id].detail });
 }
 const city = evidence("city", "schema:CreativeWork");
@@ -22,7 +24,7 @@ const police = evidence("police", "schema:CreativeWork");
 
 const article = evidence("article", "schema:ClaimReview");
 const video = evidence("video", "schema:VideoObject");
-const cards = {
+const cards: Record<string, LinkedNode> = {
   debate: root,
   main,
   dogs,
@@ -36,13 +38,13 @@ const cards = {
 for (const [id, item] of Object.entries(records)) {
   if (item.kind === "Search")
     cards[id] = add(id, "prov:Activity", {
-      "prov:used": ref(cards[item.parent]),
+      "prov:used": ref(cards[item.parent!]),
       "arm:query": item.detail,
       "schema:description": item.note,
     });
 }
 for (const [id, item] of Object.entries(records)) {
-  if (records[item.parent]?.kind === "Search")
+  if (item.parent && records[item.parent]?.kind === "Search")
     cards[id]["arm:discoveredVia"] = ref(cards[item.parent]);
   cards[id]["schema:name"] = item.label;
   cards[id]["schema:alternateName"] = item.code;
@@ -92,22 +94,25 @@ const pet = add("pet", "schema:DefinedTerm", {
 });
 for (const node of [main, dogs, cats]) node["schema:mentions"] = ref(pet);
 export const caseGraph = graph;
-export function installConnections(selection, chip) {
-  const dialog = document.getElementById("relations");
-  const list = document.getElementById("relationships");
-  const nodes = caseGraph["@graph"];
+export function installConnections(
+  selection: () => string,
+  chip: (id: string) => HTMLElement,
+) {
+  const dialog = $<HTMLDialogElement>("relations");
+  const list = $("relationships");
+  const nodes: LinkedNode[] = caseGraph["@graph"];
   const byId = new Map(nodes.map((n) => [n["@id"], n]));
-  const resolve = (reference) => byId.get(reference["@id"]);
-  const name = (node) =>
+  const resolve = (reference: Reference) => byId.get(reference["@id"])!;
+  const name = (node: LinkedNode) =>
     node["schema:name"] ?? node["schema:text"] ?? node["arm:query"];
-  const download = document.getElementById("download");
+  const download = $<HTMLAnchorElement>("download");
   download.href = URL.createObjectURL(
     new Blob([JSON.stringify(caseGraph, null, 2)], {
       type: "application/ld+json",
     }),
   );
-  document.getElementById("close-relations").onclick = () => dialog.close();
-  document.getElementById("connections").onclick = () => {
+  $("close-relations").onclick = () => dialog.close();
+  $("connections").onclick = () => {
     const selected = cards[selection()];
     list.replaceChildren();
     for (const { predicate, to } of relations[selection()]) {
@@ -118,17 +123,16 @@ export function installConnections(selection, chip) {
       row.append(predicate, link);
       list.append(row);
     }
-    document.getElementById("relations-title").textContent =
-      "Connections · " + name(selected);
-    function line(tag, text) {
+    $("relations-title").textContent = "Connections · " + name(selected);
+    function line(tag: string, text: string) {
       const el = document.createElement(tag);
       el.textContent = text;
       list.append(el);
     }
-    const sections = new Map();
-    function addLine(section, text) {
+    const sections = new Map<string, string[]>();
+    function addLine(section: string, text: string) {
       if (!sections.has(section)) sections.set(section, []);
-      sections.get(section).push(text);
+      sections.get(section)!.push(text);
     }
     const related = new Set([selected]);
 
@@ -142,15 +146,19 @@ export function installConnections(selection, chip) {
         ["arm:discoveredVia", "Discovery", "returned by"],
         ["prov:wasGeneratedBy", "Discovery", "recorded by"],
       ]) {
-        for (const link of [node[predicate] ?? []].flat()) {
+        for (const link of [
+          (node[predicate] as Reference | Reference[] | undefined) ?? [],
+        ].flat()) {
           const other = resolve(link);
           if (related.has(node) || related.has(other))
             addLine(section, name(node) + " " + label + " " + name(other));
         }
       }
       if (node["arm:target"]) {
-        const target = resolve(node["arm:target"]);
-        const premises = node["prov:wasDerivedFrom"].map(resolve);
+        const target = resolve(node["arm:target"] as Reference);
+        const premises = (node["prov:wasDerivedFrom"] as Reference[]).map(
+          resolve,
+        );
         if (target === selected || premises.includes(selected)) {
           addLine(
             "Assessment",
@@ -166,12 +174,12 @@ export function installConnections(selection, chip) {
       }
     }
     if (selected["schema:mentions"]) {
-      const term = resolve(selected["schema:mentions"]);
+      const term = resolve(selected["schema:mentions"] as Reference);
       addLine(
         "Word meanings",
         name(term) +
           " → " +
-          name(resolve(term["dsr:has_supertype"])) +
+          name(resolve(term["dsr:has_supertype"] as Reference)) +
           ". " +
           term["schema:description"],
       );

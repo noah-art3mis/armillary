@@ -1,11 +1,17 @@
-import { gap, crosses, distanceToSegment } from "./geometry.js";
-function spacing(a, b) {
+import type { LayoutTree, LayoutNode, XY, Pins } from "./types.ts";
+import { gap, crosses, distanceToSegment } from "./geometry.ts";
+function spacing(a: LayoutNode, b: LayoutNode) {
   return a.radius + b.radius + gap;
 }
 
 // Walk a ray from the parent until the measured label clears every
 // occupied disc. No shared radius or depth determines the destination.
-function candidate(parent, node, angle, placed) {
+function candidate(
+  parent: LayoutNode,
+  node: LayoutNode,
+  angle: number,
+  placed: LayoutNode[],
+) {
   const ux = Math.cos(angle),
     uy = Math.sin(angle);
   const intervals = [];
@@ -26,7 +32,13 @@ function candidate(parent, node, angle, placed) {
   return { x: parent.x + ux * length, y: parent.y + uy * length, length };
 }
 
-function obstructions(parent, point, radius, placed, byId) {
+function obstructions(
+  parent: LayoutNode,
+  point: XY,
+  radius: number,
+  placed: LayoutNode[],
+  byId: LayoutTree["byId"],
+) {
   let hits = 0;
   for (const other of placed) {
     if (
@@ -48,17 +60,17 @@ function obstructions(parent, point, radius, placed, byId) {
 // Only earlier discoveries affect a new position. Prefer clear sightlines,
 // then short links close to the branch's natural direction.
 export function spread(
-  { order, root, byId, verdict },
-  view,
-  placements,
-  portrait,
+  { order, root, byId, verdict }: LayoutTree,
+  view: string,
+  placements: Pins,
+  portrait: boolean,
 ) {
-  const placed = [];
+  const placed: LayoutNode[] = [];
   const radial = view === "Radial";
   const axis = portrait ? Math.PI / 2 : 0;
   for (const node of order) {
     node.radius = Math.hypot(node.width, node.height) / 2;
-    const parent = byId.get(node.parent);
+    const parent = byId.get(node.parent)!;
     const pin = placements.get(node.id);
     if (node === root) node.x = node.y = 0;
     else if (
@@ -97,8 +109,8 @@ export function spread(
         if (i === 0 && hits === 0 && point.length === spacing(node, parent))
           break;
       }
-      node.x = best.x;
-      node.y = best.y;
+      node.x = best!.x;
+      node.y = best!.y;
     }
     placed.push(node);
   }
