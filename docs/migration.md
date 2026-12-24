@@ -87,6 +87,10 @@ An earlier check edited a graph card without touching the Methodology page that 
 | Change credentials, provider choices and account settings  | `web/Settings.svelte` and the forms it renders                                                          | Run the provider settings scenario. A cancelled or failed key check leaves the previous key intact.                                                                                                                   |
 | Inspect shared controls and focus styles                   | `ui/Actions.svelte` and the components using it                                                         | Run the controls scenario on the design examples and the forced colors scenario on the claim field, composer and keyboard focus after dismissal. Compare populated desktop and mobile screenshots for visual changes. |
 
+The live development check also replaces `Header.svelte` and `CaseStatus.svelte`. After each edit, focus the spending button and confirm that the breakdown opens and the case has exactly one status. Check that the branch toggle updates both its visible text and accessible label. The evidence inspector scenario covers expansion and collapse.
+
+On Home, attach a sample text file, edit `Home.svelte` and then edit `StarTargets.svelte`. The live app owns the draft across those edits, so the file must remain in the draft. The canvas must match its display size and the star buttons must still have positions. `StarTargets.svelte` releases observers, event handlers and shader resources when it unmounts.
+
 For each new screen, locate its markup, driving state and cleanup for listeners, timers and object URLs. Keep ordinary content, controls and layout in Svelte and Tailwind, and trace each DOM write to its purpose. Check generated Markdown, SVG geometry, shared styles and browser interactions separately. If a screen needs a new exception, document its purpose and how to exercise it here.
 
 ## File map
