@@ -20,38 +20,23 @@ export const submittedSource = z
     (s) => s.kind === "text" || s.url || s.archiveUrl,
     "Provide the submitted URL or an archived copy",
   );
-export function sourceRow(
-  data: Archive | null,
-  claim: string,
-  chip: (id: string) => HTMLButtonElement,
-  t: Translate,
-) {
-  const row = document.createElement("div");
-  row.id = "report-source";
+export function sourceDetails(data: Archive, claim: string, t: Translate) {
   const standalone =
     URL.canParse(claim) && !/\s/.test(claim) && url.safeParse(claim).success;
   const source: z.infer<typeof submittedSource> =
-    data?.plan.source ??
+    data.plan.source ??
     (standalone ? { kind: "url", url: claim } : { kind: "text" });
   const name = t(kinds[source.kind]);
+  const links: { label: string; href: string }[] = [];
+  const label = source.url ? undefined : name;
+  const chip = source.kind === "text" && !source.url;
   function link(label: string, href: string) {
-    const a = document.createElement("a");
-    a.textContent = label + " ↗";
-    a.href = href;
-    a.target = "_blank";
-    a.rel = "noreferrer";
-    a.title = href;
-    row.append(a);
+    links.push({ label, href });
   }
   if (source.url) link(name + " · " + new URL(source.url).hostname, source.url);
-  else if (source.kind === "text") {
-    const button = chip("claim");
-    button.textContent = name;
-    row.append(button);
-  } else row.append(name);
   if (source.archiveUrl && source.archiveUrl !== source.url)
     link(t("Archived copy"), source.archiveUrl);
-  if (data?.circulation) {
+  if (data.circulation) {
     const { by, description, url } = data.circulation;
     const date = new Intl.DateTimeFormat(
       data.report?.language ?? data.plan.language ?? "en-GB",
@@ -59,5 +44,5 @@ export function sourceRow(
     ).format(new Date(by));
     link(description + " · " + t("Circulating by") + " " + date, url);
   }
-  return row;
+  return { label, chip, links };
 }

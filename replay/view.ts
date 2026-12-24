@@ -1,6 +1,8 @@
 import { publisher } from "./threads.ts";
 import { trail } from "./trail.ts";
-import { sourceRow } from "./submission.ts";
+import { flushSync, mount } from "svelte";
+import ReplayLog from "./ReplayLog.svelte";
+import ReplayReport from "./ReplayReport.svelte";
 import { installShare } from "./share-view.ts";
 import { readLink } from "./share.ts";
 import { investigationLog } from "./log.ts";
@@ -57,16 +59,23 @@ $("#open-report").textContent = "Open report";
 const heading = el("div", null, "case");
 heading.innerHTML = '<div role="status"></div>';
 $("header nav").before(heading);
-const claim = el("blockquote", null, "claim-text");
-
-const reportBody = $("#verification");
-$("#report-title").nextElementSibling!.remove();
-$("#report-title").nextElementSibling!.remove();
-reportBody.nextElementSibling!.remove();
-const summary = el("div");
-summary.id = "report-summary";
-reportBody.before(summary);
-summary.append(claim);
+const trailSlot = $("#trail");
+const prototypeTitle = $("#report-title");
+const verification = $("#verification");
+prototypeTitle.nextElementSibling!.remove();
+prototypeTitle.nextElementSibling!.remove();
+verification.nextElementSibling!.remove();
+verification.remove();
+prototypeTitle.remove();
+const reportContent = mount(ReplayReport, {
+  target: trailSlot.parentElement!,
+  anchor: trailSlot,
+  props: { inspect: inspectFromReport },
+});
+const logContent = mount(ReplayLog, {
+  target: notes,
+  props: { inspect },
+});
 function menuItem(label: string, path: string) {
   const button = el("button");
   button.innerHTML =
@@ -79,7 +88,7 @@ const follow = menuItem("End", "M5 5l11 7-11 7zM19 5v14");
 let cursor = 0;
 let canvas: ReturnType<typeof graph> | null = null;
 let records: Record<string, ReplayRecord> = {};
-const drawers = installDrawers(chip, {}, []);
+const drawers = installDrawers((id) => inspect(id), {}, []);
 if (!compact.matches) $("#notes-toggle").click();
 const previewCard = nodePreview(detail, renderDetail);
 const camera = {
@@ -135,12 +144,12 @@ function chip(id: string) {
   const node = records[id],
     b = el("button", node.code + " " + node.label, "chip");
   b.dataset.node = id;
-  b.onclick = () => {
-    if (report.open && (reportBody.contains(b) || summary.contains(b)))
-      returnChip = b;
-    inspect(id);
-  };
+  b.onclick = () => inspect(id);
   return b;
+}
+function inspectFromReport(id: string, trigger: HTMLButtonElement) {
+  returnChip = trigger;
+  inspect(id);
 }
 function inspect(id: string, manual = true) {
   previewCard.clear();
@@ -291,7 +300,6 @@ function render() {
     else control.textContent = t(key);
   }
   follow.hidden = !camera.held && cursor === events.length - 1;
-  claim.textContent = result?.claim ?? original;
   const state = $(".case [role=status]");
   document.body.dataset.verdict = result?.verdict ?? "";
   if (result) {
@@ -336,46 +344,19 @@ function render() {
   if (selected && records[selected]) inspect(selected, false);
   else dismiss();
   const scroll = notes.scrollTop;
-  notes.replaceChildren(...investigationLog(history, records, chip, t));
+  const archive = data;
+  flushSync(() => {
+    logContent.setEntries(investigationLog(history, records, t));
+    reportContent.show(result ? { report: result, archive, records, t } : null);
+  });
   notes.scrollTop = scroll;
   $("#open-report").hidden = !result;
   if (!result) report.close();
   else {
-    const title = $("#report-title");
-    title.textContent = result.headline ?? "";
-    title.hidden = !result.headline;
-    const verdict = el("strong", t(result.verdict));
-    const origin = el(
-      "div",
-      result.origin ?? t("Origin unresolved"),
-      "report-origin",
-    );
-    summary.replaceChildren(
-      el("span", t("Verdict")),
-      verdict,
-      el("span", t("Claim")),
-      claim,
-      el("span", t("Source")),
-      sourceRow(data, original, chip, t),
-      el("span", t("Origin")),
-      origin,
-    );
-    reportBody.replaceChildren();
-    if (result.summary) reportBody.append(el("p", result.summary));
     report.dataset.copied = t("Copied");
     report.dataset.copyError = t(
       "Couldn’t copy. Select and copy the report text.",
     );
-
-    result.facts.forEach((f, i) => {
-      const p = el("p", f.text + " ");
-      if (f.status !== "checked" || !f.citations.length)
-        p.className = "unresolved";
-      p.append(chip("fact-" + i));
-      f.citations.forEach((c, j) => p.append(chip("citation-" + i + "-" + j)));
-      if (result.origin === f.text) origin.replaceChildren(p);
-      else reportBody.append(p);
-    });
   }
   if (region) {
     const dest =
@@ -401,7 +382,10 @@ reset.onclick = () => {
   canvas = null;
   records = {};
   map.querySelectorAll(".point,.edge").forEach((el) => el.remove());
-  notes.replaceChildren();
+  flushSync(() => {
+    logContent.setEntries([]);
+    reportContent.show(null);
+  });
   drawers.hideAll();
   dismiss();
   report.close();

@@ -2,31 +2,33 @@ import type { ReplayEvent } from "./archive.ts";
 import type { ReplayRecord } from "./layout.ts";
 import type { Translate } from "./step-text.ts";
 import { scopeLines } from "./step-text.ts";
+type LogChip = { id: string; code: string; title: string };
+
+export type LogEntry = {
+  heading?: string;
+  scope?: string;
+  chips: LogChip[];
+  note?: string;
+};
+
 export function investigationLog(
   history: readonly ReplayEvent[],
   records: Record<string, ReplayRecord>,
-  chip: (id: string) => HTMLButtonElement,
   t: Translate,
 ) {
-  const entries: HTMLElement[] = [];
+  const entries: LogEntry[] = [];
   const seen = new Set<string>();
-  let active: HTMLElement | undefined;
-  let closing: HTMLElement | null = null;
+  let active: LogEntry | undefined;
+  let closing: LogEntry | null = null;
   let web = 0;
-  function add(id: string, line: HTMLElement) {
+  function add(id: string, line: LogEntry) {
     if (seen.has(id)) return;
     seen.add(id);
-    const item = records[id],
-      link = chip(id);
-    link.title = [item.kindName, item.summary].join(" · ");
-    link.setAttribute("aria-label", item.code + " " + link.title);
-    link.textContent = item.code;
-    line.querySelector("span")!.append(link);
+    const { kindName, summary, code } = records[id];
+    line.chips.push({ id, code, title: [kindName, summary].join(" · ") });
   }
   function entry() {
-    const line = document.createElement("article");
-    line.className = "entry";
-    line.append(document.createElement("span"));
+    const line: LogEntry = { chips: [] };
     entries.push(line);
     return line;
   }
@@ -38,16 +40,9 @@ export function investigationLog(
       if (!final) closing = null;
       active = closing ?? entry();
       if (!closing) {
-        const heading = document.createElement("strong");
-        heading.textContent = event.scope
-          ? event.scope.restatement
-          : item.summary;
-        active.prepend(heading);
+        active.heading = event.scope?.restatement ?? item.summary;
         if (event.scope) {
-          const scope = document.createElement("p");
-          scope.textContent = scopeLines(event.scope, t).slice(1).join("\n");
-          scope.className = "claim-scope";
-          active.querySelector("span")!.before(scope);
+          active.scope = scopeLines(event.scope, t).slice(1).join("\n");
           add("claim", active);
         }
       }
@@ -56,11 +51,8 @@ export function investigationLog(
         if (ref.startsWith("document-") || ref.startsWith("thread-"))
           add(ref, active);
       add(id, active);
-      if (item.note && !final && item.note !== event.reason) {
-        const result = document.createElement("p");
-        result.textContent = item.note;
-        active.append(result);
-      }
+      if (item.note && !final && item.note !== event.reason)
+        active.note = item.note;
     } else if (event.type === "web") add("web-" + web++, active ?? entry());
   }
   for (const id of Object.keys(records)) {
