@@ -48,3 +48,10 @@ test("all tracked client, server, check and build sources belong to a strict Typ
     [],
   );
 });
+
+test("the browser runner lists scenarios without opening a session", () => {
+  const list = execFileSync(process.execPath, ["web/browser/run.ts"], {
+    encoding: "utf8",
+  });
+  assert.match(list, /saved-library/);
+});

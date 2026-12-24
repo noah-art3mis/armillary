@@ -60,8 +60,11 @@ export async function runCheck(
 
 if (import.meta.main) {
   const [argument, session] = process.argv.slice(2);
+  if (!argument) {
+    console.log(scenarios.join("\n"));
+    process.exit(0);
+  }
   if (
-    !argument ||
     !session ||
     (!scenarios.includes(argument) && !argument.endsWith(".ts"))
   ) {
