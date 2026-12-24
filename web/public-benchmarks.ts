@@ -5,24 +5,25 @@ import {
   comparison,
   datedItem,
   datedCase,
-  druid,
-  multifc,
+  collections,
+  factckRelease,
 } from "../bench/samples.ts";
 import type { Sample } from "./benchmarks.ts";
 import type { Reference } from "./reference.ts";
 
 const releases = new Map([
+  ["factck", factckRelease],
   [
     "averitec",
-    "chenxwh/AVeriTeC/resolve/2ca9dee23a2a6fa64c5bd918e0cd28ed0aa09031/data/dev.json",
+    "https://huggingface.co/chenxwh/AVeriTeC/resolve/2ca9dee23a2a6fa64c5bd918e0cd28ed0aa09031/data/dev.json",
   ],
   [
     "druid",
-    "datasets/copenlu/druid/resolve/d3f49c237d7d99870f97df51ac52e4f5e16f5cb6/druid.tsv",
+    "https://huggingface.co/datasets/copenlu/druid/resolve/d3f49c237d7d99870f97df51ac52e4f5e16f5cb6/druid.tsv",
   ],
   [
     "multifc-dev",
-    "datasets/pszemraj/multi_fc/resolve/210f476c07dd5f486a9a51311e193a51c1ff8aec/dev.csv",
+    "https://huggingface.co/datasets/pszemraj/multi_fc/resolve/210f476c07dd5f486a9a51311e193a51c1ff8aec/dev.csv",
   ],
 ]);
 type Collection = { samples: Sample[]; references: Map<string, Reference> };
@@ -33,7 +34,7 @@ async function download(
 ): Promise<Collection> {
   const path = releases.get(name);
   if (!path) throw Error("Dataset unavailable");
-  const response = await request("https://huggingface.co/" + path, {
+  const response = await request(path, {
     signal,
     credentials: "omit",
     referrerPolicy: "no-referrer",
@@ -56,13 +57,15 @@ async function download(
       references.set(String(index), row);
     }
   } else {
+    const spec = collections.get(name);
+    if (!spec) throw Error("Dataset unavailable");
     const rows = parse<CsvRow>(await response.text(), {
       columns: true,
       bom: true,
       skip_empty_lines: true,
-      delimiter: name === "druid" ? "\t" : ",",
+      delimiter: spec.delimiter,
     });
-    const claims = name === "druid" ? druid(rows) : multifc(rows, false);
+    const claims = spec.read(rows);
     for (const [id, { metadata, ...ref }] of claims) {
       samples.push({
         ...datedCase(name + "-" + id, ref.claim, ref.date),

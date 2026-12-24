@@ -245,7 +245,7 @@
               id="benchmark-provider"
               class="block text-muted"
             >
-              {labels.t("Downloads from Hugging Face")}
+              {labels.t("Downloads from Hugging Face or GitHub")}
             </small>
           </span>
         </button>

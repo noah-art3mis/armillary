@@ -190,7 +190,7 @@
   >
     {#each datasets as item, index (item.id)}
       <button
-        class="dataset-tab flex-1 max-w-40"
+        class="dataset-tab"
         id={"tab-" + item.id}
         bind:this={tabs[index]}
         role="tab"

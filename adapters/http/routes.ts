@@ -61,7 +61,7 @@ const hostedSubmission = fields
   .extend({
     sampleId: z
       .string()
-      .regex(/^(?:averitec-\d+|(?:druid|multifc-dev)-[\w-]+)$/)
+      .regex(/^(?:(?:averitec|factck)-\d+|(?:druid|multifc-dev)-[\w-]+)$/)
       .optional(),
     funding: z.strictObject({ openrouter: payer, exa: payer }).optional(),
   })

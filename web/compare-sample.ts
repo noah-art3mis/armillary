@@ -3,7 +3,9 @@ import type { Reference } from "./reference.ts";
 import { partition } from "../domain/history.ts";
 
 export function sampleKey(sampleId?: string) {
-  const hit = /^(averitec|druid|multifc-dev)-([\w-]+)$/.exec(sampleId ?? "");
+  const hit = /^(averitec|factck|druid|multifc-dev)-([\w-]+)$/.exec(
+    sampleId ?? "",
+  );
   return hit && { dataset: hit[1], id: hit[2] };
 }
 export async function compareSample(

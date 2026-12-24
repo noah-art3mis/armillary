@@ -100,6 +100,10 @@ Inspect `trace.jsonl` for searches, failed calls, repeated reads and the paths t
 
 Open Advanced → Benchmark cases to search by claim or ID, shuffle the results or choose **Use as example** to load a claim without submitting it. The AVeriTeC and MultiFC tabs use only the development sets. DRUID has a single split. Only **Full reference** reveals the publisher’s answer and evidence. Submitting a dated case passes its date to the investigator and includes Exa results only through that day in UTC. Undated cases have no automatic cutoff, and editing the claim removes the benchmark date.
 
+## Install FACTCK.BR
+
+Save [FACTCKBR.tsv](https://raw.githubusercontent.com/jghm-f/FACTCK.BR/57e25d742ea14cb912069d3f6e9a0333477bc9c3/FACTCKBR.tsv) to a local directory and run `node bench/collections.js DIRECTORY ~/.armillary factck`. The importer skips empty claims and assigns each case its original 1-based data row number as the ID. Full reference shows the publisher’s rating, explanation and link when available. Because dates reflect when the fact-check was published, selecting a case leaves the claim date and search cutoff unset.
+
 ## Install DRUID and MultiFC
 
 Download [DRUID](https://huggingface.co/datasets/copenlu/druid) as `druid.tsv` and [MultiFC](https://huggingface.co/datasets/pszemraj/multi_fc) as `dev.csv`, `train.csv` and `test.csv` into the same directory outside the checkout, then run `node bench/collections.ts DIRECTORY` to index them in `~/.armillary/benchmarks.sqlite`.

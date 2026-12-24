@@ -1,3 +1,4 @@
+import { factckRelease } from "../bench/samples.ts";
 import { publishedCheckCount } from "../adapters/sqlite/claim-checks.ts";
 import type { IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -171,7 +172,8 @@ export async function start({
     const deny = () => reply(403, { error: "Access denied." });
     browserHeaders(
       res,
-      "form-action 'self'; connect-src 'self' https://huggingface.co https://us.aws.cdn.hf.co",
+      "form-action 'self'; connect-src 'self' https://huggingface.co https://us.aws.cdn.hf.co " +
+        factckRelease,
     );
     try {
       const { method } = req;

@@ -617,7 +617,7 @@
   <div id="guest-privacy" hidden={!account}>
     <p>
       {labels.t(
-        "When you browse benchmark cases or compare a report, your browser downloads the dataset from Hugging Face. Hugging Face sees your IP address. Your browser filters the cases locally.",
+        "When you browse benchmark cases or compare a report, your browser downloads FACTCK.BR from GitHub and other datasets from Hugging Face. The host you download from sees your IP address. Your browser filters cases locally.",
       )}
     </p>
     <p>

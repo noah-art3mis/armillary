@@ -45,7 +45,11 @@
     {t(
       "Compare with " + loadReference.dataset.name,
     )}{#if loadReference.hosted}<small>
-        · {t("Downloads from Hugging Face")}
+        · {t(
+          loadReference.dataset.id === "factck"
+            ? "Downloads from GitHub"
+            : "Downloads from Hugging Face",
+        )}
       </small>{/if}
   </summary>
   {#if request}

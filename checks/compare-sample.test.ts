@@ -65,7 +65,12 @@ test("only completed, matching cases with an accepted report can reveal the refe
     );
 });
 test("the hosted report uses the selected publisher label and requires the matching claim", async () => {
-  for (const sampleId of ["druid-22", "multifc-dev-check-032", "averitec-0"]) {
+  for (const sampleId of [
+    "factck-2",
+    "druid-22",
+    "multifc-dev-check-032",
+    "averitec-0",
+  ]) {
     const state = completed(sampleId, "Bay closed", "Refuted");
     const lookup: Parameters<typeof compareSample>[1] = async (name, id) =>
       sampleId === name + "-" + id

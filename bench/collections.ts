@@ -3,14 +3,12 @@ import { parse } from "csv-parse/sync";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { homedir } from "node:os";
-import { readFileSync, mkdirSync } from "node:fs";
+import { readFileSync, mkdirSync, existsSync } from "node:fs";
 import {
   datedCase,
-  druid,
-  multifc,
+  collections,
   collectionReference,
   type CsvRow,
-  type DatasetCase,
 } from "./samples.ts";
 type Reference = z.infer<typeof collectionReference>;
 
@@ -22,29 +20,12 @@ const storedCase = z.object({
   metadata: z.record(z.string(), z.union([z.string(), z.number()])),
 });
 
-const collections: Record<
-  string,
-  {
-    file: string;
-    delimiter: string;
-    read(rows: CsvRow[]): Map<string, DatasetCase>;
-  }
-> = {
-  druid: { file: "druid.tsv", delimiter: "\t", read: druid },
-};
-for (const split of ["dev", "train", "test"]) {
-  collections["multifc-" + split] = {
-    file: split + ".csv",
-    delimiter: ",",
-    read: (rows) => multifc(rows, split === "test"),
-  };
-}
 function database(dir: string, readOnly: boolean) {
   return new DatabaseSync(join(dir, "benchmarks.sqlite"), { readOnly });
 }
 export function install(from: string, to: string, name: string) {
-  const spec = collections[name];
-  if (!Object.hasOwn(collections, name)) throw Error("Unknown dataset");
+  const spec = collections.get(name);
+  if (!spec) throw Error("Unknown dataset");
   const rows = parse<CsvRow>(readFileSync(join(from, spec.file)), {
     columns: true,
     delimiter: spec.delimiter,
@@ -113,7 +94,14 @@ export function benchmark(dir: string, name: string, id?: string) {
   }
 }
 if (import.meta.main) {
-  const [from, to = join(homedir(), ".armillary")] = process.argv.slice(2);
-  for (const name of Object.keys(collections))
+  const [from, to = join(homedir(), ".armillary"), dataset] =
+    process.argv.slice(2);
+  for (const name of dataset
+    ? [dataset]
+    : [...collections.keys()].filter(
+        (name) =>
+          name !== "factck" ||
+          existsSync(join(from, collections.get(name)!.file)),
+      ))
     console.log(name, install(from, to, name));
 }

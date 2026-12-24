@@ -403,6 +403,11 @@ button.text-action {
 button.dataset-tab {
   @apply flex-1 max-w-[10rem] h-(--control-height) bg-transparent border-0 border-b-2 border-b-transparent rounded-none font-body text-[15px] leading-[1] font-medium text-muted;
 }
+@media (max-width: 480px) {
+  button.dataset-tab {
+    @apply px-0 flex-[1_0_auto] text-[13px] whitespace-nowrap;
+  }
+}
 button.dataset-tab:hover {
   @apply bg-[var(--hover)] text-ink;
 }

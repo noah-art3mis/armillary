@@ -312,6 +312,20 @@ export async function setup(page: Page) {
       return route.fulfill({
         json: { claim: "Bay development", label: "Mostly true" },
       });
+    if (req.url().endsWith("/factck"))
+      return route.fulfill({
+        json: [
+          {
+            id: "factck-2",
+            claim: "Aeroporto aberto",
+            metadata: { checker: "North Bay", published: "2019-01-02" },
+          },
+        ],
+      });
+    if (req.url().endsWith("/factck/2"))
+      return route.fulfill({
+        json: { claim: "Aeroporto aberto", label: "Verdadeiro" },
+      });
     if (req.url().endsWith("/druid"))
       return route.fulfill({
         json: [

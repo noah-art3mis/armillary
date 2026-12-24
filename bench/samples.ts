@@ -214,3 +214,56 @@ export function multifc(rows: CsvRow[], test: boolean) {
   }
   return claims;
 }
+
+export const factckRelease =
+  "https://raw.githubusercontent.com/jghm-f/FACTCK.BR/57e25d742ea14cb912069d3f6e9a0333477bc9c3/FACTCKBR.tsv";
+// The release's Author field contains malformed URLs, not publisher names.
+const publishers = new Map([
+  ["aosfatos.org", "Aos Fatos"],
+  ["apublica.org", "Truco (Agência Pública)"],
+  ["piaui.folha.uol.com.br", "Agência Lupa"],
+]);
+
+export function factck(rows: CsvRow[]) {
+  const claims = new Map<
+    string,
+    DatasetCase & {
+      fact_checking_article: string;
+      metadata: { checker?: string; published: string };
+    }
+  >();
+  for (const [index, row] of rows.entries()) {
+    const claim = row.claimReviewed.trim();
+    if (!claim) continue;
+    claims.set(String(index + 1), {
+      claim,
+      metadata: {
+        checker: publishers.get(new URL(row.URL).hostname),
+        published: row.datePublished.split(" ")[0],
+      },
+      label: optional(row.alternativeName),
+      justification: optional(row.reviewBody),
+      fact_checking_article: row.URL,
+    });
+  }
+  return claims;
+}
+
+export const collections = new Map<
+  string,
+  {
+    file: string;
+    delimiter: string;
+    read(rows: CsvRow[]): Map<string, DatasetCase>;
+  }
+>([
+  ["factck", { file: "FACTCKBR.tsv", delimiter: "\t", read: factck }],
+  ["druid", { file: "druid.tsv", delimiter: "\t", read: druid }],
+]);
+for (const split of ["dev", "train", "test"]) {
+  collections.set("multifc-" + split, {
+    file: split + ".csv",
+    delimiter: ",",
+    read: (rows) => multifc(rows, split === "test"),
+  });
+}
