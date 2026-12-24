@@ -135,6 +135,17 @@ export default async function (page) {
     throw Error("Removal left focus on another service");
   await page.click("#close-settings");
 
+  // Another tab connected both services while Settings was closed.
+  localKeys.openrouter = localKeys.exa = "saved";
+  await page.click("#funding-button");
+  await page.waitForSelector("#settings[open]");
+  if (
+    !(await page.isVisible("#replace-exa")) ||
+    (await page.getAttribute("#begin", "data-available")) !== "true"
+  )
+    throw Error("Reopened Settings and Begin have stale key status");
+  await page.click("#close-settings");
+
   if ((await page.inputValue("#claim")) !== "Airport fixture")
     throw Error("Lost claim");
   return "passed";

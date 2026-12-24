@@ -82,6 +82,7 @@ export function installHome(session: HomeSession) {
     $("guest-privacy").hidden = !hosted;
     if (localKeys) {
       connections.update(localKeys, t);
+      $("begin").dataset.available = String(connections.ready());
       $("allowance").textContent = $("cost-text").textContent;
     }
   }
@@ -157,7 +158,7 @@ export function installHome(session: HomeSession) {
   });
   $("settings-toggle").onclick = async () => {
     $("menu").hidePopover();
-    if (session.current) {
+    if (session.current || dialog.hasAttribute("data-local")) {
       const owner = session.revision;
       try {
         const { providers, hosted, localKeys }: Configuration =
@@ -174,7 +175,7 @@ export function installHome(session: HomeSession) {
         return;
       }
     }
-    $<HTMLDialogElement>("settings").showModal();
+    dialog.showModal();
   };
   $("open-privacy").onclick = $("key-privacy").onclick = () =>
     $<HTMLDialogElement>("privacy").showModal();
