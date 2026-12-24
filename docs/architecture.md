@@ -1,5 +1,9 @@
 # Architecture
 
+## Browser builds
+
+The live app, Springfield example and offline replay viewer share the graph workspace in `ui/`. Vite builds each as a separate entry point. Both the local and hosted Node servers serve the live build and handle event streams. The example and replay viewer embed their scripts, styles and fonts so they work offline.
+
 ## Prototype
 
 The browser renders a fictional investigation where the graph, margin and report share node identities. Local instructions are kept in browser storage, and the build bundles the interface and fonts into a standalone page.
@@ -8,14 +12,14 @@ The standalone viewer in `replay/` reads saved investigations and shares graph r
 
 ## Autonomous investigations
 
-The local and hosted apps share one case lifecycle, while each entry point supplies its own credentials and access policies. `adapters/workspace.js` connects `application/cases.js` to SQLite, file storage, research services and the Pi Durable investigator.
+The local and hosted apps share one case lifecycle, while each entry point supplies its own credentials and access policies. `adapters/workspace.js` connects `application/cases.ts` to SQLite, file storage, research services and the Pi Durable investigator.
 
 - `domain/` holds evidence, correction and spending rules.
 - `application/` coordinates intake, pause, resume and research actions.
 - `projections/` builds snapshots, graphs and archives.
 - `adapters/` handles provider responses, HTTP status codes and SDK calls.
 
-Run `node --test checks/architecture.test.js application/cases.test.js` to verify import direction and exercise the case lifecycle in memory.
+Run `npx vitest run checks/architecture.test.js application/cases.test.js` to check import direction and test the case lifecycle in memory.
 
 ## Investigator
 

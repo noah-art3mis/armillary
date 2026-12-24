@@ -70,7 +70,7 @@ The fictional case separates finding a schedule from reading all its tabs. A scr
 Run the fixture with a fresh output directory. The test deliberately attempts an unauthorized shortcut to verify that the server rejects it, so expect that failure in the trace.
 
 ```sh
-ARMILLARY_FIXTURE_RUN="$DATA/probe" node --test bench/document.test.js
+ARMILLARY_FIXTURE_RUN="$DATA/probe" npx vitest run bench/document.test.js
 node bench/document-grade.js "$DATA/probe"
 ```
 
