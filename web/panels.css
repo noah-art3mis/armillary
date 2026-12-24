@@ -47,7 +47,7 @@
 }
 #notes .case-results .case-match {
   display: grid;
-  gap: 5px;
+  gap: 3px;
   text-align: left;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -140,9 +140,17 @@
   align-items: center;
   gap: var(--space-2);
   cursor: pointer;
-  font: 600 14px/1.4 var(--font-body);
+  font: 500 11px/1.4 var(--font-body);
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
   padding: 9px 4px;
   border-bottom: 1px solid var(--line);
+}
+.case-results summary strong,
+.case-results summary span {
+  font: inherit;
+  color: inherit;
 }
 .case-results summary:hover,
 .case-results summary:focus-visible {
@@ -344,7 +352,8 @@
   min-width: 0;
 }
 .case-row {
-  padding: 12px 4px;
+  --row-inset: var(--space-2);
+  padding: var(--row-inset) 4px;
   border-bottom: 1px solid var(--line);
 }
 #notes .case-row .excerpt,
@@ -361,7 +370,8 @@
   font: inherit;
   color: var(--ink);
 }
-.case-row .excerpt strong {
+#notes .case-row .excerpt > * {
+  font-size: inherit;
   display: block;
 }
 #notes .reading .excerpt,
@@ -393,7 +403,7 @@
 }
 #notes .case-row button.read-more {
   right: 4px;
-  bottom: 12px;
+  bottom: var(--row-inset);
 }
 #notes .reading button.read-more {
   position: static;
@@ -405,17 +415,28 @@
 }
 #conversation[data-view="list"] .journal-item.entry {
   margin: 0 14px;
-  padding: 12px 4px;
+  padding: 8px 4px;
   border-bottom: 1px solid var(--line);
-  gap: 5px;
+  gap: 3px;
   font: 14px/1.45 var(--font-body);
   color: var(--muted);
 }
-#conversation[data-view="list"] .journal-item.entry::before,
-#conversation[data-view="list"] .journal-item.entry > small > svg {
-  display: none;
+#conversation[data-view="list"] .journal-item.entry::before {
   content: none;
 }
-#conversation[data-view="list"] .journal-item.entry .excerpt-wrap .chip {
-  font: 700 14px/1.45 var(--font-body);
+#conversation[data-view="list"] .journal-item.entry > small {
+  align-items: center;
+  gap: var(--space-1);
+}
+#conversation[data-view="list"] .journal-item.entry > small > svg {
+  position: static;
+  transform: none;
+  box-shadow: none;
+}
+#conversation[data-view="list"] .journal-item.entry .excerpt-wrap > .chip {
+  font: 600 14px/1.35 var(--font-body);
+  color: var(--a);
+}
+#notes .case-row strong {
+  color: var(--a);
 }

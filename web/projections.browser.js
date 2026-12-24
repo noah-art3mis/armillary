@@ -295,7 +295,8 @@ async (page) => {
           {
             id: "f",
             type: "finding",
-            title: "Cargo",
+            title:
+              "North Bay cargo flights were exempt under the closure notice issued to incoming and outgoing airline operators. Additional conditions applied on Tuesdays and Wednesdays throughout the month.",
             relation: "context",
             parent: "claim",
           },
@@ -310,6 +311,24 @@ async (page) => {
   check(
     (heading.match(/context/gi) || []).length === 1,
     "Repeated Context in inspector",
+  );
+  await page.click("#dismiss");
+  if (await page.isHidden("#notes")) await page.click("#notes-toggle");
+  const more = page.locator('#conversation [data-event="f"] .read-more');
+  await more.waitFor();
+  check(
+    await more.evaluate((link) => {
+      const range = document.createRange();
+      range.selectNodeContents(link.previousElementSibling);
+      const box = link.getBoundingClientRect();
+      return !Array.from(range.getClientRects()).some(
+        (line) =>
+          line.top < box.bottom &&
+          line.bottom > box.top &&
+          line.right > box.left,
+      );
+    }),
+    "Long clickable title overlaps Read more",
   );
   return "Evidence and knowledge passed";
 };

@@ -231,17 +231,7 @@ function logEntry(
     e.detail !== e.title &&
     e.detail !== e.url
   ) {
-    if (
-      e.detail &&
-      ["question", "lead", "gap"].includes(e.type) &&
-      e.actor !== "reader"
-    ) {
-      const more = disclosure(
-        e.type === "question" ? t("Question details") : t("Details"),
-      );
-      more.append(el("p", e.detail));
-      article.append(more);
-    } else if (e.detail) article.append(el("p", e.detail));
+    if (e.detail) article.append(el("p", e.detail));
   }
   if (e.dateWarning) article.append(el("small", t(e.dateWarning)));
   const refs = new Set([...(e.links ?? []), ...sources.map((s) => s.id)]);

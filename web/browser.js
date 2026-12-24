@@ -670,8 +670,13 @@ async (page) => {
   if (await page.isVisible("#error")) throw Error("Stale picker error");
   if (!(await page.isVisible('[data-event="report"] .report-link')))
     throw Error("Report link missing");
-  if (await page.isVisible('[data-event="cargo"] details p'))
-    throw Error("Question details expanded");
+  const question = page.locator('#conversation [data-event="cargo"]');
+  check(
+    (await question.locator("small svg").isVisible()) &&
+      !(await question.locator("summary").count()) &&
+      (await question.locator("p.excerpt").isVisible()),
+    "Expected type icon and compact question text",
+  );
   const checkPreview = async (item) => {
     const more = item.getByRole("button", { name: "Read more" });
     await more.waitFor();

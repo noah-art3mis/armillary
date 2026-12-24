@@ -486,6 +486,10 @@ async (page) => {
     !(await sheet.locator("#order-path,#order-type,#activity").count()),
     "Redundant log controls",
   );
+  check(
+    await sheet.locator(".case-row:has([data-node=e1]) .read-more").isHidden(),
+    "A three-line question should fit without Read more",
+  );
   const leads = sheet.locator('details:has(> summary[data-kind="Leads"])');
   check(
     (await leads.locator("summary span").innerText()) === "1",

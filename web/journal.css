@@ -59,10 +59,7 @@
   color: var(--muted);
 }
 :is(#conversation, .token-log) .journal-item.entry .chip:not(.citation) {
-  display: flex;
-  align-items: flex-start;
-  justify-content: flex-start;
-  gap: var(--space-1);
+  display: flow-root;
   overflow-wrap: anywhere;
   padding: 0;
   border: 0;
