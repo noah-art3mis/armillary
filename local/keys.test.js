@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { mkdtemp, rm, stat } from "node:fs/promises";
+import { mkdtemp, rm, stat, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { serve } from "./http.ts";
@@ -86,6 +86,14 @@ test("rejected replacements preserve both keys, removal survives restart, and st
     assert.equal(await app.save(id, "bad-secret"), 400);
   await app.restart();
   assert.deepEqual(await status(), { openrouter: "saved", exa: "saved" });
+  assert.equal(
+    await readFile(join(app.dir, "keys", "openrouter"), "utf8"),
+    "secret-next",
+  );
+  assert.equal(
+    await readFile(join(app.dir, "keys", "exa"), "utf8"),
+    "secret-search",
+  );
   for (const id of ["openrouter", "exa"])
     assert.equal(await app.save(id, null), 204);
   assert.equal(
@@ -118,4 +126,14 @@ test("removing a key from another tab cancels an outstanding replacement", async
   assert.equal(await attempt, 400);
   await app.restart();
   assert.equal((await app.config()).localKeys.openrouter, "missing");
+});
+test("disconnecting during verification aborts the provider request", async (t) => {
+  const app = await library(t);
+  const result = app.save("exa", "delayed").catch(() => null);
+  await app.started.promise;
+  await app.restart();
+  const signal = app.calls[0][1].signal;
+  app.pending.resolve();
+  await result;
+  assert.equal(signal?.aborted, true);
 });

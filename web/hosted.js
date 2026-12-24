@@ -3,6 +3,7 @@ import { renderReference } from "./reference.ts";
 const $ = (id) => document.getElementById(id);
 export function hostedControls(api, t, refresh) {
   let config, local;
+  const editing = new Set();
   const payers = ["openrouter", "exa"];
   const selected = () =>
     Object.fromEntries(
@@ -13,7 +14,8 @@ export function hostedControls(api, t, refresh) {
           : "guest",
       ]),
     );
-  function showKey(provider, replacing = false) {
+  function showKey(provider) {
+    const replacing = editing.has(provider);
     const state = local[provider];
     const saved = state === "saved";
     $(provider + "-external").hidden = state !== "external";
@@ -124,7 +126,8 @@ export function hostedControls(api, t, refresh) {
   for (const provider of payers) {
     const input = $(provider + "-key");
     $("replace-" + provider).onclick = () => {
-      showKey(provider, true);
+      editing.add(provider);
+      showKey(provider);
       input.focus();
     };
     const form = $(provider + "-connect");
@@ -135,8 +138,11 @@ export function hostedControls(api, t, refresh) {
       $("replace-" + provider),
       remove,
     ];
+    let pending;
+    $("settings").addEventListener("close", () => pending?.abort());
     async function change(key) {
       if (input.disabled) return;
+      if (local && key !== null) pending = new AbortController();
       input.value = "";
       for (const control of controls) control.disabled = true;
       form.setAttribute("aria-busy", "true");
@@ -144,7 +150,18 @@ export function hostedControls(api, t, refresh) {
         await perform(
           null,
           async () => {
-            await api("/api/keys", { provider, key });
+            try {
+              await api(
+                "/api/keys",
+                { provider, key },
+                "POST",
+                pending?.signal,
+              );
+            } catch (error) {
+              if (pending?.signal.aborted) return;
+              throw error;
+            }
+            editing.delete(provider);
             await refresh();
           },
           local ? $(provider + "-error") : undefined,
@@ -152,6 +169,7 @@ export function hostedControls(api, t, refresh) {
       } finally {
         for (const control of controls) control.disabled = false;
         form.removeAttribute("aria-busy");
+        pending = undefined;
       }
     }
     form.onsubmit = (event) => {
@@ -163,6 +181,7 @@ export function hostedControls(api, t, refresh) {
       perform($(provider + "-guest"), refresh);
   }
   $("settings").addEventListener("close", () => {
+    editing.clear();
     for (const provider of payers) {
       $(provider + "-key").value = "";
       $(provider + "-error").textContent = "";

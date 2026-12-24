@@ -49,7 +49,12 @@ export async function serve({
       defer: true,
       providers,
       research: ({ dir }) =>
-        createResearch({ dir, apiKey: keys.runtime.ARMILLARY_EXA_API_KEY }),
+        createResearch({
+          dir,
+          get apiKey() {
+            return keys.runtime.ARMILLARY_EXA_API_KEY;
+          },
+        }),
     });
   } catch (error) {
     server.close();
@@ -110,7 +115,11 @@ export async function serve({
         }
       }
       if (method === "POST" && path === "/api/keys") {
-        await keys.save(await readJson(() => json(req)));
+        const controller = new AbortController();
+        res.once("close", () => {
+          if (!res.writableFinished) controller.abort();
+        });
+        await keys.save(await readJson(() => json(req)), controller.signal);
         return reply(204);
       }
       if (method === "GET" && path === "/api/config")

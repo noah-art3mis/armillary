@@ -27,12 +27,14 @@ async function verify(
   request: typeof fetch,
   provider: keyof typeof names,
   key: string,
+  signal: AbortSignal,
 ) {
   try {
     if (provider === "openrouter") {
       const response = await request("https://openrouter.ai/api/v1/key", {
         headers: { authorization: "Bearer " + key },
         redirect: "error",
+        signal,
       });
       if (response.ok && (await response.json()).data) return;
     } else {
@@ -41,6 +43,7 @@ async function verify(
         headers: { "x-api-key": key, "content-type": "application/json" },
         body: JSON.stringify({ query: "armillary sphere" }),
         redirect: "error",
+        signal,
       });
       if (response.ok && Array.isArray((await response.json()).results)) return;
     }
@@ -75,7 +78,7 @@ export function localKeys(
       status[provider] = "missing";
     }
   }
-  async function save(body: unknown) {
+  async function save(body: unknown, signal: AbortSignal) {
     const { provider, key } = change.parse(body);
     if (status[provider] === "external")
       throw new PublicError("Set outside Armillary");
@@ -84,7 +87,8 @@ export function localKeys(
     pending.set(provider, operation);
     if (key === null) rmSync(file, { force: true });
     else {
-      await verify(request, provider, key);
+      await verify(request, provider, key, signal);
+      signal.throwIfAborted();
       if (pending.get(provider) !== operation)
         throw new PublicError("Check what you entered and try again.");
       const temporary = join(folder, randomUUID());

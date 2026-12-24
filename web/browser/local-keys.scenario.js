@@ -26,6 +26,12 @@ export default async function (page) {
   await field.fill("fictional");
   await page.click("#save-openrouter");
   await page.click("#replace-openrouter");
+  await field.fill("draft");
+  await page.fill("#exa-key", "fixture-search");
+  await page.click("#save-exa");
+  await page.waitForSelector("#replace-exa");
+  if (!(await field.isVisible()) || (await field.inputValue()) !== "draft")
+    throw Error("Another provider hid a pending edit");
   await field.fill("bad");
   await page.click("#save-openrouter");
   await page.getByText("Invalid fixture").waitFor();
@@ -39,9 +45,9 @@ export default async function (page) {
   await page.click("#close-settings");
   await page.click("#funding-button");
   const remove = page.locator("#forget-openrouter");
-  const locked = await remove.isDisabled();
+  const cancelled = await remove.isEnabled();
   pending.resolve();
-  if (!locked) throw Error("Removal enabled during verification");
+  if (!cancelled) throw Error("Closing Settings left the request running");
   await page.click("#forget-openrouter");
   await field.waitFor();
   return "passed";
