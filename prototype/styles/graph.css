@@ -34,18 +34,6 @@
 .map[data-view="Pyramid"] .point {
   @apply w-[min(29%,_266px)] text-left cursor-grab touch-pan-y py-[11px] px-[13px];
 }
-.metadata {
-  @apply block text-muted text-[10px] tracking-[0.055em] uppercase;
-}
-.summary {
-  @apply block font-display text-[15px] leading-[1.25] font-medium;
-}
-.point[data-kind="Main claim"] .summary {
-  @apply font-body text-[16px] leading-[normal] font-semibold;
-}
-.point[data-kind="Question"] .summary {
-  @apply font-mono text-[13px] leading-[1.35] font-normal;
-}
 .point[data-kind="Source"] {
   border-style: double;
 }
@@ -55,10 +43,6 @@
 }
 :where(body:not(.case-panels)) .map .point[aria-pressed="true"] {
   @apply bg-[color-mix(in_srgb,_var(--a)_9%,_var(--panel))];
-}
-.point[aria-pressed="true"] .metadata,
-.point.preview .metadata {
-  @apply text-accent;
 }
 :where(body:not(.case-panels)) .map .point.preview {
   outline: var(--focus-ring);
@@ -87,5 +71,5 @@
   outline: var(--focus-ring);
 }
 .point small {
-  @apply absolute top-[calc(100%_+_5px)] bg-paper whitespace-nowrap py-[1px] px-[3px] text-ink;
+  @apply whitespace-nowrap;
 }

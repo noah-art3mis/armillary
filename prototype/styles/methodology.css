@@ -31,9 +31,6 @@
 .method-camera button {
   @apply font-mono text-[13px] leading-[normal] font-normal;
 }
-#methodology .map .point[data-kind="Idea"] .metadata {
-  @apply text-accent;
-}
 #methodology .map .edge {
   @apply stroke-muted opacity-65;
 }

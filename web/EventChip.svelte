@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { excerptStyle } from "./sheet-controls.ts";
   import type { Chip } from "./journal-view.ts";
   let {
     item,
@@ -15,7 +16,12 @@
 
 <button
   type="button"
-  class={["chip", { citation, excerpt }]}
+  class={[
+    "chip",
+    { citation },
+    excerpt && excerptStyle,
+    excerpt && "[--preview-height:5lh]",
+  ]}
   data-node={item.id}
   data-number={item.code}
   aria-label={citation ? "#" + item.code + " " + item.title : undefined}

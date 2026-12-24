@@ -1,7 +1,3 @@
-#conversation .journal-item[aria-current="step"] > small {
-  @apply text-accent;
-}
-
 @media (max-width: 959px) {
   header:has(.toolbar:not([hidden])) nav:first-of-type {
     @apply ml-auto;

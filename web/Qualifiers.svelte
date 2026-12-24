@@ -3,7 +3,8 @@
   import type { InspectorItem } from "./inspector.ts";
   import type { Translate } from "./panel-search.ts";
   import type { Workbench } from "./workbench.ts";
-  import { term, checkLabel } from "./check-target.ts";
+  import FrameCheck from "./FrameCheck.svelte";
+  import { term } from "./check-target.ts";
   let {
     event,
     t,
@@ -37,10 +38,7 @@
   {@render fields(scope)}
 {/each}
 {#each event.checks ?? [] as check}
-  <div class="frame-check">
-    <strong>{checkLabel(check, byId, t)}</strong>
-    <div>{check.reason}</div>
-  </div>
+  <FrameCheck {check} {byId} {t} />
 {/each}
 {#if event.type === "gap" && event.role}
   <strong class="frame-name basis-full min-w-0">{term(event.role, t)}</strong>

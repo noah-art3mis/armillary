@@ -16,7 +16,7 @@
     if (workspace.journal) scroll?.restore();
   });
 
-  import { caseTab, caseQuery } from "./sheet-controls.ts";
+  import { caseTab, caseQuery, excerptStyle } from "./sheet-controls.ts";
   import Excerpt from "./Excerpt.svelte";
   import { tick } from "svelte";
   import { Tabs } from "bits-ui";
@@ -108,7 +108,12 @@
           .filter(Boolean)
           .join(" · ")}
       </small>
-      <span class="excerpt">
+      <span
+        class={[
+          excerptStyle,
+          "[font:inherit] text-ink *:text-[inherit] *:block",
+        ]}
+      >
         {#if item.update}<span class="text-(--muted)">
             {item.title}
           </span>{:else}<strong class="text-accent">{item.title}</strong>{/if}
@@ -221,6 +226,7 @@
       {#if workspace.view && workspace.journal}
         {#key workspace.view.id}
           <Journal
+            list={workspace.logStyle === "list"}
             state={workspace.view}
             options={workspace.journal}
             replaying={!!workspace.playback}

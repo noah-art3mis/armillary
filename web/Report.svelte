@@ -7,7 +7,9 @@
   import Prose from "./Prose.svelte";
   import { eventTitle } from "./events.ts";
   import { isObservation } from "../domain/premises.ts";
-  import { checkLabel } from "./check-target.ts";
+  import FrameCheck from "./FrameCheck.svelte";
+  const evidenceLine =
+    "evidence-line grid items-baseline gap-y-(--space-1) gap-x-(--space-2) font-body text-[14px]/[1.45] font-normal";
   import type { assessment } from "../projections/assessment.ts";
   import type { costSummary } from "./costs.ts";
   import {
@@ -147,17 +149,19 @@
       )}
     {/if}
     {#each event.checks ?? [] as check}
-      <div class="frame-check">
-        <strong>{checkLabel(check, (id: string) => byId.get(id), t)}</strong>
-        <div>{check.reason}</div>
-      </div>
+      <FrameCheck {check} {t} byId={(id: string) => byId.get(id)} />
     {/each}
     {#each evidence(event) as line}
       {#if "quotes" in line}
         <div
           class="evidence-source grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 mt-4"
         >
-          <div class="evidence-line">
+          <div
+            class={[
+              evidenceLine,
+              "col-span-full grid-cols-subgrid [&>.citation]:row-start-1 [&>.citation]:col-start-1",
+            ]}
+          >
             {#if line.source?.id}<EventChip
                 item={chip(line.source?.id)}
                 citation
@@ -169,7 +173,10 @@
           >
             {#each line.quotes as quote}
               <li
-                class="evidence-line relative col-span-full grid-cols-subgrid"
+                class={[
+                  evidenceLine,
+                  "relative mt-2 col-span-full grid-cols-subgrid",
+                ]}
               >
                 {#if quote.id}<EventChip item={chip(quote.id)} citation />{/if}
                 <span>{eventTitle(quote)}</span>
@@ -178,7 +185,7 @@
           </ul>
         </div>
       {:else}
-        <div class="evidence-line">
+        <div class={[evidenceLine, "mt-2 grid-cols-[auto_minmax(0,1fr)]"]}>
           {#if line.id}<EventChip item={chip(line.id)} citation />{/if}
           <span>{eventTitle(line)}</span>
         </div>

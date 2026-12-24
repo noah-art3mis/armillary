@@ -19,13 +19,10 @@
 .map .point[data-kind][data-assessment] {
   @apply border-[var(--assessment)] bg-[color-mix(in_srgb,_var(--assessment)_9%,_var(--panel))];
 }
-.assessment {
-  @apply inline-block text-[var(--assessment)] font-mono text-[11px] leading-[1.4] font-semibold border border-current py-0.5 px-1.5 rounded-sm;
-}
 .map:not([data-view="Pyramid"]) .assessment {
   @apply hidden;
 }
-.map .point[data-assessment] :is(.glyph, small) {
+.map .point[data-assessment] .glyph {
   @apply text-[var(--assessment)];
 }
 .map .plane .edge[data-assessment] {
@@ -39,7 +36,7 @@
 }
 .map[data-view="Pyramid"] .point[data-assessment] .assessment {
   @apply row-start-1 col-start-2;
-  @apply justify-self-end text-[10px] max-w-[13ch] wrap-anywhere;
+  @apply max-w-[13ch];
 }
 .map[data-view="Pyramid"]
   .point[data-assessment]
