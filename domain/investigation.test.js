@@ -50,10 +50,10 @@ test("a correction invalidates dependent evidence and keeps incurred costs", () 
   assert.ok(!canSpend(state, 0.51));
 });
 
-test("an observation and its assertions use the supplied capture time", () => {
+test("extraction plans a timestamped observation and assertions without changing the case", () => {
   const source = { id: "source", type: "source" };
   const state = {
-    events: [source],
+    events: Object.freeze([source]),
     documents: { source: { origin: "upload", text: "Traffic rose 60%." } },
   };
   const at = "2026-01-01T00:00:00.000Z";
@@ -73,7 +73,9 @@ test("an observation and its assertions use the supplied capture time", () => {
     },
     at,
   );
-  assert.equal(result.at, at);
-  assert.equal(result.assertions[0].at, at);
-  assert.equal(state.updatedAt, at);
+  const [observation, assertion] = result.events;
+  assert.equal(observation.at, at);
+  assert.equal(assertion.parent, observation.id);
+  assert.equal(result.reply.assertions[0].at, at);
+  assert.equal(state.updatedAt, undefined);
 });

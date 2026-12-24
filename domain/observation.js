@@ -1,6 +1,6 @@
 import { PublicError } from "./rejection.js";
 import { verify } from "./evidence.js";
-import { append } from "./investigation.js";
+import { eventAt, node, inactive } from "./investigation.js";
 import { describe } from "./frames.js";
 
 function select(doc, source, { quote, region }) {
@@ -50,11 +50,11 @@ function select(doc, source, { quote, region }) {
   };
 }
 
-function attach(state, observations, descriptions, at) {
+function attach(index, observations, descriptions, at) {
   const links = observations.map((e) => e.id);
-  return descriptions.map((data) =>
-    append(
-      state,
+  return descriptions.map((data, i) =>
+    eventAt(
+      index + i,
       {
         ...data,
         type: "assertion",
@@ -72,8 +72,8 @@ export function capture(state, source, args, at) {
   // Validate the entire extraction before writing any part of it.
   const descriptions =
     args.assertions === undefined ? [] : describe(args.assertions, [selected]);
-  const event = append(
-    state,
+  const event = eventAt(
+    state.events.length,
     {
       ...selected,
       type: "observation",
@@ -84,11 +84,24 @@ export function capture(state, source, args, at) {
     },
     at,
   );
-  return { ...event, assertions: attach(state, [event], descriptions, at) };
+  const assertions = attach(state.events.length + 1, [event], descriptions, at);
+  return { events: [event, ...assertions], reply: { ...event, assertions } };
 }
 
-export function organize(state, observations, values, at) {
-  return {
-    assertions: attach(state, observations, describe(values, observations), at),
-  };
+export function organize(state, args, at) {
+  const observations = [...new Set([args.parent, ...(args.links ?? [])])].map(
+    (id) => node(state, id),
+  );
+  for (const item of observations)
+    if (item.type !== "observation" || inactive(state, item))
+      throw new PublicError(
+        item.id + " must be a current observation. Use quote first.",
+      );
+  const assertions = attach(
+    state.events.length,
+    observations,
+    describe(args.assertions, observations),
+    at,
+  );
+  return { events: assertions, reply: { assertions } };
 }

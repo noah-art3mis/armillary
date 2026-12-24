@@ -2,13 +2,17 @@ import { partition, reconcileHistory } from "./history.js";
 import { dependsOnParent, reachable } from "./dependencies.js";
 import { validateAssessment, scopeStatements } from "./frames.js";
 import { PublicError } from "./rejection.js";
-export function append(state, event, at) {
-  const entry = {
-    id: "e" + state.events.length,
+export function eventAt(index, event, at) {
+  return {
+    id: "e" + index,
     actor: "investigator",
     ...event,
     at,
   };
+}
+
+export function append(state, event, at) {
+  const entry = eventAt(state.events.length, event, at);
   state.events.push(entry);
   state.updatedAt = at;
   return entry;

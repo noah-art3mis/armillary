@@ -6,7 +6,7 @@ import { capture, organize } from "../domain/observation.js";
 import { PublicError } from "../domain/rejection.js";
 import { dialogue } from "../domain/conversation.js";
 import { validateReferences } from "../domain/premises.js";
-import { node, record, inactive, classify } from "../domain/investigation.js";
+import { record, inactive, classify } from "../domain/investigation.js";
 
 export function actions(session, encode) {
   const { state } = session;
@@ -38,17 +38,14 @@ export function actions(session, encode) {
         return await reviewReport(session, args, { reserve, finish });
       const at = new Date().toISOString();
       if (name === "record") return finish(record(state, args, at));
-      if (name === "quote") return finish(capture(state, parent, args, at));
-      if (name === "describe") {
-        const observations = [
-          ...new Set([args.parent, ...(args.links ?? [])]),
-        ].map((id) => node(state, id));
-        for (const item of observations)
-          if (item.type !== "observation" || inactive(state, item))
-            throw new PublicError(
-              item.id + " must be a current observation. Use quote first.",
-            );
-        return finish(organize(state, observations, args.assertions, at));
+      if (name === "quote" || name === "describe") {
+        const { events, reply } =
+          name === "quote"
+            ? capture(state, parent, args, at)
+            : organize(state, args, at);
+        for (const event of events) state.events.push(event);
+        if (events.length) state.updatedAt = at;
+        return finish(reply);
       }
 
       return await research(name, args, { reserve, finish });
