@@ -79,16 +79,25 @@
   id="report"
   aria-labelledby="report-title"
   lang={replay?.language}
-  class={{ "wrap-anywhere": !!replay }}
+  class={[
+    "max-h-[85dvh] p-0 overflow-hidden w-[min(94vw,_600px)] max-w-none shadow-[0_12px_60px_#0006] backdrop:bg-transparent",
+    replay && "wrap-anywhere",
+  ]}
 >
-  <div class="report-sheet" bind:this={sheet}>
+  <div
+    class="report-sheet relative overflow-auto max-h-[84dvh] pt-6.5 pb-0 px-6 flex-1 min-w-0 [@media(max-width:760px)]:pt-5.5 [@media(max-width:760px)]:px-3.5"
+    bind:this={sheet}
+  >
     <button
       class="close"
       id="close-report"
       aria-label={labels.t("Close report")}
       onclick={replay?.close ?? close}
     ></button>
-    {#if replay}{@render replay.content()}{:else if live}<h3 id="report-title">
+    {#if replay}{@render replay.content()}{:else if live}<h3
+        class="py-0 px-6 text-[clamp(21px,3vw,28px)] text-center wrap-anywhere"
+        id="report-title"
+      >
         {title}
       </h3>
       <div id="report-content">{@render content?.()}</div>{:else}
@@ -105,17 +114,22 @@
       </p>
       <div id="trail"></div>
     {/if}
-    <div class="report-actions">
+    <div
+      class="report-actions flex items-center justify-between sticky bottom-0 bg-panel pt-2.5 pb-2 px-0 mt-2 gap-1.5 border-t border-t-line"
+    >
       <button
-        class={{ control: live }}
+        class={["flex-none", { control: live }]}
         id="dismiss-report"
         onclick={replay?.close ?? close}
       >
         {replay?.dismissLabel ?? labels.t("Dismiss")}
-      </button><span id="copy-status" role="status">
+      </button><span id="copy-status" class="text-[12px]" role="status">
         {replay?.copyStatus ?? status}
       </span><button
-        class={{ control: live }}
+        class={[
+          "flex-none bg-accent text-paper font-semibold",
+          { control: live },
+        ]}
         id="copy-report"
         onclick={replay?.copy ?? copy}
       >

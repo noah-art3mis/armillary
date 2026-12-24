@@ -75,12 +75,10 @@ header {
   @apply flex-col gap-1 py-2;
 }
 .control-row,
-.zoom-tools,
-.report-actions {
+.zoom-tools {
   @apply flex items-center justify-center gap-[5px];
 }
-#open-report,
-#copy-report {
+#open-report {
   @apply bg-accent text-paper font-semibold;
 }
 .plane {
