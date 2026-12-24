@@ -18,7 +18,7 @@ type Row = {
 };
 
 // The canvas needs a tree. Place shared premises once, beneath the first
-// conclusion that cites them. Connections retains every other citation.
+// conclusion that cites them. Keep every other citation as an additional graph edge.
 export function evidenceCards(
   events: InvestigationEvent[],
   t: Translate = (s) => s,
@@ -77,6 +77,17 @@ export function evidenceCards(
     return cited;
   });
   for (const [id, card] of Object.entries(cards)) {
+    const event = index.get(id)!;
+    card.tier =
+      id === root.id
+        ? 0
+        : event.type === "source"
+          ? 4
+          : isObservation(event)
+            ? 3
+            : event.type === "assertion"
+              ? 2
+              : 1;
     if (id === root.id) continue;
     const [parent, ...otherParents] = parents.get(id) ?? [];
     if (otherParents.length) card.otherParents = otherParents;

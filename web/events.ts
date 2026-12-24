@@ -22,6 +22,7 @@ export type Card = ReturnType<typeof eventCard> & {
   edgeLabel?: string;
   edgeStance?: string;
   otherParents?: string[];
+  tier?: number;
   detached?: boolean;
 };
 type LabelEvent = {

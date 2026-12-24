@@ -1,3 +1,4 @@
+import { evidenceRings } from "./evidence.ts";
 import type { LayoutCards, Size, Pins } from "./types.ts";
 import { tree } from "./tree.ts";
 import { columns, pyramid } from "./pyramid.ts";
@@ -21,9 +22,22 @@ export function createLayout() {
       width,
       height,
       [...placements],
-      sizes.map(({ id, width, height }) => {
-        const { parent, thread, kind, inactive } = records[id];
-        return [id, width, height, parent, thread, kind, inactive];
+      sizes.map(({ id, width, height, boxWidth }) => {
+        const { parent, thread, kind, inactive, tier, otherParents, detached } =
+          records[id];
+        return [
+          id,
+          width,
+          height,
+          boxWidth,
+          parent,
+          thread,
+          kind,
+          inactive,
+          tier,
+          otherParents,
+          detached,
+        ];
       }),
     ]);
     if (next !== key) {
@@ -43,10 +57,19 @@ export function arrange(
   placements: Pins = new Map(),
 ) {
   const graph = tree(records, sizes);
+  if (
+    view === "Constellation" &&
+    graph.root &&
+    records[graph.root.id].tier === 0
+  ) {
+    const rings = evidenceRings(graph, records, placements);
+    routeConstellation(graph,records);
+    return { ...fit(graph, view, width, height, rings), rings };
+  }
   if (view === "Pyramid") {
     if (graph.threaded) columns(graph);
     else pyramid(graph);
   } else spread(graph, view, placements, width < height);
   if (view === "Constellation") routeConstellation(graph);
-  return fit(graph, view, width, height);
+  return { ...fit(graph, view, width, height), rings: [] };
 }
