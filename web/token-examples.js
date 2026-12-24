@@ -1,7 +1,7 @@
 import { graphCard } from "../prototype/graph.js";
 import { mapEvents, number } from "./events.js";
 import { icon } from "./icons.js";
-import { renderLog } from "./journal.js";
+import { renderLog } from "./journal-view.ts";
 
 const examples = [
   ["claim", "North Bay Airport closed to all flights."],

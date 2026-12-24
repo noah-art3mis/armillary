@@ -1,5 +1,5 @@
 import { activeAssertions, knowledge } from "../domain/knowledge.ts";
-import { assessment } from "./journal.js";
+import { assessment } from "./journal.ts";
 import { eventTitle, eventCard, isObservation } from "./events.js";
 import { colourPaths } from "../prototype/colour-paths.js";
 

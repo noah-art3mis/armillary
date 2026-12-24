@@ -1,7 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { mapEvents } from "./events.js";
-import { journal, assessment, outcome, logText } from "./journal.js";
+import { journal, assessment, outcome, logText } from "./journal.ts";
 
 test("only a completed investigation with an active report shows a verdict", () => {
   const report = {
@@ -104,7 +104,7 @@ test("keep earlier verdicts separate from current evidence, unanswered questions
   assert.deepEqual(pending.leads, []);
   assert.equal(assessment([...events, current]).verdict, current);
 });
-import { reportText } from "./journal.js";
+import { reportText } from "./journal.ts";
 test("older whitespace turns stay out of log and graph without renumbering or inventing a verdict", () => {
   const root = { id: "claim", type: "claim", title: "Closed?" };
   const blank = {
