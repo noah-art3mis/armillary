@@ -82,8 +82,7 @@ export function navigation({
     const n = ++revision;
     disconnect();
     const route = destination(location.hash, hosted(), !!archive());
-    if (route === "tokens") workspace.pause();
-    else workspace.clear();
+    workspace.pause();
     const toCase = route === "case" || route === "archive";
     const toHome = route === "home";
     const flight = navigateSky?.(
@@ -111,6 +110,7 @@ export function navigation({
       window.scrollTo(0, 0);
       return;
     }
+    workspace.clear();
     $("tokens").replaceChildren();
     $("workbench").inert = false;
     $<HTMLDialogElement>("report").close();

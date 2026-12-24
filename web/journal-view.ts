@@ -1,204 +1,18 @@
-import { previewText } from "./read-more.js";
-import { eventTitle } from "./events.js";
-import { mount, unmount } from "svelte";
+import { mount, unmount, flushSync } from "svelte";
+import Journal from "./Journal.svelte";
 import Report from "./Report.svelte";
-import {
-  journal,
-  logText,
-  type Entry,
-  type Translate,
-  type LogState,
-  type ReportState,
-} from "./journal.ts";
-import { isObservation } from "../domain/premises.ts";
-import { investigatorUpdate } from "../domain/conversation.ts";
+import type { Translate, LogState, ReportState } from "./journal.ts";
 import { assessment } from "../projections/assessment.ts";
-import {
-  classification,
-  finalNote,
-  reportModel,
-  coverageRows,
-} from "./report-content.ts";
-import type { InvestigationEvent as Event } from "../domain/events.ts";
+import { classification, reportModel, coverageRows } from "./report-content.ts";
 import type { costSummary } from "./costs.js";
-import { displayTime } from "./time.ts";
-import { failureText } from "./transport.ts";
 import { english } from "./language.js";
-import { annotateAnswer } from "./answer-links.js";
-import { reportBody } from "./report-markdown.js";
-
-type LogOptions = {
+export type LogOptions = {
   chip: (id: string, title?: string) => HTMLButtonElement;
   citation: (id: string) => HTMLButtonElement;
   openReport: () => void;
   view?: ReturnType<typeof assessment>;
   t?: Translate;
 };
-type Handlers = LogOptions & {
-  t: Translate;
-  events: Event[];
-  conversation: Set<string>;
-  answer?: Event;
-  verdict?: Event;
-};
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string) {
-  const node = document.createElement(tag);
-  if (text) node.textContent = text;
-  return node;
-}
-function disclosure(title: string) {
-  const details = el("details");
-  details.append(el("summary", title));
-  return details;
-}
-
-function logEntry(
-  { event: e, sources, leads, errors }: Entry,
-  {
-    chip,
-    citation,
-    openReport,
-    answer,
-    verdict,
-    conversation,
-    events,
-    t,
-  }: Handlers,
-) {
-  const article = el("article");
-  article.className = "entry journal-item";
-  article.dataset.event = e.id;
-  if (e === verdict) article.dataset.verdict = classification(verdict);
-  const { role, text } = logText(e, t);
-  const chat = conversation.has(e.id);
-  const reply =
-    chat &&
-    ((e.type === "note" && conversation.has(e.parent)) || e.type === "report");
-  const update = investigatorUpdate(e) && e.detail;
-  const title = chip(e.id, update || text);
-  if (update) article.classList.add("progress-note");
-  const status =
-    e.status === "complete"
-      ? null
-      : e.status === "pending"
-        ? "In progress"
-        : e.status;
-  const meta = el("small");
-  title.querySelector("svg")?.remove();
-  meta.append(
-    [
-      "#" + title.dataset.number,
-      reply
-        ? t("Answer")
-        : errors
-          ? t("Update")
-          : e.type === "report" && e !== verdict
-            ? t("Previous verdict")
-            : role,
-      status && t(status),
-    ]
-      .filter(Boolean)
-      .join(" · "),
-  );
-  article.append(meta);
-  if (errors) {
-    const failures = disclosure(t("View errors"));
-    article.removeAttribute("data-event");
-    for (const error of errors) {
-      const line = el("div");
-      line.dataset.event = error.id;
-      line.append(
-        el(
-          "small",
-          "#" + chip(error.id).dataset.number + " · " + t("Tool error"),
-        ),
-        el("p", eventTitle(error, t)),
-        el("p", error.detail),
-      );
-      failures.append(line);
-    }
-    article.append(
-      el(
-        "p",
-        t(
-          "Some actions failed. The investigator kept the evidence collected so far.",
-        ),
-      ),
-      failures,
-    );
-    return article;
-  }
-  if (!chat && e !== answer) article.append(title);
-  if (chat && (e.type === "note" || e.type === "report")) {
-    const body = reportBody(e.detail || text);
-    annotateAnswer(body, events, citation);
-    article.append(body);
-  } else if (chat) article.append(el("p", update || text));
-  else if (e === answer || e === verdict) {
-    const link = el(
-      "button",
-      verdict ? t("Open report") : t("Open provisional report"),
-    );
-    link.className = "report-link control compact primary";
-    link.type = "button";
-    link.onclick = openReport;
-    article.append(link);
-  } else if (e.query || e.type === "search") {
-    const excluded =
-      e.excludedByDate && t("Excluded by date") + " · " + e.excludedByDate;
-    const detail =
-      e.status === "complete" || e.status === "failed" ? e.detail : "";
-    const text = [e.query, excluded, detail].filter(Boolean).join("\n");
-    if (text) article.append(el("p", text));
-  } else if (isObservation(e)) {
-    const quote = e.quote.trim();
-    const quoted = /^(?:“[^]*”|"[^]*"|«[^]*»|‘[^]*’)$/.test(quote);
-    article.append(el("blockquote", quoted ? quote : "“" + quote + "”"));
-  } else if (
-    !update &&
-    e.type !== "source" &&
-    e.detail !== e.title &&
-    e.detail !== e.url
-  ) {
-    if (e.detail) {
-      const detail = el("p", e.detail);
-      if (e.type === "finding") annotateAnswer(detail, events, citation);
-      article.append(detail);
-    }
-  }
-  if (e.dateWarning) article.append(el("small", t(e.dateWarning)));
-  const refs = new Set([...(e.links ?? []), ...sources.map((s) => s.id)]);
-  if (
-    [
-      "message",
-      "correction",
-      "instruction",
-      "stop",
-      "passage",
-      "observation",
-    ].includes(e.type) &&
-    e.parent
-  )
-    refs.add(e.parent);
-  for (const ref of e.references ?? []) refs.add(ref.id);
-  for (const id of refs) if (conversation.has(id)) refs.delete(id);
-  if (refs.size) {
-    const links = el("span");
-    links.append(...Array.from(refs, (id) => citation(id)));
-    article.append(links);
-  }
-  if (leads.length) {
-    const more = disclosure(t("Links from this source"));
-    for (const lead of leads) {
-      const line = el("div");
-      line.append(chip(lead.id));
-      more.append(line);
-    }
-    article.append(more);
-  }
-  return article;
-}
-
 // Hidden drawers have no scroll geometry. Keep the reader's position across
 // hidden updates and apply it once the log has a viewport again.
 export function installLog(container: HTMLElement) {
@@ -206,7 +20,7 @@ export function installLog(container: HTMLElement) {
   let restored: number | undefined;
   const atEnd = (top: number) =>
     Math.ceil(top + container.clientHeight) >= container.scrollHeight;
-  let cleanup: Array<() => void> = [];
+
   const reading = new Set<string>();
   function remember() {
     if (!container.clientHeight) return;
@@ -236,80 +50,37 @@ export function installLog(container: HTMLElement) {
       offset = null;
       reading.clear();
     } else remember();
-    for (const dispose of cleanup) dispose();
-    renderLog(container, state, options);
-    cleanup = Array.from(
-      container.querySelectorAll<HTMLElement>(
-        "article > :is(p,blockquote,.chip,.report-body)",
-      ),
-      (text) => {
-        const wrap = el("div");
-        wrap.className = "excerpt-wrap";
-        text.before(wrap);
-        wrap.append(text);
-        text.classList.add("excerpt");
-        const id = wrap.closest("article")!.dataset.event;
-        return previewText(
-          text,
-          options.t ?? english,
-          wrap,
-          reading,
-          id + "-" + text.tagName,
-        );
-      },
-    );
+    renderLog(container, state, options, reading);
     restore();
   };
 }
 
+const logs = new WeakMap<HTMLElement, ReturnType<typeof mount>>();
 export function renderLog(
   container: HTMLElement,
   state: LogState,
-  {
-    chip,
-    citation,
-    openReport,
-    view = assessment(state.events),
-    t = english,
-  }: LogOptions,
+  options: LogOptions,
+  reading?: Set<string>,
 ) {
-  const { verdict, conversation, investigation } = view;
-  const handlers = {
-    t,
-    events: state.events,
-    conversation,
-    chip,
-    citation,
-    openReport,
-    answer: finalNote({ ...state, events: investigation }),
-    verdict,
-  };
-  const sameCase = container.dataset.case === state.id;
-  const expanded = new Set();
-  if (sameCase)
-    for (const detail of container.querySelectorAll("details[open]"))
-      expanded.add(detail.closest("article")!.dataset.event);
-  const rows = journal(state.events, view).map((entry) => {
-    const row = logEntry(entry, handlers);
-    if (expanded.has(row.dataset.event))
-      for (const detail of row.querySelectorAll("details")) detail.open = true;
-    return row;
-  });
-  for (const failure of state.failures ?? []) {
-    const row = el("article");
-    row.className = "journal-item entry";
-    row.dataset.event = failure.incidentId;
-    row.append(
-      el("small", displayTime(failure.at)),
-      el("p", failureText(failure, t)),
-      el("code", failure.incidentId),
-    );
-    rows.push(row);
+  const expanded = new Set<string>();
+  if (container.dataset.case === state.id) {
+    for (const detail of container.querySelectorAll("details[open]")) {
+      const id = detail.closest("article")?.dataset.event;
+      if (id) expanded.add(id);
+    }
   }
+  const previous = logs.get(container);
+  if (previous) void unmount(previous);
   container.dataset.case = state.id;
-  container.replaceChildren(...rows);
+  logs.set(
+    container,
+    mount(Journal, {
+      target: container,
+      props: { state, options, expanded, reading },
+    }),
+  );
+  flushSync();
 }
-
 const reports = new WeakMap<HTMLElement, ReturnType<typeof mount>>();
 export function clearReport(container: HTMLElement) {
   const report = reports.get(container);
