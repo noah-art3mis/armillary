@@ -1,3 +1,4 @@
+import { active } from "../domain/dependencies.js";
 import { isObservation } from "../domain/premises.js";
 import { append, record } from "../domain/investigation.js";
 import { validateAssessment } from "../domain/frames.js";
@@ -8,11 +9,14 @@ import { admitWork } from "./run.js";
 
 // Include contrary observations as well as the proposed report's own chain.
 // Only the reviewer sees the original text. Never persist a copy in a note.
-function reviewInput({ current, byId }, documents) {
+function reviewInput({ current, investigation, byId }, documents) {
   const evidence = [],
     sources = {},
     findings = {};
-  for (const e of current) {
+  // A correction can invalidate its own target without losing its meaning.
+  const included = new Set(current);
+  for (const e of investigation) {
+    if (!included.has(e) && !(e.actor === "user" && active(e))) continue;
     if (e.type === "source") {
       const { id, title, url, origin, publishedDate, dateWarning } = e;
       evidence.push({
@@ -129,7 +133,11 @@ export async function reviewReport(session, draft, { reserve, finish }) {
         e.type !== "execution" &&
         (e.type !== "note" || e.actor !== "investigator"),
     );
-  const previous = latest()?.review;
+  const reviewed = state.events.findLast((e) => e.review);
+  const previous = reviewed && {
+    ...reviewed.review,
+    needsReview: reviewed.review.needsReview || reviewed !== latest(),
+  };
   const note = append(state, {
     type: "note",
     actor: "reviewer",
@@ -140,9 +148,11 @@ export async function reviewReport(session, draft, { reserve, finish }) {
   // A user can steer a case while the independent calls are in flight.
   const changed = () => latest() !== note || note.status !== "pending";
   session.reviewing = true;
+  let phase = "reserve";
   try {
     reserve(note);
     const decision = async (stage, data) => {
+      phase = stage;
       signal.throwIfAborted();
       if (changed()) throw Error("Evidence changed");
       if (!admitWork(session, 0)) throw Error("Review paused");
@@ -179,13 +189,16 @@ export async function reviewReport(session, draft, { reserve, finish }) {
       );
     }
     return finish(record(state, draft));
-  } catch {
+  } catch (error) {
     if (state.modelPending) {
       state.uncertain = true;
       delete state.modelPending;
     }
     const retry = changed() || signal.aborted || session.stopReason;
-    if (!retry) session.reviewUnavailable = true;
+    if (!retry) {
+      session.diagnostics.incident("review_" + phase, error);
+      session.reviewUnavailable = true;
+    }
     if (note.status === "pending")
       note.status = retry ? "interrupted" : "failed";
     note.title = "Report review interrupted";
