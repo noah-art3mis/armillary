@@ -469,6 +469,10 @@ test("low space prevents new libraries and credentials but still permits disconn
 test("share images use the hosted origin and are public, with no library cookie", async (t) => {
   const { origin } = await site(t);
   const html = await (await fetch(origin)).text();
+  assert.ok(html.includes('property="og:url" content="' + origin + '/"'));
+  const tagline = html.match(/class="tagline">([^<]+)/)[1];
+  assert.ok(html.includes(`property="og:description" content="${tagline}"`));
+  assert.ok(html.includes(`name="description" content="${tagline}"`));
   assert.ok(
     html.includes('property="og:image" content="' + origin + '/share.png"'),
   );
@@ -476,6 +480,13 @@ test("share images use the hosted origin and are public, with no library cookie"
     const response = await fetch(origin + path);
     assert.equal(response.headers.get("content-type"), "image/png");
     assert.equal(response.headers.get("set-cookie"), null);
+    if (path === "/share.png") {
+      const png = Buffer.from(await response.arrayBuffer());
+      const width = png.readUInt32BE(16);
+      const height = png.readUInt32BE(20);
+      assert.ok(html.includes(`property="og:image:width" content="${width}"`));
+      assert.ok(html.includes(`property="og:image:height" content="${height}"`));
+    }
   }
 });
 test("public assets revalidate without caching the session or the API", async (t) => {
