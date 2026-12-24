@@ -1,4 +1,4 @@
-import { assessHistory, active } from "./dependencies.js";
+import { assessHistory } from "./dependencies.js";
 // Keep the original event stream and numbering for replay. Older sessions
 // sometimes recorded a second report underneath a conversational question.
 export function partition(events) {
@@ -27,7 +27,8 @@ export function partition(events) {
     if (linkedAnswer) answering = false;
     if (chat || separate) continue;
     investigation.push(e);
-    if (e.type === "report" && active(e)) reported = true;
+    // Later corrections cannot turn historical chat into investigation work.
+    if (e.type === "report") reported = true;
   }
   return { conversation, investigation, ...assessHistory(investigation) };
 }

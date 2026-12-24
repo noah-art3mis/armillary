@@ -552,6 +552,12 @@ test("a conversational comparison never becomes a verdict obligation on reload o
   state.events.push(
     { id: "msg", type: "message", intent: "question", actor: "user" },
     { ...scope, parent: "msg" },
+    {
+      id: "chat-report",
+      type: "report",
+      parent: "comparison",
+      classification: "Not Enough Evidence",
+    },
     { id: "answer", type: "note", parent: "msg", actor: "investigator" },
   );
   state.status = "done";
@@ -561,4 +567,9 @@ test("a conversational comparison never becomes a verdict obligation on reload o
     (await record("report", [f.id], { classification: "Supported" })).type,
     "report",
   );
+
+  await record("question", [], { scopes: [describe] });
+  assert.equal(restoreHistory(state).status, "incomplete");
+  assert.equal(partition(state.events).verdict, undefined);
+  assert.equal(completion(state.events), "incomplete");
 });
