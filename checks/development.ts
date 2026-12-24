@@ -217,7 +217,13 @@ async function verifyUpdates(
       await check(async (page) => {
         await page.click("#view-knowledge");
         await page.locator("#knowledge-view[open]").waitFor();
-        await page.fill("#browse-query", "North");
+        await page.fill("#browse-query", "NB24");
+        await page.click("#browse-tabs [data-category=Subjects]");
+        await page
+          .locator("#projection")
+          .getByText("Cargo flight NB24", { exact: true })
+          .first()
+          .waitFor();
       });
       await reload("/web/Knowledge.svelte");
       await check(async (page) => {
@@ -225,9 +231,19 @@ async function verifyUpdates(
         await dialog.waitFor({ state: "attached" });
         if (
           !(await dialog.isVisible()) ||
-          (await page.inputValue("#browse-query")) !== "North"
+          (await page.inputValue("#browse-query")) !== "NB24" ||
+          !(await dialog
+            .locator("[data-category=Subjects][aria-pressed=true]")
+            .count()) ||
+          !(await dialog
+            .locator("#projection")
+            .getByText("Cargo flight NB24", { exact: true })
+            .first()
+            .isVisible())
         )
-          throw Error("Browse lost its open dialog or search on replacement");
+          throw Error(
+            "Browse lost its open dialog, search, category or result on replacement",
+          );
         await page.click("#close-knowledge");
         await page
           .locator("#workbench > #citation-preview")

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AssessmentBadge from "../ui/AssessmentBadge.svelte";
   import { methodState } from "../ui/method-state.svelte.ts";
   import { publisher } from "./threads.ts";
   import type { ReplayView } from "./view.ts";
@@ -62,11 +63,11 @@
 {#if item.detail !== source?.hostname}<blockquote class="text-[19px]">
     {item.detail}
   </blockquote>{/if}
-{#if item.stance || item.verdict}
-  <span class="assessment" data-assessment={item.verdict ?? item.stance}>
-    {item.assessment}
-  </span>
-{/if}
+{const assessment = $derived(item.verdict ?? item.stance)}
+{#if assessment}<AssessmentBadge
+    value={assessment}
+    label={item.assessment}
+  />{/if}
 {#if item.skills && !["Action", "Evidence", "Fact-check"].includes(item.kind)}
   <div class="my-[5px] block wrap-anywhere font-mono text-xs text-accent">
     {item.skills.join(" · ")}

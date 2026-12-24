@@ -16,6 +16,7 @@
 </script>
 
 <script lang="ts">
+  import AssessmentBadge from "./AssessmentBadge.svelte";
   import type { Card } from "../prototype/graph.ts";
   import { onMount } from "svelte";
   import { graphState, cardAssessment } from "./graph-state.svelte.ts";
@@ -122,7 +123,7 @@
   </span>
   <span
     class={[
-      "summary [.map[data-view=Pyramid]_&]:block my-[5px] mx-0 [.investigation_&]:line-clamp-3 [.investigation_&]:wrap-anywhere max-[641px]:wrap-anywhere",
+      "summary [.map[data-view=Pyramid]_&]:block my-[5px] mx-0 [.investigation_.map[data-view=Pyramid]_&]:line-clamp-3 [.investigation_&]:wrap-anywhere max-[641px]:wrap-anywhere",
       summaryStyle,
     ]}
   >
@@ -139,11 +140,11 @@
   <time class="hidden">
     {[item.date, item.place].filter(Boolean).join(" · ")}
   </time>
-  {#if assessment}<span
-      class="assessment text-[var(--assessment)] font-mono text-[10px]/[1.4] font-semibold border border-current py-0.5 px-1.5 rounded-sm justify-self-end wrap-anywhere"
-    >
-      {item.assessment ?? assessment}
-    </span>{/if}
+  {#if assessment}<AssessmentBadge
+      card
+      value={assessment}
+      label={item.assessment}
+    />{/if}
   {#if skills}<span
       class="skill-tag block wrap-anywhere text-accent font-mono text-[12px]/[normal] font-normal my-[5px] mx-0"
     >
