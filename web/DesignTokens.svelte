@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { labels } from "../ui/labels.svelte.ts";
   import { onMount } from "svelte";
   import type { auditControls } from "./tokens.ts";
   import type { RenderInspector } from "./token-examples.ts";
@@ -80,7 +81,7 @@
   <button class={style} type="button">{@html icon(kind)}{text}</button>
 {/snippet}
 
-<h2>Design tokens</h2>
+<h2>{labels.t("Design tokens")}</h2>
 <section class="token-audit">
   <h3>Style check</h3>
   <button type="button" class="control compact" onclick={checkControls}>
@@ -89,7 +90,8 @@
   <div role="status">
     {#if audit}
       <strong>
-        {audit.differences.length} mismatched · {audit.checked} checked
+        {audit.differences.length} mismatched · {audit.checked}
+        {labels.t("checked")}
       </strong>
       <p>
         Compared typography for mounted controls and dimensions for {audit.measured}
@@ -124,15 +126,15 @@
   <div>
     <code>{token("--control-height")}</code>
     <button type="button" class="control primary" bind:this={samples.primary}>
-      Submit
+      {labels.t("Submit")}
     </button>
     <button type="button" class="control" bind:this={samples.button}>
-      Add files
+      {labels.t("Add files")}
     </button>
     <button type="button" class="control danger" bind:this={samples.danger}>
-      Delete
+      {labels.t("Delete")}
     </button>
-    <button type="button" class="control" disabled>Resume</button>
+    <button type="button" class="control" disabled>{labels.t("Resume")}</button>
   </div>
   <div>
     <code>{token("--control-height")}</code>
@@ -168,22 +170,22 @@
   <div>
     <code>{token("--a")}</code>
     <button type="button" class={caseTab} bind:this={samples.caseTab}>
-      Nodes
+      {labels.t("Nodes")}
     </button>
     <input
       class={caseQuery}
-      placeholder="Search this case"
-      aria-label="Search this case"
+      placeholder={labels.t("Search this case")}
+      aria-label={labels.t("Search this case")}
       bind:this={samples.caseQuery}
     />
     <button type="button" class="read-more" bind:this={samples.readMore}>
-      Read more
+      {labels.t("Read more")}
     </button>
   </div>
   <div>
     <code>{token("--compact-height")}</code>
     <button type="button" class="control compact" bind:this={samples.compact}>
-      Replay
+      {labels.t("Replay")}
     </button>
     <button type="button" class="control compact cost" bind:this={samples.cost}>
       $0.00
@@ -198,19 +200,19 @@
       Selected
     </button>
     <button type="button" class="text-action" bind:this={samples.text}>
-      Pin
+      {labels.t("Pin")}
     </button>
   </div>
   <div>
     <code>{token("--a")}</code>
     <input
       type="checkbox"
-      placeholder="Use guest credits"
-      aria-label="Use guest credits"
+      placeholder={labels.t("Use guest credits")}
+      aria-label={labels.t("Use guest credits")}
       checked
       bind:this={samples.checkbox}
     />
-    <span>Use guest credits</span>
+    <span>{labels.t("Use guest credits")}</span>
   </div>
   <div>
     <code>{token("--chip-height")}</code>
@@ -227,14 +229,14 @@
       class="control compact primary"
       bind:this={samples.compactPrimary}
     >
-      Send
+      {labels.t("Send")}
     </button>
     <button
       type="button"
       class="control compact primary report-link"
       bind:this={samples.report}
     >
-      Open report
+      {labels.t("Open report")}
     </button>
   </div>
   <div>
@@ -252,10 +254,15 @@
   <div>
     <code>Icon only</code>
     <TokenControlCopy id="more" className="token-more" />
-    <button type="button" aria-label="Pin" data-pin="" bind:this={samples.pin}>
+    <button
+      type="button"
+      aria-label={labels.t("Pin")}
+      data-pin=""
+      bind:this={samples.pin}
+    >
       {@html icon("pin")}
     </button>
-    <button type="button" class="close" aria-label="Close"></button>
+    <button type="button" class="close" aria-label={labels.t("Close")}></button>
   </div>
   <div>
     <code>Zoom</code>
@@ -265,7 +272,7 @@
     </div>
   </div>
   <div>
-    <code>Menu</code>
+    <code>{labels.t("Menu")}</code>
     <div class="token-menu">
       <TokenControlCopy id="settings-toggle" />
       <TokenControlCopy id="save" />
@@ -285,7 +292,9 @@
   </div>
   <div>
     <code>Disclosure</code>
-    <details><summary>View errors</summary>Unavailable</details>
+    <details>
+      <summary>{labels.t("View errors")}</summary>{labels.t("Unavailable")}
+    </details>
   </div>
 </section>
 

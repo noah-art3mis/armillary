@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { labels } from "./labels.svelte.ts";
   let { live = false }: { live?: boolean } = $props();
 </script>
 
@@ -20,7 +21,7 @@
       <div
         class="graph-controls flex items-center justify-center"
         role="group"
-        aria-label="Graph layout"
+        aria-label={labels.t("Graph layout")}
       >
         <div class="control-row method-switch"></div>
       </div>

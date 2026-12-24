@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { labels } from "../ui/labels.svelte.ts";
   import { transfers } from "./transfers.svelte.ts";
   import { homeState } from "./home-state.svelte.ts";
   import { workspace } from "./workspace.svelte.ts";
@@ -22,6 +23,8 @@
     t={workspace.t}
     spending={workspace.spending}
     onReplay={() => workspace.toggle()}
+    preference={workspace.preference}
+    onLanguage={(value) => workspace.changeLanguage(value)}
     logStyle={workspace.logStyle}
     onStyle={(value) => workspace.setLogStyle(value)}
     readonly={workspace.view?.readOnly}
@@ -71,7 +74,7 @@
       id="token-theme"
       class="control compact"
     >
-      Switch theme
+      {labels.t("Switch theme")}
     </button>
   </div>
   <section id="tokens"></section>

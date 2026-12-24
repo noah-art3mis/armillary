@@ -29,7 +29,25 @@ export const money = (n: number) =>
     maximumFractionDigits: 6,
   });
 
+const preferenceKey = "armillary.language";
+function languagePreference() {
+  try {
+    const value = localStorage.getItem(preferenceKey);
+    if (value && ["en", "pt-BR", "es"].includes(value)) return value;
+  } catch {}
+  return "auto";
+}
 class Workspace {
+  preference = $state(languagePreference());
+  onLanguage!: () => void;
+  changeLanguage(value: string) {
+    this.preference = value;
+    try {
+      localStorage.setItem(preferenceKey, value);
+    } catch {}
+    this.onLanguage();
+  }
+
   locale = $state("en");
   logStyle = $state(logStyle());
   setLogStyle(value: string) {

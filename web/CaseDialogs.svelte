@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { labels } from "../ui/labels.svelte.ts";
   import { workspace } from "./workspace.svelte.ts";
   import { flushSync } from "svelte";
   let sheet: HTMLDialogElement;
@@ -33,7 +34,7 @@
   aria-labelledby="budget-title"
 >
   <form method="dialog">
-    <h3 id="budget-title">Spending budget</h3>
+    <h3 id="budget-title">{labels.t("Spending budget")}</h3>
     <label>
       USD
       <!-- svelte-ignore a11y_autofocus (initial focus when the user opens this dialog) -->
@@ -45,21 +46,19 @@
         type="number"
         min="0"
         step="any"
-        placeholder="Optional"
+        placeholder={labels.t("Optional")}
       />
     </label>
     <p>
-      Leave blank to clear the budget.<span id="resume-hint">
-        The new amount applies when you resume.
+      {labels.t("Leave blank to clear the budget.")}<span id="resume-hint">
+        {labels.t("The new amount applies when you resume.")}
       </span>
     </p>
     <div class="budget-actions">
-      <button value="apply" class="control primary">Apply</button><button
-        class="control"
-        value="cancel"
-        formnovalidate
-      >
-        Cancel
+      <button value="apply" class="control primary">
+        {labels.t("Apply")}
+      </button><button class="control" value="cancel" formnovalidate>
+        {labels.t("Cancel")}
       </button>
     </div>
   </form>

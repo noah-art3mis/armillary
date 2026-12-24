@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { labels } from "./labels.svelte.ts";
   import { icon } from "../web/icons.ts";
   import type { Snippet } from "svelte";
   import Report from "./Report.svelte";
@@ -38,11 +39,12 @@
     <div
       class="graph-controls flex flex-wrap items-center justify-center gap-1 pt-3"
       role="group"
-      aria-label="Graph layout"
+      aria-label={labels.t("Graph layout")}
     >
       <div class={["control-row", { "graph-pair": live }]}>
         <button class={{ quiet: live }} data-layout="Pyramid">
-          <span aria-hidden="true">△</span> Pyramid
+          <span aria-hidden="true">△</span>
+          {labels.t("Pyramid")}
         </button>
         {#if !live}
           <button data-layout="Radial">
@@ -50,20 +52,21 @@
           </button>
         {/if}
         <button class={{ quiet: live }} data-layout="Constellation">
-          <span aria-hidden="true">✺</span> Constellation
+          <span aria-hidden="true">✺</span>
+          {labels.t("Constellation")}
         </button>
       </div>
       {#if live}<div class="control-row graph-pair">
           <button id="open-investigation" class="quiet" aria-pressed="true">
             {@html icon("search")}
-            Investigation
+            {labels.t("Investigation")}
           </button><button
             id="open-evidence"
             class="quiet"
             aria-pressed="false"
           >
             {@html icon("evidence")}
-            Evidence
+            {labels.t("Evidence")}
           </button>
         </div>{/if}
       <div class="control-row">
@@ -74,12 +77,12 @@
             aria-controls="knowledge-view"
           >
             {@html icon("knowledge")}
-            Browse
+            {labels.t("Browse")}
           </button><button
             id="branches-toggle"
             class="quiet"
-            aria-label="Expand all branches"
-            title="Expand all branches"
+            aria-label={labels.t("Expand all branches")}
+            title={labels.t("Expand all branches")}
           >
             <svg
               aria-hidden="true"
@@ -91,7 +94,7 @@
               stroke-linejoin="round"
             >
               <path d="M6 9l6-6 6 6M6 15l6 6 6-6" />
-            </svg><span>Expand all</span>
+            </svg><span>{labels.t("Expand all")}</span>
           </button>{/if}
         <button
           id="notes-toggle"
@@ -116,7 +119,7 @@
           hidden
           id="open-report"
         >
-          Open report
+          {labels.t("Open report")}
         </button>{/if}
     </div>
     {#if live}<div
@@ -150,7 +153,7 @@
               class="close"
               type="button"
               id="dismiss"
-              aria-label="Close"
+              aria-label={labels.t("Close")}
               onclick={replay?.dismiss}
             ></button>
             <div
@@ -187,12 +190,16 @@
           <button
             id="center-map"
             data-camera="center-map"
-            title="Recenter (Home)"
+            title={labels.t("Recenter (Home)")}
           >
-            Recenter
+            {labels.t("Recenter")}
           </button>
           <div class="zoom-tools">
-            <button id="zoom-out" data-camera="zoom-out" aria-label="Zoom out">
+            <button
+              id="zoom-out"
+              data-camera="zoom-out"
+              aria-label={labels.t("Zoom out")}
+            >
               −
             </button><button
               id="pan-mode"
@@ -203,7 +210,7 @@
             </button><button
               id="zoom-in"
               data-camera="zoom-in"
-              aria-label="Zoom in"
+              aria-label={labels.t("Zoom in")}
             >
               +
             </button>
@@ -227,7 +234,11 @@
             <h3 id="notes-title">
               {replay?.notesTitle ?? "Investigation log"}
             </h3>
-            <button class="close" id="notes-close" aria-label="Close"></button>
+            <button
+              class="close"
+              id="notes-close"
+              aria-label={labels.t("Close")}
+            ></button>
           </div>
           {#if journal}{@render journal()}{:else}
             <div id="journal-tabs" role="tablist" aria-labelledby="notes-title">

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { labels } from "./labels.svelte.ts";
   import { icon } from "../web/icons.ts";
   import type { Snippet } from "svelte";
   let {
@@ -35,7 +36,7 @@
     <button
       class="close"
       id="close-report"
-      aria-label="Close report"
+      aria-label={labels.t("Close report")}
       onclick={replay?.close}
     ></button>
     {#if replay}{@render replay.content()}{:else if live}<h3 id="report-title">

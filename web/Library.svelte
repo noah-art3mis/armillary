@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { labels } from "../ui/labels.svelte.ts";
   import { onDestroy } from "svelte";
   import { homeState } from "./home-state.svelte.ts";
   import { transfers } from "./transfers.svelte.ts";
@@ -77,20 +78,21 @@
   }}
 >
   <div>
-    <h3 id="saved-title">Saved investigations</h3>
+    <h3 id="saved-title">{labels.t("Saved investigations")}</h3>
     <button
       id="close-saved"
       onclick={() => saved.close()}
-      aria-label="Close saved investigations"
+      aria-label={labels.t("Close saved investigations")}
       class="close"
     ></button>
   </div>
   <section id="backup" class="grid gap-3 mb-4 text-[14px]/[1.45] text-muted">
     <p id="guest-history" hidden={!$library?.guest}>
       <strong class="block mb-1 text-ink font-semibold">
-        Keep a copy
-      </strong>Guest access is tied to this browser. Clearing cookies or 30 days
-      of inactivity ends access. Export cases you want to keep.
+        {labels.t("Keep a copy")}
+      </strong>{labels.t(
+        "Guest access is tied to this browser. Clearing cookies or 30 days of inactivity ends access. Export cases you want to keep.",
+      )}
     </p>
     <div class="flex flex-wrap gap-2">
       <button
@@ -101,7 +103,7 @@
         class="control compact flex-[1_0_auto]"
       >
         {@html icon("download")}
-        Export all
+        {labels.t("Export all")}
       </button>
       <button
         id="import-case"
@@ -110,12 +112,13 @@
         aria-describedby="zip-help"
       >
         {@html icon("open")}
-        Import data
+        {labels.t("Import data")}
       </button>
     </div>
     <p id="zip-help" hidden={!$library?.hosted} class="text-[13px]">
-      Unzip the download and import a case.json file to reopen a case. Original
-      files are stored separately in the ZIP.
+      {labels.t(
+        "Unzip the download and import a case.json file to reopen a case. Original files are stored separately in the ZIP.",
+      )}
     </p>
     <p role="alert" id="backup-error" class="empty:hidden text-accent">
       {transfers.warning}
@@ -126,7 +129,7 @@
     role="status"
     hidden={!$library || !!$library.cases || $library.error !== undefined}
   >
-    Loading…
+    {labels.t("Loading…")}
   </p>
   <p role="alert" id="list-error" class="empty:hidden text-accent">
     {$library?.error ?? ""}
@@ -139,7 +142,7 @@
   >
     <svg aria-hidden="true" viewBox="0 0 24 24">
       <path d="M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0M8.5 12h7M12 8.5v7" />
-    </svg>New investigation
+    </svg>{labels.t("New investigation")}
   </a>
   <div id="cases">
     {#if $library}
@@ -178,7 +181,7 @@
     {/if}
   </div>
   <p id="empty" hidden={$library?.cases?.length !== 0}>
-    No saved investigations
+    {labels.t("No saved investigations")}
   </p>
   <div
     id="delete-case"
@@ -191,10 +194,11 @@
     aria-labelledby="delete-title"
     aria-describedby="delete-description"
   >
-    <h4 id="delete-title">Delete investigation</h4>
+    <h4 id="delete-title">{labels.t("Delete investigation")}</h4>
     <p id="delete-description">
-      Permanently deletes this investigation and its stored files. External
-      copies are not affected.
+      {labels.t(
+        "Permanently deletes this investigation and its stored files. External copies are not affected.",
+      )}
     </p>
     <div>
       <!-- svelte-ignore a11y_autofocus (initial focus when the user opens this dialog) -->
@@ -204,14 +208,14 @@
         popovertargetaction="hide"
         autofocus
       >
-        Cancel
+        {labels.t("Cancel")}
       </button>
       <button
         class="control danger"
         id="confirm-delete"
         onclick={(event) => remove(event.currentTarget)}
       >
-        Delete
+        {labels.t("Delete")}
       </button>
     </div>
   </div>

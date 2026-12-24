@@ -1,4 +1,3 @@
-import type { Translate } from "./panel-search.ts";
 import type { View } from "./workbench.ts";
 import { partition } from "../domain/history.ts";
 import { franc } from "franc-min";
@@ -38,31 +37,4 @@ export function languageFor(
     .filter(Boolean)
     .join(" ");
   return codes[franc(text)] ?? fallback;
-}
-
-// Bind the original interface strings once, before any case content is mounted.
-// Preserve icons, input values and event listeners across language switches.
-export function bindLabels(root: ParentNode) {
-  const labels: ((t: Translate) => void)[] = [];
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  while (walker.nextNode()) {
-    const n = walker.currentNode as Text;
-    if (n.parentElement?.closest("script,style,option:not([value])")) continue;
-    const key = n.data.trim().replace(/\s+/g, " ");
-    if (!key || (portuguese(key) === key && spanish(key) === key)) continue;
-    const original = n.data;
-    labels.push((t) => {
-      n.data = original.replace(/\S[\s\S]*\S|\S/, () => t(key));
-    });
-  }
-  for (const attr of ["aria-label", "placeholder", "title"]) {
-    for (const el of root.querySelectorAll("[" + attr + "]")) {
-      const key = el.getAttribute(attr)!;
-      if (portuguese(key) !== key || spanish(key) !== key)
-        labels.push((t) => el.setAttribute(attr, t(key)));
-    }
-  }
-  return (t: Translate) => {
-    for (const apply of labels) apply(t);
-  };
 }

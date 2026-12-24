@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { labels } from "../ui/labels.svelte.ts";
   import { graphCard } from "../prototype/graph.ts";
   import type { InvestigationEvent } from "../domain/events.ts";
   import { mapEvents } from "./events.ts";
@@ -94,7 +95,7 @@
   </dialog>
 </section>
 <section class="token-timeline">
-  <h3>Investigation log</h3>
+  <h3>{labels.t("Investigation log")}</h3>
   <div class="token-log" data-case={logState.id}>
     <Journal
       state={logState}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { labels } from "../ui/labels.svelte.ts";
   import { publicCollection } from "./public-benchmarks.ts";
   import Credits from "./Credits.svelte";
   let controller: AbortController | undefined;
@@ -162,14 +163,14 @@
   <button
     id="close-benchmark"
     class="close"
-    aria-label="Close"
+    aria-label={labels.t("Close")}
     onclick={() => dialog.close()}
   ></button>
   <h3
     id="benchmark-title"
     class="font-display text-[26px] leading-[1.2] font-medium"
   >
-    Benchmark cases
+    {labels.t("Benchmark cases")}
   </h3>
   <div
     id="benchmark-tip"
@@ -184,7 +185,7 @@
   <div
     id="benchmark-tabs"
     role="tablist"
-    aria-label="Dataset"
+    aria-label={labels.t("Dataset")}
     class="flex justify-center border-b border-line"
   >
     {#each datasets as item, index (item.id)}
@@ -229,8 +230,8 @@
         class="control text-left"
         id="benchmark-search"
         type="search"
-        aria-label="Search claims or case IDs"
-        placeholder="Search claims or case IDs"
+        aria-label={labels.t("Search claims or case IDs")}
+        placeholder={labels.t("Search claims or case IDs")}
         value={query}
         disabled={loading || error !== undefined}
         oninput={(event) => filter(event.currentTarget.value, cases)}
@@ -241,7 +242,7 @@
         disabled={matches.length < 2}
         onclick={() => filter(query, shuffled(cases, matches))}
       >
-        {@html icon("shuffle")}Shuffle
+        {@html icon("shuffle")}{labels.t("Shuffle")}
       </button>
     </div>
     <div
@@ -255,7 +256,8 @@
         {count}
       </span>
       <label class="flex cursor-pointer items-center gap-(--space-2) text-ink">
-        <input type="checkbox" id="benchmark-details" checked /> Show benchmark details
+        <input type="checkbox" id="benchmark-details" checked />
+        {labels.t("Show benchmark details")}
       </label>
     </div>
     <div

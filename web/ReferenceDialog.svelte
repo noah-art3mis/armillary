@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { labels } from "../ui/labels.svelte.ts";
   import { publicCollection } from "./public-benchmarks.ts";
   import type { Sample, BenchmarkSession } from "./benchmarks.ts";
   import type { Reference } from "./reference.ts";
@@ -47,11 +48,13 @@
     <button
       class="close"
       id="close-reference"
-      aria-label="Close"
+      aria-label={labels.t("Close")}
       autofocus
       onclick={() => dialog.close()}
     ></button>
-    <small id="reference-label" class="block text-center">Full reference</small>
+    <small id="reference-label" class="block text-center">
+      {labels.t("Full reference")}
+    </small>
     <h3 id="reference-claim" class="my-(--space-3) font-display">
       {selection?.item.claim ?? ""}
     </h3>
@@ -86,7 +89,7 @@
         id="dismiss-reference"
         onclick={() => dialog.close()}
       >
-        Dismiss
+        {labels.t("Dismiss")}
       </button>
     </div>
   </div>

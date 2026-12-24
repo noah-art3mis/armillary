@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { labels } from "./labels.svelte.ts";
   import LibraryIcon from "../web/LibraryIcon.svelte";
   import { icon } from "../web/icons.ts";
   import type { Snippet } from "svelte";
@@ -8,6 +9,8 @@
     t = (key) => key,
     spending,
     onReplay,
+    preference,
+    onLanguage,
     logStyle,
     onStyle,
     readonly,
@@ -25,6 +28,8 @@
     t?: (key: string) => string;
     spending?: string;
     onReplay?: () => void;
+    preference?: string;
+    onLanguage?: (value: string) => void;
     logStyle?: string;
     onStyle?: (style: string) => void;
     readonly?: boolean;
@@ -108,7 +113,7 @@
         </svg><span>{replay?.shareLabel ?? "Share"}</span>
       </button>
     {/if}
-    <button popovertarget="menu" aria-label="Menu" id="more">
+    <button popovertarget="menu" aria-label={labels.t("Menu")} id="more">
       <svg
         aria-hidden="true"
         width="20"
@@ -143,7 +148,7 @@
     >
       <svg aria-hidden="true" viewBox="0 0 24 24">
         <path d="M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M8.5 12h7M12 8.5v7" />
-      </svg>New investigation
+      </svg>{labels.t("New investigation")}
     </a>
 
     {#if live}
@@ -152,7 +157,7 @@
         id="save"
         onclick={() => transfer?.save(false)}
       >
-        {@html icon("save")}Export data
+        {@html icon("save")}{labels.t("Export data")}
       </button>
       <button
         id="menu-library"
@@ -160,7 +165,7 @@
         aria-controls="saved"
         onclick={showLibrary}
       >
-        <LibraryIcon /><span>Saved investigations</span>
+        <LibraryIcon /><span>{labels.t("Saved investigations")}</span>
       </button>
       <button
         hidden={!canReplay}
@@ -170,7 +175,7 @@
           onReplay?.();
         }}
       >
-        {@html icon("play")}Replay
+        {@html icon("play")}{labels.t("Replay")}
       </button>
       <!-- svelte-ignore a11y_consider_explicit_label (label supplied by the controller before display) -->
       <button
@@ -192,13 +197,15 @@
         </span>
       </button>
       <a id="show-tokens" href="#tokens" hidden={hosted}>
-        {@html icon("tokens")}Design tokens
+        {@html icon("tokens")}{labels.t("Design tokens")}
       </a><button id="settings-toggle" onclick={showSettings}>
         {@html icon("settings")}
-        Settings
+        {labels.t("Settings")}
       </button>
       <details id="advanced" bind:this={advanced}>
-        <summary id="advanced-label">{@html icon("advanced")}Advanced</summary>
+        <summary id="advanced-label">
+          {@html icon("advanced")}{labels.t("Advanced")}
+        </summary>
         <button
           hidden={!configured}
           id="browse-averitec"
@@ -206,12 +213,12 @@
         >
           {@html icon("advanced")}
           <span>
-            Benchmark cases<small
+            {labels.t("Benchmark cases")}<small
               hidden={!hosted}
               id="benchmark-provider"
               class="block text-muted"
             >
-              Downloads from Hugging Face
+              {labels.t("Downloads from Hugging Face")}
             </small>
           </span>
         </button>
@@ -221,7 +228,7 @@
           onclick={() => transfer?.save(true)}
         >
           {@html icon("download")}
-          Export knowledge graph
+          {labels.t("Export knowledge graph")}
         </button>
       </details>
     {:else if !replay}
@@ -236,13 +243,18 @@
         <path
           d="M12 6Q8 3 2.5 4.5v14Q8 17 12 20q4-3 9.5-1.5v-14Q16 3 12 6v14"
         />
-      </svg>Methodology
+      </svg>{labels.t("Methodology")}
     </a>
     {#if live}<label id="language-field">
         {@html icon("language")}
-        <span>Language</span><span class="select-field">
-          <select id="language" class="control compact">
-            <option value="auto">Automatic</option>
+        <span>{labels.t("Language")}</span><span class="select-field">
+          <select
+            id="language"
+            value={preference}
+            onchange={(event) => onLanguage?.(event.currentTarget.value)}
+            class="control compact"
+          >
+            <option value="auto">{labels.t("Automatic")}</option>
             <option value="en">English</option>
             <option value="pt-BR">Português (Brasil)</option>
             <option value="es">Español</option>
@@ -256,34 +268,34 @@
           <path
             d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 3v18M15 6v12M18 8v8"
           />
-        </svg>Appearance
+        </svg>{labels.t("Appearance")}
       </summary>
       <label>
-        Theme
-        <select aria-label="Theme" id="theme">
+        {labels.t("Theme")}
+        <select aria-label={labels.t("Theme")} id="theme">
           <option>Polaris</option>
           <option>Antares</option>
         </select>
       </label><label>
-        Logo
-        <select aria-label="Logo" id="logo">
+        {labels.t("Logo")}
+        <select aria-label={labels.t("Logo")} id="logo">
           <option>Original</option>
           <option>Horizon</option>
         </select>
       </label>
       {#if live}
         <label>
-          Log view<select
+          {labels.t("Log view")}<select
             id="log-style"
             value={logStyle}
             onchange={(event) => onStyle?.(event.currentTarget.value)}
           >
-            <option value="list">List</option>
-            <option value="timeline">Timeline</option>
+            <option value="list">{labels.t("List")}</option>
+            <option value="timeline">{labels.t("Timeline")}</option>
           </select>
         </label>
         <label>
-          Animate connections<input
+          {labels.t("Animate connections")}<input
             type="checkbox"
             id="animate-connections"
             checked

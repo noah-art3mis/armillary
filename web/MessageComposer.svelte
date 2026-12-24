@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { labels } from "../ui/labels.svelte.ts";
   import { workspace } from "./workspace.svelte.ts";
   import { references, eventTitle } from "./events.ts";
   import { onMount, flushSync } from "svelte";
@@ -114,7 +115,7 @@
         workspace.clearSelection();
       }}
       type="button"
-      aria-label="Remove target"
+      aria-label={labels.t("Remove target")}
     >
       ×
     </button>
@@ -126,12 +127,12 @@
       value={workspace.message}
       oninput={input}
       class="flex-1 min-w-0 py-[6px] px-[7px] font-body text-[14px] leading-[20px] bg-transparent max-h-[22vh] overflow-x-hidden placeholder-shown:truncate"
-      aria-label="Message to the investigator"
-      placeholder="Ask about #04 or correct a detail"
+      aria-label={labels.t("Message to the investigator")}
+      placeholder={labels.t("Ask about #04 or correct a detail")}
       rows="1"
       required></textarea>
     <button id="send" bind:this={send} class="control compact primary">
-      Send
+      {labels.t("Send")}
     </button>
   </div>
 </form>

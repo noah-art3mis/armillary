@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { labels } from "../ui/labels.svelte.ts";
   import StarTargets from "./StarTargets.svelte";
   import LibraryIcon from "./LibraryIcon.svelte";
   import { onDestroy } from "svelte";
@@ -90,7 +91,7 @@
     <p class="tagline">{tagline}</p>
   </div>
   <h2 class="text-[clamp(21px,4vw,32px)] text-center mb-5">
-    What would you like to check?
+    {labels.t("What would you like to check?")}
   </h2>
   <form
     id="submit-case"
@@ -101,10 +102,12 @@
     class="relative z-1 rounded-xl border border-line bg-panel overflow-hidden"
   >
     <textarea
-      aria-label="Claim or public URL"
+      aria-label={labels.t("Claim or public URL")}
       id="claim"
       class="text-[18px]"
-      placeholder="Paste a message, ask a question or add a public link."
+      placeholder={labels.t(
+        "Paste a message, ask a question or add a public link.",
+      )}
       bind:value={draft.claim}
       oninput={() => (draft.sample = undefined)}
       onpaste={(event) => {
@@ -176,7 +179,9 @@
         id="attach"
         onclick={() => files.click()}
       >
-        {@html icon("attach")}<span class="max-[480px]:sr-only">Add files</span>
+        {@html icon("attach")}<span class="max-[480px]:sr-only">
+          {labels.t("Add files")}
+        </span>
       </button>
       <button
         class="control w-fit justify-self-start"
@@ -187,7 +192,7 @@
         aria-controls="context"
       >
         {@html icon("time")}
-        <span class="max-[480px]:sr-only">Time and place</span>
+        <span class="max-[480px]:sr-only">{labels.t("Time and place")}</span>
       </button>
       <div
         id="context"
@@ -197,10 +202,12 @@
         <div
           class="time-field relative grid flex-1 m-0 gap-1 grid-cols-[minmax(0,1fr)_auto] min-w-[min(240px,100%)]"
         >
-          <label for="source-date" class="col-span-full m-0">Time</label><input
+          <label for="source-date" class="col-span-full m-0">
+            {labels.t("Time")}
+          </label><input
             class="control"
             id="source-date"
-            placeholder="DD/MM/YYYY HH:mm"
+            placeholder={labels.t("DD/MM/YYYY HH:mm")}
             autocomplete="off"
             bind:value={draft.time}
             onchange={() => {
@@ -213,24 +220,21 @@
             bind:this={picker}
             oninput={() => (draft.time = displayTime(picker.value))}
             type="datetime-local"
-            aria-label="Choose date and time"
+            aria-label={labels.t("Choose date and time")}
             tabindex="-1"
           /><button
             class="control"
             type="button"
             id="pick-time"
             onclick={pickTime}
-            aria-label="Choose date and time"
+            aria-label={labels.t("Choose date and time")}
           >
             {@html icon("calendar")}
           </button>
         </div>
         <label class="grid gap-1 flex-1 m-0 min-w-[min(240px,100%)]">
-          Place <input
-            class="control"
-            id="source-place"
-            bind:value={draft.place}
-          />
+          {labels.t("Place")}
+          <input class="control" id="source-place" bind:value={draft.place} />
         </label>
       </div>
       <button
@@ -246,7 +250,7 @@
             )
           : undefined}
       >
-        {@html icon("instruction")}Submit
+        {@html icon("instruction")}{labels.t("Submit")}
       </button>
     </div>
   </form>
@@ -264,7 +268,7 @@
       aria-controls="settings"
     >
       {@html icon("settings")}
-      Settings
+      {labels.t("Settings")}
     </button><button
       class="control compact"
       id="home-library"
@@ -274,7 +278,7 @@
       type="button"
     >
       <LibraryIcon />
-      Saved investigations
+      {labels.t("Saved investigations")}
     </button>
     <button
       hidden={!account?.accounts && !account?.email}
@@ -295,13 +299,13 @@
   >
     <p id="funding-summary" class="mt-2" hidden={!personal}>{summary}</p>
     <section id="guest-options" hidden={!guestUnavailable}>
-      <p>Guest credits are unavailable.</p>
+      <p>{labels.t("Guest credits are unavailable.")}</p>
       <button
         class="control compact mt-2"
         id="use-keys"
         onclick={() => homeState.actions?.showSettings()}
       >
-        {@html icon("settings")}Use my keys
+        {@html icon("settings")}{labels.t("Use my keys")}
       </button>
     </section>
     <p
@@ -310,8 +314,9 @@
       role="status"
       hidden={!account?.storageLow}
     >
-      Storage is nearly full. New work is paused. You can still export or delete
-      cases.
+      {labels.t(
+        "Storage is nearly full. New work is paused. You can still export or delete cases.",
+      )}
     </p>
   </section>
   <footer
@@ -341,7 +346,7 @@
         type="button"
         aria-haspopup="dialog"
       >
-        Privacy
+        {labels.t("Privacy")}
       </button>
     </nav>
   </footer>

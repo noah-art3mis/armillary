@@ -15,7 +15,8 @@ import { hidePreview } from "../prototype/preview.ts";
 import { mountMethodology } from "../prototype/methodology.ts";
 import { transport } from "./transport.ts";
 import { comparison } from "./reference.ts";
-import { bindLabels, english, languageFor, translate } from "./language.ts";
+import { labels } from "../ui/labels.svelte.ts";
+import { english, languageFor, translate } from "./language.ts";
 import { costPopover, costSummary } from "./costs.ts";
 import { impact } from "./events.ts";
 import { mountChrome } from "../prototype/chrome.ts";
@@ -335,27 +336,17 @@ const {
   prepareCorrection,
   send,
 });
-const language = $<HTMLSelectElement>("language"),
-  applyLabels = bindLabels(document.body);
-const preferenceKey = "armillary.language";
-try {
-  language.value = localStorage.getItem(preferenceKey) || "auto";
-} catch {}
-if (!language.value) language.value = "auto";
 let locale: string | undefined;
 function setLanguage(data: View | null) {
-  const next = languageFor(data, language.value, navigator.language);
+  const next = languageFor(data, workspace.preference, navigator.language);
   if (next === locale) return;
   document.documentElement.lang = locale = next;
   t = translate(locale);
   workspace.t = t;
   workspace.locale = next;
-  applyLabels(t);
+  labels.t = t;
 }
-language.onchange = () => {
-  try {
-    localStorage.setItem(preferenceKey, language.value);
-  } catch {}
+workspace.onLanguage = () => {
   $("menu").hidePopover();
   if (workspace.view) render(workspace.view);
   else {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { labels } from "../ui/labels.svelte.ts";
   import { workspace } from "./workspace.svelte.ts";
   import { categories } from "./projections.ts";
   import { eventTitle } from "./events.ts";
@@ -73,10 +74,10 @@
   <div
     class="view-switch flex items-center p-3 gap-2 border-b border-line max-[601px]:p-2 max-[601px]:gap-1"
   >
-    <strong>Browse</strong><button
+    <strong>{labels.t("Browse")}</strong><button
       class="close static ms-auto shrink-0 size-(--compact-height)"
       id="close-knowledge"
-      aria-label="Close"
+      aria-label={labels.t("Close")}
       onclick={() => dialog.close()}
     ></button>
   </div>
@@ -90,8 +91,8 @@
     class="control mx-3 w-auto flex-none"
     type="search"
     id="browse-query"
-    placeholder="Search this case"
-    aria-label="Search this case"
+    placeholder={labels.t("Search this case")}
+    aria-label={labels.t("Search this case")}
     bind:this={search}
     bind:value={query}
     oninput={() => (content.scrollTop = 0)}
@@ -100,7 +101,7 @@
     id="browse-tabs"
     class="flex flex-wrap gap-1 p-3 flex-none max-[601px]:flex-nowrap max-[601px]:overflow-auto"
     role="group"
-    aria-label="Browse"
+    aria-label={labels.t("Browse")}
   >
     {#each tabs as tab}
       <button
