@@ -12,13 +12,13 @@ Armillary selects the investigator model, visual interpreter, search provider, d
 
 In the first local web version, a fact-checker can submit text, URLs, images and documents such as PDFs, separately or together. Audio and video are outside this first version.
 
-Suppose the fact-checker submits a screenshot saying the airport closed and a PDF of the airport bulletin, then asks whether the bulletin supports the post. The investigator identifies what the screenshot claims and checks it against the relevant passage in the bulletin. The reader can open either original and see which item each statement came from.
+In the Springfield example, compare a post that shares an arrest video with the reporting that places it in Canton. A reader can open the post and the article separately and see which source each statement came from.
 
 ## Show the initial interpretation
 
 The investigator shows what it understood, which question it will pursue first and why. It starts work without waiting for approval. The fact-checker can edit the scope at any point and see which findings a correction affects.
 
-If an ambiguity would materially change the investigation, ask a focused question before pursuing the affected lead. For example, if the screenshot could refer to either of two airports, ask which airport the sender meant. The investigator can still read the bulletin to establish which airport it covers.
+If an ambiguity would materially change the investigation, ask a focused question before pursuing the affected lead. If a post names Springfield without a state, ask which city the sender meant. The investigator can still check the location of the video.
 
 ## Consult an earlier case
 
@@ -28,48 +28,48 @@ Each investigation starts with the submitted material and its own history. If a 
 
 One investigator follows leads across the claims under investigation without waiting for permission at each step. A finding in one thread can change what it checks in another.
 
-The same investigator can run independent tools in parallel without delegating to other agents. For example, it can request the closure bulletin and the flight log together. Each result stays attached to the question that prompted it, whichever arrives first. The investigator explains how the results fit together in one conversation.
+The same investigator can request the debate transcript and the local reporting in parallel. Each result stays attached to its question, whichever arrives first. The investigator explains how the results fit together in one conversation.
 
-Suppose the investigator is checking whether the airport closed and whether passengers were stranded. A fact-checker selects the closure bulletin and asks it to focus on cargo flights. The investigator follows that instruction while leaving the passenger question open. If the fact-checker stops the cargo inquiry, its history stays visible and the investigator can keep checking the passenger claim. Any verdict it proposes remains advisory.
+A fact-checker can select the arrest video and ask the investigator to focus on its location. The question about reports to Springfield police stays open. Stopping the video inquiry preserves its history and lets the investigator continue checking the other question. Any verdict remains advisory.
 
 The investigator responds to what the fact-checker means in the context of the selected item. Its reply makes the effect of the message clear.
 
-- “I meant 13 May” immediately changes the working date and flags findings that depended on 12 May. The original submission stays visible.
-- “Did any cargo flights land?” opens a new line of inquiry if the investigation has yet to address it.
-- “The dispatch log might help” adds a lead without interrupting the current task.
-- “Check the dispatch log first” moves that lead to the front.
-- “Stop checking cargo flights” ends work on that thread alone.
-- “Why are you checking cargo flights?” gets an explanation from the saved record. If the record cannot answer the question, the investigator says what is missing and waits for a request before starting additional research on it.
+- “I meant Canton” corrects the location and flags findings that depended on Springfield. The original submission stays visible.
+- “Who first shared the footage?” opens a new line of inquiry if the investigator has yet to address it.
+- “The debate transcript might help” adds a lead without interrupting the current task.
+- “Check the debate transcript first” moves that lead to the front.
+- “Stop checking the video” ends work on that thread alone.
+- “Why are you checking the video?” gets an explanation from the saved record. If the record cannot answer the question, the investigator says what is missing and waits for a request before starting additional research.
 
 ## Follow the investigation in the margin
 
 A chat beside the graph shows the investigation as it unfolds. Each tool run posts a short note built from its inputs and result, plus the action's purpose if the agent passes one with the call. Explaining the step takes no separate model call.
 
-For example, the agent asks whether cargo flights departed during a reported closure and the flight archive returns no records. The note reads "I checked the flight archive for cargo departures on 12 May. The archive has no records for that day. Whether cargo flights left is still open." An unavailable archive produces a different note.
+When a search for the earliest post returns no matches, the note identifies the archive and leaves authorship open. An unavailable archive produces a different note.
 
-Select a note to highlight its node. Select a node to read its exchange and reply. If the reviewer writes "Check the cargo operator's dispatch log", the instruction stays with that question even if they move elsewhere, and the next action links back to it. Opening a saved session restores the exchange and its links to the graph.
+Select a note to highlight its node. Select a node to read its exchange and reply. If the reviewer writes “Find the earliest upload”, the instruction stays with that question even if they move elsewhere, and the next action links back to it. Opening a saved session restores the exchange and its links to the graph.
 
 ## Follow a lead
 
 A reader arriving mid-investigation should be able to tell what the investigator is checking, why it matters and what remains open. Give each node a name that makes sense on its own. Use that name in the log and on the graph so people can follow the link without memorising a number or hovering over it.
 
-For example, under “Did cargo flights land overnight?”, the investigator writes “The closure notice exempts cargo flights. I’m checking the arrivals log to see whether any landed.” The reader can open “Airport closure notice” to inspect the exemption. If the arrivals archive is unavailable, say so and leave the question open.
+Under “Where was the video filmed?”, the investigator can link to the PolitiFact article identifying Canton. If the original upload is unavailable, the investigator leaves its origin open.
 
-Show what the investigator could try next separately from what it has done. A reader can choose “Check the cargo operator’s dispatch log” and see which question that would help answer. Following a lead should leave the other possibilities available.
+Show what the investigator could try next separately from what it has done. A reader can choose “Find the earliest upload” and see which question that would help answer. Following a lead should leave the other possibilities available.
 
 Keep the question, findings, corrections and important gaps visible in the conversation. Selecting a named source reveals the passage and its context. Expanding the activity reveals the individual queries, results, failures and times. The reader can inspect the full history without interrupting the investigation.
 
 ## Expand the investigation
 
-The graph opens with the claims, questions, key sources, findings and unresolved gaps. A reader can see that the airport allowed cargo flights and that whether any landed remains unknown.
+The graph opens with the claims, questions, key sources, findings and unresolved gaps. Readers can see where the footage was recorded even if the first person to associate it with Springfield remains unknown.
 
-Select “Expand all” to see the searches, alternative interpretations and leads the investigator set aside. The failed attempt to open the arrivals archive appears with its reason. Leads the investigator could still pursue are separate from work already attempted. “Collapse all” hides those details while keeping the unanswered question visible. Neither action starts a search.
+Select “Expand all” to see the searches, alternative interpretations and leads the investigator set aside. The failed attempt to open an archived post appears with its reason. Leads the investigator could still pursue are separate from work already attempted. “Collapse all” hides those details while keeping the unanswered question visible. Neither action starts a search.
 
 ## A search anyone can retrace
 
-Select an airport bulletin. Its inspector shows the exact passage, publisher, publication date when known, link and retrieval time. The graph highlights its immediate connections without moving the viewport. Focus isolates that neighborhood and restores the previous view on exit. New results appear beside their parent while other branches stay in place.
+Select the debate transcript. Its inspector shows the exact passage, publisher, publication date when known, link and retrieval time. The graph highlights its direct connections without moving the viewport. Focus isolates that neighborhood and restores the previous view on exit. New results appear beside their parent while other branches stay in place.
 
-Enter “Look for cargo departures during the reported closure.” That instruction stays attached to the bulletin even if the reviewer selects another node before the search finishes. The session shows the instruction, who gave it, what the agent tried and what happened. Any node accepts instructions the same way, including a failed search or an earlier conclusion.
+Enter “Look for an earlier upload of this video.” The instruction stays attached to the video even if the reviewer selects another node. The session shows who gave the instruction, what the agent tried and what happened. Any node accepts instructions, including a failed search or an earlier conclusion.
 
 The agent works only through the supplied tools and cannot run arbitrary scripts. When it needs a capability it lacks, it records the gap and can ask for help. [FIRE](https://aclanthology.org/2025.findings-naacl.158/) alternates retrieval and verification, and [Zhang and colleagues](https://aclanthology.org/2023.findings-emnlp.422/) study how verifier feedback can guide retrieval – here, the test for any next action is whether it could resolve a specific gap.
 
@@ -99,7 +99,7 @@ Every search result shows its original URL. When a tool finds a relevant passage
 
 ## Jump from the conversation to the graph
 
-A chip is a short, clickable label for an item on the graph. Notes and reports place chips beside the statements they support. Selecting the “Flight archive” chip highlights its node and opens the result in the inspector. The fact-checker can return to the same place in the conversation.
+A chip is a short, clickable label for an item on the graph. Notes and reports place chips beside the statements they support. Selecting the “Debate transcript” chip highlights its node and opens the result in the inspector. The fact-checker can return to the same place in the conversation.
 
 ## Leave and resume
 
@@ -109,7 +109,7 @@ Leaving the investigation saves the session and pauses the investigator. No furt
 
 The investigator weighs the quality of the evidence, unresolved questions and contradictions against what another action could establish and what it would cost. When it stops, it explains why, identifies any remaining gaps and says which lead could change the assessment. The fact-checker can pursue that lead from the saved investigation without repeating completed work.
 
-For example, several articles repeat the same airport bulletin. Reading another copy is unlikely to settle whether a cargo flight landed. The investigator can stop with that question open and explain how the operator’s dispatch log could help.
+Several articles can repeat the same statement from Springfield police. Another copy is unlikely to establish who first published the rumour. The investigator can leave the question open and explain why the original post would help.
 
 The fact-checker can see spending as the investigation progresses and set a budget. If the budget prevents further work, say so explicitly. Running out of funds changes what the investigator can do, never what the evidence supports.
 
@@ -117,16 +117,16 @@ The fact-checker can see spending as the investigation progresses and set a budg
 
 The conversation ends with a short report. It leads with the claim and verdict, then explains the decisive evidence and any uncertainty that could change the conclusion. The search history stays in the margin. A reader can follow chips to check individual statements, and the fact-checker makes the final call.
 
-In the fictional airport case, the report could read like this.
+In the Springfield case, a report on the video could open with this question.
 
-> **Did the airport close on 12 May?**
+> **Does the arrest video show an incident in Springfield?**
 >
-> **Unconfirmed.** The airport authority denied the closure. The flight archive has no records for that day, so we couldn’t establish which flights actually departed.
+> **No.** [PolitiFact traced the footage to Canton, Ohio](https://politifact.com/factchecks/2024/sep/12/instagram-posts/arrest-of-a-canton-ohio-woman-unrelated-to-baseles/). Who first linked it to Springfield remains unclear.
 
-“Airport authority” and “Flight archive” link to the bulletin and the lookup result. The opening summaries in Full Fact’s [Kabul plane check](https://fullfact.org/online/afghanistan-kabul-plane-inflatable/) and [United Airlines check](https://fullfact.org/online/united-airlines-hydraulic-leak/) show the editorial format.
+The opening summaries in Full Fact’s [Kabul plane check](https://fullfact.org/online/afghanistan-kabul-plane-inflatable/) and [United Airlines check](https://fullfact.org/online/united-airlines-hydraulic-leak/) show the editorial format.
 
 ## Recognize the objects on the graph
 
 Polaris is the default theme, with cyan accents. Antares uses amber. The fact-checker can switch between the Original and Horizon logos in either theme.
 
-In the schematic views, each object type has a distinct shape – a diamond for a claim, a circle for a search, a page with a clipped corner for a bulletin and a wide rectangle for a flight log. Selecting an object may change its fill, while its silhouette, text label and meaning stay the same.
+In the schematic views, each object type has a distinct shape – a diamond for a claim, a circle for a search, a page with a clipped corner for an article and a wide rectangle for a transcript. Selecting an object may change its fill, while its silhouette, text label and meaning stay the same.
