@@ -46,7 +46,8 @@
       '[aria-haspopup="dialog"]',
     )!;
     full.focus({ preventScroll: true });
-    full.click();
+    hideTip();
+    openReference(item);
   }
 </script>
 

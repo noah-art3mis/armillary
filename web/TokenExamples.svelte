@@ -5,22 +5,26 @@
   import { mapEvents } from "./events.ts";
   import Journal from "./Journal.svelte";
   import type { LogState } from "./journal.ts";
-  import { examples, type RenderInspector } from "./token-examples.ts";
+  import { examples, type Describe } from "./token-examples.ts";
 
-  let { renderInspector }: { renderInspector: RenderInspector } = $props();
+  let { describe }: { describe: Describe } = $props();
   const records = mapEvents(examples, new Set(["claim", "question"]));
   let view = $state("Pyramid");
   let dialog: HTMLDialogElement;
-  let body: HTMLElement;
+  import { flushSync } from "svelte";
+  import Inspector from "./Inspector.svelte";
+  let details = $state.raw<ReturnType<Describe>>();
 
   function open(id: string) {
     const event = examples.find((e) => e.id === id)!;
-    renderInspector(
-      body,
-      event,
-      records[id].code,
-      examples.find((e) => e.id === event.parent),
-    ).title.id = "sample-title";
+    flushSync(
+      () =>
+        (details = describe(
+          event,
+          records[id].code,
+          examples.find((e) => e.id === event.parent),
+        )),
+    );
     dialog.showModal();
     dialog.scrollTop = 0;
   }
@@ -64,7 +68,12 @@
       aria-label="Close example"
       onclick={() => dialog.close()}
     ></button>
-    <div class="token-inspector" bind:this={body}></div>
+    <div class="token-inspector">
+      {#if details}{#key details.event.id}<Inspector
+            {...details}
+            titleId="sample-title"
+          />{/key}{/if}
+    </div>
   </dialog>
 </section>
 <section class="token-timeline">

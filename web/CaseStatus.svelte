@@ -12,6 +12,7 @@
     const host = done ? document.getElementById("case-summary") : heading;
     if (host && status.parentElement !== host) host.prepend(status);
   });
+  let run = $state<HTMLButtonElement>();
 </script>
 
 <div
@@ -63,6 +64,8 @@
   <button
     class="control compact"
     id="run"
+    disabled={!!run && workspace.pending.has(run)}
+    bind:this={run}
     onclick={(event) => workspace.onRun(event.currentTarget)}
     hidden={!workspace.actions?.run}
   >

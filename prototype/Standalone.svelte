@@ -1,4 +1,13 @@
 <script lang="ts">
+  import Reader from "./Reader.svelte";
+  import Relationships from "./Relationships.svelte";
+  import References from "./References.svelte";
+  import Conversation from "./Conversation.svelte";
+  import Journal from "./Journal.svelte";
+  import { Journal as JournalState } from "./journal.svelte.ts";
+  import { records, updates } from "./session.ts";
+  import { caseGraph, relationships as links } from "./connections.ts";
+  import { onDestroy } from "svelte";
   import Header from "../ui/Header.svelte";
   import GraphWorkspace from "../ui/GraphWorkspace.svelte";
   import Methodology from "../ui/Methodology.svelte";
@@ -6,6 +15,39 @@
   import Start from "./Start.svelte";
   import type { SubmittedSource } from "./source.ts";
   import type { Archive } from "../replay/archive.ts";
+  const notes = new JournalState();
+  let active = $state("main"),
+    inspected = $state<string>(),
+    above = $state<boolean>();
+  const download = URL.createObjectURL(
+    new Blob([JSON.stringify(caseGraph, null, 2)], {
+      type: "application/ld+json",
+    }),
+  );
+  onDestroy(() => URL.revokeObjectURL(download));
+  const relations = $derived(links(active));
+  let follow: (id: string) => void, dismiss: () => void;
+  export function connect(select: typeof follow, close: typeof dismiss) {
+    follow = select;
+    dismiss = close;
+    return notes.install();
+  }
+  export function select(id: string) {
+    active = id;
+  }
+  export function display(id?: string, previewAbove?: boolean) {
+    inspected = id;
+    above = previewAbove;
+  }
+  export function inspecting() {
+    return inspected !== undefined;
+  }
+  export function previewing() {
+    return above !== undefined;
+  }
+  function dialog() {
+    return document.querySelector<HTMLDialogElement>("#relations")!;
+  }
   let show: (archive: Archive) => Promise<void>;
   export function onArchive(handler: typeof show) {
     show = handler;
@@ -52,11 +94,40 @@
 </script>
 
 <main id="workbench" hidden={route === "#methodology"}>
-  <Header home={!example && !custom} canExport={example} /><Start
+  <Header {download} home={!example && !custom} canExport={example} /><Start
     {submit}
     visible={!example && !custom}
     {imports}
-  /><GraphWorkspace
+  />{#snippet inspector()}{#if inspected}<Reader
+        id={inspected}
+      />{/if}{/snippet}
+  {#snippet references(ids: string[])}<References
+      {ids}
+      select={(id) => follow(id)}
+    />{/snippet}
+  {#snippet notebook()}<Journal
+      state={notes}
+      cards={records}
+      selected={active}
+      select={(id) => follow(id)}
+    >
+      <Conversation
+        history={updates}
+        selected={active}
+        select={(id) => follow(id)}
+      />
+    </Journal>{/snippet}
+  <GraphWorkspace
+    {notes}
+    {notebook}
+    {references}
+    detail={{
+      inspector,
+      visible: !!inspected,
+      above,
+      dismiss: () => dismiss(),
+      connections: () => dialog().showModal(),
+    }}
     visible={example}
     trace={{ tracing, start: () => trace(), finish: () => finish() }}
   />
@@ -96,4 +167,16 @@
     </a>
   </section>
 </main>
-<Methodology {back} /><Overlays live={false} />
+<Methodology {back} /><Overlays
+  live={false}
+  title={"Connections · " + relations.name}
+>
+  {#snippet relationships()}<Relationships
+      id={active}
+      sections={relations.sections}
+      select={(id) => {
+        dialog().close();
+        follow(id);
+      }}
+    />{/snippet}
+</Overlays>

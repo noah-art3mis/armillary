@@ -3,6 +3,7 @@
   import { icon } from "../web/icons.ts";
   import type { Snippet } from "svelte";
   let {
+    references,
     live,
     copyText,
     title,
@@ -10,6 +11,7 @@
     content,
     replay,
   }: {
+    references?: Snippet<[string[]]>;
     live: boolean;
     copyText?: () => string;
     title?: string;
@@ -107,12 +109,12 @@
         <b>Baseless.</b> Springfield officials received no credible reports supporting
         the allegation.
       </p>
-      <div id="verification"></div>
+      <div id="verification">{@render references?.(["city", "police"])}</div>
       <p>
         A widely shared video showed an incident in Canton, Ohio. It provides no
         evidence for the claim about Springfield.
       </p>
-      <div id="trail"></div>
+      <div id="trail">{@render references?.(["article", "video"])}</div>
     {/if}
     <div
       class="report-actions flex items-center justify-between sticky bottom-0 bg-panel pt-2.5 pb-2 px-0 mt-2 gap-1.5 border-t border-t-line"

@@ -4,8 +4,7 @@
   import { icon } from "../web/icons.ts";
   import type { Snippet } from "svelte";
   import Byline from "./Byline.svelte";
-  import original from "../prototype/assets/original.svg?raw";
-  import horizon from "../prototype/assets/horizon.svg?raw";
+  import Brand from "./Brand.svelte";
   import { observeChrome, type Logo } from "../prototype/chrome.ts";
   import { onMount, untrack } from "svelte";
   let {
@@ -23,8 +22,11 @@
     readonly,
     canReplay,
     canExport,
+    download,
     replay,
     showLibrary,
+    showBenchmarks,
+    logo = $bindable<Logo>(),
     showSettings,
     home = false,
     configured = false,
@@ -44,6 +46,9 @@
     readonly?: boolean;
     canReplay?: boolean;
     canExport?: boolean;
+    download?: string;
+    showBenchmarks?: () => void;
+    logo?: Logo;
     showLibrary?: () => void;
     showSettings?: () => void;
     home?: boolean;
@@ -59,7 +64,7 @@
   let advanced = $state<HTMLDetailsElement>();
   const live = $derived(!!status && !replay);
   let menu: HTMLElement;
-  let logo = $state<Logo>(untrack(() => initialLogo ?? "Original"));
+  logo ??= untrack(() => initialLogo ?? "Original");
   let dark = $state(
     typeof document !== "undefined" &&
       document.body.classList.contains("antares"),
@@ -82,20 +87,7 @@
       "grid grid-cols-[1fr_minmax(0,1fr)_1fr] max-[959px]:grid-cols-[1fr_3fr_1fr]",
   ]}
 >
-  <h1 class={replay && "max-[959px]:text-[0px]"}>
-    <a href="#start" class="flex items-center gap-2">
-      <span id="symbol" class={replay && "max-[760px]:[&_svg]:w-[23px]"}>
-        {@html logo === "Original" ? original : horizon}
-      </span>Armillary
-    </a>
-    {#if live}
-      <span
-        class="beta-label absolute left-[calc(100%+var(--space-2))] bottom-[calc(var(--wordmark-size)*0.7)] font-mono text-[11px]/[1.4] font-medium tracking-[0.07em] uppercase py-0.5 px-[7px] border rounded-(--radius-control) text-accent wrap-normal"
-      >
-        Beta
-      </span>{/if}
-  </h1>
-
+  {#if !home || !live}<Brand {logo} replay={!!replay} />{/if}
   {@render status?.()}
   <nav
     class={[
@@ -236,6 +228,10 @@
         <button
           hidden={!configured}
           id="browse-averitec"
+          onclick={() => {
+            menu.hidePopover();
+            showBenchmarks?.();
+          }}
           aria-haspopup="dialog"
         >
           {@html icon("advanced")}
@@ -259,7 +255,12 @@
         </button>
       </details>
     {:else if !replay}
-      <a id="download" hidden={!canExport} download="springfield.jsonld">
+      <a
+        href={download}
+        id="download"
+        hidden={!canExport}
+        download="springfield.jsonld"
+      >
         <svg aria-hidden="true" viewBox="0 0 24 24">
           <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
         </svg>Download graph

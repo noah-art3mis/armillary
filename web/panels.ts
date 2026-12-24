@@ -1,15 +1,5 @@
 import { hidePreview } from "../prototype/preview.ts";
-import { mount } from "svelte";
-import InvestigationSheet from "./InvestigationSheet.svelte";
-
 const element = (id: string) => document.getElementById(id)!;
-
-export function investigationSheet(inspect: (id: string) => void) {
-  return mount(InvestigationSheet, {
-    target: element("investigation-sheet"),
-    props: { inspect },
-  });
-}
 
 export function reportDialog(
   report: HTMLDialogElement,
@@ -62,7 +52,6 @@ export function reportDialog(
       panel.popover = "manual";
       report.append(panel);
     }
-    panel.hidden = false;
     if (!panel.matches(":popover-open")) panel.showPopover();
   }
 

@@ -17,7 +17,7 @@
   });
 
   import { caseTab, caseQuery } from "./sheet-controls.ts";
-  import { previewText } from "./read-more.ts";
+  import Excerpt from "./Excerpt.svelte";
   import { tick } from "svelte";
   import { Tabs } from "bits-ui";
   import { SvelteSet } from "svelte/reactivity";
@@ -33,9 +33,9 @@
 
   let { inspect }: { inspect: (id: string) => void } = $props();
   let tab = $state("log");
-  const reading = new Set<string>();
+  const reading = new SvelteSet<string>();
   let query = $state("");
-  let open = $state(false);
+  const open = $derived(workspace.notesOpen);
   let t = $state.raw<Translate>((s) => s);
   let cards = $state.raw<Cards>({});
   let investigation = $state.raw<Pick<Investigation, "id" | "events">>();
@@ -47,10 +47,6 @@
     tab = "log";
     query = "";
     cursor = -1;
-  }
-
-  export function draw() {
-    open = !document.getElementById("notes")!.hidden;
   }
 
   export function update(
@@ -68,7 +64,6 @@
     cards = index;
     selected = selection;
     t = translate;
-    draw();
   }
 
   const term = $derived(fold(query));
@@ -100,11 +95,7 @@
 </script>
 
 {#snippet card(item: Match)}
-  <div
-    class="case-row"
-    {@attach (row) =>
-      previewText(row.querySelector(".excerpt")!, t, row, reading, item.id)}
-  >
+  <Excerpt {t} {reading} id={item.id} row>
     <button
       type="button"
       class="chip case-match"
@@ -128,7 +119,7 @@
           </span>{/if}
       </span>
     </button>
-  </div>
+  </Excerpt>
 {/snippet}
 
 {#snippet matches()}

@@ -1,7 +1,5 @@
 import type { transport } from "./transport.ts";
 import type { Translate } from "./panel-search.ts";
-import { element as $ } from "./elements.ts";
-import { writable } from "svelte/store";
 export type Sample = {
   id: string;
   claim: string;
@@ -93,17 +91,6 @@ export type BenchmarkSession = {
   t: Translate;
   openSample: (item: Sample) => void;
 };
-export const benchmarkRequests = writable<BenchmarkSession>();
-export function installBenchmarks({
-  busy,
-  ...session
-}: BenchmarkSession & { busy: () => boolean }) {
-  $("browse-averitec").onclick = () => {
-    $("menu").hidePopover();
-    if (!busy()) benchmarkRequests.set(session);
-  };
-}
-
 export function matchingCases(cases: Sample[], search: string) {
   const query = search.trim().toLowerCase();
   const matches: number[] = [];

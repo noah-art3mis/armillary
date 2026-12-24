@@ -12,6 +12,10 @@
   import Report from "./Report.svelte";
   let dialog = $state<Report>();
   let {
+    notebook,
+    references,
+    detail,
+    notes,
     report,
     journal,
     trace,
@@ -19,6 +23,22 @@
     visible,
     replay,
   }: {
+    notebook?: Snippet;
+    references?: Snippet<[string[]]>;
+    detail?: {
+      above?: boolean;
+      inspector: Snippet;
+      visible: boolean;
+      id?: string;
+      dismiss: () => void;
+      connections?: () => void;
+    };
+    notes?: {
+      open: boolean;
+      toggle: () => void;
+      close: () => void;
+      covered: boolean;
+    };
     report?: Snippet;
     journal?: Snippet;
     trace?: { tracing: boolean; start: () => void; finish: () => void };
@@ -28,10 +48,7 @@
       inspector: Snippet;
       report: Snippet;
       trigger: Snippet;
-      log: Snippet;
       notesTitle: string;
-      logLabel: string;
-      nodesLabel: string;
       connections: string;
       expanded: boolean;
       detailHidden: boolean;
@@ -121,7 +138,8 @@
         <button
           id="notes-toggle"
           class="quiet"
-          aria-expanded="false"
+          aria-expanded={notes?.open ?? false}
+          onclick={notes?.toggle}
           aria-controls="notes"
         >
           <svg
@@ -152,7 +170,10 @@
         {@render summary?.()}
       </div>{/if}
     <div class="relative">
-      <div class="left relative min-w-0 [--camera-space:150px]">
+      <div
+        inert={notes?.covered}
+        class="left relative min-w-0 [--camera-space:150px]"
+      >
         <div class="relative">
           <div
             class={[
@@ -165,11 +186,9 @@
             </div>
           </div>
           <section
-            hidden={replay?.detailHidden ?? true}
-            inert={replay?.detailInert}
-            data-above={replay?.detailAbove === undefined
-              ? undefined
-              : String(replay.detailAbove)}
+            hidden={replay?.detailHidden ?? !detail?.visible}
+            inert={replay?.detailInert ?? detail?.above !== undefined}
+            data-above={replay?.detailAbove ?? detail?.above}
             id={methodState.visible ? undefined : "detail"}
             aria-labelledby="detail-title"
             class={[
@@ -182,14 +201,16 @@
               type="button"
               id={methodState.visible ? undefined : "dismiss"}
               aria-label={labels.t("Close")}
-              onclick={replay?.dismiss}
+              onclick={replay?.dismiss ?? detail?.dismiss}
             ></button>
             <div
+              data-event={detail?.id}
+              tabindex="-1"
               id={methodState.visible ? undefined : "inspector"}
               aria-live="polite"
               class={{ "wrap-anywhere": !!replay }}
             >
-              {@render replay?.inspector()}
+              {@render replay?.inspector()}{@render detail?.inspector()}
             </div>
             <div class="mt-3 flex items-center gap-4">
               <button
@@ -197,7 +218,8 @@
                 id={methodState.visible ? undefined : "connections"}
                 aria-controls={replay ? "related" : undefined}
                 aria-expanded={replay?.expanded}
-                onclick={replay?.toggleConnections}
+                hidden={live && !detail?.connections}
+                onclick={replay?.toggleConnections ?? detail?.connections}
               >
                 {replay?.connections ?? "Connections"}
               </button>
@@ -222,7 +244,12 @@
         </div>
       </div>
       <div class="notes-slot">
-        <aside id="notes" hidden inert aria-labelledby="notes-title">
+        <aside
+          id="notes"
+          hidden={!notes?.open}
+          inert={!notes?.open}
+          aria-labelledby="notes-title"
+        >
           <div class="flex items-center justify-between pl-4 pr-14 py-4">
             <h3 id="notes-title">
               {replay?.notesTitle ?? "Investigation log"}
@@ -230,44 +257,17 @@
             <button
               class="close"
               id="notes-close"
+              onclick={notes?.close}
               aria-label={labels.t("Close")}
             ></button>
           </div>
-          {#if journal}{@render journal()}{:else}
-            <div id="journal-tabs" role="tablist" aria-labelledby="notes-title">
-              <button
-                id="log-tab"
-                role="tab"
-                aria-controls="log-panel"
-                aria-selected="true"
-              >
-                {replay?.logLabel ?? "Log"}
-              </button>
-              <button
-                id="nodes-tab"
-                role="tab"
-                aria-controls="node-index"
-                aria-selected="false"
-                tabindex="-1"
-              >
-                {replay?.nodesLabel ?? "Nodes"}
-              </button>
-            </div>
-            <div id="log-panel" role="tabpanel" aria-labelledby="log-tab">
-              <div id="conversation">{@render replay?.log()}</div>
-            </div>
-            <div
-              id="node-index"
-              role="tabpanel"
-              aria-labelledby="nodes-tab"
-              hidden
-            ></div>
-          {/if}
+          {@render journal?.()}{@render notebook?.()}
         </aside>
       </div>
     </div>
     {#if report}{@render report()}{:else if replay}{@render replay.report()}{:else}<Report
         bind:this={dialog}
+        {references}
         {live}
       />{/if}
   </div>

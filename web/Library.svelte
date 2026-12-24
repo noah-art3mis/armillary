@@ -1,9 +1,9 @@
 <script lang="ts">
+  import { workspace } from "./workspace.svelte.ts";
   import { labels } from "../ui/labels.svelte.ts";
   import { onDestroy } from "svelte";
   import { homeState } from "./home-state.svelte.ts";
   import { transfers } from "./transfers.svelte.ts";
-  import BenchmarkPicker from "./BenchmarkPicker.svelte";
   import { library, caseHash, type Summary } from "./home.ts";
   import { thumbnail } from "./thumbnail.ts";
   import { icon } from "./icons.ts";
@@ -54,14 +54,14 @@
   }
   function remove(button: HTMLButtonElement) {
     const id = pending;
-    if (!id || button.disabled) return;
+    if (!id || workspace.pending.has(button)) return;
     deletion.hidePopover();
     $library?.remove(button, id);
   }
+  let confirmButton = $state<HTMLButtonElement>();
 </script>
 
 <svelte:window onresize={() => deletion.hidePopover()} />
-<BenchmarkPicker />
 
 <dialog
   id="saved"
@@ -221,6 +221,8 @@
       <button
         class="control danger"
         id="confirm-delete"
+        disabled={!!confirmButton && workspace.pending.has(confirmButton)}
+        bind:this={confirmButton}
         onclick={(event) => remove(event.currentTarget)}
       >
         {labels.t("Delete")}

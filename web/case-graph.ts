@@ -9,7 +9,7 @@ import { evidenceCards } from "./projections.ts";
 import { hidePreview } from "../prototype/preview.ts";
 import { workspace } from "./workspace.svelte.ts";
 import type { Cards, Translate } from "./panel-search.ts";
-import type { Workbench, Selection, Sheet, Drawers } from "./workbench.ts";
+import type { Workbench, Selection, Sheet } from "./workbench.ts";
 type WorkspaceCards = Cards &
   Record<string, { kind: string; label: string; code: string }>;
 export function caseGraph({
@@ -17,7 +17,6 @@ export function caseGraph({
   changeSelection,
   t,
   sheet,
-  drawers,
   detail,
   refreshPins,
   bindPreview,
@@ -26,7 +25,6 @@ export function caseGraph({
   changeSelection(id: Selection): void;
   t: Translate;
   sheet: Sheet;
-  drawers: Drawers;
   detail(): void;
   refreshPins(): void;
   bindPreview(button: HTMLElement, id: string): void;
@@ -129,7 +127,6 @@ export function caseGraph({
     if (reveal || leavingLink) draw();
     else sheet.update(current, t, cards, id);
     canvas?.select(id);
-    drawers.select(id);
     detail();
     if (id) $("inspector").focus({ preventScroll: true });
   }

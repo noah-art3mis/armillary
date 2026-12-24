@@ -1,3 +1,4 @@
+import { workspace } from "./workspace.svelte.ts";
 import { flushSync } from "svelte";
 import { get } from "svelte/store";
 import type { SubmissionFile } from "../application/session.ts";
@@ -140,7 +141,7 @@ export function installIntake(
   async function openSample(item: Sample) {
     if (homeState.submitting) return;
     if (
-      $<HTMLTextAreaElement>("message").value &&
+      workspace.message &&
       !confirm(t("Discard your unsent message and open this claim?"))
     )
       return;

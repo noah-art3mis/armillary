@@ -8,7 +8,9 @@
   import { mountMethodology } from "../prototype/methodology.ts";
   import type { Logo } from "../prototype/chrome.ts";
   import { graph, type Camera } from "../prototype/graph.ts";
-  import { installDrawers } from "../prototype/drawers.ts";
+  import Journal from "../prototype/Journal.svelte";
+  import { Journal as JournalState } from "../prototype/journal.svelte.ts";
+  const notes = new JournalState();
   import { reader } from "../prototype/reader.ts";
   import { icon } from "../web/icons.ts";
   import { loadArchive, timeline, type Archive } from "./archive.ts";
@@ -61,12 +63,12 @@
   let map: HTMLElement;
   let panel: HTMLElement;
   let panelHome: HTMLElement;
-  let notes: HTMLElement;
+  let conversation: HTMLElement;
   let menu: HTMLElement;
   let report: HTMLDialogElement;
   let share: ReplayShare;
   let canvas: ReturnType<typeof graph> | null = null;
-  let drawers: ReturnType<typeof installDrawers>;
+  let drawers: ReturnType<typeof notes.install>;
   let cancelPlayback: (() => void) | undefined;
   let hoverTimer: ReturnType<typeof setTimeout> | undefined;
   let returnChip: HTMLButtonElement | undefined;
@@ -135,7 +137,6 @@
     selected = null;
     expanded = false;
     canvas?.select(null);
-    drawers.select(null);
   }
 
   function inspect(id: string, trigger?: HTMLButtonElement) {
@@ -155,7 +156,6 @@
       selected = id;
     });
     canvas?.select(view.focus.get(id) ?? id);
-    drawers.select(id);
     panel.scrollTop = 0;
     if (report.open) {
       if (!panel.matches(":popover-open")) panel.showPopover();
@@ -218,7 +218,7 @@
     camera.arrange = undefined;
     camera.positions = undefined;
     held = false;
-    notes.scrollTop = 0;
+    conversation.scrollTop = 0;
   }
 
   function show(restored: Archive, link?: string) {
@@ -283,10 +283,10 @@
   $effect.pre(() => {
     if (!ready || route === "methodology") return;
     view;
-    scroll = notes.scrollTop;
+    scroll = conversation.scrollTop;
     const focused = document.activeElement;
     logFocus =
-      focused instanceof HTMLElement && notes.contains(focused)
+      focused instanceof HTMLElement && conversation.contains(focused)
         ? focused.dataset.node
         : undefined;
   });
@@ -306,27 +306,21 @@
       canvas?.destroy();
       canvas = null;
       if (!current) {
-        drawers.index({});
         return;
       }
-      notes.scrollTop = scroll;
-      drawers.index(current.cards);
-      canvas = graph(
-        map,
-        (id) => inspect(id),
-        dismiss,
-        current.cards,
-        { previous, camera },
-      );
+      conversation.scrollTop = scroll;
+      canvas = graph(map, (id) => inspect(id), dismiss, current.cards, {
+        previous,
+        camera,
+      });
       bindHover(current.cards);
       if (selected && current.records[selected]) {
         canvas.select(current.focus.get(selected) ?? selected);
-        drawers.select(selected);
       } else if (selected) dismiss();
       if (focusId)
         document.getElementById(focusId)?.focus({ preventScroll: true });
       if (logFocus)
-        notes
+        conversation
           .querySelector<HTMLElement>(
             '[data-node="' + CSS.escape(logFocus) + '"]',
           )
@@ -347,13 +341,13 @@
     map = query(".canvas .map");
     panel = query("#detail");
     panelHome = panel.parentElement!;
-    notes = query("#conversation");
+    conversation = query("#conversation");
     menu = query("#menu");
     report = query("#report");
-    drawers = installDrawers(inspect, {}, []);
+    drawers = notes.install();
     document.body.classList.add("investigation");
     map.style.removeProperty("--card-width");
-    if (!compact.matches) query("#notes-toggle").click();
+    if (!compact.matches) drawers.show(true);
 
     report.addEventListener(
       "close",
@@ -397,7 +391,7 @@
           document.querySelector(":modal,:popover-open")
         )
           return;
-        if (!drawers.escape(panel.hidden)) dismiss();
+        if (!drawers.escape(!inspectionVisible)) dismiss();
       },
       { signal },
     );
@@ -409,8 +403,6 @@
       },
       { signal },
     );
-    query("#close-relations").onclick = () =>
-      query<HTMLDialogElement>("#relations").close();
 
     const methodology = mountMethodology();
 
@@ -582,18 +574,27 @@
     }}
   />
   <ReplayImport visible={!archive} {imports} />
+  {#snippet notebook()}<Journal
+      state={notes}
+      cards={view?.cards ?? {}}
+      select={(id) => inspect(id)}
+      {selected}
+      logLabel={t(
+        ["en", "pt"].includes(locale.code) ? "Log" : "Investigation log",
+      )}
+      nodesLabel={t("Nodes")}
+    >
+      {@render log()}
+    </Journal>{/snippet}
   <GraphWorkspace
+    {notes}
+    {notebook}
     visible={!!archive}
     replay={{
       inspector,
       report: reportView,
       trigger,
-      log,
       notesTitle: t("Investigation log"),
-      logLabel: t(
-        ["en", "pt"].includes(locale.code) ? "Log" : "Investigation log",
-      ),
-      nodesLabel: t("Nodes"),
       connections: t("Connections"),
       expanded,
       detailHidden: !inspectionVisible,

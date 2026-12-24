@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { workspace } from "./workspace.svelte.ts";
   import type { InspectorProps } from "./inspector.ts";
   import { caseHash } from "./home.ts";
   import { sourceLink } from "../projections/graph.ts";
@@ -13,6 +14,7 @@
   import PinButton from "./PinButton.svelte";
 
   let {
+    titleId,
     event: e,
     title,
     description,
@@ -26,7 +28,7 @@
     pin,
     preview,
     pinned,
-  }: InspectorProps = $props();
+  }: InspectorProps & { titleId?: string } = $props();
   const media = $derived(mediaFor(e));
   const context = $derived(
     !media && e.quote ? excerpt(parent?.detail ?? "", e.quote) : null,
@@ -48,11 +50,12 @@
       host.replaceChildren(...content.childNodes);
     };
   }
+  let stopButton = $state<HTMLButtonElement>();
 </script>
 
 {#if pin && preview}<PinButton {pin} label={t("Pin")} />{/if}
 {#if !pinned}<small>{description}</small>{/if}
-<h3 id={pin && !preview ? "detail-title" : undefined}>{title}</h3>
+<h3 id={titleId ?? (pin && !preview ? "detail-title" : undefined)}>{title}</h3>
 {#if pin && !preview}<PinButton {pin} label={t("Pin")} />{/if}
 {#if stance}<p class="card-assessment">{stance}</p>{/if}
 
@@ -130,6 +133,8 @@
       type="button"
       class="control compact"
       onclick={(event) => actions?.stop?.(event.currentTarget)}
+      disabled={!!stopButton && workspace.pending.has(stopButton)}
+      bind:this={stopButton}
     >
       {t("Stop this thread")}
     </button>

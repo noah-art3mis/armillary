@@ -2,9 +2,7 @@ import type { InvestigationEvent } from "../domain/events.ts";
 import type { createInspector } from "./inspector.ts";
 import type { EventKind } from "../domain/events.ts";
 
-export type RenderInspector = ReturnType<
-  typeof createInspector
->["renderInspector"];
+export type Describe = ReturnType<typeof createInspector>["describe"];
 type Example = {
   [K in EventKind]: [
     type: K,

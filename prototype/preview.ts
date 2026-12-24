@@ -1,14 +1,14 @@
 import { element as $ } from "../web/elements.ts";
 
 // The preview never selects a node or steals focus from the workbench.
-export function nodePreview(detail: HTMLElement, render: (id: string) => void) {
+export function nodePreview(
+  state: { inspecting(): boolean; previewing(): boolean; display(): void },
+  render: (id: string, above: boolean) => void,
+) {
   let timer: ReturnType<typeof setTimeout>;
   function clear() {
     clearTimeout(timer);
-    if (!detail.inert) return;
-    detail.hidden = true;
-    detail.inert = false;
-    delete detail.dataset.above;
+    if (state.previewing()) state.display();
   }
   function bind(records: object) {
     for (const id of Object.keys(records)) {
@@ -17,20 +17,18 @@ export function nodePreview(detail: HTMLElement, render: (id: string) => void) {
         if (
           e.pointerType === "touch" ||
           e.buttons ||
-          !detail.hidden ||
+          state.inspecting() ||
           document.querySelector("#skip:not([hidden]),:modal")
         )
           return;
         timer = setTimeout(() => {
           if (
             !node.isConnected ||
-            !detail.hidden ||
+            state.inspecting() ||
             document.querySelector(":modal")
           )
             return;
-          detail.inert = true;
-          detail.dataset.above = String(node.dataset.below === "false");
-          render(id);
+          render(id, node.dataset.below === "false");
         }, 550);
       };
       node.onpointerleave = clear;
@@ -55,13 +53,13 @@ export function bindPopover(
   const show = () => {
     if (card && (!$("detail").hidden || document.querySelector(":modal")))
       return;
-    const body = document.createElement("div");
-    body.className = "token-inspector";
+    const pop = $("citation-preview");
+    const body = pop.querySelector<HTMLDivElement>(
+      ":scope > .token-inspector",
+    )!;
     const host = render(body);
     if (!host) return;
-    const pop = $("citation-preview");
     if (pop.parentNode !== host) host.append(pop);
-    pop.replaceChildren(body);
     const r = b.getBoundingClientRect();
     const area = card ? b.closest(".canvas") : null;
     const topEdge = Math.max(

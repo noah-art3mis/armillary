@@ -1,7 +1,3 @@
-import { flushSync, mount, unmount } from "svelte";
-import DesignTokens from "./DesignTokens.svelte";
-import type { RenderInspector } from "./token-examples.ts";
-
 const typography = [
   "fontSize",
   "fontFamily",
@@ -109,24 +105,4 @@ export function auditControls(
     if (changes.length) differences.push({ name, variant, changes });
   }
   return { differences, checked, measured, unclassified: [...unclassified] };
-}
-
-let page: ReturnType<typeof mount> | undefined;
-
-export function clearTokens() {
-  if (!page) return;
-  void unmount(page);
-  page = undefined;
-}
-
-export function renderTokens(
-  container: HTMLElement,
-  renderInspector: RenderInspector,
-) {
-  clearTokens();
-  page = mount(DesignTokens, {
-    target: container,
-    props: { container, renderInspector, auditControls },
-  });
-  flushSync();
 }

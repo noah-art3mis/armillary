@@ -47,7 +47,7 @@ export function composer({
     workspace.message = "#" + numberFor(id) + " " + text;
     workspace.target = id;
     if (compact.matches) select(null);
-    if ($("notes").hidden) $("notes-toggle").click();
+    if (!workspace.notesOpen) workspace.showNotes(true);
     sheet.showLog();
     flushSync();
     $("message").focus();

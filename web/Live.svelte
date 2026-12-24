@@ -7,6 +7,19 @@
   import GraphWorkspace from "../ui/GraphWorkspace.svelte";
   import Methodology from "../ui/Methodology.svelte";
   import Overlays from "../ui/Overlays.svelte";
+  import BenchmarkPicker from "./BenchmarkPicker.svelte";
+  import type { Logo } from "../prototype/chrome.ts";
+  let logo = $state<Logo>("Original");
+  let benchmarks: BenchmarkPicker;
+  function showBenchmarks() {
+    if (!homeState.submitting && homeState.actions && homeState.api)
+      benchmarks.open({
+        api: homeState.api,
+        hosted: () => !!homeState.account,
+        t: homeState.t,
+        openSample: homeState.actions.openSample,
+      });
+  }
   import Home from "./Home.svelte";
   import Settings from "./Settings.svelte";
   import Library from "./Library.svelte";
@@ -16,14 +29,65 @@
   let dialogs: CaseDialogs;
   import CaseStatus from "./CaseStatus.svelte";
   let header: Header;
-  let back = $state("#start");
+  import { MediaQuery } from "svelte/reactivity";
+  import InvestigationSheet from "./InvestigationSheet.svelte";
+  import Inspector from "./Inspector.svelte";
+  import InspectorLinks from "./InspectorLinks.svelte";
+  import MethodLinks from "../prototype/MethodLinks.svelte";
+  import type { Topic } from "../prototype/methodology.ts";
+  import { methodState } from "../ui/method-state.svelte.ts";
+  import DesignTokens from "./DesignTokens.svelte";
+  import { auditControls } from "./tokens.ts";
+  let tokens = $state<HTMLElement>();
+  let tokenTheme = $state(false);
+  const compact = new MediaQuery("(max-width: 959px)");
+  let sheet: InvestigationSheet;
+  export function investigationSheet() {
+    return sheet;
+  }
+  export function openReport() {
+    reportDialog.open();
+  }
+  function describeMethod(item: Topic) {
+    return workspace.describe?.(
+      {
+        type: item.kind.toLowerCase(),
+        title: item.label,
+        detail: item.detail,
+        url: item.href,
+      },
+      item.code,
+    );
+  }
   let reportDialog: LiveReport;
 </script>
 
-<main id="workbench">
+<svelte:window
+  onhashchange={() =>
+    location.hash.startsWith("#sign-in=")
+      ? location.reload()
+      : workspace.navigate?.()}
+  onpagehide={() => workspace.disconnect?.()}
+  onpageshow={(event) => {
+    if (event.persisted) workspace.navigate?.();
+  }}
+/>
+<svelte:document onkeydown={(event) => workspace.escape?.(event)} />
+{#snippet inspector()}
+  {#if workspace.detail}{#key workspace.detail.event.id}<Inspector
+        {...workspace.detail}
+      />{/key}{/if}
+{/snippet}
+<main
+  id="workbench"
+  hidden={workspace.route === "methodology"}
+  inert={workspace.returning || workspace.route === "tokens"}
+>
   <Header
     bind:this={header}
-    rememberRoute={() => (back = location.hash || "#start")}
+    bind:logo
+    {showBenchmarks}
+    rememberRoute={() => (workspace.back = location.hash || "#start")}
     transfer={transfers}
     t={workspace.t}
     spending={workspace.spending}
@@ -44,9 +108,24 @@
     {#snippet status()}<CaseStatus
         editBudget={() => dialogs.editBudget()}
       />{/snippet}
-  </Header><Home /><Settings /><Library /><CaseDialogs
-    bind:this={dialogs}
-  /><GraphWorkspace visible={!!workspace.view}>
+  </Header><Home {logo} /><Settings /><Library /><BenchmarkPicker
+    bind:this={benchmarks}
+  /><CaseDialogs bind:this={dialogs} /><GraphWorkspace
+    visible={!!workspace.view}
+    detail={{
+      inspector,
+      visible: !!workspace.detail,
+      id: workspace.detail?.event.id,
+      dismiss: () => workspace.dismiss(),
+      connections: workspace.detail?.actions?.connections,
+    }}
+    notes={{
+      open: workspace.notesOpen,
+      covered: compact.current && workspace.notesOpen,
+      toggle: () => workspace.showNotes(!workspace.notesOpen),
+      close: () => workspace.closeNotes(),
+    }}
+  >
     {#snippet report()}<LiveReport bind:this={reportDialog} />{/snippet}
     {#snippet summary()}
       <h2
@@ -70,23 +149,57 @@
     {#snippet journal()}<div
         id="investigation-sheet"
         class="flex min-h-0 flex-1 flex-col"
-      ></div>
+      >
+        <InvestigationSheet
+          bind:this={sheet}
+          inspect={(id) => workspace.onInspect(id)}
+        />
+      </div>
       <MessageComposer />{/snippet}
   </GraphWorkspace>
 </main>
-<main id="token-page" hidden>
+<main id="token-page" hidden={workspace.route !== "tokens"}>
   <div id="token-nav">
-    <a id="tokens-back" href={back}>← Back to Armillary</a><button
+    <a id="tokens-back" href={workspace.back}>← Back to Armillary</a><button
       id="token-theme"
       onclick={() => {
         header.toggleTheme();
-        workspace.refreshTokens();
+        tokenTheme = !tokenTheme;
       }}
       class="control compact"
     >
       {labels.t("Switch theme")}
     </button>
   </div>
-  <section id="tokens"></section>
+  <section id="tokens" bind:this={tokens}>
+    {#if workspace.route === "tokens" && workspace.describe && tokens}{#key tokenTheme}<DesignTokens
+          container={tokens}
+          describe={workspace.describe}
+          {auditControls}
+        />{/key}{/if}
+  </section>
 </main>
-<Methodology {back} live /><Overlays live />
+<Methodology back={workspace.back} live>
+  {#snippet inspector()}
+    {#if methodState.item}
+      {const details = $derived(describeMethod(methodState.item))}
+      {#if details}<Inspector {...details} titleId="detail-title" />{/if}
+    {/if}
+    {#if methodState.links}<MethodLinks {...methodState.links} />{/if}
+  {/snippet}
+</Methodology>
+<Overlays live title={workspace.relations?.title}>
+  {#snippet preview()}
+    {#if methodState.visible && methodState.preview}
+      {const details = $derived(describeMethod(methodState.preview))}
+      {#if details}<Inspector {...details} />{/if}
+    {:else if workspace.preview}
+      {#key workspace.preview.event.id}<Inspector
+          {...workspace.preview}
+        />{/key}
+    {/if}
+  {/snippet}
+  {#snippet relationships()}
+    {#if workspace.relations}<InspectorLinks {...workspace.relations} />{/if}
+  {/snippet}
+</Overlays>

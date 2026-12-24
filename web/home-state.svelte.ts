@@ -30,6 +30,7 @@ type HomeState = {
   editingKey?: Payer;
   actions?: {
     showSettings(focusEmail?: boolean): Promise<void>;
+    openSample(item: Sample): void;
     showLibrary(): void;
     submit(): Promise<void>;
     deleteAttachment(attachment: Attachment): void;

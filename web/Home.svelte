@@ -1,4 +1,7 @@
 <script lang="ts">
+  import Brand from "../ui/Brand.svelte";
+  import type { Logo } from "../prototype/chrome.ts";
+  let { logo }: { logo: Logo } = $props();
   import Byline from "../ui/Byline.svelte";
   import { labels } from "../ui/labels.svelte.ts";
   import StarTargets from "./StarTargets.svelte";
@@ -84,6 +87,7 @@
     id="home-brand"
     class="grid justify-items-center text-center gap-2 mb-[clamp(32px,6vh,64px)]"
   >
+    {#if homeState.visible}<Brand home {logo} />{/if}
     <p class="tagline">{tagline}</p>
   </div>
   <h2 class="text-[clamp(21px,4vw,32px)] text-center mb-5">

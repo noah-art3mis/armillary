@@ -4,7 +4,7 @@
   import { references, eventTitle } from "./events.ts";
   import { onMount, flushSync } from "svelte";
   let message: HTMLTextAreaElement;
-  let send: HTMLButtonElement;
+  let send = $state<HTMLButtonElement>();
   const ids = $derived.by(() => {
     try {
       return references(workspace.view?.events ?? [], workspace.message);
@@ -32,7 +32,7 @@
   function submit(event: SubmitEvent) {
     event.preventDefault();
     const text = workspace.message.trim();
-    if (!workspace.view || !text) return;
+    if (!send || !workspace.view || !text) return;
     try {
       references(workspace.view.events, text);
     } catch (error) {
@@ -136,7 +136,8 @@
         )
           return;
         event.preventDefault();
-        if (!event.repeat && !send.disabled) send.click();
+        if (send && !event.repeat && !workspace.pending.has(send))
+          message.form?.requestSubmit(send);
       }}
       bind:this={message}
       value={workspace.message}
@@ -146,7 +147,12 @@
       placeholder={labels.t("Ask about #04 or correct a detail")}
       rows="1"
       required></textarea>
-    <button id="send" bind:this={send} class="control compact primary">
+    <button
+      id="send"
+      disabled={!!send && workspace.pending.has(send)}
+      bind:this={send}
+      class="control compact primary"
+    >
       {labels.t("Send")}
     </button>
   </div>

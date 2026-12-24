@@ -19,22 +19,17 @@ import { labels } from "../ui/labels.svelte.ts";
 import { english, languageFor, translate } from "./language.ts";
 import { costPopover, costSummary } from "./costs.ts";
 import { impact } from "./events.ts";
-import { reportDialog, investigationSheet } from "./panels.ts";
+import { reportDialog } from "./panels.ts";
 import { installDrawers } from "../prototype/drawers.ts";
 
 import { transfers } from "./transfers.svelte.ts";
-import { renderTokens } from "./tokens.ts";
+
 import { element as $ } from "./elements.ts";
 
-const { showMethodology, useMethodInspector } = mountMethodology();
-
-type MethodNode = {
-  code: string;
-  kind: string;
-  label: string;
-  detail?: string;
-  href?: string;
-};
+import { live } from "./mount.ts";
+import { graphState } from "../ui/graph-state.svelte.ts";
+import { journal } from "./journal.ts";
+const { showMethodology } = mountMethodology();
 let t: Translate = english;
 
 const compact = matchMedia("(max-width: 959px)");
@@ -45,13 +40,17 @@ workspace.onInspect = (id) => {
   drawers.reveal(id);
   select(id);
 };
-const sheet = investigationSheet(workspace.onInspect);
-const drawers = installDrawers(
-  (id: string) => select(id),
-  undefined,
-  [],
-  () => flushSync(sheet.draw),
-);
+const sheet = live.investigationSheet();
+const drawers = installDrawers({
+  get open() {
+    return workspace.notesOpen;
+  },
+  setOpen(open) {
+    flushSync(() => (workspace.notesOpen = open));
+  },
+});
+workspace.showNotes = drawers.show;
+workspace.closeNotes = drawers.dismiss;
 trackHeight($("case-summary"), $("example"), "--claim-height");
 
 let imported: Investigation | undefined;
@@ -70,26 +69,20 @@ async function operation(
   control: HTMLButtonElement,
   task: () => Promise<void>,
 ) {
-  if (control.disabled) return;
+  if (workspace.pending.has(control)) return;
   const owner = getRevision();
   error("");
-  control.disabled = true;
+  workspace.pending.add(control);
   try {
     await task();
   } catch (e) {
     if (owner === getRevision())
       error(e instanceof Error ? e.message : String(e));
   } finally {
-    control.disabled = false;
+    workspace.pending.delete(control);
   }
 }
 
-const header = document.querySelector("#workbench header")!;
-const brand = header.querySelector("h1")!;
-function tokens() {
-  renderTokens($("tokens"), renderInspector);
-}
-workspace.refreshTokens = tokens;
 function render(data: View) {
   const replaying = workspace.playback?.original;
   setLanguage(replaying ?? data);
@@ -111,14 +104,16 @@ function render(data: View) {
     view: snapshot,
     t,
     chip,
-    openReport: () => $("open-report").click(),
+    openReport: live.openReport,
     citation,
   };
   // The graph reads toolbar geometry and journal positions synchronously.
   flushSync();
   costs.refresh();
+  const step = workspace.playback && journal(data.events, snapshot).at(-1);
+  graphState.step =
+    step && !step.errors && !data.failures?.length ? step.event.id : undefined;
   graph.draw();
-  notes();
   detail();
   if (!running) disconnect();
   else
@@ -130,35 +125,14 @@ function render(data: View) {
       },
       () => {
         workspace.lost = true;
-        document
-          .getElementById("node-claim")
-          ?.setAttribute("aria-busy", "false");
+        graphState.lost = true;
         error(t("Connection lost. Reload to check the saved investigation."));
       },
     );
 }
-function notes() {
-  if (workspace.playback) {
-    const row = $("conversation").lastElementChild;
-
-    if (row instanceof HTMLElement)
-      document
-        .getElementById("node-" + row.dataset.event)
-        ?.setAttribute("aria-current", "step");
-  }
-  drawers.select(workspace.selected);
-}
 function detail() {
-  const current = active();
-
-  const e = byId(workspace.selected);
-  const affected = new Set(impact(current.events, workspace.selected));
-  for (const id of Object.keys(graph.cards))
-    document
-      .getElementById("node-" + id)
-      ?.toggleAttribute("data-affected", affected.has(id));
-  $("detail").hidden = !e;
-  if (e) inspect(e);
+  graphState.affected = new Set(impact(active().events, workspace.selected));
+  inspect(byId(workspace.selected));
 }
 const allowMotion = matchMedia("(prefers-reduced-motion: no-preference)");
 const navigateSky = homeSky(
@@ -173,7 +147,7 @@ workspace.onRun = (control) =>
       : { action: "resume", budget: workspace.budget ?? null },
   );
 
-document.addEventListener("keydown", (event) => {
+workspace.escape = (event) => {
   if (event.key !== "Escape") return;
   if ($("citation-preview").matches(":popover-open")) {
     event.preventDefault();
@@ -181,9 +155,9 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   if (document.querySelector(":modal,:popover-open")) return;
-  if (!drawers.escape($("detail").hidden) && workspace.selected)
-    $("dismiss").click();
-});
+  if (!drawers.escape(!workspace.detail) && workspace.selected)
+    workspace.dismiss();
+};
 transfers.session = {
   api,
   error,
@@ -220,16 +194,13 @@ const { navigate, revision: getRevision } = navigation({
     graph.reset();
     draft.reset();
   },
-  tokens,
   home() {
     setLanguage(null);
-    $("home-brand").prepend(brand);
     return home();
   },
   showCase(data, returnId) {
-    header.prepend(brand);
     render(data);
-    if (!compact.matches) $("notes-toggle").click();
+    if (!compact.matches) drawers.show(true);
     if (returnId && byId(returnId)) select(returnId);
   },
   error,
@@ -262,7 +233,6 @@ const graph = caseGraph({
   view,
   t: translateKey,
   sheet,
-  drawers,
   detail,
   changeSelection(id) {
     workspace.selected = id;
@@ -293,7 +263,8 @@ const dialog = reportDialog(report, {
 const {
   pinned,
   inspect,
-  renderInspector,
+  describe,
+  dismiss,
   bindPreview,
   chip,
 
@@ -327,19 +298,8 @@ workspace.onLanguage = () => {
     home().catch((e) => error(e instanceof Error ? e.message : String(e)));
   }
 };
-useMethodInspector(
-  (body: HTMLElement, item: MethodNode) =>
-    renderInspector(
-      body,
-      {
-        type: item.kind.toLowerCase(),
-        title: item.label,
-        detail: item.detail,
-        url: item.href,
-      },
-      item.code,
-    ).title,
-);
+workspace.describe = describe;
+workspace.dismiss = dismiss;
 setLanguage(null);
 async function boot() {
   try {

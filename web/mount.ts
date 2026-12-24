@@ -1,3 +1,3 @@
-import {mount} from "svelte";
+import { mount, flushSync } from "svelte";
 import Live from "../web/Live.svelte";
-mount(Live,{target:document.body});
+export const live = flushSync(() => mount(Live, { target: document.body }));

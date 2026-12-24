@@ -2,7 +2,7 @@
   import { labels } from "../ui/labels.svelte.ts";
   import { onMount } from "svelte";
   import type { auditControls } from "./tokens.ts";
-  import type { RenderInspector } from "./token-examples.ts";
+  import type { Describe } from "./token-examples.ts";
   import TokenControlCopy from "./TokenControlCopy.svelte";
   import TokenExamples from "./TokenExamples.svelte";
   import { caseTab, caseQuery } from "./sheet-controls.ts";
@@ -11,11 +11,11 @@
 
   let {
     container,
-    renderInspector,
+    describe,
     auditControls: auditMountedControls,
   }: {
     container: HTMLElement;
-    renderInspector: RenderInspector;
+    describe: Describe;
     auditControls: typeof auditControls;
   } = $props();
 
@@ -298,7 +298,7 @@
   </div>
 </section>
 
-<TokenExamples {renderInspector} />
+<TokenExamples {describe} />
 
 <section class="token-colors">
   <h3>Palette</h3>

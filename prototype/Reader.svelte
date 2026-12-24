@@ -1,11 +1,8 @@
 <script lang="ts">
   import { methodState } from "../ui/method-state.svelte.ts";
   import { records } from "./session.ts";
-  let id = $state<string>();
-  const item = $derived(id ? records[id] : undefined);
-  export function show(next: string) {
-    id = next;
-  }
+  let { id }: { id: string } = $props();
+  const item = $derived(records[id]);
 </script>
 
 {#if item}

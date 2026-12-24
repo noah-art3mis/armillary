@@ -6,7 +6,6 @@
   import { icon } from "./icons.ts";
   import { flushSync, onMount } from "svelte";
   import {
-    benchmarkRequests,
     datasets,
     matchingCases,
     shuffled,
@@ -125,18 +124,17 @@
     if (next === undefined) return;
     event.preventDefault();
     tabs[next].focus();
-    tabs[next].click();
+    if (datasets[next] !== dataset) void load(datasets[next]);
+  }
+  export function open(options: BenchmarkSession) {
+    session = options;
+    dialog.showModal();
+    void load(dataset);
   }
   onMount(() => {
     resize = new ResizeObserver(fill);
-    const unsubscribe = benchmarkRequests.subscribe((options) => {
-      if (!options) return;
-      session = options;
-      dialog.showModal();
-      void load(dataset);
-    });
     return () => {
-      unsubscribe();
+      controller?.abort();
       resize.disconnect();
     };
   });

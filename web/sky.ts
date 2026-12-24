@@ -1,3 +1,4 @@
+import { homeState } from "./home-state.svelte.ts";
 import { element as $ } from "./elements.ts";
 import { catalog } from "./star-data.ts";
 import { figures, chart } from "./constellations.ts";
@@ -174,7 +175,6 @@ export function homeSky(canvas: HTMLCanvasElement, motion: MediaQueryList) {
       if (button) pen.shadowBlur = 0;
     }
   }
-  const home = canvas.closest<HTMLElement>("#home")!;
   let pointer: { x: number; y: number } | null = null,
     frame: number | undefined;
   const repaint = () => {
@@ -191,7 +191,7 @@ export function homeSky(canvas: HTMLCanvasElement, motion: MediaQueryList) {
   document.addEventListener("pointermove", (event) => {
     if (
       !stars ||
-      home.hidden ||
+      !homeState.visible ||
       !motion.matches ||
       event.pointerType === "touch"
     )

@@ -1,3 +1,4 @@
+import { workspace } from "./workspace.svelte.ts";
 import { element as $ } from "./elements.ts";
 
 export function graphTools() {
@@ -15,7 +16,7 @@ export function graphTools() {
       status.parentElement === $("case-summary")
         ? status.offsetWidth + inset
         : 0;
-    const right = $("notes").hidden ? 0 : notesSlot.offsetWidth + inset;
+    const right = !workspace.notesOpen ? 0 : notesSlot.offsetWidth + inset;
     const shift = Math.max(0, right - spare);
     const beside = spare - shift >= left;
     toolbar.style.setProperty("--shift", (beside ? -shift : 0) + "px");

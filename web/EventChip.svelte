@@ -4,12 +4,18 @@
     item,
     text,
     citation = false,
-  }: { item: Chip; text?: string; citation?: boolean } = $props();
+    excerpt = false,
+  }: {
+    item: Chip;
+    text?: string;
+    excerpt?: boolean;
+    citation?: boolean;
+  } = $props();
 </script>
 
 <button
   type="button"
-  class={["chip", { citation }]}
+  class={["chip", { citation, excerpt }]}
   data-node={item.id}
   data-number={item.code}
   aria-label={citation ? "#" + item.code + " " + item.title : undefined}

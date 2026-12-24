@@ -4,13 +4,18 @@
   let {
     history,
     select,
-  }: { history: typeof updates; select: (id: string) => void } = $props();
+    selected,
+  }: {
+    history: typeof updates;
+    selected: string;
+    select: (id: string) => void;
+  } = $props();
 </script>
 
 {#each history as entry (entry)}
   <p class="entry mx-4">
     {entry.text}<span class="mt-1 flex flex-wrap gap-x-3">
-      <References ids={entry.refs} {select} />
+      <References ids={entry.refs} {select} {selected} />
     </span>
   </p>
 {/each}

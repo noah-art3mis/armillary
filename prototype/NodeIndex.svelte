@@ -1,29 +1,22 @@
 <script lang="ts">
   import type { Index } from "./drawers.ts";
   let {
-    source,
+    source: cards,
+    selected,
     select,
     members,
   }: {
     source: Index;
+    selected?: string | null;
     select: (id: string) => void;
     members: WeakMap<HTMLElement, string[]>;
   } = $props();
-  let current = $state.raw<Index>();
-  const cards = $derived(current ?? source);
   const groups = $derived(
     Map.groupBy(
       Object.keys(cards),
       (id) => cards[id].groupName ?? cards[id].kindName ?? cards[id].kind,
     ),
   );
-  let selected = $state<string | null>();
-  export function index(items: Index) {
-    current = items;
-  }
-  export function highlight(id?: string | null) {
-    selected = id;
-  }
 </script>
 
 {#each groups as [label, ids] (label)}
