@@ -1,14 +1,13 @@
-import { mount, flushSync } from "svelte";
-import Connections from "./Connections.svelte";
+import { writable } from "svelte/store";
+import { flushSync } from "svelte";
 import { installIntake } from "./intake.ts";
 import { installBenchmarks } from "./benchmarks.ts";
 import { element as $ } from "./elements.ts";
-
 import { caseUrl, type transport } from "./transport.ts";
-import { hostedControls } from "./hosted.ts";
-
-import { writable } from "svelte/store";
+import { hostedControls, type Hosted } from "./hosted.ts";
+import { homeState, localReady, type LocalKeys } from "./home-state.svelte.ts";
 import { installChoices, type Provider } from "./models.ts";
+import { transfers } from "./transfers.svelte.ts";
 import type { Investigation } from "./workspace.ts";
 
 export const caseHash = (id: string) => "#case=" + encodeURIComponent(id);
@@ -24,10 +23,9 @@ export type Configuration = {
   providers: Provider[];
   cases: Pick<Summary, "id" | "title">[];
   searchProviders: Provider[];
-  localKeys?: Record<string, "missing" | "external" | "saved">;
-  hosted: Parameters<ReturnType<typeof hostedControls>["update"]>[0];
+  localKeys?: LocalKeys;
+  hosted?: Hosted | null;
 };
-
 export type HomeSession = {
   readonly revision: number;
   readonly current?: Pick<Investigation, "id" | "provider">;
@@ -49,138 +47,105 @@ export const library = writable<Library | null>(null);
 
 export function installHome(session: HomeSession) {
   const { api, operation, error, t } = session;
-  const account = hostedControls(api, t, home);
+  homeState.t = (key) => t(key);
+  homeState.api = api;
+  const account = hostedControls(api, home);
   const dialog = $<HTMLDialogElement>("settings");
-  const connections = mount(Connections, {
-    target: $("local-connections"),
-    props: {
-      dialog,
-      api,
-      changed: () => {
-        $("begin").dataset.available = String(connections.ready());
-      },
-    },
-  });
+  const saved = $<HTMLDialogElement>("saved");
   const intake = installIntake(session, account, home, caseHash, async () => {
-    if (!dialog.hasAttribute("data-local")) {
+    if (!homeState.localKeys) {
       dialog.showModal();
       return false;
     }
     if (!(await refreshSettings())) return false;
-    if (connections.ready()) return true;
-    connections.setup();
+    if (localReady()) return true;
+    homeState.setup?.();
     return false;
   });
   let initial = true;
   let caseTitles = new Map<string, string>();
-  function providerSettings(provider?: Provider) {
-    $("access").textContent = provider?.reason ? t(provider.reason) : "";
+  let configRequest = 0;
+
+  async function readConfig(): Promise<Configuration | undefined> {
+    const revision = session.revision;
+    const request = ++configRequest;
+    const config: Configuration = await api("/api/config");
+    if (session.revision === revision && request === configRequest)
+      return config;
   }
-  function updateSettings(
-    hosted: Configuration["hosted"],
-    localKeys: Configuration["localKeys"],
-  ) {
+
+  function updateSettings({
+    hosted,
+    localKeys,
+    providers,
+    searchProviders,
+    cases,
+  }: Configuration) {
+    homeState.t = (key) => t(key);
     account.update(hosted);
-    $("local-privacy").hidden = !localKeys;
-    $("guest-privacy").hidden = !hosted;
-    if (localKeys) {
-      connections.update(localKeys, t);
-      $("begin").dataset.available = String(connections.ready());
-      $("allowance").textContent = $("cost-text").textContent;
-    }
-  }
-  async function home() {
-    const n = session.revision;
-    const {
-      providers,
-      cases,
-      searchProviders,
-      hosted,
-      localKeys,
-    }: Configuration = await api("/api/config");
-    if (n !== session.revision) return;
-    updateSettings(hosted, localKeys);
-    caseTitles = new Map(cases.map((c) => [c.id, c.title]));
+    homeState.localKeys = localKeys;
+    homeState.access = localKeys
+      ? undefined
+      : providers.find((p) => p.id === session.current?.provider)?.reason;
     const live = providers.filter((p) => p.id !== "airport");
-    const select = $<HTMLButtonElement>("provider");
-    flushSync(() => installChoices(account.models(live), searchProviders, t));
-    if (localKeys) $<HTMLInputElement>("budget").placeholder = t("e.g. 1.00");
-    const update = () => {
-      const p = live.find((p) => p.id === select.value);
-      providerSettings(localKeys ? undefined : p);
-      $<HTMLButtonElement>("begin").disabled = intake.submitting;
-      $<HTMLButtonElement>("begin").dataset.available = String(
-        localKeys ? connections.ready() : !!p?.available,
-      );
-    };
-    select.onchange = update;
-    update();
-    $("home").hidden = !!session.current;
+    installChoices(account.models(live), searchProviders, t);
+    caseTitles = new Map(cases.map((c) => [c.id, c.title]));
+  }
+
+  async function home() {
+    const revision = session.revision;
+    const config = await readConfig();
+    if (revision !== session.revision) return;
+    flushSync(() => {
+      if (config) updateSettings(config);
+      homeState.visible = !session.current;
+    });
+    if (!config) return;
     if (
       initial &&
       !session.current &&
-      !cases.length &&
-      (localKeys?.openrouter === "missing" || localKeys?.exa === "missing") &&
+      !config.cases.length &&
+      !localReady() &&
       !location.hash
     )
-      connections.setup();
+      homeState.setup?.();
     initial = false;
   }
   installBenchmarks({
     hosted: () => account.enabled,
     api,
-    t: (key) => t(key),
+    t,
     openSample: intake.openSample,
-    busy: () => intake.submitting,
+    busy: () => homeState.submitting,
   });
   async function refreshSettings() {
-    if (session.current || dialog.hasAttribute("data-local")) {
-      const owner = session.revision;
-      try {
-        const { providers, hosted, localKeys }: Configuration =
-          await api("/api/config");
-        if (owner !== session.revision) return false;
-        updateSettings(hosted, localKeys);
-        providerSettings(
-          localKeys
-            ? undefined
-            : providers.find((p) => p.id === session.current?.provider),
-        );
-      } catch (e) {
-        error(e instanceof Error ? e.message : String(e));
-        return false;
-      }
+    if (!session.current && !homeState.localKeys) return true;
+    try {
+      const config = await readConfig();
+      if (!config) return false;
+      flushSync(() => updateSettings(config));
+      return true;
+    } catch (e) {
+      error(e instanceof Error ? e.message : String(e));
+      return false;
     }
-    return true;
   }
-  $("settings-toggle").onclick = async () => {
+
+  async function showSettings(focusEmail = false) {
     $("menu").hidePopover();
-    if (await refreshSettings()) dialog.showModal();
-  };
-  $("open-privacy").onclick = $("key-privacy").onclick = () =>
-    $<HTMLDialogElement>("privacy").showModal();
-  $("close-privacy").onclick = () => $<HTMLDialogElement>("privacy").close();
-  $("close-settings").onclick = () => $<HTMLDialogElement>("settings").close();
-  $("new-case").hidden = false;
-  const newInvestigation = $("new-case").cloneNode(true) as HTMLElement;
-  newInvestigation.id = "menu-new-case";
-  newInvestigation.onclick = () => $("menu").hidePopover();
-  $("new-case").before(newInvestigation);
-  $("cases").before($("new-case"));
-  const saved = $<HTMLDialogElement>("saved");
-  $("new-case").onclick = () => saved.close();
-  $("home-library").prepend(
-    $("menu-library").querySelector("svg")!.cloneNode(true),
-  );
-  for (const id of ["menu-library", "home-library"]) {
-    $(id).onclick = () => {
-      $("menu").hidePopover();
-      $("backup-error").textContent = "";
-      flushSync(() => {
-        void showCases();
-      });
-      saved.showModal();
-    };
+    if (await refreshSettings()) {
+      dialog.showModal();
+      if (focusEmail && !account.signedIn) $("account-email").focus();
+    }
+  }
+
+  function showLibrary() {
+    $("menu").hidePopover();
+    transfers.warning = "";
+    flushSync(() => {
+      void showCases();
+    });
+    saved.showModal();
   }
 
   function remove(button: HTMLButtonElement, id: string) {
@@ -202,7 +167,7 @@ export function installHome(session: HomeSession) {
     };
     library.set(state);
     try {
-      const cases = await api("/api/cases");
+      const cases: Summary[] = await api("/api/cases");
       if (!active()) return;
       caseTitles = new Map(cases.map((c) => [c.id, c.title]));
       library.set({ ...state, cases });
@@ -215,5 +180,19 @@ export function installHome(session: HomeSession) {
     }
   }
 
+  homeState.actions = {
+    showSettings,
+    showLibrary,
+    submit: intake.submit,
+    attach: intake.attach,
+    deleteAttachment: intake.deleteAttachment,
+    releaseDraft: intake.releaseDraft,
+    saveKey: account.saveKey,
+    chooseFunding: account.chooseFunding,
+    signIn: account.signIn,
+    signOut: account.signOut,
+    closeSettings: account.closeSettings,
+    focus: account.focus,
+  };
   return { home, account, caseTitle: (id: string) => caseTitles.get(id) };
 }

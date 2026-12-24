@@ -1,5 +1,6 @@
 <script lang="ts">
   import { transfers } from "./transfers.svelte.ts";
+  import { homeState } from "./home-state.svelte.ts";
   import { workspace } from "./workspace.svelte.ts";
   import Header from "../ui/Header.svelte";
   import GraphWorkspace from "../ui/GraphWorkspace.svelte";
@@ -26,6 +27,11 @@
     readonly={workspace.view?.readOnly}
     canReplay={workspace.actions?.replay}
     canExport={!!workspace.view && !workspace.playback}
+    home={homeState.visible}
+    hosted={!!homeState.account}
+    configured={homeState.configured}
+    showLibrary={() => homeState.actions?.showLibrary()}
+    showSettings={() => homeState.actions?.showSettings()}
   >
     {#snippet status()}<CaseStatus
         editBudget={() => dialogs.editBudget()}

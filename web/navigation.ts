@@ -1,3 +1,4 @@
+import { homeState } from "./home-state.svelte.ts";
 import { element as $ } from "./elements.ts";
 import { caseUrl, type transport } from "./transport.ts";
 import { workspace } from "./workspace.svelte.ts";
@@ -121,7 +122,7 @@ export function navigation({
     $("workbench").hidden = route === "methodology";
     showMethodology(route === "methodology");
     reset();
-    $("home").hidden = true;
+    homeState.visible = false;
     error("");
     try {
       if ($("workbench").hidden) return;

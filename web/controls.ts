@@ -1,23 +1,18 @@
 import { element as $ } from "./elements.ts";
 
 export function installControls() {
-  for (const [field, submit] of [
-    ["claim", "begin"],
-    ["message", "send"],
-  ]) {
-    $(field).addEventListener("keydown", (event) => {
-      if (
-        event.key !== "Enter" ||
-        event.shiftKey ||
-        event.isComposing ||
-        event.defaultPrevented
-      )
-        return;
-      event.preventDefault();
-      if (!event.repeat && !$<HTMLButtonElement>(submit).disabled)
-        $(submit).click();
-    });
-  }
+  const send = $<HTMLButtonElement>("send");
+  $("message").addEventListener("keydown", (event) => {
+    if (
+      event.key !== "Enter" ||
+      event.shiftKey ||
+      event.isComposing ||
+      event.defaultPrevented
+    )
+      return;
+    event.preventDefault();
+    if (!event.repeat && !send.disabled) send.click();
+  });
 }
 
 export function graphTools() {

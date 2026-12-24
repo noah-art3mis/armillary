@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LibraryIcon from "../web/LibraryIcon.svelte";
   import { icon } from "../web/icons.ts";
   import type { Snippet } from "svelte";
   let {
@@ -13,6 +14,11 @@
     canReplay,
     canExport,
     replay,
+    showLibrary,
+    showSettings,
+    home = false,
+    configured = false,
+    hosted = false,
   }: {
     status?: Snippet;
     transfer?: typeof import("../web/transfers.svelte.ts").transfers;
@@ -24,6 +30,11 @@
     readonly?: boolean;
     canReplay?: boolean;
     canExport?: boolean;
+    showLibrary?: () => void;
+    showSettings?: () => void;
+    home?: boolean;
+    configured?: boolean;
+    hosted?: boolean;
     replay?: {
       menu: Snippet;
       share: () => void;
@@ -33,6 +44,7 @@
   } = $props();
   let advanced = $state<HTMLDetailsElement>();
   const live = $derived(!!status && !replay);
+  let menu: HTMLElement;
 </script>
 
 <header
@@ -114,13 +126,21 @@
   <nav
     id="menu"
     popover
+    bind:this={menu}
     ontoggle={(e) => {
       transfer?.toggle();
       if (e.newState === "closed" && advanced) advanced.open = false;
     }}
   >
     {@render replay?.menu()}
-    <a hidden id="new-case" href="#start">
+    <a
+      hidden={!live || home}
+      id={live ? "menu-new-case" : "new-case"}
+      href="#start"
+      onclick={() => {
+        if (live) menu.hidePopover();
+      }}
+    >
       <svg aria-hidden="true" viewBox="0 0 24 24">
         <path d="M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M8.5 12h7M12 8.5v7" />
       </svg>New investigation
@@ -134,22 +154,13 @@
       >
         {@html icon("save")}Export data
       </button>
-      <button id="menu-library" aria-haspopup="dialog" aria-controls="saved">
-        <svg
-          viewBox="0 0 24 24"
-          width="18"
-          height="18"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.75"
-          aria-hidden="true"
-        >
-          <rect x="2" y="4" width="20" height="5" rx="1" />
-          <path
-            stroke-linecap="round"
-            d="M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9M9 13h6"
-          />
-        </svg><span>Saved investigations</span>
+      <button
+        id="menu-library"
+        aria-haspopup="dialog"
+        aria-controls="saved"
+        onclick={showLibrary}
+      >
+        <LibraryIcon /><span>Saved investigations</span>
       </button>
       <button
         hidden={!canReplay}
@@ -180,19 +191,23 @@
           )}
         </span>
       </button>
-      <a id="show-tokens" href="#tokens">
+      <a id="show-tokens" href="#tokens" hidden={hosted}>
         {@html icon("tokens")}Design tokens
-      </a><button id="settings-toggle">
+      </a><button id="settings-toggle" onclick={showSettings}>
         {@html icon("settings")}
         Settings
       </button>
       <details id="advanced" bind:this={advanced}>
         <summary id="advanced-label">{@html icon("advanced")}Advanced</summary>
-        <button hidden id="browse-averitec" aria-haspopup="dialog">
+        <button
+          hidden={!configured}
+          id="browse-averitec"
+          aria-haspopup="dialog"
+        >
           {@html icon("advanced")}
           <span>
             Benchmark cases<small
-              hidden
+              hidden={!hosted}
               id="benchmark-provider"
               class="block text-muted"
             >

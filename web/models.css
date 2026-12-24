@@ -1,36 +1,4 @@
-.provider-picker {
-  @apply p-5;
-}
-.provider-picker td[data-label="AA Index"] {
-  @apply text-accent font-semibold;
-}
-.provider-picker th,
-.provider-picker td {
-  @apply py-2 px-1 border-b border-line;
-}
-.provider-picker th {
-  @apply font-body;
-}
-.provider-picker button[aria-pressed="true"] {
-  @apply border-accent text-accent;
-}
 @media (max-width: 640px) {
-  .provider-picker {
-    @apply p-3;
-  }
-  #models thead {
-    @apply hidden;
-  }
-  #models tr {
-    @apply grid grid-cols-[repeat(5,1fr)];
-  }
-  #models td {
-    @apply py-1 px-0 text-center text-[12px];
-  }
-  #models td:first-child,
-  #models td[colspan] {
-    @apply col-span-full text-left border-0;
-  }
   #models td[data-label]::before {
     @apply capitalize block font-body;
     content: attr(data-label);

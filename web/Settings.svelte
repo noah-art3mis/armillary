@@ -1,11 +1,48 @@
 <script lang="ts">
-  import { flushSync } from "svelte";
+  import { onMount } from "svelte";
+  import { homeState, funding } from "./home-state.svelte.ts";
+  import Connections from "./Connections.svelte";
   import { icon } from "./icons.ts";
   import { models, search, type Row } from "./models.ts";
   import { defaultModel } from "../adapters/openrouter/catalog.ts";
-  let modelButton: HTMLButtonElement;
-  let searchButton: HTMLButtonElement;
+  let settingsDialog: HTMLDialogElement;
+  let privacyDialog: HTMLDialogElement;
+  let connections = $state<ReturnType<typeof Connections>>();
   let modelDialog: HTMLDialogElement;
+  let email = $state("");
+  let keys = $state({ openrouter: "", exa: "" });
+  const account = $derived(homeState.account);
+  const t = $derived(homeState.t);
+  const local = $derived(homeState.localKeys !== undefined);
+  const fundingChoice = $derived(funding());
+  const pausedForGuest = $derived(
+    account &&
+      !account.storageLow &&
+      !account.usage.sponsored &&
+      fundingChoice &&
+      Object.values(fundingChoice).includes("guest"),
+  );
+  const guestLimit = $derived(
+    account
+      ? "$" +
+          account.caseUsd.toFixed(2) +
+          " " +
+          t("per guest investigation") +
+          " · " +
+          account.dailyCases +
+          " " +
+          t("per day") +
+          " · " +
+          t("One at a time")
+      : "",
+  );
+  const busy = (key: string) => homeState.accountPending.includes(key);
+  onMount(() => {
+    homeState.setup = () => connections?.setup();
+    return () => {
+      homeState.setup = undefined;
+    };
+  });
   let searchDialog: HTMLDialogElement;
   const model = $derived($models.selected);
   const engine = $derived($search.selected);
@@ -20,21 +57,16 @@
     "example",
   ] as const;
   function choose(row: Row, picker: typeof models) {
-    const [dialog, button] =
-      picker === models
-        ? ([modelDialog, modelButton] as const)
-        : ([searchDialog, searchButton] as const);
-    flushSync(() => picker.select(row));
-    dialog.close();
-    button.dispatchEvent(new Event("change"));
+    picker.select(row);
+    (picker === models ? modelDialog : searchDialog).close();
   }
 </script>
 
 {#snippet option(row: Row, picker: typeof models, selected: Row | undefined)}
-  <td class="text-left pl-0">
+  <td class="text-left pl-0 py-2 pr-1 border-b border-line">
     <button
       type="button"
-      class="control compact"
+      class="control compact aria-pressed:border-accent aria-pressed:text-accent"
       data-provider={row.provider.id}
       aria-pressed={row === selected}
       disabled={row.disabled}
@@ -45,42 +77,113 @@
   </td>
 {/snippet}
 
-<dialog id="settings" aria-labelledby="settings-title">
-  <h3 id="settings-title">Settings</h3>
-  <button id="close-settings" class="close" aria-label="Close settings"
+<svelte:window onfocus={() => homeState.actions?.focus()} />
+<dialog
+  id="settings"
+  bind:this={settingsDialog}
+  data-local={local ? "" : undefined}
+  aria-labelledby={homeState.editingKey ? "key-title" : "settings-title"}
+  class={[
+    "m-auto rounded-xl border border-line bg-panel text-ink backdrop:bg-[#0007]",
+    local
+      ? [
+          homeState.editingKey ? "w-[min(94vw,484px)]" : "w-[min(94vw,520px)]",
+          "p-[clamp(20px,5vw,32px)] font-body text-[15px]/[1.5]",
+        ]
+      : "w-[min(440px,94vw)] p-6 max-[380px]:px-3",
+  ]}
+  onclose={() => {
+    keys = { openrouter: "", exa: "" };
+    homeState.actions?.closeSettings();
+    connections?.overview();
+  }}
+>
+  <h3
+    id="settings-title"
+    hidden={!!homeState.editingKey}
+    class={[
+      "pr-6",
+      local &&
+        "font-display text-[clamp(25px,5vw,30px)] leading-[1.16] font-medium tracking-[-0.025em]",
+    ]}
+  >
+    Settings
+  </h3>
+  <button
+    id="close-settings"
+    class="close"
+    aria-label="Close settings"
+    onclick={() => settingsDialog.close()}
   ></button>
-  <div id="local-connections"></div>
-  <div class="local-only" id="local-cost">
+  <div id="local-connections">
+    {#if homeState.api && local}
+      <Connections
+        bind:this={connections}
+        api={homeState.api}
+        dialog={() => settingsDialog}
+      />
+    {/if}
+  </div>
+  <div
+    class="local-only mt-4 font-body text-[14px]/[1.45] text-muted"
+    id="local-cost"
+    hidden={!local}
+  >
     <span id="cost-text">
       Local checks use your OpenRouter and Exa credits. Free daily checks are
       only available in the hosted app.
     </span>
     <button
       type="button"
-      class="text-action"
+      class="text-action underline-offset-[0.2em]"
       id="key-privacy"
+      onclick={() => privacyDialog.showModal()}
       aria-haspopup="dialog"
     >
       Privacy
     </button>
   </div>
-  <div id="settings-fields" class="font-body text-[14px]/[1.4]">
-    <h4 class="local-only">New investigations</h4>
-    <p id="guest-start">
+  <div
+    id="settings-fields"
+    class={[
+      "font-body text-[14px]/[1.4] [&_p]:text-muted [&_p]:mt-1",
+      local && "border-t border-line pt-5 mt-5 [&_label]:font-normal",
+    ]}
+    hidden={local && (!!homeState.editingKey || !homeState.visible)}
+  >
+    <h4
+      class="local-only font-body font-semibold text-[17px]/[1.4]"
+      hidden={!local}
+    >
+      New investigations
+    </h4>
+    <p
+      id="guest-start"
+      hidden={!account || !homeState.visible || !!pausedForGuest}
+    >
       Start with guest credits. You only need API keys to use your own credits.
     </p>
-    <section class="mt-3">
-      <strong>Model provider</strong>
-      <label class="local-only" for="provider">Model</label>
-      <p id="model-info">
+    <section
+      class={[
+        "mt-3",
+        local &&
+          "flex flex-wrap items-center justify-between gap-3 max-[480px]:flex-col max-[480px]:items-stretch max-[480px]:gap-1",
+      ]}
+    >
+      <strong hidden={local}>Model provider</strong>
+      <label class="local-only" for="provider" hidden={!local}>Model</label>
+      <p id="model-info" hidden={local}>
         OpenRouter provides the AI model that analyzes the evidence.
       </p>
       <button
-        aria-describedby="model-info"
+        aria-describedby={local ? undefined : "model-info"}
         type="button"
-        class="control"
+        class={[
+          "control [&_svg]:flex-none max-[380px]:px-2",
+          local ? "m-0 w-auto max-w-full" : "w-full mt-2",
+        ]}
         id="provider"
-        bind:this={modelButton}
+        hidden={!homeState.visible}
         value={model?.provider.id}
         data-model-id={model?.modelId}
         title={model
@@ -90,20 +193,44 @@
         aria-haspopup="dialog"
         aria-controls="models"
       >
-        {@html icon("provider")}<span>{model?.label ?? ""}</span>
+        {@html icon("provider")}<span class="overflow-hidden text-ellipsis">
+          {model?.label ?? ""}
+        </span>
       </button>
-      <p id="access"></p>
-      <form id="openrouter-connect" hidden>
+      <p id="access" class="mx-0 wrap-anywhere" hidden={local}>
+        {t(
+          homeState.visible
+            ? (model?.provider.reason ?? "")
+            : (homeState.access ?? ""),
+        )}
+      </p>
+      <form
+        id="openrouter-connect"
+        hidden={!account || account.connected.openrouter}
+        onsubmit={(event) => {
+          event.preventDefault();
+          if (busy("openrouter")) return;
+          const key = keys.openrouter;
+          keys.openrouter = "";
+          void homeState.actions?.saveKey("openrouter", key);
+        }}
+      >
         <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
           <input
             id="openrouter-key"
+            bind:value={keys.openrouter}
+            disabled={busy("openrouter")}
             type="password"
             required
-            class="control compact"
+            class="control compact flex-[1_1_10em] max-[380px]:basis-full"
             placeholder="OpenRouter API key"
             aria-label="OpenRouter API key"
             autocomplete="off"
-          /><button class="control compact" id="save-openrouter">
+          /><button
+            class="control compact"
+            id="save-openrouter"
+            disabled={busy("openrouter")}
+          >
             Save key
           </button>
         </div>
@@ -111,16 +238,34 @@
       <div
         id="openrouter-saved"
         class="mt-2 flex flex-wrap items-center justify-between gap-2"
-        hidden
+        hidden={!account?.connected.openrouter}
       >
         <label>
-          <input type="checkbox" id="openrouter-guest" /> Use guest credits
-        </label><button class="control compact" id="forget-openrouter">
+          <input
+            type="checkbox"
+            id="openrouter-guest"
+            checked={homeState.useGuest.openrouter}
+            disabled={busy("openrouter")}
+            onchange={(event) =>
+              homeState.actions?.chooseFunding(
+                "openrouter",
+                event.currentTarget.checked,
+              )}
+          /> Use guest credits
+        </label><button
+          class="control compact"
+          id="forget-openrouter"
+          disabled={busy("openrouter")}
+          onclick={() => homeState.actions?.saveKey("openrouter", null)}
+        >
           Disconnect
         </button>
       </div>
     </section>
-    <section class="mt-4 border-t border-line pt-3">
+    <section
+      class="mt-4 border-t border-line pt-3"
+      hidden={local || (!homeState.visible && !account)}
+    >
       <strong>Search provider</strong>
       <p id="search-info">
         Exa searches the web for sources to check the claim.
@@ -129,12 +274,12 @@
         aria-describedby="search-info"
         type="button"
         id="search-provider"
-        bind:this={searchButton}
+        hidden={!homeState.visible}
         value={engine?.provider.id}
         title={engine ? (engine.hint ?? searchTitle) : undefined}
         aria-label={engine ? searchTitle + " · " + engine.status : undefined}
         onclick={() => searchDialog.showModal()}
-        class="control search-picker"
+        class="control search-picker mt-2 w-full flex-none [&_svg]:flex-none [&_span]:inline-flex [&_span]:items-center [&_span]:gap-2"
         aria-haspopup="dialog"
         aria-controls="search-providers"
       >
@@ -142,71 +287,141 @@
           {engine?.label ?? ""}
         </span>
       </button>
-      <form id="exa-connect" hidden>
+      <form
+        id="exa-connect"
+        hidden={!account || account.connected.exa}
+        onsubmit={(event) => {
+          event.preventDefault();
+          if (busy("exa")) return;
+          const key = keys.exa;
+          keys.exa = "";
+          void homeState.actions?.saveKey("exa", key);
+        }}
+      >
         <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
           <input
             id="exa-key"
+            bind:value={keys.exa}
+            disabled={busy("exa")}
             type="password"
             required
-            class="control compact"
+            class="control compact flex-[1_1_10em] max-[380px]:basis-full"
             placeholder="Exa API key"
             aria-label="Exa API key"
             autocomplete="off"
-          /><button class="control compact" id="save-exa">Save key</button>
+          /><button
+            class="control compact"
+            id="save-exa"
+            disabled={busy("exa")}
+          >
+            Save key
+          </button>
         </div>
       </form>
       <div
         id="exa-saved"
         class="mt-2 flex flex-wrap items-center justify-between gap-2"
-        hidden
+        hidden={!account?.connected.exa}
       >
         <label>
-          <input type="checkbox" id="exa-guest" /> Use guest credits
-        </label><button class="control compact" id="forget-exa">
+          <input
+            type="checkbox"
+            id="exa-guest"
+            checked={homeState.useGuest.exa}
+            disabled={busy("exa")}
+            onchange={(event) =>
+              homeState.actions?.chooseFunding(
+                "exa",
+                event.currentTarget.checked,
+              )}
+          /> Use guest credits
+        </label><button
+          class="control compact"
+          id="forget-exa"
+          disabled={busy("exa")}
+          onclick={() => homeState.actions?.saveKey("exa", null)}
+        >
           Disconnect
         </button>
       </div>
     </section>
-    <section id="budget-field" class="mt-4 border-t border-line pt-3">
+    <section
+      id="budget-field"
+      class={[
+        "flex items-center justify-between",
+        local
+          ? "mt-3 flex-wrap gap-3 max-[480px]:flex-col max-[480px]:items-stretch max-[480px]:gap-1"
+          : "mt-4 border-t border-line pt-3 gap-2",
+      ]}
+      hidden={!homeState.visible}
+    >
       <label class="font-semibold" for="budget">
         Budget per investigation (USD)
       </label>
       <input
-        class="control compact"
+        class={[
+          "control compact flex-none [appearance:textfield]",
+          local ? "w-[8em] max-[480px]:w-full" : "w-[10ch]",
+        ]}
         id="budget"
+        aria-describedby={local ? "budget-help" : undefined}
+        bind:value={homeState.budget}
         type="number"
         min="0"
         step="any"
-        placeholder="Optional"
+        placeholder={t(local ? "e.g. 1.00" : "Optional")}
       />
     </section>
-    <p class="local-only" id="budget-help">
+    <p class="local-only mt-3!" id="budget-help" hidden={!local}>
       Leave blank for no local limit. The investigation pauses when reported
       costs reach this amount. The last request may exceed it.
     </p>
-    <p id="provider-message" role="status"></p>
+    <p
+      id="provider-message"
+      role="status"
+      class="not-empty:mt-3! not-empty:text-accent!"
+    >
+      {t(homeState.accountMessage)}
+    </p>
 
-    <section id="hosted-settings" class="mt-4 border-t border-line pt-3" hidden>
+    <section
+      id="hosted-settings"
+      class="mt-4 border-t border-line pt-3"
+      hidden={!account}
+    >
       <strong>Guest credits</strong>
-      <p id="guest-limits"></p>
+      <p id="guest-limits">{guestLimit}</p>
       <p>People on the same network share the daily limit.</p>
       <p>
         Your credit choice applies to new investigations. Saved cases keep their
         original setting.
       </p>
     </section>
-    <form id="email-form" class="mt-4 border-t border-line pt-3" hidden>
+    <form
+      id="email-form"
+      class="mt-4 border-t border-line pt-3"
+      hidden={!account?.accounts || !!account.email}
+      onsubmit={(event) => {
+        event.preventDefault();
+        void homeState.actions?.signIn(email);
+      }}
+    >
       <label class="font-semibold" for="account-email">Sign in by email</label>
       <p>Guest cases and keys stay separate from your account.</p>
       <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
         <input
           id="account-email"
+          bind:value={email}
           type="email"
           required
           autocomplete="email"
           placeholder="Email"
-          class="control compact"
-        /><button class="control compact primary" id="send-link">
+          class="control compact flex-[1_1_10em] max-[380px]:basis-full"
+        /><button
+          class="control compact primary"
+          id="send-link"
+          disabled={busy("email")}
+        >
           Send link
         </button>
       </div>
@@ -214,17 +429,21 @@
     <div
       id="signed-in"
       class="mt-2 flex flex-wrap items-center justify-between gap-2"
-      hidden
+      hidden={!account?.email}
     >
-      <span id="account-name" class="wrap-anywhere"></span><button
+      <span id="account-name" class="wrap-anywhere">
+        {account?.email ?? ""}
+      </span><button
         class="control compact"
         id="sign-out"
+        disabled={busy("sign-out")}
+        onclick={() => homeState.actions?.signOut()}
       >
         Sign out
       </button>
     </div>
   </div>
-  <p class="hint text-muted">
+  <p class="hint mx-0 mt-3 text-[13px] text-muted" hidden={local}>
     Live checks send submitted material to the configured providers. The budget
     pauses work after costs are reported. A final call can take spending over
     budget.
@@ -233,7 +452,7 @@
 <dialog
   id="search-providers"
   bind:this={searchDialog}
-  class="provider-picker w-[min(430px,94vw)] max-w-[94vw] wrap-anywhere rounded-(--radius-control) border border-line bg-panel text-ink"
+  class="provider-picker w-[min(430px,94vw)] max-w-[94vw] wrap-anywhere rounded-(--radius-control) border border-line bg-panel text-ink p-5 max-[640px]:p-3"
   aria-labelledby="search-providers-title"
 >
   <h3 class="mt-0 mb-3 pr-(--control-height)" id="search-providers-title">
@@ -245,10 +464,14 @@
     aria-label="Close"
     onclick={() => searchDialog.close()}
   ></button>
-  <table class="w-full border-collapse text-right font-mono text-[13px]/[1.5]">
+  <table
+    class="w-full border-collapse text-right font-mono text-[13px]/[1.5] [&_th]:font-body [&_th]:py-2 [&_th]:px-1 [&_th]:border-b [&_th]:border-line [&_td]:py-2 [&_td]:px-1 [&_td]:border-b [&_td]:border-line"
+  >
     <thead>
       <tr>
-        <th class="text-left pl-0">Search provider</th>
+        <th class="text-left pl-0 py-2 pr-1 border-b border-line">
+          Search provider
+        </th>
         <th>Status</th>
       </tr>
     </thead>
@@ -272,7 +495,7 @@
 <dialog
   id="models"
   bind:this={modelDialog}
-  class="provider-picker w-[min(740px,94vw)] max-w-[94vw] rounded-(--radius-control) border border-line bg-panel text-ink"
+  class="provider-picker w-[min(740px,94vw)] max-w-[94vw] rounded-(--radius-control) border border-line bg-panel text-ink p-5 max-[640px]:p-3"
   aria-labelledby="models-title"
 >
   <h3 class="mt-0 mb-3 pr-(--control-height)" id="models-title">
@@ -284,10 +507,12 @@
     aria-label="Close models"
     onclick={() => modelDialog.close()}
   ></button>
-  <table class="w-full border-collapse text-right font-mono text-[13px]/[1.5]">
-    <thead>
+  <table
+    class="w-full border-collapse text-right font-mono text-[13px]/[1.5] [&_th]:font-body [&_th]:py-2 [&_th]:px-1 [&_th]:border-b [&_th]:border-line [&_td]:py-2 [&_td]:px-1 [&_td]:border-b [&_td]:border-line"
+  >
+    <thead class="max-[640px]:hidden">
       <tr>
-        <th class="text-left pl-0">Model</th>
+        <th class="text-left pl-0 py-2 pr-1 border-b border-line">Model</th>
         <th>AA Index</th>
         <th>Input</th>
         <th>Output</th>
@@ -297,11 +522,16 @@
     </thead>
     <tbody>
       {#each $models.rows as row}
-        <tr>
+        <tr
+          class="max-[640px]:grid max-[640px]:grid-cols-[repeat(5,1fr)] [&_td]:max-[640px]:py-1 [&_td]:max-[640px]:px-0 [&_td]:max-[640px]:text-center [&_td]:max-[640px]:text-[12px] [&_td:first-child]:max-[640px]:col-span-full [&_td:first-child]:max-[640px]:text-left [&_td:first-child]:max-[640px]:border-0"
+        >
           {@render option(row, models, model)}
           {#if row.modelId}
             {#each columns as key}
               <td
+                class={key === "intelligence"
+                  ? "text-accent font-semibold"
+                  : undefined}
                 data-label={$models.t(
                   key === "intelligence"
                     ? "AA Index"
@@ -312,7 +542,10 @@
               </td>
             {/each}
           {:else}
-            <td colspan="5">
+            <td
+              colspan="5"
+              class="max-[640px]:col-span-full max-[640px]:text-left! max-[640px]:border-0!"
+            >
               {row.provider.available ? row.label : $models.t("Unavailable")}
             </td>
           {/if}
@@ -341,13 +574,18 @@
 </dialog>
 <dialog
   id="privacy"
-  class="[&_p]:mt-3 [&_p]:font-body [&_p]:text-[14px]/[1.45]"
+  bind:this={privacyDialog}
+  class="m-auto w-[min(440px,94vw)] rounded-xl border border-line bg-panel p-6 text-ink backdrop:bg-[#0007] [&_p]:mt-3 [&_p]:font-body [&_p]:text-[14px]/[1.45]"
   aria-labelledby="privacy-title"
 >
-  <h3 id="privacy-title">Privacy</h3>
-  <button id="close-privacy" class="close" aria-label="Close privacy notice"
+  <h3 id="privacy-title" class="pr-6">Privacy</h3>
+  <button
+    id="close-privacy"
+    class="close"
+    aria-label="Close privacy notice"
+    onclick={() => privacyDialog.close()}
   ></button>
-  <div id="local-privacy" hidden>
+  <div id="local-privacy" hidden={!local}>
     <p>
       Your keys, cases and uploads are stored unencrypted on this computer.
       Anyone with access to the library can read them.
@@ -357,8 +595,12 @@
       Verifying your Exa key runs a search that may cost money.
     </p>
   </div>
-  <div id="guest-privacy" hidden>
-    <p>When you browse benchmark cases or compare a report, your browser downloads the dataset from Hugging Face. Hugging Face sees your IP address. Your browser filters the cases locally.</p>
+  <div id="guest-privacy" hidden={!account}>
+    <p>
+      When you browse benchmark cases or compare a report, your browser
+      downloads the dataset from Hugging Face. Hugging Face sees your IP
+      address. Your browser filters the cases locally.
+    </p>
     <p>
       We use a cookie for access and a daily hash of your IP address to limit
       guest use. Saved provider keys are encrypted on the server.

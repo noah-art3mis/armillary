@@ -50,113 +50,6 @@ body button.control:hover:not(:disabled),
   background: var(--hover);
   @apply text-ink;
 }
-#submit-case .row {
-  @apply grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
-  @apply gap-2 p-3 items-center;
-}
-#context {
-  grid-column: 1/-1;
-  order: 2;
-  @apply flex gap-2 p-0 flex-wrap;
-}
-#context > :is(label, .time-field) {
-  @apply grid gap-1 flex-1;
-  min-width: min(240px, 100%);
-  @apply m-0;
-}
-#context .time-field {
-  grid-template-columns: minmax(0, 1fr) auto;
-  @apply relative;
-}
-#context .time-field label {
-  grid-column: 1/-1;
-  @apply m-0;
-}
-#context #date-picker {
-  @apply absolute bottom-0 right-0 opacity-0 pointer-events-none;
-  width: 1px;
-  height: 1px;
-  @apply p-0;
-  border: 0;
-}
-
-body:has(#home[hidden])
-  #settings
-  :is(#provider, #search-provider, #budget-field),
-body:has(#home[hidden])
-  #settings-fields
-  section:has(> #search-provider):has(
-    #exa-connect[hidden] + #exa-saved[hidden]
-  ) {
-  @apply hidden;
-}
-#settings-fields:has(#hosted-settings[hidden]) #guest-start,
-body:has(#home[hidden]) #guest-start,
-body:has(#guest-options:not([hidden])) #guest-start {
-  @apply hidden;
-}
-#settings-fields > section:first-of-type {
-  border: 0;
-  @apply mt-3 p-0;
-}
-#settings :is(#provider, #search-provider) {
-  @apply w-full mt-2;
-}
-
-#budget-field {
-  @apply flex items-center justify-between gap-2;
-}
-#settings #budget {
-  width: 10ch;
-  @apply flex-none;
-  appearance: textfield;
-}
-#settings :is(#provider, #search-provider) svg {
-  @apply flex-none;
-}
-#settings #access {
-  @apply mx-0 wrap-anywhere;
-}
-#settings .hint {
-  @apply mx-0 mt-3;
-  font-size: 13px;
-}
-#provider span {
-  @apply overflow-hidden text-ellipsis;
-}
-.search-picker {
-  @apply flex-none;
-}
-.search-picker span {
-  @apply inline-flex items-center gap-2;
-}
-
-#submit-case .row button {
-  @apply w-fit justify-self-start;
-}
-#submit-case .row #begin {
-  @apply justify-self-end;
-}
-@media (max-width: 480px) {
-  #settings[data-local] #settings-fields section:has(> #provider),
-  #settings[data-local] #budget-field {
-    @apply flex-col items-stretch gap-1;
-  }
-  #settings[data-local] #budget {
-    @apply w-full;
-  }
-  #submit-case .row :is(#attach, #context-toggle) span {
-    @apply absolute;
-    width: 1px;
-    height: 1px;
-    @apply overflow-hidden;
-    clip-path: inset(50%);
-  }
-}
-#submit-case .row svg {
-  @apply flex-none;
-}
 #budget-sheet {
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -174,8 +67,7 @@ body:has(#guest-options:not([hidden])) #guest-start {
   @apply flex justify-end gap-2;
   flex-direction: row-reverse;
 }
-#saved,
-:is(#settings, #privacy) {
+#saved {
   border: 1px solid var(--line);
   @apply text-ink;
   background: var(--panel);
@@ -284,16 +176,7 @@ body:has(#guest-options:not([hidden])) #guest-start {
 :is(#workbench, #tokens) button.control.danger:hover {
   filter: brightness(1.12);
 }
-:is(#settings, #privacy) {
-  width: min(440px, 94vw);
-  border-radius: 12px;
-  @apply m-auto;
-}
-:is(#settings, #privacy) h3 {
-  @apply pr-6;
-}
-#saved::backdrop,
-:is(#settings, #privacy)::backdrop {
+#saved::backdrop {
   background: #0007;
 }
 #empty {
@@ -599,17 +482,6 @@ button.text-action {
   max-width: min(32ch, 90vw);
   @apply p-3;
 }
-@media (max-width: 380px) {
-  #settings {
-    @apply px-3;
-  }
-  #settings #provider {
-    @apply px-2;
-  }
-  #settings-fields form input.control {
-    @apply basis-full;
-  }
-}
 #benchmark-tip strong {
   @apply block mb-1;
 }
@@ -766,7 +638,9 @@ button.dataset-tab[aria-selected="true"] {
 #benchmark-description {
   font-size: 14px;
 }
-#benchmark-links a + a { margin-inline-start: var(--space-2); }
+#benchmark-links a + a {
+  margin-inline-start: var(--space-2);
+}
 #benchmark-description a {
   @apply whitespace-nowrap;
 }

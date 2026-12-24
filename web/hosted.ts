@@ -1,191 +1,117 @@
-import type { Translate } from "./panel-search.ts";
-import { element as $ } from "./elements.ts";
+import { homeState, funding } from "./home-state.svelte.ts";
 import type { HomeSession } from "./home.ts";
 import type { Provider } from "./models.ts";
 
-type Hosted = {
+export type Hosted = {
   email?: string | null;
   accounts: boolean;
   dailyCases: number;
   usage: { remaining: number; sponsored: boolean };
   storageLow: boolean;
-
   connected: Record<string, boolean>;
   caseUsd: number;
   guestModels: string[];
 };
+export const payers = ["openrouter", "exa"] as const;
+export type Payer = (typeof payers)[number];
+export type Funding = Record<Payer, "personal" | "guest">;
 
 export function hostedControls(
   api: HomeSession["api"],
-  t: Translate,
   refresh: () => Promise<void>,
 ) {
-  let config: Hosted;
-  const payers = ["openrouter", "exa"];
-  const selected = () =>
-    Object.fromEntries(
-      payers.map((id) => [
-        id,
-        config.connected[id] && !$<HTMLInputElement>(id + "-guest").checked
-          ? "personal"
-          : "guest",
-      ]),
-    );
   function update(details: Hosted | null | undefined) {
-    $("browse-averitec").hidden = false;
-    $("benchmark-provider").hidden = !details;
-    if (!details) return;
-    const changed = config?.email !== details.email;
-    $("hosted-settings").hidden = false;
-    $("beta").hidden = false;
-    $("account-action").hidden = !details.accounts && !details.email;
-    $("allowance").textContent =
-      t("Free checks left today") +
-      " " +
-      details.usage.remaining +
-      " / " +
-      details.dailyCases;
-    $("low-storage").hidden = !details.storageLow;
-    $("account-action").textContent = t(details.email ? "Account" : "Sign in");
-    $("show-tokens").hidden = true;
-    $("email-form").hidden = !details.accounts || !!details.email;
-    $("signed-in").hidden = !details.email;
-    $("account-name").textContent = details.email ?? "";
-    for (const id of payers) {
-      const saved = details.connected[id];
-      if (changed || !config?.connected[id] || !saved)
-        $<HTMLInputElement>(id + "-guest").checked = false;
-      $(id + "-connect").hidden = saved;
-      $(id + "-saved").hidden = !saved;
-    }
-    config = details;
-    const funding = selected();
-    $("guest-options").hidden =
-      details.storageLow ||
-      details.usage.sponsored ||
-      !Object.values(funding).includes("guest");
-    const summary = $("funding-summary");
-    summary.hidden = !Object.values(funding).includes("personal");
-    summary.textContent = [
-      "OpenRouter · " +
-        t(funding.openrouter === "personal" ? "My credits" : "Guest"),
-      "Exa · " + t(funding.exa === "personal" ? "My credits" : "Guest"),
-    ].join(" / ");
-    $("funding-button").title = summary.textContent;
-    $("guest-limits").textContent =
-      "$" +
-      details.caseUsd.toFixed(2) +
-      " " +
-      t("per guest investigation") +
-      " · " +
-      details.dailyCases +
-      " " +
-      t("per day") +
-      " · " +
-      t("One at a time");
+    const previous = homeState.account;
+    for (const id of payers)
+      if (
+        previous?.email !== details?.email ||
+        !previous?.connected[id] ||
+        !details?.connected[id]
+      )
+        homeState.useGuest[id] = false;
+    homeState.account = details ?? undefined;
+    homeState.configured = true;
   }
-  function funding() {
-    return config ? selected() : undefined;
-  }
+
   function models(providers: Provider[]) {
-    if (!config || selected().openrouter === "personal") return providers;
-    return providers.map((p) => ({ ...p, models: config.guestModels }));
+    const account = homeState.account;
+    if (!account || funding()?.openrouter === "personal") return providers;
+    return providers.map((p) => ({ ...p, models: account.guestModels }));
   }
-  async function perform(
-    button: HTMLButtonElement | HTMLInputElement | null,
-    work: () => Promise<void>,
-  ) {
-    if (button) button.disabled = true;
-    $("provider-message").textContent = "";
+
+  let settingsRevision = 0;
+  async function perform(action: string, work: () => Promise<void>) {
+    if (homeState.accountPending.includes(action)) return;
+    homeState.accountPending.push(action);
+    homeState.accountMessage = "";
+    const revision = settingsRevision;
     try {
       await work();
     } catch (e) {
-      $("provider-message").textContent = t(
-        e instanceof Error ? e.message : String(e),
-      );
+      if (revision === settingsRevision)
+        homeState.accountMessage = e instanceof Error ? e.message : String(e);
     } finally {
-      if (button) button.disabled = false;
+      homeState.accountPending = homeState.accountPending.filter(
+        (item) => item !== action,
+      );
     }
   }
-  $("use-keys").onclick = $("funding-button").onclick = () =>
-    $("settings-toggle").click();
-  $("account-action").onclick = () => {
-    $("funding-button").click();
-    if (!config.email) $<HTMLInputElement>("account-email").focus();
-  };
-  $("email-form").onsubmit = (e) => {
-    e.preventDefault();
-    perform($("send-link"), async () => {
-      await api("/api/email", {
-        email: $<HTMLInputElement>("account-email").value,
-      });
-      $("provider-message").textContent = t(
-        "Check your email. Open the link in this browser within 15 minutes.",
-      );
-    });
-  };
-  $("sign-out").onclick = () =>
-    perform($("sign-out"), async () => {
-      await api("/api/sign-out", {});
-      location.replace("/");
-    });
-  for (const provider of payers) {
-    const input = $<HTMLInputElement>(provider + "-key");
-    $(provider + "-connect").onsubmit = (e) => {
-      e.preventDefault();
-      if (input.disabled) return;
-      const key = input.value;
-      input.value = "";
-      input.disabled = true;
-      perform($("save-" + provider), async () => {
-        try {
-          await api("/api/keys", { provider, key }, "POST");
-          await refresh();
-        } finally {
-          input.disabled = false;
-        }
-      });
-    };
-    const button = $<HTMLButtonElement>("forget-" + provider);
-    button.onclick = () =>
-      perform(button, async () => {
-        await api("/api/keys", { provider, key: null }, "POST");
-        await refresh();
-      });
-    $(provider + "-guest").onchange = () =>
-      perform($(provider + "-guest"), refresh);
-  }
-  $("settings").addEventListener("close", () => {
-    for (const provider of payers)
-      $<HTMLInputElement>(provider + "-key").value = "";
-    $("provider-message").textContent = "";
-  });
-  window.addEventListener("focus", () => {
-    if (config)
-      perform(
-        null,
-        $<HTMLDialogElement>("settings").open
-          ? refresh
-          : async () => {
-              const { hosted } = await api("/api/config");
-              if (hosted)
-                update({
-                  ...config,
-                  usage: hosted.usage,
-                  storageLow: hosted.storageLow,
-                });
-            },
-      );
-  });
+
   return {
     funding,
     models,
     update,
+    closeSettings() {
+      settingsRevision++;
+      homeState.accountMessage = "";
+    },
+    signIn(email: string) {
+      const revision = settingsRevision;
+      return perform("email", async () => {
+        await api("/api/email", { email });
+        if (revision === settingsRevision)
+          homeState.accountMessage =
+            "Check your email. Open the link in this browser within 15 minutes.";
+      });
+    },
+    signOut() {
+      return perform("sign-out", async () => {
+        await api("/api/sign-out", {});
+        location.replace("/");
+      });
+    },
+    saveKey(provider: Payer, key: string | null) {
+      return perform(provider, async () => {
+        await api("/api/keys", { provider, key }, "POST");
+        await refresh();
+      });
+    },
+    chooseFunding(provider: Payer, guest: boolean) {
+      homeState.useGuest[provider] = guest;
+      return perform(provider, refresh);
+    },
+    focus() {
+      const account = homeState.account;
+      if (!account) return;
+      void perform("focus", async () => {
+        if (document.querySelector("#settings[open]")) {
+          await refresh();
+          return;
+        }
+        const { hosted } = await api("/api/config");
+        if (homeState.account === account && hosted)
+          update({
+            ...account,
+            usage: hosted.usage,
+            storageLow: hosted.storageLow,
+          });
+      });
+    },
     get signedIn() {
-      return !!config?.email;
+      return !!homeState.account?.email;
     },
     get enabled() {
-      return !!config;
+      return !!homeState.account;
     },
     async boot() {
       if (location.hash.startsWith("#sign-in=")) {

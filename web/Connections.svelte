@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { flushSync, onMount, tick } from "svelte";
+  import { flushSync, onDestroy, tick } from "svelte";
   import { icon } from "./icons.ts";
-  import type { Configuration, HomeSession } from "./home.ts";
+  import type { HomeSession } from "./home.ts";
+  import { homeState } from "./home-state.svelte.ts";
 
   const quiet =
     "bg-transparent border-0 py-[0.5em] px-[calc(0.5em_+_(1lh_-_1cap)/2)] [font:inherit] rounded-(--radius-control) hover:text-ink hover:bg-(--hover)";
@@ -26,19 +27,16 @@
     },
   };
   type Service = keyof typeof services;
-  type Keys = NonNullable<Configuration["localKeys"]>;
   let {
     dialog,
     api,
-    changed,
   }: {
-    dialog: HTMLDialogElement;
+    dialog: () => HTMLDialogElement;
     api: HomeSession["api"];
-    changed: () => void;
   } = $props();
-  let keys = $state<Keys>();
-  let t = $state<HomeSession["t"]>((key) => key);
-  let editing = $state<Service>();
+  const keys = $derived(homeState.localKeys);
+  const t = $derived(homeState.t);
+  let editing = $derived(homeState.editingKey);
   let first = $state(false);
   let pending = $state<AbortController>();
   let error = $state("");
@@ -50,61 +48,42 @@
   }));
   let previous: string | undefined;
 
-  export function update(status: Keys, translate: HomeSession["t"]) {
-    keys = status;
-    t = (key) => translate(key);
-    dialog.dataset.local = "";
-    dialog
-      .querySelector("#budget")
-      ?.setAttribute("aria-describedby", "budget-help");
-    dialog.querySelector("#provider")?.removeAttribute("aria-describedby");
-  }
-
   function edit(id: Service, initial = false) {
     previous = initial ? undefined : id;
     first = initial;
     error = "";
-    editing = id;
-    dialog.setAttribute("aria-labelledby", "key-title");
-    dialog.scrollTop = 0;
+    homeState.editingKey = id;
+    dialog().scrollTop = 0;
     tick().then(() => input?.focus());
-  }
-
-  export function ready() {
-    return keys?.openrouter !== "missing" && keys?.exa !== "missing";
   }
 
   export function setup() {
     if (keys?.openrouter === "missing")
       flushSync(() => edit("openrouter", true));
     else if (keys?.exa === "missing") flushSync(() => edit("exa", true));
-    dialog.showModal();
+    dialog().showModal();
   }
 
-  function overview() {
+  export function overview() {
     pending?.abort();
     pending = undefined;
     first = false;
-    editing = undefined;
+    homeState.editingKey = undefined;
     error = "";
-    dialog.setAttribute("aria-labelledby", "settings-title");
-    if (dialog.open)
+    if (dialog().open)
       tick().then(() => {
         const target =
           previous &&
-          dialog.querySelector<HTMLButtonElement>(
+          dialog().querySelector<HTMLButtonElement>(
             "#connect-" + previous + ",#replace-" + previous,
           );
         if (target) target.focus();
         else
-          dialog.querySelector<HTMLButtonElement>("#close-settings")?.focus();
+          dialog().querySelector<HTMLButtonElement>("#close-settings")?.focus();
       });
   }
 
-  onMount(() => {
-    dialog.addEventListener("close", overview);
-    return () => dialog.removeEventListener("close", overview);
-  });
+  onDestroy(() => pending?.abort());
 
   async function change(id: Service, key: string | null) {
     if (pending || !keys) return;
@@ -115,7 +94,6 @@
       await api("/api/keys", { provider: id, key }, "POST", controller.signal);
       if (!controller.signal.aborted) {
         keys[id] = key === null ? "missing" : "saved";
-        changed();
         if (key && first && id === "openrouter" && keys?.exa === "missing") {
           edit("exa", true);
           return;
@@ -157,7 +135,10 @@
         </div>
       {/if}
     {/if}
-    <h3 id="key-title">
+    <h3
+      id="key-title"
+      class="font-display text-[clamp(25px,5vw,30px)] leading-[1.16] font-medium tracking-[-0.025em]"
+    >
       {t(
         editing && keys?.[editing] === "saved" ? "Replace key" : service.title,
       )}
@@ -212,7 +193,7 @@
         type="button"
         class={[quiet, "block mt-2 mx-auto text-ink text-[14px]"]}
         id="skip-key"
-        onclick={() => dialog.close()}
+        onclick={() => dialog().close()}
       >
         {t("Skip for now")}
       </button>
@@ -239,7 +220,9 @@
   </form>
 {:else if keys}
   <section id="services" class="mt-6">
-    <h4>{t("Connections")}</h4>
+    <h4 class="font-body text-[17px]/[1.4] font-semibold">
+      {t("Connections")}
+    </h4>
     {#each rows as { id, icon: glyph, name, purpose } (id)}
       <div
         class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 mt-4 text-[14px] [&>svg]:size-5 [&>svg]:text-muted"

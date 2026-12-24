@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
+  import { homeState } from "./home-state.svelte.ts";
+  import { transfers } from "./transfers.svelte.ts";
   import BenchmarkPicker from "./BenchmarkPicker.svelte";
   import { library, caseHash, type Summary } from "./home.ts";
   import { thumbnail } from "./thumbnail.ts";
@@ -8,6 +11,7 @@
   let pending = $state<string>();
   const previews = new WeakMap<Element, Summary["graph"]>();
   let visible: IntersectionObserver | undefined;
+  onDestroy(() => visible?.disconnect());
   function drawPreviews(entries: IntersectionObserverEntry[]) {
     for (const { target, isIntersecting } of entries) {
       const graph = previews.get(target);
@@ -92,6 +96,8 @@
       <button
         id="export-all"
         hidden={!$library?.hosted || !$library?.cases?.length}
+        onclick={() => transfers.exportAll()}
+        disabled={transfers.exporting}
         class="control compact flex-[1_0_auto]"
       >
         {@html icon("download")}
@@ -99,6 +105,7 @@
       </button>
       <button
         id="import-case"
+        onclick={() => transfers.choose()}
         class="control compact flex-[1_0_auto]"
         aria-describedby="zip-help"
       >
@@ -110,7 +117,9 @@
       Unzip the download and import a case.json file to reopen a case. Original
       files are stored separately in the ZIP.
     </p>
-    <p role="alert" id="backup-error" class="empty:hidden text-accent"></p>
+    <p role="alert" id="backup-error" class="empty:hidden text-accent">
+      {transfers.warning}
+    </p>
   </section>
   <p
     id="list-loading"
@@ -122,6 +131,16 @@
   <p role="alert" id="list-error" class="empty:hidden text-accent">
     {$library?.error ?? ""}
   </p>
+  <a
+    id="new-case"
+    href="#start"
+    onclick={() => saved.close()}
+    hidden={homeState.visible}
+  >
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <path d="M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0M8.5 12h7M12 8.5v7" />
+    </svg>New investigation
+  </a>
   <div id="cases">
     {#if $library}
       {#each $library.cases ?? [] as item (item.id)}
