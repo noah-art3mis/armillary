@@ -30,6 +30,8 @@ input[type="number"] {
   min-height: 100dvh;
   isolation: isolate;
   position: relative;
+}
+#home {
   --sky-cool: #0c343f;
   --sky-warm: #30251d;
 }
