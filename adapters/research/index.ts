@@ -57,14 +57,7 @@ async function describe(
   return { ...details, text: details.text ?? "" };
 }
 
-export function createResearch({
-  dir,
-  objects = localObjects(dir),
-  apiKey,
-  fetch = globalThis.fetch,
-  download,
-  authorizeSearch,
-}: {
+export function createResearch(options: {
   dir: string;
   objects?: Parameters<typeof originals>[0];
   apiKey?: string;
@@ -72,9 +65,20 @@ export function createResearch({
   download?: Download;
   authorizeSearch?: Parameters<typeof exa>[2];
 }) {
+  const {
+    dir,
+    objects = localObjects(dir),
+    fetch = globalThis.fetch,
+    download,
+    authorizeSearch,
+  } = options;
   const { save, original } = originals(objects);
 
-  const { search, contents, prices } = exa(apiKey, fetch, authorizeSearch);
+  const { search, contents, prices } = exa(
+    () => options.apiKey,
+    fetch,
+    authorizeSearch,
+  );
   async function read(
     value: string,
     {
@@ -131,7 +135,7 @@ export function createResearch({
         };
       }
     }
-    if (apiKey) beforeFallback?.();
+    if (options.apiKey) beforeFallback?.();
     return contents(
       url,
       signal,

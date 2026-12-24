@@ -563,3 +563,25 @@ test("pausing during PDF extraction prevents an archive write", async (t) => {
     assert.equal(writes, 0);
   }
 });
+
+test("an active investigation uses the latest Exa key and stops sending searches after removal", async (t) => {
+  let key = "original";
+  const used = [];
+  const research = createResearch({
+    dir: await scratch(t),
+    get apiKey() {
+      return key;
+    },
+    fetch: async (url, { headers }) => {
+      used.push(headers["x-api-key"]);
+      return Response.json({ results: [] });
+    },
+  });
+  await research.search("airport");
+  key = "replacement";
+  await research.search("departures");
+  assert.deepEqual(used, ["original", "replacement"]);
+  key = undefined;
+  await assert.rejects(research.search("arrivals"), /unavailable/);
+  assert.equal(used.length, 2);
+});

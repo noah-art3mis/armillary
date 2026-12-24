@@ -21,3 +21,4 @@ jobs:
       - run: node checks/hosted-smoke.js
       - run: node checks/local-smoke.js
       - run: bash checks/docker-smoke.sh
+      - run: bash checks/local-docker-smoke.sh

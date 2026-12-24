@@ -108,10 +108,17 @@ export function hostedControls(api, t, refresh) {
     const input = $(provider + "-key");
     $(provider + "-connect").onsubmit = (e) => {
       e.preventDefault();
+      if (input.disabled) return;
+      const key = input.value;
+      input.value = "";
+      input.disabled = true;
       perform($("save-" + provider), async () => {
-        await api("/api/keys", { provider, key: input.value });
-        input.value = "";
-        await refresh();
+        try {
+          await api("/api/keys", { provider, key });
+          await refresh();
+        } finally {
+          input.disabled = false;
+        }
       });
     };
     const button = $("forget-" + provider);
