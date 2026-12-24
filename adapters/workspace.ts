@@ -10,6 +10,7 @@ import * as diagnostics from "../diagnostics.ts";
 import { defaultModel } from "./openrouter/catalog.ts";
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { findChecks } from "./sqlite/claim-checks.ts";
 import { openStore } from "./sqlite/investigations.ts";
 import { airportModel, airportResearch, claim } from "../fixtures/airport.js";
 import { createResearch } from "./research/index.ts";
@@ -36,6 +37,7 @@ function runFailure(session: Session, stage: string, error: unknown) {
 export function openCases({
   dir,
   defer = false,
+  claimIndex,
   providers,
   research = createResearch,
   hosted,
@@ -44,6 +46,7 @@ export function openCases({
 }: {
   dir: string;
   defer?: boolean;
+  claimIndex?: string;
   providers?: Awaited<ReturnType<typeof createProviders>>;
   research?: typeof createResearch;
   hosted?: ReturnType<typeof fundingPolicy>;
@@ -59,6 +62,9 @@ export function openCases({
       : providers!.connect(state.provider, state.modelId);
   return createCases<PiConnection>({
     publicationPolicy,
+    matchClaims: claimIndex
+      ? (query) => findChecks(claimIndex, query)
+      : undefined,
     store: openStore(dir),
     defer,
     assets: {

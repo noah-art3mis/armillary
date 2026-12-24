@@ -53,7 +53,9 @@ function valid({
         !endPublishedDate
     : !!(text.trim() || files.length);
 }
-const submission = fields.refine(valid);
+const submission = fields
+  .extend({ benchmark: z.literal(true).optional() })
+  .refine(valid);
 const payer = z.enum(["guest", "personal"]);
 const hostedSubmission = fields
   .extend({

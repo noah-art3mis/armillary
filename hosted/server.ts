@@ -141,6 +141,7 @@ export async function start({
         pending: 0,
         idle,
         app: openCases({
+          claimIndex: env.ARMILLARY_CLAIM_INDEX,
           dir: join(dir, "libraries", owner),
           hosted: fundingPolicy(
             owner,

@@ -65,6 +65,8 @@ export function searchPrior(
   histories: { title: string; id: string; events: Event[] }[],
   policy: PublicationPolicy,
 ) {
+  const terms = query.toLowerCase().match(/[\p{L}\p{N}\p{M}]+/gu);
+  if (!terms) return [];
   const matches = priorMatches(state.events, query);
   return histories.flatMap<{ id: string; title: string }>(
     ({ events, ...summary }) => {
@@ -72,7 +74,11 @@ export function searchPrior(
         beforeCutoff(events, state.endPublishedDate, policy),
       );
       if (graph.assertionIds.length) return [{ ...summary, ...graph }];
-      return summary.title.toLowerCase().includes(query.toLowerCase())
+      const words = new Set(
+        summary.title.toLowerCase().match(/[\p{L}\p{N}\p{M}]+/gu),
+      );
+      return summary.title.toLowerCase().includes(query.toLowerCase()) ||
+        terms.every((term) => words.has(term))
         ? [summary]
         : [];
     },

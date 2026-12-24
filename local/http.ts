@@ -46,6 +46,7 @@ export async function serve({
     keys = localKeys(dir, env, verifyFetch);
     providers = await createProviders({ env: keys.runtime });
     app = openCases({
+      claimIndex: env.ARMILLARY_CLAIM_INDEX,
       dir: join(dir, "cases"),
       defer: true,
       providers,

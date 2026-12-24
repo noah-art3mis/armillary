@@ -289,6 +289,9 @@ test("case intake saves the chosen model and exposes only Exa availability", asy
   const state = await (await fetch(origin + "/api/cases/" + id)).json();
   assert.equal(state.modelId, modelId);
   assert.equal(state.searchProvider, "exa");
+  const blind = await (await submit({ benchmark: true })).json();
+  assert.equal(blind.benchmark, true);
+  assert.equal(blind.sampleId, undefined);
   const sample = await (await submit({})).json();
   assert.equal(sample.modelId, "deepseek/deepseek-v4.1-flash-1214");
 });
