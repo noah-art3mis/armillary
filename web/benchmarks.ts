@@ -1,3 +1,4 @@
+import { publicCollection } from "./public-benchmarks.ts";
 import type { transport } from "./transport.ts";
 import { element as $, node, button } from "./elements.ts";
 import { icon } from "./icons.ts";
@@ -22,10 +23,11 @@ const comparisonColumns = [
   ["reannotation", "Required reannotation"],
 ];
 
-const datasets = [
+export const datasets = [
   {
     id: "averitec",
     name: "AVeriTeC",
+    credit: "AVeriTeC · Schlichtkrull et al.",
     columns: comparisonColumns,
     url: "https://fever.ai/dataset/averitec.html",
     description:
@@ -34,6 +36,7 @@ const datasets = [
   {
     id: "druid",
     name: "DRUID",
+    credit: "DRUID · Hagström et al.",
     columns: [
       ["claimant", "Claimant or subject"],
       ["passages", "Passages"],
@@ -48,6 +51,7 @@ const datasets = [
   {
     id: "multifc-dev",
     name: "MultiFC",
+    credit: "MultiFC · Augenstein et al.",
     columns: [
       ["linkHost", "Link host"],
       ["speaker", "Speaker"],
@@ -61,11 +65,13 @@ const datasets = [
   },
 ];
 export function installBenchmarks({
+  hosted,
   api,
   t,
   openSample,
   busy,
 }: {
+  hosted: () => boolean;
   api: ReturnType<typeof transport>["api"];
   t: (key: string) => string;
   openSample: (item: Sample) => void;
@@ -124,7 +130,18 @@ export function installBenchmarks({
     });
     $("benchmark-description").querySelector("span")!.textContent =
       t(description);
-    $("benchmark-description").querySelector("a")!.href = url;
+    const source = $("benchmark-description").querySelector("a")!;
+    source.href = url;
+    if (hosted()) {
+      source.textContent = selectedDataset.credit + " ↗";
+      const licence = $("benchmark-licence") as HTMLAnchorElement;
+      licence.hidden = dataset === "multifc-dev";
+      licence.href =
+        dataset === "averitec"
+          ? "https://creativecommons.org/licenses/by-nc/4.0/"
+          : "https://opensource.org/license/mit";
+      licence.textContent = dataset === "averitec" ? "CC BY-NC 4.0" : "MIT";
+    }
 
     const list = $("benchmark-list"),
       search = $<HTMLInputElement>("benchmark-search"),
@@ -201,7 +218,9 @@ export function installBenchmarks({
     search.oninput = filter;
     search.disabled = true;
     try {
-      cases = await api<Sample[]>("/api/" + dataset);
+      cases = hosted()
+        ? [...(await publicCollection(dataset)).samples]
+        : await api<Sample[]>("/api/" + dataset);
       if (!active()) return;
       search.disabled = false;
 
@@ -228,17 +247,17 @@ export function installBenchmarks({
     referenceDialog.querySelector(".report-sheet")!.scrollTop = 0;
     try {
       const id = encodeURIComponent(item.id.slice(dataset.length + 1));
-      const data: Reference = await api<Reference>(
-        "/api/" + dataset + "/" + id,
-      );
-      if (data.claim !== item.claim) throw Error();
+      const data = hosted()
+        ? (await publicCollection(dataset)).references.get(id)
+        : await api<Reference>("/api/" + dataset + "/" + id);
+      if (!data || data.claim !== item.claim) throw Error();
       content.replaceChildren(
         node("strong", data.label ?? t("No reference verdict")),
       );
       renderReference(content, data, t);
     } catch {
       content.textContent = t(
-        dataset === "averitec"
+        !hosted() && dataset === "averitec"
           ? "Reference unavailable. Save the full development set as ~/.armillary/averitec-reference.json."
           : "Dataset unavailable",
       );

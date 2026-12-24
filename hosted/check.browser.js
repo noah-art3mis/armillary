@@ -8,8 +8,8 @@ async (page) => {
   await page.waitForSelector("#funding-button[title]");
   await page.click("#more");
   check(
-    !(await page.isVisible("#advanced summary")),
-    "Empty Advanced menu on hosted home",
+    await page.isVisible("#advanced summary"),
+    "Missing Advanced menu on hosted home",
   );
   await page.keyboard.press("Escape");
   check(
@@ -139,8 +139,8 @@ async (page) => {
     "Selection must restore focus and preserve Exa",
   );
   check(
-    await page.locator("#browse-averitec").evaluate((el) => el.hidden),
-    "Hosted app exposed the local benchmark browser",
+    await page.locator("#browse-averitec").evaluate((el) => !el.hidden),
+    "Missing benchmark browser",
   );
   await page.click("#close-settings");
   check(
@@ -151,17 +151,20 @@ async (page) => {
   await page.route("**/api/config", async (route) => {
     const response = await route.fetch();
     const json = await response.json();
-    json.hosted.benchmark = true;
+
     json.hosted.email = "signed-in@example.org";
     await route.fulfill({ response, json });
   });
-  await page.route("**/api/averitec", (route) =>
+  await page.route("https://huggingface.co/**", (route) =>
     route.fulfill({
-      json: {
-        id: "averitec-17",
-        claim: "North Bay Airport closed.",
-        endPublishedDate: "2025-05-13T00:00:00.000Z",
-      },
+      headers: { "access-control-allow-origin": "*" },
+      json: [
+        {
+          claim: "North Bay Airport closed.",
+          claim_date: "12-5-2025",
+          label: "Refuted",
+        },
+      ],
     }),
   );
   await page.reload();
@@ -175,15 +178,19 @@ async (page) => {
   await page.click("#close-saved");
   await page.click("#more");
   await page.click("#advanced summary");
-  await page.click("#hosted-sample");
+  await page.click("#browse-averitec");
+  await page
+    .getByRole("button", { name: "Use as example", exact: true })
+    .first()
+    .click();
   await page.waitForSelector("#sample-id");
   check(
     (await page.inputValue("#claim")) === "North Bay Airport closed." &&
-      (await page.getAttribute("#sample-id", "data-id")) === "averitec-17",
+      (await page.getAttribute("#sample-id", "data-id")) === "averitec-0",
     "Lost hosted sample identity",
   );
   await page.unroute("**/api/config");
-  await page.unroute("**/api/averitec");
+  await page.unroute("https://huggingface.co/**");
   await page.reload();
   await page.waitForSelector("#funding-button[title]");
   check(

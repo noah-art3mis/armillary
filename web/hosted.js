@@ -1,3 +1,5 @@
+import { datasets } from "./benchmarks.ts";
+import { compareSample, sampleKey } from "./compare-sample.ts";
 import { renderReference } from "./reference.ts";
 
 const $ = (id) => document.getElementById(id);
@@ -14,7 +16,8 @@ export function hostedControls(api, t, refresh) {
       ]),
     );
   function update(details) {
-    $("browse-averitec").hidden = !!details;
+    $("browse-averitec").hidden = false;
+    if (details) $("browse-averitec").title = t("Downloads from Hugging Face");
     if (!details) return;
     const changed = config?.email !== details.email;
     $("hosted-settings").hidden = false;
@@ -29,7 +32,6 @@ export function hostedControls(api, t, refresh) {
     $("low-storage").hidden = !details.storageLow;
     $("account-action").textContent = t(details.email ? "Account" : "Sign in");
     $("show-tokens").hidden = true;
-    $("hosted-sample").hidden = !details.benchmark;
     $("email-form").hidden = !details.accounts || !!details.email;
     $("signed-in").hidden = !details.email;
     $("account-name").textContent = details.email ?? "";
@@ -164,7 +166,10 @@ export function hostedControls(api, t, refresh) {
   };
 }
 
-export function appendReference(container, state, api, t) {
+export function appendReference(container, state, api, t, hosted) {
+  const key = sampleKey(state.sampleId);
+  const dataset = datasets.find((item) => item.id === key?.dataset);
+  if (!dataset) return;
   if (!state.sampleId || state.status !== "done" || state.readOnly) return;
   const section = document.createElement("details");
   const append = (tag, text, parent = section) => {
@@ -173,22 +178,26 @@ export function appendReference(container, state, api, t) {
     parent.append(node);
     return node;
   };
-  append("summary", t("Compare with AVeriTeC"));
+  append("summary", t("Compare with " + dataset.name));
   section.ontoggle = async () => {
     if (!section.open || section.childElementCount > 1) return;
     const status = append("p", t("Loading"));
     try {
-      const reference = await api(
-        "/api/cases/" + encodeURIComponent(state.id) + "/reference",
+      const reference = await compareSample(
+        state,
+        hosted ? undefined : (name, id) => api("/api/" + name + "/" + id),
       );
+      if (!reference) throw Error();
       status.textContent = "Armillary · " + t(reference.actual);
-      append("p", "AVeriTeC · " + t(reference.label));
-      renderReference(section, reference, t);
-      const link = append(
-        "a",
-        "AVeriTeC · Schlichtkrull et al. · CC BY-NC 4.0 ↗",
+      append(
+        "p",
+        dataset.name +
+          " · " +
+          (reference.label ? t(reference.label) : t("No reference verdict")),
       );
-      link.href = "https://fever.ai/dataset/averitec.html";
+      renderReference(section, reference, t);
+      const link = append("a", dataset.credit + " ↗");
+      link.href = dataset.url;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
     } catch {

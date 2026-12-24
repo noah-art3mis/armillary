@@ -11,12 +11,10 @@ import { networkId } from "./network.ts";
 import { existsSync, statfsSync } from "node:fs";
 import { exportLibrary } from "./export.ts";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { reference } from "./reference.ts";
-import { blindItem } from "../bench/averitec.js";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { DatabaseSync } from "node:sqlite";
-import { mkdir, readFile, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { openCases } from "../adapters/workspace.ts";
@@ -88,11 +86,6 @@ export async function start({
 }) {
   const config = settings(env);
   const storageLow = () => space() < 100 * 1024 * 1024;
-  const rows = env.AVERITEC_DIR
-    ? JSON.parse(
-        await readFile(join(env.AVERITEC_DIR, "averitec-dev.json"), "utf8"),
-      )
-    : null;
   if (!preview) {
     const origin = new URL(env.ARMILLARY_ORIGIN || env.RENDER_EXTERNAL_URL!);
     if (origin.protocol !== "https:")
@@ -172,7 +165,10 @@ export async function start({
       sendJson(res, code, data);
     };
     const deny = () => reply(403, { error: "Access denied." });
-    browserHeaders(res, "form-action 'self'");
+    browserHeaders(
+      res,
+      "form-action 'self'; connect-src 'self' https://huggingface.co https://us.aws.cdn.hf.co",
+    );
     try {
       const { method } = req;
       if (method === "GET" && req.url === "/healthz") {
@@ -245,8 +241,6 @@ export async function start({
           return reply(204);
         }
       }
-      if (method === "GET" && path === "/api/averitec" && rows)
-        return reply(200, blindItem(rows));
       const low = storageLow();
       if (
         method === "POST" &&
@@ -274,13 +268,6 @@ export async function start({
             auth.requireSession(session),
           );
         }
-        const benchmark = /^\/api\/cases\/([a-f0-9-]+)\/reference$/.exec(path);
-        if (rows && method === "GET" && benchmark) {
-          const answer = reference(rows, lease!.app.get(benchmark[1]));
-          return answer
-            ? reply(200, answer)
-            : reply(404, { error: "Reference unavailable." });
-        }
         if (method === "GET" && path === "/api/config") {
           const connected = {
             openrouter: !!auth.key(session, "openrouter"),
@@ -292,7 +279,6 @@ export async function start({
               accounts: config.accounts,
               storageLow: low,
               usage: billing.usage(owner, session.guest, session.network),
-              benchmark: !!rows,
               email: session.email,
               connected,
               guestModels: config.models,
