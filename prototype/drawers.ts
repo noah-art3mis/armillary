@@ -67,7 +67,18 @@ export function installDrawers(state: {
       preview((target as Element).closest<HTMLElement>(".chip,[data-kind]")),
     { signal },
   );
-  panel.addEventListener("focusout", () => preview(), { signal });
+  // Removing a focused search result can fire focusout during a Svelte render.
+  // Let the next focusin choose its highlight before clearing a departed focus.
+  panel.addEventListener(
+    "focusout",
+    () => {
+      queueMicrotask(() => {
+        if (!signal.aborted && !panel.contains(document.activeElement))
+          preview();
+      });
+    },
+    { signal },
+  );
   compact.onchange = sync;
   document.addEventListener(
     "pointerdown",
