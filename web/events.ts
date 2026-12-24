@@ -1,3 +1,5 @@
+import type { InvestigationEvent } from "../domain/events.ts";
+import type { Translate } from "./panel-search.ts";
 import { investigatorUpdate } from "../domain/conversation.ts";
 import { assessment } from "../projections/assessment.ts";
 import { checksOrResolves } from "../domain/dependencies.ts";
@@ -14,18 +16,32 @@ import { colourPaths } from "../prototype/colour-paths.js";
 import { displayTime } from "./time.ts";
 import { resolveReferences } from "../domain/references.ts";
 import { icon } from "./icons.ts";
-export const label = (event) =>
-  ({
-    claim: "Claim",
-    finding: event.relation === "context" ? "Context" : "Finding",
-    message: event.intent === "question" ? "Question" : "Your message",
-    note: event.actor === "reader" ? "Read source" : "Update",
-    lead: "Possible next step",
-    report: "Verdict",
-    gap: "Open question",
-  })[event.type] ?? event.type[0].toUpperCase() + event.type.slice(1);
+
+type Semantics = ReturnType<typeof projectGraph>["records"][string];
+export type Card = ReturnType<typeof eventCard> & {
+  edgeLabel?: string;
+  edgeStance?: string;
+  detached?: boolean;
+};
+export const label = (event: {
+  type: string;
+  relation?: string;
+  intent?: string;
+  actor?: string;
+}) =>
+  (
+    ({
+      claim: "Claim",
+      finding: event.relation === "context" ? "Context" : "Finding",
+      message: event.intent === "question" ? "Question" : "Your message",
+      note: event.actor === "reader" ? "Read source" : "Update",
+      lead: "Possible next step",
+      report: "Verdict",
+      gap: "Open question",
+    }) as Record<string, string>
+  )[event.type] ?? event.type[0].toUpperCase() + event.type.slice(1);
 // Match only whole administrative updates. Mixed or unfamiliar prose stays visible.
-export function housekeeping(e) {
+export function housekeeping(e: InvestigationEvent) {
   if (!investigatorUpdate(e)) return false;
   const task =
     /^(?:(?:let me|i(?:'|’)ll|i will|now i can) )?(?:record (?:the |my )?findings|(?:fix|correct) (?:the )?citations(?: by quoting (?:the )?exact passages from (?:the )?saved sources)?|now filing the (?:advisory )?report(?: linked to the findings)?|i have the core record)$/i;
@@ -39,7 +55,7 @@ export function housekeeping(e) {
   );
 }
 // Prefix lengths keep the archived IDs intact when stepping over reader metadata.
-export function replayStops(events) {
+export function replayStops(events: InvestigationEvent[]) {
   const stops = [];
   for (const [i, e] of events.entries()) {
     if (i && (extractedLink(e) || emptyTurn(e) || housekeeping(e)))
@@ -48,7 +64,10 @@ export function replayStops(events) {
   }
   return stops;
 }
-export function eventTitle(event, t = (s) => s) {
+export function eventTitle(
+  event: { type: string; title: string; classification?: string },
+  t: Translate = (s) => s,
+) {
   if (
     event.type === "execution" ||
     (event.type === "note" &&
@@ -73,7 +92,7 @@ export function eventTitle(event, t = (s) => s) {
   if (event.type !== "report") return event.title;
   const title = event.title.replace(
     /^advisory report(?: \((?:revised|updated)\))?:\s*(\S)/iu,
-    (_, initial) => initial.toUpperCase(),
+    (_, initial: string) => initial.toUpperCase(),
   );
   if (!event.classification) return title;
   const match = /^verdict:\s*(?:claim\s+)?(.+?)\s*[-–—:]\s*(\S.*)$/iu.exec(
@@ -84,48 +103,67 @@ export function eventTitle(event, t = (s) => s) {
   return match[2].replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
 }
 
-export function eventCard(e, ordinal, t, semantics = cardSemantics(e)) {
+export function eventCard(
+  e: InvestigationEvent,
+  ordinal: number,
+  t: Translate,
+  semantics: Semantics = cardSemantics(e),
+) {
+  const result = semantics.verdict ?? semantics.stance;
   const group = e.type === "lead" && !extractedLink(e) ? "Leads" : label(e);
   return {
     ...semantics,
     group,
     kindName: t(label(e)),
     groupName: t(group),
-    indexStatus: group === "Leads" && !openLead(e) ? t(e.status) : undefined,
+    indexStatus:
+      group === "Leads" && !openLead(e) && e.status !== undefined
+        ? t(e.status)
+        : undefined,
     label: t(label(e)),
-    assessment: t(semantics.verdict ?? semantics.stance),
+    assessment: result === undefined ? undefined : t(result),
     code: number(ordinal),
     icon: () => icon(e.type, e.relation),
     summary: eventTitle(e, t),
     place: e.place ?? "",
-    date: t(e.status) ?? displayTime(e.time) ?? "",
+    date: e.status === undefined ? displayTime(e.time) : t(e.status),
   };
 }
 
 export function mapEvents(
-  events,
-  expanded,
-  selected,
-  t = (s) => s,
+  events: InvestigationEvent[],
+  expanded: ReadonlySet<string>,
+  selected?: string | null,
+  t: Translate = (s) => s,
   view = assessment(events),
 ) {
-  const { records, nearest } = projectGraph(events, expanded, selected, view);
+  const { records: semantics, nearest } = projectGraph(
+    events,
+    expanded,
+    selected ?? undefined,
+    view,
+  );
+  const records: Record<string, Card> = Object.create(null);
   for (const [i, e] of events.entries()) {
-    const card = records[e.id];
+    const card = semantics[e.id];
     if (!card) continue;
     records[e.id] = eventCard(e, i + 1, t, card);
   }
   const { index } = view;
-  colourPaths(records, events[0]?.id, (_, id) => {
-    const finding = index.get(id);
+  colourPaths(records, events[0]?.id, (_: Card, id: string) => {
+    const finding = index.get(id)!;
     return [nearest.get(finding.parent), ...(finding.links ?? [])];
   });
   for (const card of Object.values(records))
-    card.edgeLabel = t(card.edgeStance) ?? card.assessment;
+    card.edgeLabel =
+      card.edgeStance === undefined ? card.assessment : t(card.edgeStance);
   return records;
 }
 
-export function impact(events, id) {
+export function impact(
+  events: InvestigationEvent[],
+  id: string | null | undefined,
+) {
   const change = events.find((e) => e.id === id);
   if (change?.type !== "correction") return [];
   const before = events.slice(0, events.indexOf(change));
@@ -134,17 +172,21 @@ export function impact(events, id) {
     .filter((e) => ids.has(e.id) && ["finding", "report"].includes(e.type))
     .map((e) => e.id);
 }
-export function connections(events, id, view = assessment(events)) {
-  const event = view.index.get(id);
+export function connections(
+  events: InvestigationEvent[],
+  id: string,
+  view = assessment(events),
+) {
+  const event = view.index.get(id)!;
   const related = [];
   // Only link the captures when an extracted reference led to the same URL.
   const { conversation } = view;
   const { index } = view;
-  const extracted = new Map();
+  const extracted = new Map<string, Set<string>>();
   for (const link of events) {
     if (link.type !== "lead" || link.actor !== "reader" || !link.url) continue;
     if (!extracted.has(link.parent)) extracted.set(link.parent, new Set());
-    extracted.get(link.parent).add(link.url);
+    extracted.get(link.parent)!.add(link.url);
   }
   for (const source of events) {
     if (source.type !== "source" || !source.url) continue;
@@ -188,7 +230,7 @@ export function connections(events, id, view = assessment(events)) {
   }
   return related;
 }
-export const number = (i) => String(i).padStart(2, "0");
-export function references(events, text) {
+export const number = (i: number) => String(i).padStart(2, "0");
+export function references(events: InvestigationEvent[], text: string) {
   return resolveReferences(events, text).map((ref) => ref.id);
 }

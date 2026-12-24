@@ -1,11 +1,11 @@
-import { marked } from "marked";
+import { marked, type Token, type Tokens } from "marked";
 import { sourceLink } from "../projections/graph.ts";
 
 // Some model responses put a numbered list inside one paragraph.
-function lists(text) {
+function lists(text: string) {
   return text.replace(
     /: *\(1\) +([^\n]+?)[ \t]+\(2\) +([^\n]+)/g,
-    (_, first, rest) =>
+    (_, first: string, rest: string) =>
       ":\n\n1. " +
       first +
       "\n2. " +
@@ -29,7 +29,8 @@ const tags = new Map(
   }),
 );
 
-function table({ header, rows }) {
+type Cell = Pick<Tokens.TableCell, "text" | "tokens">;
+function table({ header, rows }: { header: Cell[]; rows: Cell[][] }) {
   const node = document.createElement("table");
   // Two-column infoboxes put the title and introductory text in the first cell.
   const infobox = header.length === 2 && header[0].text && !header[1].text;
@@ -63,11 +64,11 @@ function table({ header, rows }) {
 }
 
 // Untrusted Markdown is never inserted as HTML. Images stay inert.
-function render(parent, tokens) {
+function render(parent: HTMLElement, tokens: Token[]) {
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];
     if (token.type === "table") {
-      parent.append(table(token));
+      parent.append(table(token as Tokens.Table));
       continue;
     }
     if (
@@ -95,7 +96,7 @@ function render(parent, tokens) {
       continue;
     }
     const node = document.createElement(tag);
-    if (tag === "a") {
+    if (node instanceof HTMLAnchorElement && "href" in token) {
       const url = sourceLink(token.href);
       if (!url) {
         parent.append(token.raw);
@@ -105,15 +106,17 @@ function render(parent, tokens) {
       node.target = "_blank";
       node.rel = "noopener noreferrer";
     }
-    if (tag === "ol") node.start = token.start;
-    if (token.items || token.tokens) render(node, token.items ?? token.tokens);
-    else if (token.text) node.textContent = token.text;
+    if (node instanceof HTMLOListElement && "start" in token)
+      node.start = Number(token.start);
+    if (token.type === "list") render(node, token.items);
+    else if ("tokens" in token && token.tokens) render(node, token.tokens);
+    else if ("text" in token && token.text) node.textContent = token.text;
     parent.append(node);
   }
 }
 // Only promote a complete dated list in plain prose. Keep the shared citations
 // together and preserve alternative readings without doing arithmetic.
-function datedSeries(paragraph) {
+function datedSeries(paragraph: HTMLParagraphElement) {
   if (paragraph.children.length) return;
   const text = paragraph.textContent;
   const start =
@@ -152,7 +155,10 @@ function datedSeries(paragraph) {
     text.slice(cursor),
   );
   if (!measure || rows.length < 2 || !end) return;
-  const cell = (text) => ({ text, tokens: [{ type: "text", raw: text }] });
+  const cell = (text: string): Cell => ({
+    text,
+    tokens: [{ type: "text", raw: text, text }],
+  });
   const series = table({
     header: ["Date", measure].map(cell),
     rows: rows.map((pair) => pair.map(cell)),
@@ -169,13 +175,15 @@ function datedSeries(paragraph) {
     series.after(rest);
   }
 }
-export function reportBody(text) {
+export function reportBody(text: string) {
   const body = markdownBody(lists(text));
-  for (const paragraph of body.querySelectorAll(":scope > p"))
+  for (const paragraph of body.querySelectorAll<HTMLParagraphElement>(
+    ":scope > p",
+  ))
     datedSeries(paragraph);
   return body;
 }
-export function markdownBody(text) {
+export function markdownBody(text: string) {
   const body = document.createElement("div");
   body.className = "report-body";
   render(body, marked.lexer(text));

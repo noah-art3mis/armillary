@@ -1,11 +1,12 @@
+import type { Translate } from "./panel-search.ts";
+import type { Region } from "../domain/events.ts";
+import type { InspectorItem } from "./inspector.ts";
+import { node as element } from "./elements.ts";
 import { highlightedPassage } from "./excerpt.ts";
-function element(tag, text) {
-  const item = document.createElement(tag);
-  item.textContent = text;
-  return item;
-}
 
-function regionCard(region, onCorrect, t) {
+type Correct = ((text: string) => void) | undefined;
+
+function regionCard(region: Region, onCorrect: Correct, t: Translate) {
   const card = element("details", "");
   card.open = true;
   card.append(element("summary", region.location));
@@ -29,7 +30,12 @@ function regionCard(region, onCorrect, t) {
   return card;
 }
 
-export function renderMedia(container, event, onCorrect, t = (key) => key) {
+export function renderMedia(
+  container: HTMLElement,
+  event: InspectorItem,
+  onCorrect: Correct,
+  t: Translate = (key) => key,
+) {
   const section = element("section", "");
   section.className = "media-inspector";
   if (event.pageText && event.quote) {
@@ -46,10 +52,13 @@ export function renderMedia(container, event, onCorrect, t = (key) => key) {
       section.append(page);
     });
   } else if (
-    /^image\/(png|jpeg|webp|gif)$/.test(event.mime) &&
+    /^image\/(png|jpeg|webp|gif)$/.test(event.mime ?? "") &&
     (event.regions?.length || event.original)
   ) {
-    if (/^\/api\/cases\/[a-f0-9-]+\/original\/[\w-]+$/.test(event.original)) {
+    if (
+      event.original &&
+      /^\/api\/cases\/[a-f0-9-]+\/original\/[\w-]+$/.test(event.original)
+    ) {
       const image = element("img", "");
       image.alt = event.title || t("Saved image");
       image.onerror = () =>
@@ -66,15 +75,17 @@ export function renderMedia(container, event, onCorrect, t = (key) => key) {
   return true;
 }
 
-export function preserveMedia(body) {
-  const pages = () => [...body.querySelectorAll(".media-inspector details")];
+export function preserveMedia(body: HTMLElement) {
+  const pages = () => [
+    ...body.querySelectorAll<HTMLDetailsElement>(".media-inspector details"),
+  ];
   const previous = pages();
   const focused = previous.findIndex((p) => p.contains(document.activeElement));
   return () => {
     pages().forEach((page, i) => {
       if (previous[i]) page.open = previous[i].open;
       if (i === focused)
-        page.querySelector("summary").focus({ preventScroll: true });
+        page.querySelector("summary")!.focus({ preventScroll: true });
     });
   };
 }

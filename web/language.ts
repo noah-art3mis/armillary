@@ -1,21 +1,32 @@
+import type { Translate } from "./panel-search.ts";
+import type { View } from "./workbench.ts";
 import { partition } from "../domain/history.ts";
 import { franc } from "franc-min";
 import { reader } from "../prototype/reader.js";
-import pt from "./pt-BR.json" with { type: "json" };
-import es from "./es.json" with { type: "json" };
+import ptData from "./pt-BR.json" with { type: "json" };
+import esData from "./es.json" with { type: "json" };
+
+const pt: Record<string, string> = ptData,
+  es: Record<string, string> = esData;
 const shared = reader(null, "pt-BR").t;
-export const english = (key) => key;
-const portuguese = (key) => (Object.hasOwn(pt, key) ? pt[key] : shared(key));
-const spanish = (key) => (Object.hasOwn(es, key) ? es[key] : key);
-export function translate(locale) {
+export const english = (key: string): string => key;
+const portuguese = (key: string): string =>
+  Object.hasOwn(pt, key) ? pt[key] : shared(key);
+const spanish = (key: string): string =>
+  Object.hasOwn(es, key) ? es[key] : key;
+export function translate(locale: string) {
   return locale === "pt-BR" ? portuguese : locale === "es" ? spanish : english;
 }
-export function languageFor(state, preference, browser) {
+export function languageFor(
+  state: View | null | undefined,
+  preference: string,
+  browser: string,
+) {
   if (["en", "pt-BR", "es"].includes(preference)) return preference;
   const fallback = { pt: "pt-BR", es: "es" }[browser?.split("-")[0]] ?? "en";
   if (!state) return fallback;
   const input = state.title ?? "";
-  const codes = { por: "pt-BR", spa: "es", eng: "en" };
+  const codes: Record<string, string> = { por: "pt-BR", spa: "es", eng: "en" };
   if (/[¿¡]/.test(input)) return "es";
   if (
     /(?:^|\s)(?:é|não|uma|pela|foi|estão|para todos os)(?=\s|$)/iu.test(input)
@@ -31,12 +42,12 @@ export function languageFor(state, preference, browser) {
 
 // Bind the original interface strings once, before any case content is mounted.
 // Preserve icons, input values and event listeners across language switches.
-export function bindLabels(root) {
-  const labels = [];
+export function bindLabels(root: ParentNode) {
+  const labels: ((t: Translate) => void)[] = [];
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
-    const n = walker.currentNode;
-    if (n.parentElement.closest("script,style,option:not([value])")) continue;
+    const n = walker.currentNode as Text;
+    if (n.parentElement?.closest("script,style,option:not([value])")) continue;
     const key = n.data.trim().replace(/\s+/g, " ");
     if (!key || (portuguese(key) === key && spanish(key) === key)) continue;
     const original = n.data;
@@ -46,12 +57,12 @@ export function bindLabels(root) {
   }
   for (const attr of ["aria-label", "placeholder", "title"]) {
     for (const el of root.querySelectorAll("[" + attr + "]")) {
-      const key = el.getAttribute(attr);
+      const key = el.getAttribute(attr)!;
       if (portuguese(key) !== key || spanish(key) !== key)
         labels.push((t) => el.setAttribute(attr, t(key)));
     }
   }
-  return (t) => {
+  return (t: Translate) => {
     for (const apply of labels) apply(t);
   };
 }

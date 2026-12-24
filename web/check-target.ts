@@ -1,12 +1,18 @@
-function checkTarget(check, byId) {
+import type { Translate } from "./panel-search.ts";
+import type { Check } from "../domain/events.ts";
+import type { Workbench } from "./workbench.ts";
+
+function checkTarget(check: Check, byId: Workbench["byId"]) {
   const target = byId(check.target);
   if (target?.type !== "question") return target?.title;
   const scopes = target.scopes ?? [];
   const index = check.scope ?? (scopes.length === 1 ? 0 : undefined);
-  return scopes[index]?.title ?? target.title;
+  return (
+    (index === undefined ? undefined : scopes[index]?.title) ?? target.title
+  );
 }
 
-export function term(key, t) {
+export function term(key: string, t: Translate) {
   const name =
     key === "comparisonPeriod"
       ? "Comparison period"
@@ -14,7 +20,11 @@ export function term(key, t) {
   return t(name);
 }
 
-export function checkLabel(check, byId, t) {
+export function checkLabel(
+  check: Check,
+  byId: Workbench["byId"],
+  t: Translate,
+) {
   return [
     checkTarget(check, byId),
     term(check.role, t),

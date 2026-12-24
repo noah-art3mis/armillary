@@ -1,9 +1,24 @@
+import type { InvestigationEvent } from "../domain/events.ts";
+import { element as $ } from "./elements.ts";
+import type { createInspector } from "./inspector.ts";
+import type { EventKind } from "../domain/events.ts";
 import { graphCard } from "../prototype/graph.js";
-import { mapEvents, number } from "./events.js";
+import { mapEvents, number } from "./events.ts";
 import { icon } from "./icons.ts";
 import { renderLog } from "./journal-view.ts";
 
-const examples = [
+export type RenderInspector = ReturnType<
+  typeof createInspector
+>["renderInspector"];
+type Example = {
+  [K in EventKind]: [
+    type: K,
+    title: string,
+    fields?: Partial<Omit<InvestigationEvent<K>, "type" | "title">>,
+  ];
+}[EventKind];
+
+const samples: Example[] = [
   ["claim", "North Bay Airport closed to all flights."],
   ["question", "Did any flights leave on 12 May?"],
   [
@@ -104,6 +119,7 @@ const examples = [
       regions: [
         {
           location: "Gate notice",
+          description: "",
           text: "Passenger terminal closed",
           uncertainty: "The date is obscured.",
         },
@@ -119,15 +135,20 @@ const examples = [
       pages: ["Cargo flights continue.", "Passenger flights are suspended."],
     },
   ],
-].map(([type, title, fields]) => ({
+];
+// Display fixtures omit stored metadata and deliberately include an unclassified report.
+const examples = samples.map(([type, title, fields]) => ({
   id: type,
   type,
   title,
   parent: type === "claim" ? undefined : "claim",
   ...fields,
-}));
+})) as InvestigationEvent[];
 
-export function tokenExamples(section, renderInspector) {
+export function tokenExamples(
+  section: (title: string, cls: string) => HTMLElement,
+  renderInspector: RenderInspector,
+) {
   const group = section("Investigation cards", "token-examples");
   const records = mapEvents(examples, new Set(["claim", "question"]));
   const dialog = document.createElement("dialog");
@@ -139,8 +160,8 @@ export function tokenExamples(section, renderInspector) {
   const body = document.createElement("div");
   body.className = "token-inspector";
   dialog.append(close, body);
-  const open = (id) => {
-    const event = examples.find((e) => e.id === id);
+  const open = (id: string) => {
+    const event = examples.find((e) => e.id === id)!;
     renderInspector(
       body,
       event,
@@ -155,18 +176,19 @@ export function tokenExamples(section, renderInspector) {
   const layouts = document.createElement("div");
   layouts.className = "graph-controls";
   const pair = document
-    .querySelector("#example [data-layout]")
-    .parentElement.cloneNode(true);
-  function select(view) {
+    .querySelector("#example [data-layout]")!
+    .parentElement!.cloneNode(true) as HTMLElement;
+  const buttons = pair.querySelectorAll<HTMLElement>(":scope > *");
+  function select(view: string) {
     grid.dataset.view = view;
-    for (const button of pair.children)
+    for (const button of buttons)
       button.setAttribute(
         "aria-pressed",
         String(button.dataset.layout === view),
       );
   }
-  for (const button of pair.children)
-    button.onclick = () => select(button.dataset.layout);
+  for (const button of buttons)
+    button.onclick = () => select(button.dataset.layout!);
   select("Pyramid");
   layouts.append(pair);
 
@@ -181,7 +203,7 @@ export function tokenExamples(section, renderInspector) {
   const log = document.createElement("div");
   log.className = "token-log";
   timeline.append(log);
-  function chip(id, text) {
+  function chip(id: string, text?: string) {
     const item = records[id];
     const button = document.createElement("button");
     button.className = text ? "chip" : "chip citation";
@@ -204,15 +226,19 @@ export function tokenExamples(section, renderInspector) {
   );
 }
 
-export function buttonExamples(controls, sample, samples) {
-  function row(label, ...buttons) {
+export function buttonExamples(
+  controls: HTMLElement,
+  sample: (tag: "button", label: string, style: string) => HTMLButtonElement,
+  samples: { compactPrimary: HTMLButtonElement; report: HTMLButtonElement },
+) {
+  function row(label: string, ...buttons: HTMLElement[]) {
     const line = document.createElement("div"),
       name = document.createElement("code");
     name.textContent = label;
     line.append(name, ...buttons);
     controls.append(line);
   }
-  function action(label, kind, style) {
+  function action(label: string, kind: string, style: string) {
     const button = sample("button", label, style);
     if (kind) button.insertAdjacentHTML("afterbegin", icon(kind));
     return button;
@@ -229,8 +255,8 @@ export function buttonExamples(controls, sample, samples) {
     action("Add files", "attach", "control"),
     action("Budget", "budget", "control"),
   );
-  function example(id) {
-    const copy = document.getElementById(id).cloneNode(true);
+  function example(id: string) {
+    const copy = $(id).cloneNode(true) as HTMLButtonElement;
     for (const attr of [
       "id",
       "aria-controls",

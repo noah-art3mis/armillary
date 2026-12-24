@@ -1,5 +1,13 @@
+import type { Translate } from "./panel-search.ts";
+
 // Measure rendered lines so wrapping follows the drawer width and font.
-export function previewText(text, t, host, expanded, key) {
+export function previewText(
+  text: HTMLElement,
+  t: Translate,
+  host: HTMLElement,
+  expanded: Set<string>,
+  key: string,
+) {
   const toggle = document.createElement("button");
   toggle.type = "button";
   toggle.className = "read-more";
@@ -7,7 +15,7 @@ export function previewText(text, t, host, expanded, key) {
   function update() {
     const open = expanded.has(key);
     toggle.textContent = t(open ? "Show less" : "Read more");
-    toggle.setAttribute("aria-expanded", open);
+    toggle.setAttribute("aria-expanded", String(open));
     host.classList.toggle("reading", open);
     toggle.hidden = !open && !text.classList.contains("has-overflow");
   }

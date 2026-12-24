@@ -1,18 +1,22 @@
+import type { InvestigationEvent } from "../domain/events.ts";
+import type { SearchResult } from "../domain/events.ts";
 import { isObservation } from "../domain/premises.ts";
 import { sourceLink } from "../projections/graph.ts";
 
+type Publisher = { id: string; title?: string; result?: SearchResult };
+
 // A publisher mention is a navigation aid. It never creates an evidence link.
 // Only use unambiguous publisher domains, preferring a saved copy of the same URL.
-function publishers(events) {
-  const names = new Map();
-  function add(event, item) {
+function publishers(events: InvestigationEvent[]) {
+  const names = new Map<string, Map<string, Publisher>>();
+  function add(event: InvestigationEvent, item: SearchResult) {
     const url = sourceLink(item.url);
     if (!url) return;
     const host = new URL(url).hostname.replace(/^www\./, "");
     const [name, suffix, ...rest] = host.split(".");
     if (!suffix || rest.length || !/^[a-z]+$/.test(name)) return;
-    if (!names.has(name)) names.set(name, new Map());
-    const urls = names.get(name);
+    if (!names.has(name)) names.set(name, new Map<string, Publisher>());
+    const urls = names.get(name)!;
     if (!urls.has(url) || event.type === "source")
       urls.set(url, {
         id: event.id,
@@ -30,11 +34,15 @@ function publishers(events) {
   }
   return names;
 }
-export function annotateAnswer(body, events, chip) {
+export function annotateAnswer(
+  body: Element,
+  events: InvestigationEvent[],
+  chip: (id: string, result?: SearchResult) => HTMLElement,
+) {
   const active = events.filter(
     (e) =>
       !["failed", "interrupted", "pending", "stopped", "outdated"].includes(
-        e.status,
+        e.status ?? "",
       ),
   );
   const knownIds = new Set(events.map((e) => e.id));
@@ -51,24 +59,25 @@ export function annotateAnswer(body, events, chip) {
   const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
   const nodes = [];
   while (walker.nextNode()) {
-    const text = walker.currentNode;
-    if (!text.parentElement.closest("a,pre,code")) {
+    const text = walker.currentNode as Text;
+    if (!text.parentElement?.closest("a,pre,code")) {
       text.data = text.data.replace(
         /\[([\w-]+(?:,\s*[\w-]+)+)\]/g,
-        (match, group) => {
+        (match, group: string) => {
           const cited = group.split(/,\s*/);
           // A model sometimes repeats the source prefix on its own passages.
           // Require an explicit source or sibling passage in the same group.
           const parents = new Set(
             cited.map((id) => {
               const item = targets.get(id);
-              return isObservation(item) ? item.parent : id;
+              return item && isObservation(item) ? item.parent : id;
             }),
           );
           const ids = cited.map((id) => {
             if (!/^source-e\d+$/.test(id) || knownIds.has(id)) return id;
             const passage = targets.get(id.slice("source-".length));
-            return isObservation(passage) &&
+            return passage &&
+              isObservation(passage) &&
               parents.has(passage.parent) &&
               targets.get(passage.parent)?.type === "source"
               ? passage.id
@@ -89,7 +98,7 @@ export function annotateAnswer(body, events, chip) {
           targets.has(m[1]),
         ),
       )
-      .map((text) => text.parentElement.closest("p,li") ?? text.parentElement),
+      .map((text) => text.parentElement?.closest("p,li") ?? text.parentElement),
   );
   for (const text of nodes) {
     const parts = [];
@@ -105,7 +114,9 @@ export function annotateAnswer(body, events, chip) {
         parts.push(text.data.slice(start, match.index), chip(id));
       } else {
         if (
-          explicit.has(text.parentElement.closest("p,li") ?? text.parentElement)
+          explicit.has(
+            text.parentElement?.closest("p,li") ?? text.parentElement,
+          )
         )
           continue;
         let key = word.toLowerCase();
@@ -124,7 +135,7 @@ export function annotateAnswer(body, events, chip) {
           }
         }
         if (urls?.size !== 1) continue;
-        const ref = urls.values().next().value;
+        const ref = urls.values().next().value!;
         // Ordinary title-case words need corroboration from the article headline.
         const name = text.data.slice(match.index, end);
         if (!/[A-Z]/.test(name.slice(1))) {

@@ -1,6 +1,6 @@
 // Keys are Hipparcos IDs. Bayer, B−V, and the corresponding D3-Celestial bvcolor swatch.
 // https://github.com/ofrohn/d3-celestial/blob/master/src/config.js
-export const catalog = {
+export const catalog: Record<number, [string, number, string]> = {
   746: ["β Cas", 0.38, "#f3f2ff"],
   3179: ["α Cas", 1.17, "#ffd7b1"],
   4427: ["γ Cas", -0.046, "#c9d9ff"],
@@ -27,7 +27,10 @@ export const catalog = {
 };
 
 // Class, observation source and translation key.
-export const observations = {
+export const observations: Record<
+  number,
+  [string, keyof typeof sources, string]
+> = {
   746: [
     "Giant",
     "caph",

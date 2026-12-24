@@ -1,5 +1,32 @@
+import type { Translate } from "./panel-search.ts";
+import { element as $ } from "./elements.ts";
 import { icon } from "./icons.ts";
 import { routerModels, defaultModel } from "../adapters/openrouter/catalog.ts";
+
+export type Provider = {
+  id: string;
+  label: string;
+  models?: string[];
+  available: boolean;
+  reason?: string;
+};
+type Row = {
+  provider: Provider;
+  label: string;
+  hint?: string;
+  disabled?: boolean;
+  status?: string;
+} & (
+  | { modelId?: never }
+  | {
+      modelId: string;
+      intelligence: number;
+      input: string;
+      output: string;
+      cached: string;
+      example: string;
+    }
+);
 
 const usd = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -13,8 +40,8 @@ const examplePrice = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 3,
   roundingMode: "trunc",
 });
-export function modelRows(providers) {
-  return providers.flatMap((provider) =>
+export function modelRows(providers: Provider[]) {
+  return providers.flatMap<Row>((provider) =>
     provider.id === "openrouter"
       ? routerModels
           .filter((m) => !provider.models || provider.models.includes(m.id))
@@ -34,20 +61,25 @@ export function modelRows(providers) {
   );
 }
 
-function installPicker(button, rows, title, renderDetails) {
-  const dialog = document.getElementById(button.getAttribute("aria-controls"));
-  const body = dialog.querySelector("tbody");
-  const selected = (row) =>
+function installPicker<R extends Row>(
+  button: HTMLButtonElement,
+  rows: R[],
+  title: string,
+  renderDetails: (tr: HTMLTableRowElement, row: R) => void,
+) {
+  const dialog = $<HTMLDialogElement>(button.getAttribute("aria-controls")!);
+  const body = dialog.querySelector("tbody")!;
+  const selected = (row: R) =>
     row.provider.id === button.value && row.modelId === button.dataset.modelId;
-  function select(row) {
+  function select(row: R) {
     button.value = row.provider.id;
     if (row.modelId) button.dataset.modelId = row.modelId;
     else delete button.dataset.modelId;
-    button.querySelector("span").textContent = row.label;
+    button.querySelector("span")!.textContent = row.label;
     const name = title + " · " + row.label;
     button.title = row.hint ?? name;
     if (row.status) {
-      button.querySelector("svg").outerHTML = icon(
+      button.querySelector("svg")!.outerHTML = icon(
         row.disabled ? "warning" : "search",
       );
       button.setAttribute("aria-label", name + " · " + row.status);
@@ -67,7 +99,7 @@ function installPicker(button, rows, title, renderDetails) {
       choose.textContent =
         (row.modelId === defaultModel ? "★ " : "") + row.label;
       choose.disabled = !!row.disabled;
-      choose.setAttribute("aria-pressed", selected(row));
+      choose.setAttribute("aria-pressed", String(selected(row)));
       choose.onclick = () => {
         select(row);
         dialog.close();
@@ -78,12 +110,16 @@ function installPicker(button, rows, title, renderDetails) {
     }
     dialog.showModal();
   };
-  dialog.querySelector(".close").onclick = () => dialog.close();
+  dialog.querySelector<HTMLElement>(".close")!.onclick = () => dialog.close();
 }
 
-export function installChoices(providers, searchProviders, t = (key) => key) {
+export function installChoices(
+  providers: Provider[],
+  searchProviders: Provider[],
+  t: Translate = (key) => key,
+) {
   installPicker(
-    document.getElementById("provider"),
+    $<HTMLButtonElement>("provider"),
     modelRows(providers),
     t("Choose model"),
     (tr, row) => {
@@ -94,13 +130,13 @@ export function installChoices(providers, searchProviders, t = (key) => key) {
           "output",
           "cached",
           "example",
-        ]) {
+        ] as const) {
           const cell = tr.insertCell();
           cell.dataset.label =
             key === "intelligence"
               ? t("AA Index")
               : t(key[0].toUpperCase() + key.slice(1));
-          cell.textContent = row[key];
+          cell.textContent = String(row[key]);
         }
       } else {
         const cell = tr.insertCell();
@@ -111,8 +147,10 @@ export function installChoices(providers, searchProviders, t = (key) => key) {
       }
     },
   );
-  const search = document.getElementById("search-provider");
-  const setup = document.querySelector("#search-providers footer");
+  const search = $<HTMLButtonElement>("search-provider");
+  const setup = document.querySelector<HTMLElement>(
+    "#search-providers footer",
+  )!;
   setup.hidden = searchProviders.every((p) => p.available);
   const rows = searchProviders.map((provider) => ({
     provider,

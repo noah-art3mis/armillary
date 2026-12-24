@@ -1,14 +1,37 @@
-import { renderStar } from "./star-cards.js";
-import { catalog } from "./star-data.js";
-import { figures, chart } from "./constellations.js";
-import { showTooltip } from "./costs.js";
+import { element as $ } from "./elements.ts";
+import { renderStar } from "./star-cards.ts";
+import { catalog } from "./star-data.ts";
+import { figures, chart } from "./constellations.ts";
+import { showTooltip } from "./costs.ts";
 import {
   ShaderMount,
   meshGradientFragmentShader,
   getShaderColorFromString,
 } from "@paper-design/shaders";
 
-function paper(element, colors) {
+type Star = {
+  left: number;
+  top: number;
+  x: number;
+  y: number;
+  size: number;
+  radius: number;
+  inverseDepth: number;
+  stagger: number;
+} & (
+  | {
+      button: HTMLButtonElement;
+      color: string;
+      highlight: boolean;
+      phase?: never;
+    }
+  | { button?: never; color?: never; highlight?: never; phase: number }
+);
+
+function paper(
+  element: HTMLElement,
+  colors: ReturnType<typeof getShaderColorFromString>[],
+) {
   try {
     return new ShaderMount(
       element,
@@ -40,10 +63,11 @@ function paper(element, colors) {
 }
 
 function starButtons() {
-  const tip = document.getElementById("star-tip");
-  const layer = document.getElementById("star-targets");
+  const tip = $("star-tip");
+  const layer = $("star-targets");
   const stars = [];
-  let active, dismissal;
+  let active: HTMLButtonElement | undefined,
+    dismissal: ReturnType<typeof setTimeout> | undefined;
   function leave() {
     clearTimeout(dismissal);
     dismissal = setTimeout(() => {
@@ -52,9 +76,9 @@ function starButtons() {
   }
   tip.onpointerenter = () => clearTimeout(dismissal);
   tip.onpointerleave = leave;
-  tip.onfocusout = (e) => {
-    if (!tip.contains(e.relatedTarget)) hide();
-  };
+  tip.addEventListener("focusout", (e) => {
+    if (!tip.contains(e.relatedTarget as Node | null)) hide();
+  });
   function hide() {
     clearTimeout(dismissal);
     active?.setAttribute("aria-expanded", "false");
@@ -79,7 +103,7 @@ function starButtons() {
         renderStar(tip, point, figure);
         showTooltip(button, tip);
       }
-      function nearest(e) {
+      function nearest(e: MouseEvent) {
         // Adjacent belt stars share part of their touch targets on phones.
         let best = Infinity,
           reveal = show;
@@ -105,12 +129,12 @@ function starButtons() {
       button.onfocus = show;
       button.onclick = (e) => (e.detail ? nearest(e) : show());
       button.onblur = (e) => {
-        if (!tip.contains(e.relatedTarget)) leave();
+        if (!tip.contains(e.relatedTarget as Node | null)) leave();
       };
       button.onkeydown = (e) => {
         if (e.key === "Tab" && !e.shiftKey && active === button) {
           e.preventDefault();
-          tip.querySelector("a").focus();
+          tip.querySelector("a")!.focus();
         }
       };
       return {
@@ -131,23 +155,31 @@ function starButtons() {
     }
   });
   document.addEventListener("pointerdown", (e) => {
-    if (e.target !== active && !tip.contains(e.target)) hide();
+    if (e.target !== active && !tip.contains(e.target as Node | null)) hide();
   });
   window.addEventListener("scroll", hide);
   return { stars, hide };
 }
 
 // CSS runs the same timeline backwards on return, including the fade.
-function travelAnimation(element) {
-  return element.getAnimations().find((a) => a.animationName === "sky-travel");
+function travelAnimation(element: HTMLElement) {
+  return element
+    .getAnimations()
+    .find((a) => "animationName" in a && a.animationName === "sky-travel");
 }
 
 // A figure shares one depth so the projected stars keep their relative spacing.
-export function perspective(inverseDepth, travel) {
+export function perspective(inverseDepth: number, travel: number) {
   return 1 / (1 - inverseDepth * travel);
 }
 
-export function project(field, width, height, progress, updateButtons = false) {
+export function project(
+  field: Star[],
+  width: number,
+  height: number,
+  progress: number,
+  updateButtons = false,
+) {
   const cx = width / 2,
     cy = height / 2;
   for (const star of field) {
@@ -169,11 +201,16 @@ export function project(field, width, height, progress, updateButtons = false) {
   }
 }
 
-export function homeSky(canvas, motion) {
+export function homeSky(canvas: HTMLCanvasElement, motion: MediaQueryList) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
-  const backdrop = document.getElementById("mesh");
-  let width, height, stars, lines, accent, shader;
+  const backdrop = $("mesh");
+  let width: number,
+    height: number,
+    stars: Star[],
+    lines: Star[][],
+    accent: string,
+    shader: ShaderMount | undefined;
   function theme() {
     const style = getComputedStyle(canvas);
     accent = style.getPropertyValue("--a");
@@ -185,7 +222,11 @@ export function homeSky(canvas, motion) {
   }
 
   const targets = starButtons();
-  function paint(pen, field, paths) {
+  function paint(
+    pen: CanvasRenderingContext2D,
+    field: Star[],
+    paths: Star[][],
+  ) {
     pen.strokeStyle = accent;
     pen.globalAlpha = 0.49;
     pen.lineWidth = 0.9;
@@ -214,13 +255,13 @@ export function homeSky(canvas, motion) {
       if (button) pen.shadowBlur = 0;
     }
   }
-  function refresh() {
+  const refresh = () => {
     theme();
     ctx.clearRect(0, 0, width, height);
     project(stars, width, height, 0, true);
     paint(ctx, stars, lines);
-  }
-  function layout(w, h) {
+  };
+  const layout = (w: number, h: number) => {
     if (!w || !h) return;
     width = w;
     height = h;
@@ -268,6 +309,7 @@ export function homeSky(canvas, motion) {
       );
       const projected = group.map((point) => ({
         ...point,
+        size: 0,
         left: cx * width + point.x * size,
         top: cy * height + point.y * size,
         inverseDepth: [0.09, 0.16, 0.13, 0.07][i],
@@ -281,6 +323,9 @@ export function homeSky(canvas, motion) {
     for (let i = 0; i < (width * height) / 2100; i++) {
       const depth = Math.random();
       stars.push({
+        x: 0,
+        y: 0,
+        size: 0,
         stagger: Math.random(),
         inverseDepth: 0.025 + 0.32 * depth ** 3,
         left: Math.random() * width,
@@ -290,7 +335,7 @@ export function homeSky(canvas, motion) {
       });
     }
     refresh();
-  }
+  };
   new ResizeObserver(([{ contentRect }]) => {
     targets.hide();
     layout(contentRect.width, contentRect.height);
@@ -298,8 +343,10 @@ export function homeSky(canvas, motion) {
   new MutationObserver(() => {
     if (stars) refresh();
   }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
-  let flight, viewportWidth, viewportHeight;
-  return function navigateSky(entering, returning) {
+  let flight: HTMLCanvasElement | undefined,
+    viewportWidth: number,
+    viewportHeight: number;
+  return function navigateSky(entering: boolean, returning: boolean) {
     targets.hide();
     flight?.remove();
     if (!motion.matches || (!entering && !returning)) return;
@@ -328,14 +375,14 @@ export function homeSky(canvas, motion) {
       layer.remove();
       return;
     }
-    if (returning) animation.effect.updateTiming({ fill: "forwards" });
+    if (returning) animation.effect!.updateTiming({ fill: "forwards" });
     const field = stars;
     const paths = lines;
     const w = width,
       h = height;
     pen.scale(devicePixelRatio, devicePixelRatio);
-    function fly() {
-      const t = animation?.effect.getComputedTiming().progress;
+    const fly = () => {
+      const t = animation.effect!.getComputedTiming().progress;
       if (!layer.isConnected || t == null || !motion.matches) {
         layer.remove();
         return;
@@ -344,7 +391,7 @@ export function homeSky(canvas, motion) {
       project(field, w, h, t);
       paint(pen, field, paths);
       if (animation.playState !== "finished") requestAnimationFrame(fly);
-    }
+    };
     fly();
     return animation.finished.then(
       () => {
@@ -353,7 +400,7 @@ export function homeSky(canvas, motion) {
         return () => {
           if (!layer.isConnected || !motion.matches) return layer.remove();
           const fade = layer.animate([{ opacity: 1 }, { opacity: 0 }], {
-            duration: animation.effect.getTiming().duration,
+            duration: animation.effect!.getTiming().duration,
             easing: "ease-out",
             fill: "forwards",
           });

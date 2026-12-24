@@ -1,6 +1,13 @@
+export type Figure = {
+  name: string;
+  highlight: number;
+  paths: number[][];
+  stars: [hip: number, name: string, ra: number, dec: number, mag: number][];
+};
+export type Point = ReturnType<typeof chart>[number];
 // D3-Celestial stars.6.json and starnames.json (see licenses/d3-celestial.txt).
 // HIP, name, J2000 right ascension and declination in degrees, apparent magnitude.
-export const figures = [
+export const figures: Figure[] = [
   {
     name: "Cassiopeia",
     highlight: 4427,
@@ -62,7 +69,7 @@ export const figures = [
 ];
 
 // Project each figure onto its own tangent plane. East is left on a sky chart.
-export function chart(figure) {
+export function chart(figure: Figure) {
   const rad = Math.PI / 180;
   const directions = figure.stars.map(([hip, name, ra, dec, mag]) => ({
     hip,
@@ -71,7 +78,8 @@ export function chart(figure) {
     dec: dec * rad,
     mag,
   }));
-  const sum = (fn) => directions.reduce((n, s) => n + fn(s), 0);
+  const sum = (fn: (direction: (typeof directions)[number]) => number) =>
+    directions.reduce((n, s) => n + fn(s), 0);
   const ra = Math.atan2(
     sum((s) => Math.sin(s.ra)),
     sum((s) => Math.cos(s.ra)),

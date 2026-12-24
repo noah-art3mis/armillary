@@ -1,20 +1,32 @@
+import type { RenderInspector } from "./token-examples.ts";
 import { caseTab, caseQuery } from "./sheet-controls.ts";
 import { icon } from "./icons.ts";
-import { buttonExamples, tokenExamples } from "./token-examples.js";
+import { buttonExamples, tokenExamples } from "./token-examples.ts";
+
 const typography = [
   "fontSize",
   "fontFamily",
   "fontWeight",
   "lineHeight",
   "letterSpacing",
-];
+] as const;
 const measurements = [
   "height",
   "borderTopLeftRadius",
   "paddingInlineStart",
   "paddingInlineEnd",
-];
-export function controlDifferences(actual, reference, measure) {
+] as const;
+type Style = Partial<
+  Pick<
+    CSSStyleDeclaration,
+    (typeof typography)[number] | (typeof measurements)[number]
+  >
+>;
+export function controlDifferences(
+  actual: Style,
+  reference: Style,
+  measure: boolean,
+) {
   const properties = measure ? [...typography, ...measurements] : typography;
   return properties
     .filter((key) => reference[key] && actual[key] !== reference[key])
@@ -25,18 +37,31 @@ export function controlDifferences(actual, reference, measure) {
     }));
 }
 
-function element(tag, text, className) {
+function element<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  text?: string | null,
+  className?: string,
+) {
   const item = document.createElement(tag);
   if (text) item.textContent = text;
   if (className) item.className = className;
   return item;
 }
-function sample(tag, label, classes) {
+function sample<K extends "button" | "input" | "select">(
+  tag: K,
+  label: string,
+  classes?: string,
+): HTMLElementTagNameMap[K];
+function sample(
+  tag: "button" | "input" | "select",
+  label: string,
+  classes?: string,
+) {
   const item = element(tag, null, classes);
-  if (tag === "input") {
+  if (item instanceof HTMLInputElement) {
     item.placeholder = label;
     item.setAttribute("aria-label", label);
-  } else if (tag === "select") {
+  } else if (item instanceof HTMLSelectElement) {
     item.append(element("option", label));
     item.setAttribute("aria-label", "Example provider");
   } else {
@@ -46,7 +71,7 @@ function sample(tag, label, classes) {
   return item;
 }
 
-function variantOf(item) {
+function variantOf(item: Element) {
   if (item.matches("#notes [role=tab]")) return "caseTab";
   if (item.matches(".case-search input")) return "caseQuery";
   if (item.matches("[data-pin]")) return "pin";
@@ -66,9 +91,13 @@ function variantOf(item) {
   return item.localName === "summary" ? "button" : item.localName;
 }
 
-function audit(container, samples, result) {
+function audit(
+  container: HTMLElement,
+  samples: Record<string, HTMLElement>,
+  result: HTMLElement,
+) {
   const differences = element("ul");
-  const unclassified = new Set();
+  const unclassified = new Set<string>();
   let checked = 0,
     measured = 0;
   for (const item of document.querySelectorAll(
@@ -143,15 +172,18 @@ function audit(container, samples, result) {
   }
 }
 
-export function renderTokens(container, renderInspector) {
-  const section = (title, cls) => {
+export function renderTokens(
+  container: HTMLElement,
+  renderInspector: RenderInspector,
+) {
+  const section = (title: string, cls: string) => {
     const group = element("section", null, cls);
     group.append(element("h3", title));
     container.append(group);
     return group;
   };
   const style = getComputedStyle(container);
-  const value = (token) => style.getPropertyValue(token).trim();
+  const value = (token: string) => style.getPropertyValue(token).trim();
   container.replaceChildren(element("h2", "Design tokens"));
   const check = section("Style check", "token-audit");
   const result = element("div");
@@ -213,7 +245,7 @@ export function renderTokens(container, renderInspector) {
     ],
     ["--a", [samples.checkbox, element("span", "Use guest credits")]],
     ["--chip-height", [samples.citation, element("span", "Flight log")]],
-  ]) {
+  ] as const) {
     const row = element("div");
     row.append(element("code", token + " · " + value(token)), ...items);
     controls.append(row);
@@ -247,7 +279,7 @@ export function renderTokens(container, renderInspector) {
     ["--font-display", "h3", "Did the airport close?"],
     ["--font-body", "p", "One cargo flight departed at noon."],
     ["--font-mono", "small", "Flight NB24 · 12 May"],
-  ]) {
+  ] as const) {
     const row = element("div"),
       example = element(tag, text);
     row.append(example);
@@ -269,7 +301,7 @@ export function renderTokens(container, renderInspector) {
     "--space-5",
     "--space-6",
     "--radius-control",
-  ]) {
+  ] as const) {
     const row = element("div"),
       bar = element("span");
     if (token === "--radius-control")
@@ -278,6 +310,7 @@ export function renderTokens(container, renderInspector) {
     row.append(element("code", token), bar, element("code", value(token)));
     space.append(row);
   }
-  refresh.onclick = () => audit(container, samples, result);
-  refresh.onclick();
+  const checkControls = () => audit(container, samples, result);
+  refresh.onclick = checkControls;
+  checkControls();
 }

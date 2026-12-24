@@ -1,23 +1,44 @@
+import { element as $ } from "./elements.ts";
+import type { InvestigationEvent } from "../domain/events.ts";
+import type { View } from "./workbench.ts";
+import type { Translate } from "./panel-search.ts";
+import type { Workbench } from "./workbench.ts";
+import type { Card } from "./events.ts";
+import type { Assertion } from "../domain/events.ts";
+import type { InspectorItem } from "./inspector.ts";
 import { isObservation } from "../domain/premises.ts";
-import { checkLabel, term } from "./check-target.js";
+import { checkLabel, term } from "./check-target.ts";
 import { sourcedAssertions, knowledge } from "../domain/knowledge.ts";
 import { assessment } from "../projections/assessment.ts";
-
-import { eventTitle, eventCard } from "./events.js";
+import { eventTitle, eventCard } from "./events.ts";
 import { colourPaths } from "../prototype/colour-paths.js";
 
-const $ = (id) => document.getElementById(id);
+type Assessment = ReturnType<typeof assessment>;
+type Row = {
+  label: string;
+  text: string;
+  ids: string[];
+  fields?: (string | undefined)[];
+};
 
-function el(tag, text, className) {
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  text?: string | null,
+  className?: string,
+) {
   const item = document.createElement(tag);
   if (text) item.textContent = text;
   if (className) item.className = className;
   return item;
 }
 
-export function qualifiers(event, t, byId) {
+export function qualifiers(
+  event: InspectorItem,
+  t: Translate,
+  byId: Workbench["byId"],
+) {
   const body = document.createDocumentFragment();
-  if (event.type === "assertion")
+  if (event.type === "assertion" && event.frame !== undefined)
     body.append(
       el("strong", term(event.frame, t), "frame-name"),
       frameFields(event, t),
@@ -42,7 +63,7 @@ export function qualifiers(event, t, byId) {
   return body;
 }
 
-function frameFields(event, t) {
+function frameFields(event: Assertion, t: Translate) {
   const fields = el("dl", null, "frame-fields");
   for (const [key, value] of Object.entries(event.roles)) {
     fields.append(el("dt", term(key, t)), el("dd", value));
@@ -55,7 +76,7 @@ function frameFields(event, t) {
   return fields;
 }
 
-function references(items, link) {
+function references(items: string[], link: (id: string) => HTMLElement) {
   const row = el("div", null, "premises");
   for (const item of items) row.append(link(item));
   return row;
@@ -63,7 +84,11 @@ function references(items, link) {
 
 // The canvas needs a tree. Place shared premises once, beneath the first
 // conclusion that cites them. Connections retains every other citation.
-export function evidenceCards(events, t = (s) => s, view = assessment(events)) {
+export function evidenceCards(
+  events: InvestigationEvent[],
+  t: Translate = (s) => s,
+  view = assessment(events),
+) {
   const { verdict, findings, unresolved, current } = view;
   const root = verdict ?? events[0];
   const { index } = view;
@@ -82,14 +107,14 @@ export function evidenceCards(events, t = (s) => s, view = assessment(events)) {
     ...sources,
   ];
   const ordinal = new Map(events.map((e, i) => [e.id, i + 1]));
-  const cards = Object.create(null);
-  const parents = new Map();
-  for (const e of rows) cards[e.id] = eventCard(e, ordinal.get(e.id), t);
+  const cards: Record<string, Card> = Object.create(null);
+  const parents = new Map<string, string>();
+  for (const e of rows) cards[e.id] = eventCard(e, ordinal.get(e.id)!, t);
   // Allocate shared premises to the verdict's branch before detached findings.
   const ordered = new Set([root]);
   for (const item of ordered) {
     for (const id of item.links ?? [])
-      if (cards[id]) ordered.add(index.get(id));
+      if (cards[id]) ordered.add(index.get(id)!);
   }
   for (const e of rows) ordered.add(e);
   for (const e of ordered) {
@@ -99,13 +124,13 @@ export function evidenceCards(events, t = (s) => s, view = assessment(events)) {
   }
   // Collect stances along *every* evidence path before choosing layout
   // parents. Two findings may disagree about a single observation.
-  colourPaths(cards, root.id, (_, id) => {
-    const cited = new Set();
-    const pending = [...(index.get(id).links ?? [])];
+  colourPaths(cards, root.id, (_: Card, id: string) => {
+    const cited = new Set<string>();
+    const pending = [...(index.get(id)!.links ?? [])];
     while (pending.length) {
-      const next = pending.pop();
+      const next = pending.pop()!;
       if (cited.has(next) || !cards[next]) continue;
-      const item = index.get(next);
+      const item = index.get(next)!;
       if (item.type !== "finding") cited.add(next);
       if (isObservation(item)) pending.push(item.parent);
       else if (item.type === "assertion") pending.push(...item.links);
@@ -117,22 +142,23 @@ export function evidenceCards(events, t = (s) => s, view = assessment(events)) {
     const parent = parents.get(id);
     card.parent = parent ?? root.id;
     card.detached = Boolean(verdict && !parent);
-    card.edgeLabel = t(card.edgeStance) ?? card.assessment;
+    card.edgeLabel =
+      card.edgeStance === undefined ? card.assessment : t(card.edgeStance);
   }
   return cards;
 }
 
-function categories(state, t, view) {
+function categories(state: View, t: Translate, view: Assessment) {
   const { assertions, entities, matches } = knowledge(state, view);
   const { current, findings, unresolved } = view;
   const documents = current.filter((e) => e.type === "source");
-  const comparisons = {
+  const comparisons: Record<string, string> = {
     candidate: "Possible match",
     duplicate: "Possible repetition",
     conflict: "Possible conflict",
   };
   const byId = view.index;
-  const item = (e) => ({
+  const item = (e: InvestigationEvent) => ({
     label: e.frame ? term(e.frame, t) : t("Source"),
     text: eventTitle(e, t),
     ids: [e.id],
@@ -145,7 +171,7 @@ function categories(state, t, view) {
     "participants",
     "location",
   ]);
-  const groups = [
+  const groups: [string, Row[]][] = [
     [
       "Entities",
       entities
@@ -180,7 +206,7 @@ function categories(state, t, view) {
       "Compare assertions",
       matches.map((m) => ({
         label: t(comparisons[m.kind]),
-        text: [m.left, m.right].map((id) => byId.get(id).title).join(" · "),
+        text: [m.left, m.right].map((id) => byId.get(id)!.title).join(" · "),
         ids: [m.left, m.right],
       })),
     ],
@@ -188,17 +214,22 @@ function categories(state, t, view) {
   return groups.filter(([, rows]) => rows.length);
 }
 
-export function knowledgeDialog(onInspect) {
-  const dialog = $("knowledge-view");
+export function knowledgeDialog(onInspect: (id: string) => void) {
+  const dialog = $<HTMLDialogElement>("knowledge-view");
   const content = $("projection");
-  const query = $("browse-query"),
+  const query = $<HTMLInputElement>("browse-query"),
     tabs = $("browse-tabs");
   let category = "All";
-  function draw(state, t, number, view) {
+  function draw(
+    state: View,
+    t: Translate,
+    number: Map<string, string>,
+    view: Assessment,
+  ) {
     const byId = view.index;
     const groups = categories(state, t, view);
-    function link(id) {
-      const event = byId.get(id);
+    function link(id: string) {
+      const event = byId.get(id)!;
       const code = "#" + number.get(id);
       const button = el("button", code, "chip");
       button.type = "button";
@@ -244,9 +275,9 @@ export function knowledgeDialog(onInspect) {
       content.replaceChildren(list);
       content.scrollTop = 0;
     }
-    const buttons = new Map();
-    function count(key, n) {
-      const button = buttons.get(key);
+    const buttons = new Map<string, HTMLButtonElement>();
+    function count(key: string, n: number) {
+      const button = buttons.get(key)!;
       button.textContent = t(key) + " · " + n;
       button.setAttribute("aria-pressed", String(category === key));
     }
@@ -267,7 +298,12 @@ export function knowledgeDialog(onInspect) {
   }
   $("close-knowledge").onclick = () => dialog.close();
   return {
-    show(state, t, number, view) {
+    show(
+      state: View,
+      t: Translate,
+      number: Map<string, string>,
+      view: Assessment,
+    ) {
       category = "All";
       query.value = "";
       draw(state, t, number, view);
@@ -275,7 +311,12 @@ export function knowledgeDialog(onInspect) {
       dialog.showModal();
       query.focus();
     },
-    update(state, t, number, view) {
+    update(
+      state: View,
+      t: Translate,
+      number: Map<string, string>,
+      view: Assessment,
+    ) {
       if (dialog.open) draw(state, t, number, view);
     },
   };
