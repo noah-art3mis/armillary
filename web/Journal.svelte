@@ -118,7 +118,7 @@
           )}
         </p>
       </div>
-      <details open={expanded.has(e.id)}>
+      <details data-disclosure="errors" open={expanded.has("errors")}>
         <summary>{t("View errors")}</summary>
         {#each errors as error}
           <div data-event={error.id}>
@@ -199,7 +199,10 @@
       {#if e.dateWarning}<small>{t(e.dateWarning)}</small>{/if}
       {#if chat || e === answer || update}{@render citations()}{/if}
       {#if leads.length}
-        <details open={expanded.has(e.id)}>
+        <details
+          data-disclosure={"leads:" + e.id}
+          open={expanded.has("leads:" + e.id)}
+        >
           <summary>{t("Links from this source")}</summary>
           {#each leads as lead}<div
               {@attach append(chip(lead.id))}

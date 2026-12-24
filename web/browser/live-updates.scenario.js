@@ -5,6 +5,15 @@ export default async function (page) {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockStream(page);
   running(data);
+  const rejection = {
+    type: "execution",
+    title: "Rejected record",
+    actor: "reader",
+    parent: ids.claim,
+    detail: "Missing source",
+    at: data.updatedAt,
+  };
+  data.events.push({ ...rejection, id: ids.r1 });
   await page.fill("#claim", claim);
   await page.click("#begin");
   await page.locator(`#node-${ids.claim}`).waitFor();
@@ -64,11 +73,17 @@ export default async function (page) {
   check(await point.evaluate((p) => p.isConnected), "Stream interrupted drag");
   await page.mouse.up();
   await page.locator("#notes-toggle").click();
+  await page.getByText("View errors", { exact: true }).click();
   await page.locator("#message").fill("Check bulletin");
   await page.route("**" + casePath, async (route) => {
     await page.evaluate(
       (next) => window.stream.onmessage({ data: JSON.stringify(next) }),
-      { ...data, status: "done", revision: 3 },
+      {
+        ...data,
+        events: [...data.events, { ...rejection, id: ids.r2 }],
+        status: "done",
+        revision: 3,
+      },
     );
     await route.fulfill({ json: data });
   });
@@ -77,6 +92,10 @@ export default async function (page) {
   check(
     (await page.locator("#status").innerText()).includes("Refuted"),
     "Stale POST rolled back terminal snapshot",
+  );
+  check(
+    await page.isVisible('#conversation [data-event="' + ids.r2 + '"]'),
+    "Stream update collapsed View errors",
   );
   return finish();
 }

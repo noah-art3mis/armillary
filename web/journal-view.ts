@@ -65,8 +65,10 @@ export function renderLog(
 ) {
   const expanded = new Set<string>();
   if (container.dataset.case === state.id) {
-    for (const detail of container.querySelectorAll("details[open]")) {
-      const id = detail.closest("article")?.dataset.event;
+    for (const detail of container.querySelectorAll<HTMLDetailsElement>(
+      "details[open][data-disclosure]",
+    )) {
+      const id = detail.dataset.disclosure;
       if (id) expanded.add(id);
     }
   }
