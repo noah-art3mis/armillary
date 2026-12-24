@@ -1,3 +1,4 @@
+import { sample as event, session } from "./test-data.ts";
 import { transport } from "./transport.ts";
 import { test } from "vitest";
 import assert from "node:assert/strict";
@@ -22,6 +23,8 @@ test("shuffling a search reorders only matching examples and keeps all cases", (
 
 test("only completed writable samples can reveal the benchmark comparison and only on request", async () => {
   const sample = {
+    ...session,
+    events: [event.claim, event.report],
     sampleId: "averitec-17",
     id: "north/bay",
     status: "done" as const,
@@ -31,7 +34,11 @@ test("only completed writable samples can reveal the benchmark comparison and on
     (s) => s,
     async (path) => {
       calls.push(String(path));
-      return Response.json({ label: "Supported", actual: "Refuted" });
+      return Response.json({
+        claim: session.title,
+        label: "Supported",
+        actual: "Refuted",
+      });
     },
   );
   for (const state of [
@@ -39,11 +46,15 @@ test("only completed writable samples can reveal the benchmark comparison and on
     { ...sample, status: "running" as const },
     { ...sample, readOnly: true },
   ]) {
-    assert.equal(comparison(state, api), undefined);
+    assert.equal(comparison(state, api, false), undefined);
   }
-  const load = comparison(sample, api);
+  const load = comparison(sample, api, false);
   assert.ok(load);
   assert.deepEqual(calls, []);
-  assert.deepEqual(await load(), { label: "Supported", actual: "Refuted" });
-  assert.deepEqual(calls, ["/api/cases/north%2Fbay/reference"]);
+  assert.deepEqual(await load.load(new AbortController().signal), {
+    claim: session.title,
+    label: "Supported",
+    actual: "Refuted",
+  });
+  assert.deepEqual(calls, ["/api/averitec/17"]);
 });

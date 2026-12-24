@@ -104,7 +104,7 @@ export function renderReport(
     view: result = assessment(state.events),
   }: {
     chip: LogOptions["citation"];
-    loadReference?: () => Promise<Comparison>;
+    loadReference?: Comparison;
     t?: Translate;
     view?: ReturnType<typeof assessment>;
     billing: ReturnType<typeof costSummary>;

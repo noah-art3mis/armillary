@@ -36,7 +36,7 @@
     chip: (id: string) => HTMLButtonElement;
     t: Translate;
     billing: ReturnType<typeof costSummary>;
-    loadReference?: () => Promise<Comparison>;
+    loadReference?: Comparison;
     historyOpen: boolean;
     coverageOpen: boolean;
     costsOpen: boolean;

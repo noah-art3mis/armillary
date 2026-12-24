@@ -108,10 +108,10 @@ export default async (page: Page) => {
     events,
     sampleId: "averitec-1",
   };
-  await page.route("**/api/cases/airport-frames/reference", (route) =>
+  await page.route("**/api/averitec/1", (route) =>
     route.fulfill({
       json: {
-        actual: "Refuted",
+        claim: title,
         label: "Refuted",
         questions: [
           {

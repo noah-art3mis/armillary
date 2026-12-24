@@ -130,7 +130,7 @@ function render(data: View) {
   error(workspace.interruption ? "" : t(data.error ?? ""));
   const running = data.status === "running";
   renderReport($("report-content"), data, {
-    loadReference: comparison(data, api),
+    loadReference: comparison(data, api, account.enabled),
     chip: citation,
     t,
     billing,

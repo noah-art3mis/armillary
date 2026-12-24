@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { druid, multifc } from "./samples.js";
 import { parse } from "csv-parse/sync";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -6,92 +6,9 @@ import { homedir } from "node:os";
 import { readFileSync, mkdirSync } from "node:fs";
 import { datedCase } from "./averitec.js";
 
-function optional(value) {
-  const text = value?.trim();
-  return text && text !== "-" && text !== "None" ? text : undefined;
-}
-
-function druid(rows) {
-  const claims = new Map();
-  for (const row of rows) {
-    const id = row.claim_id;
-    const item = claims.get(id) ?? {
-      claim: row.claim,
-      date: row.claim_date,
-      metadata: { claimant: optional(row.claimant) },
-      label: row.factcheck_verdict,
-      fact_checking_article: row.claim_source,
-      evidence: [],
-    };
-    if (
-      item.claim !== row.claim ||
-      item.date !== row.claim_date ||
-      item.label !== row.factcheck_verdict
-    )
-      throw Error("Inconsistent claim " + id);
-    const flag = (value) => {
-      if (value !== "True" && value !== "False")
-        throw Error("Missing DRUID annotation");
-      return value === "True";
-    };
-    item.evidence.push({
-      id: row.id,
-      text: row.evidence,
-      url: row.evidence_source,
-      date: row.evidence_date,
-      relevant: flag(row.relevant),
-      gold: flag(row.is_gold),
-      stance: row.evidence_stance,
-    });
-    claims.set(id, item);
-  }
-  for (const item of claims.values()) {
-    const dates = item.evidence
-      .map((e) => optional(e.date))
-      .filter(Boolean)
-      .sort();
-    item.metadata = {
-      ...item.metadata,
-      passages: item.evidence.length,
-      sources: new Set(
-        item.evidence.map((e) => optional(e.url)).filter(Boolean),
-      ).size,
-      earliest: dates[0],
-      latest: dates.at(-1),
-    };
-  }
-  return claims;
-}
-
 const collections = {
   druid: { file: "druid.tsv", delimiter: "\t", read: druid },
 };
-function multifc(rows, test) {
-  const claims = new Map();
-  for (const row of rows) {
-    if (!row.claim?.trim()) continue;
-    if (claims.has(row.claimID)) throw Error("Duplicate claim");
-    const date = z.iso.date().safeParse(row.climate);
-    claims.set(row.claimID, {
-      claim: row.claim,
-      date: date.success ? date.data : undefined,
-      label: test ? null : row.label,
-      metadata: {
-        linkHost:
-          URL.parse(row.claimURL)?.hostname.replace(/^www\./, "") || undefined,
-        speaker: optional(row.speaker),
-        checker: optional(row.checker),
-        categories: optional(row.categories),
-        published: optional(row["publish date"]),
-      },
-      ...(!test && {
-        justification: row.reason,
-        fact_checking_article: row.claimURL,
-      }),
-    });
-  }
-  return claims;
-}
 for (const split of ["dev", "train", "test"]) {
   collections["multifc-" + split] = {
     file: split + ".csv",

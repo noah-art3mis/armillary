@@ -10,8 +10,8 @@ export default async (page: Page) => {
   await page.waitForSelector("#funding-button[title]");
   await page.click("#more");
   check(
-    !(await page.isVisible("#advanced summary")),
-    "Empty Advanced menu on hosted home",
+    await page.isVisible("#advanced summary"),
+    "Missing Advanced menu on hosted home",
   );
   await page.keyboard.press("Escape");
   check(
@@ -147,8 +147,8 @@ export default async (page: Page) => {
   check(
     await page
       .locator("#browse-averitec")
-      .evaluate((el: HTMLButtonElement) => el.hidden),
-    "Hosted app exposed the local benchmark browser",
+      .evaluate((el: HTMLElement) => !el.hidden),
+    "Missing benchmark browser",
   );
   await page.click("#close-settings");
   check(
@@ -159,17 +159,20 @@ export default async (page: Page) => {
   await page.route("**/api/config", async (route) => {
     const response = await route.fetch();
     const json = await response.json();
-    json.hosted.benchmark = true;
+
     json.hosted.email = "signed-in@example.org";
     await route.fulfill({ response, json });
   });
-  await page.route("**/api/averitec", (route) =>
+  await page.route("https://huggingface.co/**", (route) =>
     route.fulfill({
-      json: {
-        id: "averitec-17",
-        claim: "North Bay Airport closed.",
-        endPublishedDate: "2025-05-13T00:00:00.000Z",
-      },
+      headers: { "access-control-allow-origin": "*" },
+      json: [
+        {
+          claim: "North Bay Airport closed.",
+          claim_date: "12-5-2025",
+          label: "Refuted",
+        },
+      ],
     }),
   );
   await page.reload();
@@ -183,15 +186,37 @@ export default async (page: Page) => {
   await page.click("#close-saved");
   await page.click("#more");
   await page.click("#advanced summary");
-  await page.click("#hosted-sample");
+  await page.locator("#benchmark-provider").waitFor();
+  await page.click("#browse-averitec");
+  await page
+    .getByRole("button", { name: "Use as example", exact: true })
+    .first()
+    .click();
   await page.waitForSelector("#sample-id");
   check(
     (await page.inputValue("#claim")) === "North Bay Airport closed." &&
-      (await page.getAttribute("#sample-id", "data-id")) === "averitec-17",
+      (await page.getAttribute("#sample-id", "data-id")) === "averitec-0",
     "Lost hosted sample identity",
   );
+  let sample: { sampleId?: string; endPublishedDate?: string } = {};
+  await page.route(
+    "**/api/cases",
+    async (route) => {
+      sample = route.request().postDataJSON();
+      await route.fulfill({ status: 400, json: { error: "Fixture" } });
+    },
+    { times: 1 },
+  );
+  await page.click("#begin");
+  await page.locator("#error").waitFor();
+  check(
+    sample.sampleId === "averitec-0" &&
+      sample.endPublishedDate === "2025-05-13T00:00:00.000Z" &&
+      !JSON.stringify(sample).includes("Refuted"),
+    "Sample identity, cutoff or answer separation failed",
+  );
   await page.unroute("**/api/config");
-  await page.unroute("**/api/averitec");
+  await page.unroute("https://huggingface.co/**");
   await page.reload();
   await page.waitForSelector("#funding-button[title]");
   check(
@@ -349,6 +374,56 @@ export default async (page: Page) => {
     );
     await page.goto(origin + "/#case=" + id);
     await page.waitForSelector("#status strong");
+    const state = await (
+      await page.request.get(origin + "/api/cases/" + id)
+    ).json();
+    state.sampleId = "averitec-0";
+    await page.route("**/api/cases/" + id, (route) =>
+      route.fulfill({ json: state }),
+    );
+    let attempts = 0;
+    const stalled = Promise.withResolvers<import("playwright-core").Route>();
+    await page.route("https://huggingface.co/**", (route) => {
+      if (++attempts === 1) {
+        stalled.resolve(route);
+        return;
+      }
+      return route.fulfill({
+        status: attempts === 2 ? 503 : 200,
+        headers: { "access-control-allow-origin": "*" },
+        json: [{ claim: state.title, label: "Reference label" }],
+      });
+    });
+    await page.reload();
+    await page.click("#open-report");
+    const compare = page
+      .locator("#report details summary")
+      .filter({ hasText: "Compare with AVeriTeC" });
+    await compare.click();
+    const stalledRoute = await stalled.promise;
+    await page.keyboard.press("Escape");
+    await stalledRoute.abort();
+    await page.click("#open-report");
+    check(
+      !(await compare.evaluate(
+        (node) =>
+          node.parentElement instanceof HTMLDetailsElement &&
+          node.parentElement.open,
+      )),
+      "Closing the report retained a pending comparison",
+    );
+    await compare.click();
+    await page.getByText("Reference unavailable.", { exact: true }).waitFor();
+    await compare.click();
+    await compare.click();
+    await page
+      .getByText("AVeriTeC · Reference label", { exact: true })
+      .waitFor();
+    check(
+      await page.isVisible('#report a[href*="creativecommons.org"]'),
+      "Missing licence",
+    );
+    await page.keyboard.press("Escape");
     await page.locator("#node-claim").hover();
     await page.click("#citation-preview [data-pin]");
     await page.waitForSelector(".pinned-card");
@@ -359,10 +434,10 @@ export default async (page: Page) => {
     "Airport fixture failed",
   );
   await page.click("#more");
-  check(
-    (await page.innerText("#copy-link")).includes("private case link"),
-    "Wrong hosted case link label",
-  );
+  await page
+    .locator("#copy-link")
+    .filter({ hasText: "private case link" })
+    .waitFor();
 
   await page.click("#advanced summary");
   await page.waitForSelector("#advanced[open] #download");

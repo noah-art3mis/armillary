@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { publicCollection } from "./public-benchmarks.ts";
   import type { Sample, BenchmarkSession } from "./benchmarks.ts";
   import type { Reference } from "./reference.ts";
   import ReferenceContent from "./ReferenceContent.svelte";
@@ -6,6 +7,7 @@
   let dialog: HTMLDialogElement, sheet: HTMLDivElement;
   let selection = $state.raw<{
     item: Sample;
+    hosted: boolean;
     dataset: string;
     request: Promise<Reference>;
     t: BenchmarkSession["t"];
@@ -13,16 +15,18 @@
   export function show(
     item: Sample,
     dataset: string,
-    { api, t }: BenchmarkSession,
+    { api, t, hosted }: BenchmarkSession,
   ) {
     const id = encodeURIComponent(item.id.slice(dataset.length + 1));
-    const request = api<Reference>("/api/" + dataset + "/" + id).then(
-      (data) => {
-        if (data.claim !== item.claim) throw Error();
-        return data;
-      },
-    );
-    selection = { item, dataset, request, t };
+    const request = (
+      hosted()
+        ? publicCollection(dataset).then((data) => data.references.get(id))
+        : api<Reference>("/api/" + dataset + "/" + id)
+    ).then((data) => {
+      if (!data || data.claim !== item.claim) throw Error();
+      return data;
+    });
+    selection = { hosted: hosted(), item, dataset, request, t };
     dialog.showModal();
     sheet.scrollTop = 0;
   }
@@ -68,7 +72,7 @@
             <ReferenceContent {data} t={selection.t} />
           {:catch}
             {selection.t(
-              selection.dataset === "averitec"
+              !selection.hosted && selection.dataset === "averitec"
                 ? "Reference unavailable. Save the full development set as ~/.armillary/averitec-reference.json."
                 : "Dataset unavailable",
             )}

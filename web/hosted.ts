@@ -9,7 +9,7 @@ type Hosted = {
   dailyCases: number;
   usage: { remaining: number; sponsored: boolean };
   storageLow: boolean;
-  benchmark: boolean;
+
   connected: Record<string, boolean>;
   caseUsd: number;
   guestModels: string[];
@@ -32,7 +32,8 @@ export function hostedControls(
       ]),
     );
   function update(details: Hosted | null | undefined) {
-    $("browse-averitec").hidden = !!details;
+    $("browse-averitec").hidden = false;
+    $("benchmark-provider").hidden = !details;
     if (!details) return;
     const changed = config?.email !== details.email;
     $("hosted-settings").hidden = false;
@@ -47,7 +48,6 @@ export function hostedControls(
     $("low-storage").hidden = !details.storageLow;
     $("account-action").textContent = t(details.email ? "Account" : "Sign in");
     $("show-tokens").hidden = true;
-    $("hosted-sample").hidden = !details.benchmark;
     $("email-form").hidden = !details.accounts || !!details.email;
     $("signed-in").hidden = !details.email;
     $("account-name").textContent = details.email ?? "";

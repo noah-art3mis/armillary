@@ -126,16 +126,8 @@ export function installHome(session: HomeSession) {
       connections.setup();
     initial = false;
   }
-  $<HTMLButtonElement>("hosted-sample").onclick = () => {
-    $("menu").hidePopover();
-    if (intake.submitting) return;
-    const owner = session.revision;
-    operation($<HTMLButtonElement>("hosted-sample"), async () => {
-      const item = await api("/api/averitec");
-      if (owner === session.revision) await intake.openSample(item);
-    });
-  };
   installBenchmarks({
+    hosted: () => account.enabled,
     api,
     t: (key) => t(key),
     openSample: intake.openSample,

@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { publicCollection } from "./public-benchmarks.ts";
+  import Credits from "./Credits.svelte";
+  let controller: AbortController | undefined;
   import { icon } from "./icons.ts";
   import { flushSync, onMount } from "svelte";
   import {
@@ -88,7 +91,13 @@
     error = undefined;
     cases = [];
     visible = 0;
-    const request = session.api<Sample[]>("/api/" + next.id);
+    controller?.abort();
+    controller = new AbortController();
+    const request = session.hosted()
+      ? publicCollection(next.id, controller.signal).then((data) =>
+          data.samples.slice(),
+        )
+      : session.api<Sample[]>("/api/" + next.id);
     pending = request;
     try {
       const items = await request;
@@ -139,6 +148,7 @@
   bind:this={dialog}
   class="wrap-anywhere font-body text-[15px] leading-[1.45] open:flex open:flex-col open:gap-(--space-3)"
   onclose={() => {
+    controller?.abort();
     resize.disconnect();
     hideTip();
   }}
@@ -203,14 +213,14 @@
   >
     <p id="benchmark-description" class="text-[14px] text-muted">
       <span>{t(dataset.description)}</span>
-      <a
-        href={dataset.url}
-        class="inline-block whitespace-nowrap text-accent"
-        target="_blank"
-        rel="noreferrer"
-      >
-        Original benchmark
-      </a>
+      {#if session?.hosted()}<Credits {dataset} />{:else}<a
+          href={dataset.url}
+          class="inline-block whitespace-nowrap text-accent"
+          target="_blank"
+          rel="noreferrer"
+        >
+          {t("Original benchmark")}
+        </a>{/if}
     </p>
     <div
       class="benchmark-tools flex items-center justify-between gap-(--space-2)"

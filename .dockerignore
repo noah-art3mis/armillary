@@ -24,3 +24,4 @@
 !fixtures
 !ui
 !bench/collections.ts
+!bench/samples.ts

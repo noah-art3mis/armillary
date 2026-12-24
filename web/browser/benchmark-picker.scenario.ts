@@ -114,7 +114,9 @@ export default async function (page: Page) {
     );
     check(
       (await description.innerText()).includes(phrase) &&
-        (await description.locator("a").getAttribute("href"))!.includes(source),
+        (await description.locator("a:visible").getAttribute("href"))!.includes(
+          source,
+        ),
       "Missing description or link for " + name,
     );
   }

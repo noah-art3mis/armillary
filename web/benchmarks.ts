@@ -7,7 +7,10 @@ export type Sample = {
   claim: string;
   date?: string;
   endPublishedDate?: string;
-  metadata?: Record<string, string | boolean | string[] | null>;
+  metadata?: Record<
+    string,
+    string | boolean | string[] | null | number | undefined
+  >;
 };
 const comparisonColumns = [
   ["speaker", "Speaker"],
@@ -24,6 +27,11 @@ export const datasets = [
   {
     id: "averitec",
     name: "AVeriTeC",
+    licence: [
+      "CC BY-NC 4.0",
+      "https://creativecommons.org/licenses/by-nc/4.0/",
+    ],
+    credit: "AVeriTeC · Schlichtkrull et al.",
     columns: comparisonColumns,
     url: "https://fever.ai/dataset/averitec.html",
     description:
@@ -32,6 +40,8 @@ export const datasets = [
   {
     id: "druid",
     name: "DRUID",
+    licence: ["MIT", "https://opensource.org/license/mit"],
+    credit: "DRUID · Hagström et al.",
     columns: [
       ["claimant", "Claimant or subject"],
       ["passages", "Passages"],
@@ -46,6 +56,7 @@ export const datasets = [
   {
     id: "multifc-dev",
     name: "MultiFC",
+    credit: "MultiFC · Augenstein et al.",
     columns: [
       ["linkHost", "Link host"],
       ["speaker", "Speaker"],
@@ -61,6 +72,7 @@ export const datasets = [
 
 export type Dataset = (typeof datasets)[number];
 export type BenchmarkSession = {
+  hosted: () => boolean;
   api: ReturnType<typeof transport>["api"];
   t: Translate;
   openSample: (item: Sample) => void;

@@ -29,14 +29,29 @@ export type Reference = {
   }>;
 };
 
-export type Comparison = Reference & { actual: string; label: string };
+import { datasets } from "./benchmarks.ts";
+import { compareSample, sampleKey } from "./compare-sample.ts";
+import { publicCollection } from "./public-benchmarks.ts";
+export type Comparison = NonNullable<ReturnType<typeof comparison>>;
 export function comparison(
-  state: Pick<View, "sampleId" | "id" | "status" | "readOnly">,
+  state: View,
   api: HomeSession["api"],
+  hosted: boolean,
 ) {
-  if (!state.sampleId || state.status !== "done" || state.readOnly) return;
-  return () =>
-    api<Comparison>(
-      "/api/cases/" + encodeURIComponent(state.id) + "/reference",
-    );
+  const key = sampleKey(state.sampleId);
+  const dataset = datasets.find((item) => item.id === key?.dataset);
+  if (state.status !== "done" || state.readOnly || !dataset) return;
+  return {
+    dataset,
+    hosted,
+    async load(signal: AbortSignal) {
+      const result = await compareSample(state, async (name, id) =>
+        hosted
+          ? (await publicCollection(name, signal)).references.get(id)
+          : api<Reference>("/api/" + name + "/" + id, undefined, "GET", signal),
+      );
+      if (!result) throw Error("Reference unavailable.");
+      return result;
+    },
+  };
 }

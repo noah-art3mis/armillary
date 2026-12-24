@@ -124,12 +124,17 @@
       </button>
       <details id="advanced">
         <summary id="advanced-label">{@html icon("advanced")}Advanced</summary>
-        <button id="hosted-sample" hidden>
-          {@html icon("shuffle")}Random AVeriTeC item
-        </button>
         <button hidden id="browse-averitec" aria-haspopup="dialog">
           {@html icon("advanced")}
-          Benchmark cases
+          <span>
+            Benchmark cases<small
+              hidden
+              id="benchmark-provider"
+              class="block text-muted"
+            >
+              Downloads from Hugging Face
+            </small>
+          </span>
         </button>
         <button hidden={!canExport} id="download">
           {@html icon("download")}
