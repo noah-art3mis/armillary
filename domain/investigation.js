@@ -1,4 +1,4 @@
-import { reconcileHistory } from "./history.js";
+import { partition, reconcileHistory } from "./history.js";
 import { dependsOnParent, reachable } from "./dependencies.js";
 import { validateAssessment, scopeStatements } from "./frames.js";
 import { PublicError } from "./rejection.js";
@@ -115,7 +115,7 @@ export function record(state, args) {
       scopes: scopeStatements(args.scopes, state.events[0].title),
     };
   }
-  validateAssessment(state.events, args);
+  validateAssessment(partition(state.events), args);
   if (args.type === "correction") revise(state, args.parent, "outdated");
   const event = append(state, args);
   reconcileHistory(state.events);
