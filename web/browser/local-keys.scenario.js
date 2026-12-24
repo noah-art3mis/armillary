@@ -83,22 +83,15 @@ export default async function (page) {
   if (!(await page.isVisible("#replace-exa"))) {
     throw Error("Successful verification lost after failed refresh");
   }
-  const preview = page.locator("#budget-preview");
-  if (!(await preview.isVisible())) throw Error("Missing budget preview");
-  else {
-    if (
-      (await page.inputValue("#budget")) ||
-      !(await preview.innerText()).includes("$1")
-    )
-      throw Error("Missing example for blank budget");
-    await page.fill("#budget", "0.21");
-    if (!(await preview.innerText()).includes("1,000,000"))
-      throw Error("Budget preview ignores model price");
-    await page.click("#provider");
-    await page.getByRole("button", { name: "GPT-6 Luna" }).click();
-    if (!(await preview.innerText()).includes("1,400,000"))
-      throw Error("Preview ignored model change");
-    await page.fill("#budget", "");
+  if (
+    (await page.inputValue("#budget")) ||
+    !(await page.isVisible("#budget-help"))
+  )
+    throw Error("Expected an optional budget with spending guidance");
+  for (const amount of ["", "0.21"]) {
+    await page.fill("#budget", amount);
+    if ((await page.innerText("#settings-fields")).includes("tokens"))
+      throw Error("Unexpected token estimate in Settings");
   }
   if (
     (await page

@@ -1,9 +1,5 @@
 import { icon } from "./icons.ts";
-import {
-  routerModel,
-  routerModels,
-  defaultModel,
-} from "../adapters/openrouter/catalog.ts";
+import { routerModels, defaultModel } from "../adapters/openrouter/catalog.ts";
 
 const usd = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -17,29 +13,6 @@ const examplePrice = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 3,
   roundingMode: "trunc",
 });
-// Match the model picker's example of 100,000 uncached input and 10,000 output tokens.
-function exampleCost({ input, output }) {
-  return (input * 100_000 + output * 10_000) / 1_000_000;
-}
-
-export function budgetPreview(id, amount, t, locale) {
-  const model = routerModel(id);
-  if (!model || amount < 0 || !Number.isFinite(amount)) return "";
-  const scale = amount / exampleCost(model);
-  const tokens = new Intl.NumberFormat(locale, { maximumSignificantDigits: 3 });
-  const price = new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: "USD",
-    maximumSignificantDigits: 6,
-  });
-  return t(
-    "{amount} buys about {input} uncached input and {output} output tokens (10:1 ratio). Search costs extra.",
-  )
-    .replace("{amount}", price.format(amount))
-    .replace("{input}", tokens.format(100_000 * scale))
-    .replace("{output}", tokens.format(10_000 * scale));
-}
-
 export function modelRows(providers) {
   return providers.flatMap((provider) =>
     provider.id === "openrouter"
@@ -53,7 +26,9 @@ export function modelRows(providers) {
             input: usd.format(input),
             output: usd.format(output),
             cached: usd.format(cacheRead),
-            example: examplePrice.format(exampleCost({ input, output })),
+            example: examplePrice.format(
+              (input * 100_000 + output * 10_000) / 1_000_000,
+            ),
           }))
       : [{ provider, label: provider.label }],
   );

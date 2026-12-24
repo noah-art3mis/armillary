@@ -7,7 +7,7 @@ import { element as $, button, node } from "./elements.ts";
 import { caseUrl, type transport } from "./transport.ts";
 import { hostedControls } from "./hosted.js";
 import { icon } from "./icons.ts";
-import { budgetPreview, installChoices } from "./models.js";
+import { installChoices } from "./models.js";
 import { thumbnail } from "./thumbnail.ts";
 import type { Investigation } from "./workspace.ts";
 
@@ -91,26 +91,8 @@ export function installHome(session: HomeSession) {
     const live = providers.filter((p) => p.id !== "airport");
     const select = $<HTMLButtonElement>("provider");
     installChoices(account.models(live), searchProviders, t);
-    const budget = $<HTMLInputElement>("budget");
-    const preview = () => {
-      const example = !budget.value;
-      const text = budget.validity.valid
-        ? budgetPreview(
-            select.dataset.modelId,
-            example ? 1 : budget.valueAsNumber,
-            t,
-            document.documentElement.lang || "en",
-          )
-        : "";
-      $("budget-preview").textContent =
-        example && text ? t("Example only") + " · " + text : text;
-    };
-    if (localKeys) {
-      budget.placeholder = t("e.g. 1.00");
-      budget.oninput = preview;
-    }
+    if (localKeys) $<HTMLInputElement>("budget").placeholder = t("e.g. 1.00");
     const update = () => {
-      if (localKeys) preview();
       const p = live.find((p) => p.id === select.value);
       providerSettings(localKeys ? undefined : p);
       $<HTMLButtonElement>("begin").disabled = intake.submitting;

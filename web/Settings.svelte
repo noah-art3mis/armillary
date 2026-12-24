@@ -111,7 +111,6 @@
         placeholder="Optional"
       />
     </section>
-    <p class="local-only" id="budget-preview" aria-live="polite"></p>
     <p class="local-only" id="budget-help">
       Leave blank for no local limit. The investigation pauses when reported
       costs reach this amount. The last request may exceed it.

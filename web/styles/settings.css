@@ -106,11 +106,6 @@ body:has(#home[hidden]) #settings[data-local] #settings-fields {
 #settings[data-local] #budget {
   width: 8em;
 }
-#settings[data-local] #budget-preview {
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-#settings[data-local] #budget-preview,
 #settings[data-local] #budget-help {
   margin-top: var(--space-3);
 }

@@ -54,7 +54,7 @@
     dialog.dataset.local = "";
     dialog
       .querySelector("#budget")
-      ?.setAttribute("aria-describedby", "budget-preview budget-help");
+      ?.setAttribute("aria-describedby", "budget-help");
     dialog.querySelector("#provider")?.removeAttribute("aria-describedby");
   }
 
