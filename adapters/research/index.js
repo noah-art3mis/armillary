@@ -1,4 +1,4 @@
-import { PublicError } from "../../domain/rejection.js";
+import { PublicError } from "../../domain/rejection.ts";
 import { localObjects } from "../filesystem/objects.js";
 import { originals } from "./objects.js";
 import { publicationMetadata } from "./publication.js";

@@ -1,5 +1,5 @@
 import { marked } from "marked";
-import { sourceLink } from "../projections/graph.js";
+import { sourceLink } from "../projections/graph.ts";
 
 // Some model responses put a numbered list inside one paragraph.
 function lists(text) {

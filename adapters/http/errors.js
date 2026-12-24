@@ -1,4 +1,4 @@
-import { PublicError } from "../../domain/rejection.js";
+import { PublicError } from "../../domain/rejection.ts";
 import { incident } from "../../diagnostics.js";
 import { ZodError } from "zod";
 

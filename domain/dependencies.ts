@@ -1,22 +1,24 @@
+import type { InvestigationEvent as Event, Check } from "./events.ts";
 // A report can be the place a follow-up starts. Superseding its verdict
 // does not invalidate that work. A failed read explains its own gap.
-export function dependsOnParent(event, parent) {
+export function dependsOnParent(event: { type?: string }, parent?: Event) {
   if (parent?.type === "report" && parent.status === "outdated") return false;
   return !(
-    event.type === "gap" && ["failed", "interrupted"].includes(parent?.status)
+    event.type === "gap" &&
+    ["failed", "interrupted"].includes(parent?.status ?? "")
   );
 }
 
-export function active(event) {
+export function active(event?: Event): event is Event {
   return (
-    event &&
+    !!event &&
     !["stopped", "outdated", "pending", "failed", "interrupted"].includes(
-      event.status,
+      event.status ?? "",
     )
   );
 }
 
-export function dependsOnMissing(target, role) {
+export function dependsOnMissing(target: Event | undefined, role: string) {
   return (
     active(target) &&
     ((target.type === "assertion" && target.missing.includes(role)) ||
@@ -24,36 +26,38 @@ export function dependsOnMissing(target, role) {
         target.scopes?.some((s) => s.missing.includes(role))))
   );
 }
-export function validCheck(target, { role, scope }) {
-  if (!dependsOnMissing(target, role)) return false;
+export function validCheck(target: Event | undefined, { role, scope }: Check) {
+  if (!target || !dependsOnMissing(target, role)) return false;
   if (target.type === "assertion") return scope === undefined;
+  if (!target.scopes) return false;
   if (scope === undefined) return target.scopes.length === 1;
   return (
     Number.isInteger(scope) && target.scopes[scope]?.missing.includes(role)
   );
 }
-export function checksOrResolves(event, has) {
+export function checksOrResolves(event: Event, has: (id: string) => boolean) {
   return event.checks?.some((c) => has(c.target)) || event.resolves?.some(has);
 }
 
 // Events only reference earlier entries. Derive validity in event order,
 // retaining object identity for callers that display the original history.
-export function assessHistory(events) {
-  const seen = new Map(),
-    unavailable = new Set(),
-    stale = new Set(),
+export function assessHistory(events: Event[]) {
+  const seen = new Map<string | undefined, Event>(),
+    unavailable = new Set<string>(),
+    stale = new Set<Event>(),
     current = [],
-    gaps = new Map(),
+    gaps = new Map<string, Event<"gap">>(),
     obligations = [],
     reports = [];
   let lastChange = -1,
     lastComparison = -1;
-  const blocked = (id) => id !== undefined && unavailable.has(id);
+  const blocked = (id: string | undefined) =>
+    id !== undefined && unavailable.has(id);
   for (const e of events) {
     const parent = seen.get(e.parent);
     seen.set(e.id, e);
 
-    if (!active(e)) {
+    if (!active(e as Event | undefined)) {
       unavailable.add(e.id);
       continue;
     }
@@ -62,7 +66,7 @@ export function assessHistory(events) {
       checksOrResolves(e, blocked) ||
       e.checks?.some(
         ({ target, scope }) =>
-          scope === undefined && seen.get(target)?.scopes?.length > 1,
+          scope === undefined && (seen.get(target)?.scopes?.length ?? 0) > 1,
       ) ||
       e.links?.some(blocked)
     ) {

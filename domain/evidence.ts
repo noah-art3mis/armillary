@@ -1,4 +1,5 @@
-export function verify(source, quote) {
+import type { Document } from "./events.ts";
+export function verify(source: Document, quote: string) {
   if (!["direct", "upload", "exa"].includes(source?.origin)) return null;
   if (typeof quote !== "string" || !quote.trim()) return null;
   if (source.pages) {

@@ -1,5 +1,9 @@
-import { partition } from "../domain/history.js";
-export const kinds = {
+import type {
+  InvestigationEvent as Event,
+  EventKind,
+} from "../domain/events.ts";
+import { partition } from "../domain/history.ts";
+export const kinds: Partial<Record<EventKind, string>> = {
   claim: "Main claim",
   question: "Question",
   source: "Source",
@@ -11,19 +15,19 @@ export const kinds = {
   report: "Verdict",
 };
 const secondary = new Set(["note", "search", "lead", "instruction", "stop"]);
-export const emptyTurn = (e) =>
+export const emptyTurn = (e: Event) =>
   e.type === "note" &&
   e.actor === "investigator" &&
   e.title === "Investigator" &&
   !e.detail?.trim();
-export const visible = (e) =>
+export const visible = (e: Event) =>
   e.type !== "execution" &&
   (!secondary.has(e.type) ||
     (e.type === "lead" && !extractedLink(e)) ||
-    ["interrupted", "failed"].includes(e.status));
+    ["interrupted", "failed"].includes(e.status ?? ""));
 
-function branches(events) {
-  const result = new Map();
+function branches(events: Event[]) {
+  const result = new Map<string | undefined, string>();
   for (const e of events)
     result.set(
       e.id,
@@ -31,11 +35,12 @@ function branches(events) {
     );
   return result;
 }
-export function thread(events, id) {
+export function thread(events: Event[], id: string) {
   return branches(events).get(id);
 }
-export const extractedLink = (e) => e?.type === "lead" && e.actor === "reader";
-export function sourceLink(value, local = false) {
+export const extractedLink = (e?: Event) =>
+  e?.type === "lead" && e.actor === "reader";
+export function sourceLink(value: unknown, local = false) {
   if (typeof value !== "string") return null;
   try {
     if (local)
@@ -53,20 +58,34 @@ export function sourceLink(value, local = false) {
     return null;
   }
 }
-export function projectGraph(events, expanded, selected) {
+export function projectGraph(
+  events: Event[],
+  expanded: ReadonlySet<string>,
+  selected?: string,
+) {
   const { conversation, verdict } = partition(events);
   const nested = new Set(
     events
       .filter(
         (e) =>
-          e.type === "assertion" && !["outdated", "stopped"].includes(e.status),
+          e.type === "assertion" &&
+          !["outdated", "stopped"].includes(e.status ?? ""),
       )
       .flatMap((e) => e.links ?? []),
   );
   const followed = new Set(events.map((e) => e.parent));
   const branch = branches(events),
-    nearest = new Map();
-  const records = Object.create(null);
+    nearest = new Map<string | undefined, string>();
+  const records: Record<
+    string,
+    {
+      parent?: string;
+      verdict?: string;
+      stance?: string;
+      kind: string;
+      inactive?: string;
+    }
+  > = Object.create(null);
 
   for (const e of events) {
     const parent =
@@ -78,14 +97,14 @@ export function projectGraph(events, expanded, selected) {
         (e.type === "observation" &&
           nested.has(e.id) &&
           e.id !== selected &&
-          !expanded.has(branch.get(e.id))) ||
+          !expanded.has(branch.get(e.id)!)) ||
         e.type === "execution" ||
         (extractedLink(e) &&
           e.id !== selected &&
           !followed.has(e.id) &&
           e.status !== "pursued") ||
         emptyTurn(e) ||
-        (!visible(e) && !expanded.has(branch.get(e.id))))
+        (!visible(e) && !expanded.has(branch.get(e.id)!)))
     ) {
       nearest.set(e.id, parent);
       continue;
@@ -100,7 +119,7 @@ export function projectGraph(events, expanded, selected) {
       verdict: e.type === "report" ? e.classification : undefined,
       stance: e.relation === "context" ? "contextualizes" : e.relation,
       kind: kinds[e.type] ?? "Action",
-      inactive: ["outdated", "stopped"].includes(e.status)
+      inactive: ["outdated", "stopped"].includes(e.status ?? "")
         ? e.status
         : undefined,
     };
@@ -108,16 +127,16 @@ export function projectGraph(events, expanded, selected) {
   return { records, nearest };
 }
 
-export function thumbnail(events) {
+export function thumbnail(events: Event[]) {
   const { records: cards } = projectGraph(events, new Set());
   const indexes = new Map(Object.keys(cards).map((id, i) => [id, i]));
   return Object.values(cards).map((c) => [
-    indexes.get(c.parent) ?? -1,
+    indexes.get(c.parent!) ?? -1,
     c.kind,
     c.inactive ? null : (c.verdict ?? c.stance ?? null),
   ]);
 }
 
-export function originalLink(caseId, sourceId) {
+export function originalLink(caseId: string, sourceId: string) {
   return "/api/cases/" + caseId + "/original/" + sourceId;
 }

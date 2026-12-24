@@ -1,12 +1,12 @@
-import { assessHistory } from "../domain/dependencies.js";
+import { assessHistory } from "../domain/dependencies.ts";
 import { displayTime } from "./time.js";
 import { failureText } from "./transport.js";
 import { english } from "./language.js";
-import { partition } from "../domain/history.js";
-import { classifications } from "../domain/classifications.js";
+import { partition } from "../domain/history.ts";
+import { classifications } from "../domain/classifications.ts";
 import { annotateAnswer } from "./answer-links.js";
 import { reportBody } from "./report-markdown.js";
-import { emptyTurn, sourceLink } from "../projections/graph.js";
+import { emptyTurn, sourceLink } from "../projections/graph.ts";
 import {
   openLead,
   isObservation,

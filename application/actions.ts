@@ -1,7 +1,14 @@
-import { capture, organize } from "../domain/observation.js";
-import { PublicError } from "../domain/rejection.js";
-import { followUp } from "../domain/history.js";
-import { validateReferences } from "../domain/premises.js";
+import type { Session } from "./session.ts";
+import type {
+  Description,
+  Reply,
+  Intent,
+  InvestigationEvent,
+} from "../domain/events.ts";
+import { capture, organize } from "../domain/observation.ts";
+import { PublicError } from "../domain/rejection.ts";
+import { followUp } from "../domain/history.ts";
+import { validateReferences } from "../domain/premises.ts";
 import {
   append,
   node,
@@ -9,19 +16,61 @@ import {
   inactive,
   classify,
   awaitingIntent,
-} from "../domain/investigation.js";
-import { registerSource } from "./sources.js";
+} from "../domain/investigation.ts";
+import { registerSource } from "./sources.ts";
 
-export function actions(session, encode) {
+type Request =
+  | [
+      name: "classify",
+      args: { message: string; intent: Intent; parent?: never },
+      key: string,
+    ]
+  | [name: "record", args: Parameters<typeof record>[1], key: string]
+  | [
+      name: "quote",
+      args: Parameters<typeof capture>[2] & { parent: string },
+      key: string,
+    ]
+  | [
+      name: "describe",
+      args: { parent: string; links?: string[]; assertions: Description[] },
+      key: string,
+    ]
+  | [
+      name: "prior",
+      args: {
+        parent: string;
+        query: string;
+        purpose: string;
+        sourceId?: string;
+        caseId?: string;
+      },
+      key: string,
+    ]
+  | [
+      name: "search",
+      args: { parent: string; query: string; purpose: string; url?: never },
+      key: string,
+    ]
+  | [
+      name: "read",
+      args: { parent: string; url: string; purpose: string; query?: never },
+      key: string,
+    ];
+export function actions(
+  session: Session,
+  encode: (value: unknown, error: boolean) => Reply,
+) {
   const { state, research, save } = session;
-  let unavailable;
-  return async function execute(name, args, key) {
+  let unavailable:
+    { error: string; retryable: false; action: string } | undefined;
+  return async function execute(...[name, args, key]: Request) {
     const old = state.operations[key];
     // A previously recorded intent protects the external call even if the
     // process exited between response receipt and Durable's transcript commit.
     if (old) {
       if (old.reply) return old.reply;
-      const action = node(state, old.id);
+      const action = node(state, old.id!);
       action.status = "interrupted";
       if (action.cost) state.uncertain = true;
       action.detail =
@@ -30,8 +79,8 @@ export function actions(session, encode) {
       save();
       return old.reply;
     }
-    let pending;
-    function finish(value, error = false) {
+    let pending: InvestigationEvent<"search" | "note"> | undefined;
+    function finish(value: unknown, error = false) {
       const reply = encode(value, error);
       state.operations[key] = { reply };
       // The intent is durable. A failed checkpoint must not erase the receipt
@@ -82,7 +131,13 @@ export function actions(session, encode) {
             throw new PublicError(
               item.id + " must be a current observation. Use quote first.",
             );
-        return finish(organize(state, observations, args.assertions));
+        return finish(
+          organize(
+            state,
+            observations as InvestigationEvent<"observation">[],
+            args.assertions,
+          ),
+        );
       }
       if (name === "prior") {
         const cases = await session.recall(args);
@@ -116,12 +171,12 @@ export function actions(session, encode) {
         );
       }
       pending = append(state, {
-        type: name === "search" ? "search" : "note",
+        ...(name === "search"
+          ? { type: "search" as const, query: args.query, url: args.url }
+          : { type: "note" as const, query: args.query, url: args.url }),
         title: args.purpose,
         detail: args.query ?? args.url,
         parent: args.parent,
-        query: args.query,
-        url: args.url,
         status: "pending",
         actor: "reader",
         cost: estimate,
@@ -129,7 +184,7 @@ export function actions(session, encode) {
       state.operations[key] = { id: pending.id };
       save();
       const signal = session.signal;
-      if (name === "search") {
+      if (name === "search" && pending.type === "search") {
         const { results, cost, excludedByDate } = await research.search(
           args.query,
           {
@@ -150,19 +205,19 @@ export function actions(session, encode) {
         pending.status = "complete";
         return finish(pending);
       }
-      const doc = await research.read(args.url, {
+      const doc = await research.read(args.url!, {
         signal,
         allowFallback: true,
         endPublishedDate: state.endPublishedDate,
         beforeFallback() {
           signal.throwIfAborted();
-          if (awaitingIntent(state) || inactive(state, pending))
+          if (awaitingIntent(state) || inactive(state, pending!))
             throw new PublicError("The question changed before fallback.");
           if (session.exhausted || !session.canSpend(research.prices.read)) {
             session.exhausted = true;
             throw new PublicError("No budget for a fallback copy.");
           }
-          pending.cost = research.prices.read;
+          pending!.cost = research.prices.read;
           save();
         },
       });
@@ -173,7 +228,7 @@ export function actions(session, encode) {
         doc,
         "source-" + pending.id,
       );
-      if (["stopped", "outdated"].includes(pending.status)) {
+      if (["stopped", "outdated"].includes(pending.status ?? "")) {
         source.status = pending.status;
         return finish("This thread is stopped.", true);
       }
@@ -192,7 +247,8 @@ export function actions(session, encode) {
           }),
         );
       return finish({ ...source, outgoing: leads });
-    } catch (error) {
+    } catch (cause) {
+      const error = cause as Error & { cost?: number; uncertain?: boolean };
       const reason = session.pausing
         ? "Investigation paused."
         : session.diagnostics.safeMessage(name, error);

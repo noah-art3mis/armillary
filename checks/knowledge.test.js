@@ -3,11 +3,11 @@ import { test } from "node:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { archive, graphJSON, openArchive } from "../projections/archive.js";
+import { archive, graphJSON, openArchive } from "../projections/archive.ts";
 import { recorded } from "../fixtures/airport.js";
 import { openCases } from "../adapters/workspace.js";
 import { openStore } from "../adapters/sqlite/investigations.js";
-import { knowledge, priorMatches } from "../domain/knowledge.js";
+import { knowledge, priorMatches } from "../domain/knowledge.ts";
 
 function caseFile() {
   const events = [

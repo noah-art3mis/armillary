@@ -1,11 +1,17 @@
-import { active, dependsOnParent } from "./dependencies.js";
-import { PublicError } from "./rejection.js";
+import type { Investigation, InvestigationEvent as Event } from "./events.ts";
+import { active, dependsOnParent } from "./dependencies.ts";
+import { PublicError } from "./rejection.ts";
 // Tool feedback is data, not an evidence node. Only send the IDs, kinds
 // and corrective actions needed to retry, never a dump of the case.
-export function validateReferences(state, args, inactive, operation) {
+export function validateReferences(
+  state: Investigation,
+  args: { parent: string; links?: string[]; type?: string; relation?: string },
+  inactive: (state: Investigation, event: Event) => string | undefined,
+  operation: string,
+) {
   const items = new Map(state.events.map((e) => [e.id, e]));
-  const invalid = [];
-  function reject(id, action) {
+  const invalid: NonNullable<PublicError["invalid"]> = [];
+  function reject(id: string, action: string) {
     invalid.push({ id, type: items.get(id)?.type ?? "unknown", action });
   }
   const parent = items.get(args.parent);
@@ -83,5 +89,5 @@ export function validateReferences(state, args, inactive, operation) {
     error.invalid = invalid;
     throw error;
   }
-  return parent;
+  return parent!;
 }

@@ -1,4 +1,5 @@
-import { partition } from "./history.js";
+import type { InvestigationEvent as Event, Assertion } from "./events.ts";
+import { partition } from "./history.ts";
 
 // Project the private event history on demand. Grouping mentions by role and
 // spelling does not assign real-world identities or merge their evidence.
@@ -17,20 +18,20 @@ const indexed = new Set([
   "category",
 ]);
 
-export function activeAssertions(events) {
-  const observations = new Map(),
+export function activeAssertions(events: Event[]) {
+  const observations = new Map<string, string>(),
     assertions = [];
   for (const e of partition(events).current) {
     if (e.type === "observation") observations.set(e.id, e.parent);
     if (e.type !== "assertion" || !e.links.every((id) => observations.has(id)))
       continue;
-    const sources = new Set(e.links.map((id) => observations.get(id)));
+    const sources = new Set(e.links.map((id) => observations.get(id)!));
     assertions.push({ ...e, sources: [...sources] });
   }
   return assertions;
 }
 
-function difference(a, b) {
+function difference(a: Assertion, b: Assertion) {
   if (a.missing.length || b.missing.length) return "candidate";
   const x = a.roles,
     y = b.roles;
@@ -48,7 +49,7 @@ function difference(a, b) {
   return "candidate";
 }
 
-function signature(a, scope) {
+function signature(a: Assertion, scope: boolean) {
   const {
     subject,
     predicate,
@@ -86,11 +87,14 @@ function signature(a, scope) {
   ]);
 }
 
-export function knowledge({ events }) {
+export function knowledge({ events }: { events: Event[] }) {
   const assertions = activeAssertions(events);
-  const mentions = new Map(),
-    exact = new Map(),
-    scope = new Map(),
+  const mentions = new Map<
+      string,
+      { id: string; role: string; label: string; assertions: string[] }
+    >(),
+    exact = new Map<string, Event<"assertion">>(),
+    scope = new Map<string, Event<"assertion">>(),
     matches = [];
   for (const a of assertions) {
     for (const [role, label] of Object.entries(a.roles)) {
@@ -98,13 +102,13 @@ export function knowledge({ events }) {
       const id = JSON.stringify([role, label]);
       if (!mentions.has(id))
         mentions.set(id, { id, role, label, assertions: [] });
-      mentions.get(id).assertions.push(a.id);
+      mentions.get(id)!.assertions.push(a.id);
     }
     // Keep a representative per signature so many repeated reports generate
     // a group of links instead of a quadratic clique.
-    const statement = signature(a, false),
+    const statement = signature(a, false)!,
       key = signature(a, true);
-    const previous = exact.get(statement) ?? scope.get(key);
+    const previous = exact.get(statement) ?? (key ? scope.get(key) : undefined);
     if (previous)
       matches.push({
         left: previous.id,
@@ -119,9 +123,9 @@ export function knowledge({ events }) {
 
 // Search the already owner-scoped store without sending its full records to
 // the investigator. Retrieving a match still requires an explicit prior lookup.
-export function priorMatches(events, query) {
+export function priorMatches(events: Event[], query: string) {
   const needle = query.toLowerCase().trim();
-  function relevant(a) {
+  function relevant(a: Assertion) {
     return (
       needle &&
       [a.title, ...Object.values(a.roles)].some((value) =>
@@ -129,16 +133,16 @@ export function priorMatches(events, query) {
       )
     );
   }
-  const current = new Map();
+  const current = new Map<string, Event<"assertion">>();
   for (const a of activeAssertions(events)) {
     const key = signature(a, true);
     if (key && relevant(a)) current.set(key, a);
   }
-  return (prior) => {
+  return (prior: Event[]) => {
     const assertionIds = [],
       comparisons = [];
     for (const a of activeAssertions(prior)) {
-      const match = current.get(signature(a, true));
+      const match = current.get(signature(a, true)!);
       if (match || relevant(a)) assertionIds.push(a.id);
       if (match)
         comparisons.push({

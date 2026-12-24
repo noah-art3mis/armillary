@@ -1,5 +1,6 @@
-import { classifications } from "../domain/classifications.js";
-import { partition, restoreHistory } from "../domain/history.js";
+import type { InvestigationEvent, Assertion } from "../domain/events.ts";
+import { classifications } from "../domain/classifications.ts";
+import { partition, restoreHistory } from "../domain/history.ts";
 import {
   checkStates,
   roleNames,
@@ -7,12 +8,12 @@ import {
   scopeStatements,
   validateAssertion,
   validateAssessment,
-} from "../domain/frames.js";
-import { knowledge } from "../domain/knowledge.js";
-import { resolveReferences } from "../domain/references.js";
+} from "../domain/frames.ts";
+import { knowledge } from "../domain/knowledge.ts";
+import { resolveReferences } from "../domain/references.ts";
 import { z } from "zod";
 import { investigation, ref } from "../semantics.js";
-import { sourceLink } from "./graph.js";
+import { sourceLink } from "./graph.ts";
 
 // Both directions pass through the same allowlist. A file has no local case
 // identity, links to other cases, original-file routes or scheduling authority.
@@ -157,16 +158,17 @@ const file = z.object({
   events: z.array(event).nonempty(),
 });
 
-function verifyObservation(e, parent) {
+type Archived = z.infer<typeof event>;
+function verifyObservation(e: Archived, parent: Archived) {
   if (parent.type !== "source" || !e.quote?.trim())
     throw Error("Invalid observation");
   if (e.type === "observation" && e.selector?.type === "FragmentSelector") {
-    const region = parent.regions?.[e.region];
+    const region = parent.regions?.[e.region!];
     if (
       !region ||
       region.location !== e.selector.value ||
       ![region.text, region.description].some((part) =>
-        part.includes(e.quote),
+        part.includes(e.quote!),
       ) ||
       region.uncertainty !== e.uncertainty
     )
@@ -176,23 +178,26 @@ function verifyObservation(e, parent) {
   if (
     e.region !== undefined ||
     (e.type === "observation" && parent.regions) ||
-    (e.type === "observation" && e.selector?.exact !== e.quote) ||
+    (e.type === "observation" &&
+      (e.selector?.type !== "TextQuoteSelector" ||
+        e.selector.exact !== e.quote)) ||
     (e.pageText !== undefined &&
-      (!parent.pages?.includes(e.pageText) || !e.pageText.includes(e.quote))) ||
+      (!parent.pages?.includes(e.pageText) ||
+        !e.pageText.includes(e.quote!))) ||
     ![parent.detail, ...(parent.pages ?? [])].some((body) =>
-      body?.includes(e.quote),
+      body?.includes(e.quote!),
     )
   )
     throw Error("Quotation missing from saved source");
 }
 
-function snapshot(input) {
+function snapshot(input: unknown) {
   const data = file.parse(input);
-  const seen = new Map();
+  const seen = new Map<string | undefined, Archived>();
 
   for (const e of data.events) {
     const parent = seen.get(e.parent);
-    const links = (e.links ?? []).map((key) => seen.get(key));
+    const links = (e.links ?? []).map((key) => seen.get(key)!);
     if (seen.has(e.id) || links.some((link) => !link))
       throw Error("Invalid archive reference");
     if (e.references) {
@@ -219,7 +224,7 @@ function snapshot(input) {
         throw Error("Missing original claim");
     } else if (!parent || e.type === "claim") throw Error("Invalid thread");
     if (["observation", "passage"].includes(e.type))
-      verifyObservation(e, parent);
+      verifyObservation(e, parent!);
     if (e.scopes) {
       if (e.type !== "question") throw Error("Invalid scope");
       for (const scope of e.scopes) validateAssertion(scope);
@@ -227,10 +232,10 @@ function snapshot(input) {
       if (
         original.some(
           (s, i) =>
-            s.frame !== e.scopes[i].frame ||
-            s.missing.length !== e.scopes[i].missing.length ||
+            s.frame !== e.scopes![i].frame ||
+            s.missing.length !== e.scopes![i].missing.length ||
             Object.keys(s.roles).length !==
-              Object.keys(e.scopes[i].roles).length,
+              Object.keys(e.scopes![i].roles).length,
         )
       )
         throw Error("Invalid scope: role must come from the submission");
@@ -238,17 +243,17 @@ function snapshot(input) {
     if (e.type === "assertion") {
       if (
         !links.length ||
-        !e.links.includes(e.parent) ||
+        !e.links!.includes(e.parent!) ||
         links.some((link) => link.type !== "observation")
       )
         throw Error("Invalid assertion observations");
-      validateAssertion(e);
-      describe([e], links);
+      validateAssertion(e as Assertion);
+      describe([e as Assertion], links as InvestigationEvent<"observation">[]);
     }
     if (
       e.checks?.some(
         ({ target }) =>
-          !["question", "assertion"].includes(seen.get(target)?.type),
+          !["question", "assertion"].includes(seen.get(target)?.type ?? ""),
       )
     )
       throw Error("Invalid assessment target");
@@ -272,13 +277,16 @@ function snapshot(input) {
     seen.set(e.id, e);
   }
   // Resolve historical rejections and stale dependencies before checking live decisions.
-  restoreHistory(data);
+  const verified = restoreHistory({
+    ...data,
+    events: data.events as InvestigationEvent[],
+  });
   const history = [];
   let structured = false;
-  for (const e of partition(data.events).investigation) {
+  for (const e of partition(verified.events).investigation) {
     if (e.scopes || e.type === "assertion" || e.material !== undefined)
       structured = true;
-    const inactive = ["stopped", "outdated"].includes(e.status);
+    const inactive = ["stopped", "outdated"].includes(e.status ?? "");
     if (
       !inactive &&
       (e.role !== undefined ||
@@ -292,11 +300,11 @@ function snapshot(input) {
 
     history.push(e);
   }
-  return data;
+  return verified;
 }
 
-export function archive(state) {
-  const groups = new Map();
+export function archive(state: { events: InvestigationEvent[] }) {
+  const groups = new Map<string, number>();
   const events = state.events.map((e) => {
     if (e.type !== "source" || !e.fromCase) return e;
     if (!groups.has(e.fromCase)) groups.set(e.fromCase, groups.size + 1);
@@ -305,11 +313,11 @@ export function archive(state) {
   return JSON.stringify(snapshot({ ...state, events, format }), null, 2);
 }
 
-export function openArchive(value) {
+export function openArchive(value: string) {
   return { ...snapshot(JSON.parse(value)), id: "archive", readOnly: true };
 }
 
-function semanticFields(item) {
+function semanticFields(item: Assertion) {
   return {
     "schema:text": item.title,
     "arm:frame": item.frame,
@@ -320,10 +328,12 @@ function semanticFields(item) {
   };
 }
 
-export function graphJSON(state) {
+export function graphJSON(state: { events: InvestigationEvent[] }) {
   const data = snapshot({ ...state, format });
   const { graph, root, add, claim, assess } = investigation(data.title);
-  graph["@context"] = { ...graph["@context"], oa: "http://www.w3.org/ns/oa#" };
+  graph["@context"] = Object.assign({}, graph["@context"], {
+    oa: "http://www.w3.org/ns/oa#",
+  });
   const records = new Map();
   const { conversation } = partition(data.events);
   for (const e of data.events) {
@@ -363,7 +373,8 @@ export function graphJSON(state) {
             "prov:wasQuotedFrom": ref(parent),
           });
         case "observation": {
-          const text = e.selector.type === "TextQuoteSelector";
+          const selector = e.selector;
+          const text = selector.type === "TextQuoteSelector";
           return add(
             e.id,
             ["arm:Observation", "oa:SpecificResource", "prov:Entity"],
@@ -374,11 +385,11 @@ export function graphJSON(state) {
               "oa:hasSelector": text
                 ? {
                     "@type": "oa:TextQuoteSelector",
-                    "oa:exact": e.selector.exact,
+                    "oa:exact": selector.exact,
                   }
                 : {
                     "@type": "arm:RegionSelector",
-                    "schema:description": e.selector.value,
+                    "schema:description": selector.value,
                   },
               "arm:region": e.region,
               "arm:uncertainty": e.uncertainty,

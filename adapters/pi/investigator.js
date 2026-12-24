@@ -1,4 +1,4 @@
-import { followUp } from "../../domain/history.js";
+import { followUp } from "../../domain/history.ts";
 import { join } from "node:path";
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/chord/context";
 import {
@@ -11,7 +11,7 @@ import {
 } from "@earendil-works/pi-durable";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { tools } from "./tools.js";
-import { beginTurn, recordTurn } from "../../domain/turn.js";
+import { beginTurn, recordTurn } from "../../domain/turn.ts";
 import { identity } from "../openrouter/index.js";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
 import { instructions } from "./prompt.js";

@@ -1,11 +1,37 @@
-import { PublicError } from "./rejection.js";
-import { verify } from "./evidence.js";
-import { append } from "./investigation.js";
-import { describe } from "./frames.js";
+import type {
+  Investigation,
+  InvestigationEvent as Event,
+  Description,
+  Assertion,
+  Document,
+  Selector,
+} from "./events.ts";
+import { PublicError } from "./rejection.ts";
+import { verify } from "./evidence.ts";
+import { append } from "./investigation.ts";
+import { describe } from "./frames.ts";
 
-function select(doc, source, { quote, region }) {
+type Quote = {
+  title: string;
+  quote: string;
+  region?: number;
+  assertions?: Description[];
+};
+function select(
+  doc: Document,
+  source: Event,
+  { quote, region }: Quote,
+): {
+  quote: string;
+  locator: string;
+  selector: Selector;
+  actor?: string;
+  uncertainty?: string;
+  region?: number;
+  url?: string;
+} {
   if (doc?.regions) {
-    const area = Number.isInteger(region) && doc.regions[region];
+    const area = Number.isInteger(region) && doc.regions[region!];
     if (
       !area ||
       !quote?.trim() ||
@@ -50,7 +76,11 @@ function select(doc, source, { quote, region }) {
   };
 }
 
-function attach(state, observations, descriptions) {
+function attach(
+  state: Investigation,
+  observations: { id: string }[],
+  descriptions: Assertion[],
+) {
   const links = observations.map((e) => e.id);
   return descriptions.map((data) =>
     append(state, {
@@ -63,7 +93,11 @@ function attach(state, observations, descriptions) {
   );
 }
 
-export function capture({ state }, source, args) {
+export function capture(
+  { state }: { state: Investigation },
+  source: Event,
+  args: Quote,
+) {
   const selected = select(state.documents[source.id], source, args);
   // Validate the entire extraction before writing any part of it.
   const descriptions =
@@ -79,7 +113,11 @@ export function capture({ state }, source, args) {
   return { ...event, assertions: attach(state, [event], descriptions) };
 }
 
-export function organize(state, observations, values) {
+export function organize(
+  state: Investigation,
+  observations: Event<"observation">[],
+  values: Description[],
+) {
   return {
     assertions: attach(state, observations, describe(values, observations)),
   };

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createCases } from "./cases.js";
+import { createCases } from "./cases.ts";
 
 test("a case runs, reopens and resumes through injected ports alone", async () => {
   const saved = new Map(),

@@ -1,4 +1,4 @@
-import { partition } from "../domain/history.js";
+import { partition } from "../domain/history.ts";
 export function reference(rows, state) {
   const id = /^averitec-(\d+)$/.exec(state.sampleId);
   if (!id || state.status !== "done") return;

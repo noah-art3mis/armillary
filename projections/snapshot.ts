@@ -1,4 +1,9 @@
-import { annualReportTitle } from "./document-title.js";
+import type { Investigation } from "../domain/events.ts";
+import { annualReportTitle } from "./document-title.ts";
+export type Snapshot = Omit<
+  Investigation,
+  "documents" | "operations" | "pendingInput" | "intake" | "modelPending"
+> & { readOnly?: boolean; start?: string };
 export function snapshot({
   documents,
   operations,
@@ -6,10 +11,10 @@ export function snapshot({
   intake,
   modelPending,
   ...data
-}) {
-  const result = JSON.parse(JSON.stringify(data));
+}: Investigation): Snapshot {
+  const result: Snapshot = JSON.parse(JSON.stringify(data));
   // Keep page breaks and visual annotations out of the investigator's raw transcript.
-  const resultTitles = new Map();
+  const resultTitles = new Map<string | undefined, string>();
   for (const event of result.events) {
     for (const hit of event.results ?? [])
       if (hit.url && hit.title && !/^https?:\/\//i.test(hit.title))
@@ -25,7 +30,7 @@ export function snapshot({
       if (doc?.regions) event.regions = doc.regions;
       if (doc?.pages) event.pages = doc.pages;
     }
-    if (["observation", "passage"].includes(event.type)) {
+    if (event.type === "observation" || event.type === "passage") {
       const pages = documents[event.parent]?.pages;
       if (pages)
         event.pageText = pages.find((page) => page.includes(event.quote));

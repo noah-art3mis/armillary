@@ -1,4 +1,4 @@
-import { PublicError } from "../../domain/rejection.js";
+import { PublicError } from "../../domain/rejection.ts";
 import { digest } from "./documents.js";
 
 const types = new Map([

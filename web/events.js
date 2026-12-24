@@ -1,16 +1,16 @@
-import { checksOrResolves } from "../domain/dependencies.js";
-import { affected } from "../domain/investigation.js";
+import { checksOrResolves } from "../domain/dependencies.ts";
+import { affected } from "../domain/investigation.ts";
 import {
   projectGraph,
   kinds,
   sourceLink,
   extractedLink,
   emptyTurn,
-} from "../projections/graph.js";
+} from "../projections/graph.ts";
 import { colourPaths } from "../prototype/colour-paths.js";
 import { displayTime } from "./time.js";
-import { partition } from "../domain/history.js";
-import { resolveReferences } from "../domain/references.js";
+import { partition } from "../domain/history.ts";
+import { resolveReferences } from "../domain/references.ts";
 import { icon } from "./icons.js";
 export const isObservation = (event) =>
   ["observation", "passage"].includes(event?.type);

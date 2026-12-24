@@ -1,4 +1,4 @@
-import { encode } from "../../projections/stream.js";
+import { encode } from "../../projections/stream.ts";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { z } from "zod";

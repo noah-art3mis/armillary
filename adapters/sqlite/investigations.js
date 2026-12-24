@@ -1,6 +1,6 @@
-import { thumbnail } from "../../projections/graph.js";
-import { PublicError } from "../../domain/rejection.js";
-import { restoreHistory } from "../../domain/history.js";
+import { thumbnail } from "../../projections/graph.ts";
+import { PublicError } from "../../domain/rejection.ts";
+import { restoreHistory } from "../../domain/history.ts";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";

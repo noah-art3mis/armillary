@@ -1,9 +1,9 @@
-import { completion, restoreHistory, partition } from "../domain/history.js";
+import { completion, restoreHistory, partition } from "../domain/history.ts";
 
 import test from "node:test";
 import assert from "node:assert/strict";
 import { tools } from "../adapters/pi/tools.js";
-import { revise } from "../domain/investigation.js";
+import { revise } from "../domain/investigation.ts";
 import * as diagnostics from "../diagnostics.js";
 
 function investigation(doc = {}) {

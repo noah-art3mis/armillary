@@ -1,6 +1,6 @@
-import { descriptions, checksSchema, roleNames } from "../../domain/frames.js";
-import { actions } from "../../application/actions.js";
-import { classifications } from "../../domain/classifications.js";
+import { descriptions, checksSchema, roleNames } from "../../domain/frames.ts";
+import { actions } from "../../application/actions.ts";
+import { classifications } from "../../domain/classifications.ts";
 import { defineTool } from "@earendil-works/pi-durable";
 const text = { type: "string", minLength: 1 };
 const choice = (...values) => ({ type: "string", enum: values });

@@ -3,4 +3,4 @@ export const classifications = [
   "Refuted",
   "Conflicting Evidence/Cherrypicking",
   "Not Enough Evidence",
-];
+] as const;

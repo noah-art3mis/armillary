@@ -7,7 +7,7 @@ import {
   useMethodInspector,
 } from "../prototype/methodology.js";
 import { transport, failureText, caseUrl } from "./transport.js";
-import { partition } from "../domain/history.js";
+import { partition } from "../domain/history.ts";
 import { hostedControls, appendReference } from "./hosted.js";
 import { bindLabels, english, languageFor, translate } from "./language.js";
 import { annotateAnswer } from "./answer-links.js";
@@ -19,7 +19,7 @@ import { markdownBody, reportBody } from "./report-markdown.js";
 import { installChoices } from "./models.js";
 import { pulse } from "./pulse.js";
 import { graph } from "../prototype/graph.js";
-import { extractedLink, sourceLink, thread } from "../projections/graph.js";
+import { extractedLink, sourceLink, thread } from "../projections/graph.ts";
 import {
   replayStops,
   mapEvents,
@@ -42,7 +42,7 @@ import {
   reportText,
 } from "./journal.js";
 import { renderMedia } from "./media.js";
-import { archive, openArchive, graphJSON } from "../projections/archive.js";
+import { archive, openArchive, graphJSON } from "../projections/archive.ts";
 import { renderTokens } from "./tokens.js";
 import { icon, nodeTypes } from "./icons.js";
 const $ = (id) => document.getElementById(id);

@@ -8,7 +8,7 @@ import { openStore } from "./sqlite/investigations.js";
 import { airportModel, airportResearch, claim } from "../fixtures/airport.js";
 import { createResearch } from "./research/index.js";
 
-import { createCases } from "../application/cases.js";
+import { createCases } from "../application/cases.ts";
 import { runtime } from "./pi/investigator.js";
 import { providerFailure } from "./openrouter/failure.js";
 

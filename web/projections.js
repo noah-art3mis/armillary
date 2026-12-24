@@ -1,4 +1,4 @@
-import { activeAssertions, knowledge } from "../domain/knowledge.js";
+import { activeAssertions, knowledge } from "../domain/knowledge.ts";
 import { assessment } from "./journal.js";
 import { eventTitle, eventCard, isObservation } from "./events.js";
 import { colourPaths } from "../prototype/colour-paths.js";

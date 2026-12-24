@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { classifications } from "../domain/classifications.js";
+import { classifications } from "../domain/classifications.ts";
 const text = z.string().refine((s) => !!s.trim());
 const citation = z.object({
   id: text,

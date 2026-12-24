@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { actions } from "./actions.js";
+import { actions } from "./actions.ts";
 test("a research adapter supplies its own estimate and the same action replays without dispatch", async () => {
   const state = { events: [{ id: "claim", type: "claim" }], operations: {} };
   let calls = 0;

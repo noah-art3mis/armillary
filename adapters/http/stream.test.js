@@ -40,7 +40,7 @@ test("slow viewers receive only the latest pending snapshot and finish", async (
   assert.ok(closed);
 });
 test("unchanged sources cross the wire once per connection and edits arrive intact", async () => {
-  const { encode, decode } = await import("../../projections/stream.js");
+  const { encode, decode } = await import("../../projections/stream.ts");
   const out = encode(),
     read = decode();
   for (const [i, detail] of ["original", "original", "changed"].entries()) {

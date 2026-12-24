@@ -1,4 +1,4 @@
-import { sourceLink } from "../projections/graph.js";
+import { sourceLink } from "../projections/graph.ts";
 
 const $ = (id) => document.getElementById(id);
 export function hostedControls(api, t, refresh) {

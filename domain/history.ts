@@ -1,8 +1,9 @@
-import { assessHistory } from "./dependencies.js";
+import type { InvestigationEvent as Event } from "./events.ts";
+import { assessHistory } from "./dependencies.ts";
 // Keep the original event stream and numbering for replay. Older sessions
 // sometimes recorded a second report underneath a conversational question.
-export function partition(events) {
-  const conversation = new Set(),
+export function partition(events: Event[]) {
+  const conversation = new Set<string>(),
     investigation = [];
   let reported = false,
     answering = false;
@@ -33,7 +34,7 @@ export function partition(events) {
   return { conversation, investigation, ...assessHistory(investigation) };
 }
 
-export function followUp(events) {
+export function followUp(events: Event[]) {
   const last = events.findLast((e) => e.actor === "user");
   if (last?.intent !== "question" || last.duringRun) return;
   if (
@@ -45,18 +46,20 @@ export function followUp(events) {
     return last;
 }
 
-export function reconcileHistory(events) {
+export function reconcileHistory(events: Event[]) {
   const { stale, verdict } = partition(events);
   for (const e of stale) e.status = "outdated";
   return verdict;
 }
 
-export function completion(events) {
+export function completion(events: Event[]) {
   return partition(events).verdict ? "done" : "incomplete";
 }
 
 // Project pre-existing rejected calls without changing saved IDs or original files.
-export function restoreHistory(state) {
+export function restoreHistory<T extends { events: Event[]; status?: string }>(
+  state: T,
+): T {
   const rejected = new Set();
   for (const e of state.events) {
     if (
@@ -66,11 +69,11 @@ export function restoreHistory(state) {
         e.title,
       )
     ) {
-      e.type = "execution";
+      Object.assign(e, { type: "execution" });
     }
     if (e.type === "execution") rejected.add(e.id);
     if (e.type === "report" && e.links?.some((id) => rejected.has(id))) {
-      e.type = "execution";
+      Object.assign(e, { type: "execution" });
       e.title = "Report cited a rejected action";
       rejected.add(e.id);
     }

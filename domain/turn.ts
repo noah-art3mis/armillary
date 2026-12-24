@@ -1,14 +1,31 @@
-import { append } from "./investigation.js";
-import { followUp } from "./history.js";
+import type { Investigation } from "./events.ts";
+import { append } from "./investigation.ts";
+import { followUp } from "./history.ts";
 
-export function beginTurn(state) {
+export function beginTurn(state: Investigation) {
   if (state.modelPending) state.uncertain = true;
   state.modelPending = true;
 }
 
 export function recordTurn(
-  state,
-  { text, cost, tokens, aborted, complete, receipted, metered },
+  state: Investigation,
+  {
+    text,
+    cost,
+    tokens,
+    aborted,
+    complete,
+    receipted,
+    metered,
+  }: {
+    text?: string;
+    cost: number;
+    tokens: number;
+    aborted: boolean;
+    complete: boolean;
+    receipted: boolean;
+    metered: boolean;
+  },
 ) {
   if (state.modelPending && aborted) state.uncertain = true;
   delete state.modelPending;

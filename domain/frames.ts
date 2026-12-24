@@ -1,7 +1,14 @@
-import { partition } from "./history.js";
-import { active, dependsOnMissing, validCheck } from "./dependencies.js";
-import { PublicError } from "./rejection.js";
-import { classifications } from "./classifications.js";
+import type {
+  InvestigationEvent as Event,
+  EventInput,
+  Assertion,
+  Description,
+  Classification,
+} from "./events.ts";
+import { partition } from "./history.ts";
+import { active, dependsOnMissing, validCheck } from "./dependencies.ts";
+import { PublicError } from "./rejection.ts";
+import { classifications } from "./classifications.ts";
 
 // Roles name information to look for. Omission alone says nothing about truth.
 export const frames = {
@@ -36,12 +43,14 @@ export const roleNames = [
     "modality",
   ]),
 ];
-export function missingRoles(frame, roles) {
+export function missingRoles(frame: string, roles: Description["roles"]) {
   if (!Object.hasOwn(frames, frame))
     throw new PublicError(
       "Unknown frame. Choose " + Object.keys(frames).join(", ") + ".",
     );
-  return frames[frame].filter((key) => !Object.hasOwn(roles, key));
+  return frames[frame as keyof typeof frames].filter(
+    (key) => !Object.hasOwn(roles, key),
+  );
 }
 
 const text = { type: "string", minLength: 1 };
@@ -62,8 +71,8 @@ export const descriptions = {
     required: ["title", "frame", "roles"],
   },
 };
-const nonempty = (v) => typeof v === "string" && v.trim();
-export function validateAssertion({ title, frame, roles, missing }) {
+const nonempty = (v: unknown) => typeof v === "string" && v.trim();
+export function validateAssertion({ title, frame, roles, missing }: Assertion) {
   if (
     !nonempty(title) ||
     !roles ||
@@ -83,10 +92,13 @@ export function validateAssertion({ title, frame, roles, missing }) {
     throw new PublicError("Missing roles do not match the supplied frame.");
 }
 
-export function describe(values, observations) {
+export function describe(
+  values: Description[],
+  observations: { quote: string }[],
+) {
   if (!Array.isArray(values) || !values.length)
     throw new PublicError("Supply assertions for the selected observation.");
-  const digits = (text) => text.match(/\p{N}+(?:[.,]\p{N}+)*/gu) ?? [];
+  const digits = (text: string) => text.match(/\p{N}+(?:[.,]\p{N}+)*/gu) ?? [];
   const available = new Set(observations.flatMap((e) => digits(e.quote)));
   return values.map(({ title, frame, roles }) => {
     const data = {
@@ -113,7 +125,7 @@ export function describe(values, observations) {
 
 // Scope is a reading of the submission itself. Roles added from subsequent
 // research must appear as checks with provenance, never as original wording.
-export function scopeStatements(values, claim) {
+export function scopeStatements(values: Description[], claim: string) {
   const scopes = describe(values, [{ quote: claim }]);
   return scopes.map(({ title, frame, roles }) => {
     if (roles.change || roles.comparisonPeriod || roles.baseline)
@@ -140,7 +152,7 @@ export const checkStates = [
   "inapplicable",
   "immaterial",
   "unspecified",
-];
+] as const;
 export const checksSchema = {
   type: "array",
   items: {
@@ -164,20 +176,24 @@ export const checksSchema = {
 
 // Only use premises reachable from this decision. An unrelated finding
 // elsewhere in the history cannot settle a comparison or resolve a gap.
-function premises(byId, links) {
-  const result = new Map();
+function premises(byId: Map<string, Event>, links: string[]) {
+  const result = new Map<string, Event>();
   const pending = [...links];
   while (pending.length) {
-    const item = byId.get(pending.pop());
+    const item = byId.get(pending.pop()!);
     if (!active(item) || result.has(item.id)) continue;
     result.set(item.id, item);
-    if (["finding", "assertion"].includes(item.type))
+    if (item.type === "finding" || item.type === "assertion")
       for (const link of item.links) pending.push(link);
   }
   return [...result.values()];
 }
 
-function checkComparison(obligations, report, evidence) {
+function checkComparison(
+  obligations: ReturnType<typeof partition>["obligations"],
+  report: { classification?: Classification },
+  evidence: Event[],
+) {
   if (report.classification === "Not Enough Evidence") return;
   const checks = evidence.flatMap((e) => e.checks ?? []);
   for (const scope of obligations) {
@@ -211,7 +227,7 @@ function checkComparison(obligations, report, evidence) {
   }
 }
 
-export function validateAssessment(history, event) {
+export function validateAssessment(history: Event[], event: EventInput) {
   const { type, role, material, resolves, links = [] } = event;
   if (
     !["finding", "report", "gap"].includes(type) &&
@@ -235,7 +251,7 @@ export function validateAssessment(history, event) {
               (e) =>
                 e.id +
                 " (" +
-                e.scopes.flatMap((s) => s.missing).join(", ") +
+                e.scopes!.flatMap((s) => s.missing).join(", ") +
                 ")",
             )
             .join("; "),
@@ -288,7 +304,7 @@ export function validateAssessment(history, event) {
             " " +
             (gap?.role ?? ""),
         );
-      const selection = (e) =>
+      const selection = (e: Event<"observation">) =>
         JSON.stringify([
           byId.get(e.parent)?.sha256 ?? e.parent,
           e.region,
@@ -312,7 +328,9 @@ export function validateAssessment(history, event) {
     throw new PublicError("Supply classification for this verdict.");
   if (
     event.classification !== "Not Enough Evidence" &&
-    !links.some((id) => active(byId.get(id)) && byId.get(id).type === "finding")
+    !links.some(
+      (id) => active(byId.get(id)) && byId.get(id)?.type === "finding",
+    )
   )
     throw new PublicError("A definitive verdict requires a sourced finding.");
 

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { thread, sourceLink } from "../projections/graph.js";
+import { thread, sourceLink } from "../projections/graph.ts";
 import { replayStops, mapEvents } from "./events.js";
 
 test("source cards use a decoded filename and host when the saved title is a URL", () => {

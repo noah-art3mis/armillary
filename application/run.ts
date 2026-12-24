@@ -1,8 +1,11 @@
-import { append, awaitingIntent } from "../domain/investigation.js";
+import type { Session, Connection, Launcher, Admission } from "./session.ts";
+import type { Snapshot } from "../projections/snapshot.ts";
+import type { Investigation } from "../domain/events.ts";
+import { append, awaitingIntent } from "../domain/investigation.ts";
 
-import { completion } from "../domain/history.js";
+import { completion } from "../domain/history.ts";
 
-async function interpretImages(session, connection) {
+async function interpretImages(session: Session, connection: Connection) {
   const { state, research, signal, save } = session;
   for (const event of state.events) {
     const doc = state.documents[event.id];
@@ -24,7 +27,7 @@ async function interpretImages(session, connection) {
       session.exhausted = true;
       return;
     }
-    const { bytes, mime } = await research.original(doc.key);
+    const { bytes, mime } = await research.original(doc.key!);
     signal.throwIfAborted();
     event.status = "pending";
     event.detail = "Checking the image for visible text and context.";
@@ -43,7 +46,8 @@ async function interpretImages(session, connection) {
       });
       if (reading.uncertain) state.uncertain = true;
       state.tokens += reading.usage?.totalTokens ?? 0;
-    } catch (error) {
+    } catch (cause) {
+      const error = cause as Error & { uncertain?: boolean; cost?: number };
       event.status = "failed";
       event.detail = "Image unread.";
       if (error.uncertain) state.uncertain = true;
@@ -63,14 +67,26 @@ async function interpretImages(session, connection) {
   }
 }
 
-export async function run(
-  session,
-  { connection, account, openInvestigator, snapshot, reload },
-) {
+export async function run<C extends Connection>(
+  session: Session,
+  {
+    connection,
+    account,
+    openInvestigator,
+    snapshot,
+    reload,
+  }: {
+    connection?: C;
+    account: Admission<C>;
+    openInvestigator: Launcher<C>;
+    snapshot(state: Investigation): Snapshot;
+    reload(): Investigation;
+  },
+): Promise<Snapshot> {
   const { state } = session;
   const { incident, runFailure } = session.diagnostics;
   let stage = "connect";
-  let closing;
+  let closing: Promise<void> | undefined;
   session.stop = () =>
     session.investigator && (closing ??= session.investigator.close());
   try {
@@ -79,7 +95,7 @@ export async function run(
     if (state.intake) {
       await interpretImages(session, connection);
       if (session.pausing || session.exhausted) throw Error("Intake paused");
-      state.pendingInput.content = JSON.stringify({
+      state.pendingInput!.content = JSON.stringify({
         submission: state.events.map((event) => ({
           ...event,
           regions: state.documents[event.id]?.regions,
@@ -138,7 +154,7 @@ export async function run(
     } catch {
       last = snapshot(state);
     }
-    const failed = {
+    const failed: Snapshot = {
       ...last,
       status: "failed",
       failure,

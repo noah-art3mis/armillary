@@ -1,15 +1,35 @@
-import { priorMatches } from "../domain/knowledge.js";
-import { PublicError } from "../domain/rejection.js";
-import { run } from "./run.js";
-import { resolveReferences } from "../domain/references.js";
-import { append, node, revise } from "../domain/investigation.js";
-import { registerSource } from "./sources.js";
-import { snapshot as project } from "../projections/snapshot.js";
-import { totalCost, canSpend } from "../domain/spending.js";
+import type {
+  CaseDependencies,
+  Action,
+  Submission,
+  Session,
+  Admission,
+  Connection,
+  PublicationPolicy,
+  Watcher,
+  Summary,
+} from "./session.ts";
+import type { Snapshot } from "../projections/snapshot.ts";
+import type {
+  Investigation,
+  InvestigationEvent as Event,
+} from "../domain/events.ts";
+import { priorMatches } from "../domain/knowledge.ts";
+import { PublicError } from "../domain/rejection.ts";
+import { run } from "./run.ts";
+import { resolveReferences } from "../domain/references.ts";
+import { append, node, revise } from "../domain/investigation.ts";
+import { registerSource } from "./sources.ts";
+import { snapshot as project } from "../projections/snapshot.ts";
+import { totalCost, canSpend } from "../domain/spending.ts";
 
-function beforeCutoff(events, cutoff, { tooLate }) {
+function beforeCutoff(
+  events: Event[],
+  cutoff: string | undefined,
+  { tooLate }: PublicationPolicy,
+) {
   if (!cutoff) return events;
-  const excluded = new Set();
+  const excluded = new Set<string | undefined>();
   return events.filter((e) => {
     if (
       (e.type === "source" && tooLate(e, cutoff)) ||
@@ -40,8 +60,12 @@ const recallFields = [
   "role",
   "material",
   "resolves",
-];
-function priorIndex(events, cutoff, policy) {
+] as const;
+function priorIndex(
+  events: Event[],
+  cutoff: string | undefined,
+  policy: PublicationPolicy,
+) {
   return beforeCutoff(events, cutoff, policy)
     .filter((e) =>
       [
@@ -62,7 +86,7 @@ function priorIndex(events, cutoff, policy) {
 // Store reads and writes are synchronous. Assets own the original files.
 // Admission reserves resources until release, including failed intake.
 // An investigator runs saved input, accepts steering and closes on pause.
-export function createCases({
+export function createCases<C extends Connection>({
   publicationPolicy,
   store,
   assets,
@@ -74,18 +98,18 @@ export function createCases({
   openInvestigator,
   diagnostics,
   defer = false,
-}) {
-  const sessions = new Map(),
-    tickets = new Map();
+}: CaseDependencies<C>) {
+  const sessions = new Map<string, Session>(),
+    tickets = new Map<string, string>();
   const sources = assets.sources;
   let closed = false;
-  const readOnly = (state) => settings(state.provider).readOnly;
-  function snapshot(state) {
+  const readOnly = (state: Investigation) => settings(state.provider).readOnly;
+  function snapshot(state: Investigation) {
     const data = project(state);
     if (readOnly(state)) data.readOnly = true;
     return data;
   }
-  function current(id) {
+  function current(id: string) {
     const state = sessions.get(id)?.state ?? store.load(id);
     if (!sessions.has(id) && state.status === "running") {
       state.status = "paused";
@@ -93,7 +117,13 @@ export function createCases({
     }
     return state;
   }
-  function launch(state, input, connection, ready = false, admitted) {
+  function launch(
+    state: Investigation,
+    input?: string,
+    connection?: C,
+    ready = false,
+    admitted?: Admission<C>,
+  ): Snapshot {
     checkSession?.();
     delete state.failure;
     delete state.error;
@@ -116,10 +146,14 @@ export function createCases({
       throw error;
     }
   }
-  function startRun(state, connection, account) {
+  function startRun(
+    state: Investigation,
+    connection: C | undefined,
+    account: Admission<C>,
+  ) {
     const { id } = state;
     const controller = new AbortController();
-    const session = {
+    const session: Session = {
       diagnostics,
       watchers: new Set(),
       state,
@@ -159,14 +193,17 @@ export function createCases({
       recall({ query, caseId }) {
         // Previous investigations are indexed only within this owner’s store.
         const matches = priorMatches(state.events, query);
-        const prior = (caseId ? store.list() : store.histories(id)).filter(
-          (c) =>
-            c.id !== id &&
-            !settings(c.provider).exampleTitle &&
-            !settings(state.provider).exampleTitle,
-        );
+        const eligible = (c: Summary) =>
+          c.id !== id &&
+          !settings(c.provider).exampleTitle &&
+          !settings(state.provider).exampleTitle;
         if (caseId) {
-          if (!prior.some((c) => c.id === caseId))
+          if (
+            !store
+              .list()
+              .filter(eligible)
+              .some((c) => c.id === caseId)
+          )
             throw new PublicError("Previous case not found");
           const { title, events } = current(caseId);
           return [
@@ -181,15 +218,18 @@ export function createCases({
             },
           ];
         }
-        return prior.flatMap(({ events, ...summary }) => {
-          const graph = matches(
-            beforeCutoff(events, state.endPublishedDate, publicationPolicy),
-          );
-          if (graph.assertionIds.length) return [{ ...summary, ...graph }];
-          return summary.title.toLowerCase().includes(query.toLowerCase())
-            ? [summary]
-            : [];
-        });
+        return store
+          .histories(id)
+          .filter(eligible)
+          .flatMap<Summary>(({ events, ...summary }) => {
+            const graph = matches(
+              beforeCutoff(events, state.endPublishedDate, publicationPolicy),
+            );
+            if (graph.assertionIds.length) return [{ ...summary, ...graph }];
+            return summary.title.toLowerCase().includes(query.toLowerCase())
+              ? [summary]
+              : [];
+          });
       },
       save() {
         state.revision = (state.revision ?? 0) + 1;
@@ -235,17 +275,21 @@ export function createCases({
           "internal",
           "reload",
         );
-        const failed = { ...snapshot(state), status: "failed", failure };
+        const failed: Snapshot = {
+          ...snapshot(state),
+          status: "failed",
+          failure,
+        };
         session.notify(failed);
         return failed;
       });
     return snapshot(state);
   }
-  async function pause(session) {
+  async function pause(session: Session) {
     session.pausing = true;
     session.controller.abort();
-    session.stop()?.catch(() => {});
-    return session.task;
+    session.stop!()?.catch(() => {});
+    return session.task!;
   }
   return {
     async create(
@@ -261,7 +305,7 @@ export function createCases({
         time,
         place,
         endPublishedDate,
-      },
+      }: Submission,
       signal = new AbortController().signal,
     ) {
       const id = crypto.randomUUID();
@@ -269,7 +313,7 @@ export function createCases({
       const title = example
         ? example
         : text.trim() || files.map((f) => f.name).join(", ");
-      const state = {
+      const state: Investigation = {
         id,
         title,
         provider,
@@ -326,7 +370,7 @@ export function createCases({
         throw error;
       }
     },
-    watch(id, send, start) {
+    watch(id: string, send: Watcher, start?: string | null) {
       if (start && tickets.get(id) === start) {
         tickets.delete(id);
         launch(current(id), undefined, undefined, true);
@@ -345,7 +389,7 @@ export function createCases({
     },
     ids: store.ids,
     titles: store.titles,
-    exportCase(id) {
+    exportCase(id: string) {
       const state = store.load(id);
       const files = [];
       for (const [event, doc] of Object.entries(state.documents)) {
@@ -359,23 +403,23 @@ export function createCases({
       }
       return { state: snapshot(state), files };
     },
-    originalByKey: (id, key) => sources(id).original(key),
-    get: (id) => snapshot(current(id)),
+    originalByKey: (id: string, key: string) => sources(id).original(key),
+    get: (id: string) => snapshot(current(id)),
     busy: () => sessions.size > 0,
-    idle: (id) => sessions.get(id)?.task ?? snapshot(current(id)),
+    idle: (id: string) => sessions.get(id)?.task ?? snapshot(current(id)),
     list: () =>
       store.list({ includeGraphs: true }).map((c) => ({
         ...c,
         status:
           c.status === "running" && !sessions.has(c.id) ? "paused" : c.status,
       })),
-    async original(id, eventId) {
+    async original(id: string, eventId: string) {
       const state = current(id);
       const doc = state.documents[eventId];
       if (!doc?.key) throw new PublicError("No saved original");
       return sources(state.id).original(doc.key);
     },
-    async act(id, { action, target = "claim", text, budget }) {
+    async act(id: string, { action, target = "claim", text, budget }: Action) {
       const state = current(id),
         session = sessions.get(id);
       if (readOnly(state))
@@ -417,7 +461,7 @@ export function createCases({
       if (!["message", "stop", "pursue"].includes(action))
         throw new PublicError("Unknown action");
       const references =
-        action === "message" ? resolveReferences(state.events, text) : [];
+        action === "message" ? resolveReferences(state.events, text!) : [];
       const lastUser = state.events.findLast((e) => e.actor === "user");
       // Another question can arrive before the first one has even been classified.
       const steering =
@@ -438,12 +482,12 @@ export function createCases({
       });
       if (!session) return launch(state, JSON.stringify(event));
       session.save();
-      await session.investigator.steer(JSON.stringify(event));
+      await session.investigator!.steer(JSON.stringify(event));
       return snapshot(state);
     },
-    async remove(id) {
+    async remove(id: string) {
       const state = current(id);
-      if (sessions.has(id)) await pause(sessions.get(id));
+      if (sessions.has(id)) await pause(sessions.get(id)!);
       await assets.remove(state.id);
       tickets.delete(id);
       store.drop(state.id);

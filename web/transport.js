@@ -1,4 +1,4 @@
-import { decode } from "../projections/stream.js";
+import { decode } from "../projections/stream.ts";
 const messages = {
   internal: "Investigation interrupted. Resume to try again.",
   save_failed: "Couldn't save the last update. Reload to see what was saved.",

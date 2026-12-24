@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { append, register, revise } from "./investigation.js";
-import { canSpend, totalCost } from "./spending.js";
+import { append, register, revise } from "./investigation.ts";
+import { canSpend, totalCost } from "./spending.ts";
 
 test("a correction invalidates dependent evidence and keeps incurred costs", () => {
   const state = { events: [], documents: {}, modelCost: 0.25, budget: 1 };
