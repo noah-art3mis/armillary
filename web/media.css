@@ -1,32 +1,30 @@
 .media-inspector {
-  overflow-wrap: anywhere;
+  @apply wrap-anywhere;
   margin-block: 1rem;
 }
 .media-inspector img {
-  max-width: 100%;
+  @apply max-w-full;
   max-height: 50dvh;
-  object-fit: contain;
-  margin: auto;
+  @apply object-contain m-auto;
 }
 .media-inspector details {
   border-top: 1px solid var(--line);
   padding-block: 0.65rem;
 }
 .media-inspector summary {
-  cursor: pointer;
-  color: var(--a);
+  @apply cursor-pointer text-accent;
 }
 .media-inspector dt {
   font: 0.8125rem var(--font-mono);
-  color: var(--muted);
+  @apply text-muted;
   margin-top: 0.7rem;
 }
 .media-inspector dd,
 .media-inspector p {
-  white-space: pre-wrap;
+  @apply whitespace-pre-wrap;
   margin: 0.25rem 0 0.75rem;
 }
 .media-inspector mark {
   background: var(--a);
-  color: var(--paper);
+  @apply text-paper;
 }

@@ -21,7 +21,7 @@
   background: color-mix(in srgb, var(--assessment) 9%, var(--panel));
 }
 .assessment {
-  display: inline-block;
+  @apply inline-block;
   color: var(--assessment);
   font: 600 11px/1.4 Mono;
   border: 1px solid currentColor;
@@ -29,7 +29,7 @@
   border-radius: 4px;
 }
 .map:not([data-view="Pyramid"]) .assessment {
-  display: none;
+  @apply hidden;
 }
 .map .point[data-assessment] :is(.glyph, small) {
   color: var(--assessment);
@@ -42,9 +42,9 @@
   fill: var(--assessment);
 }
 .map[data-view="Pyramid"] .point[data-assessment] {
-  display: grid;
+  @apply grid;
   grid-template-columns: 1fr auto;
-  align-items: start;
+  @apply items-start;
   column-gap: 6px;
 }
 .map[data-view="Pyramid"] .point[data-assessment] .metadata {
@@ -52,10 +52,10 @@
 }
 .map[data-view="Pyramid"] .point[data-assessment] .assessment {
   grid-area: 1/2;
-  justify-self: end;
+  @apply justify-self-end;
   font-size: 10px;
   max-width: 13ch;
-  overflow-wrap: anywhere;
+  @apply wrap-anywhere;
 }
 .map[data-view="Pyramid"]
   .point[data-assessment]

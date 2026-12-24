@@ -1,117 +1,104 @@
 :is(#conversation, .token-log) .journal-item.entry {
-  display: grid;
+  @apply grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 4px 8px;
-  position: relative;
+  @apply relative;
   margin: 0 14px 0 20px;
   padding: 9px 4px 9px 15px;
   font: 13px/1.4 var(--font-body);
 }
 :is(#conversation, .token-log) .journal-item.entry:not(:last-child)::before {
   content: "";
-  position: absolute;
-  left: 0;
+  @apply absolute left-0;
   top: 18px;
   bottom: -18px;
   width: 1px;
   background: color-mix(in srgb, var(--a) 18%, var(--line));
-  pointer-events: none;
+  @apply pointer-events-none;
 }
 :is(#conversation, .token-log) .journal-item.entry > * {
   grid-column: 1 / -1;
-  min-width: 0;
-  margin-block: 0;
+  @apply min-w-0 my-0;
 }
 :is(#conversation, .token-log) .journal-item.entry > small {
-  display: flex;
-  align-self: start;
+  @apply flex self-start;
   min-height: 18px;
   font: 13px/1.35 var(--font-body);
-  color: var(--muted);
+  @apply text-muted;
 }
 :is(#conversation, .token-log) .journal-item.entry > span {
-  display: flex;
-  flex-wrap: wrap;
-  align-self: center;
+  @apply flex flex-wrap self-center;
   gap: 4px;
-  margin-block: 0;
+  @apply my-0;
 }
 .journal-report small {
-  display: block;
+  @apply block;
   margin-bottom: 5px;
   font: 13px/1.45 var(--font-mono);
-  color: var(--muted);
+  @apply text-muted;
 }
 :is(#conversation, .token-log) .journal-item.entry .chip:not(.citation) {
   display: flow-root;
-  overflow-wrap: anywhere;
-  padding: 0;
+  @apply wrap-anywhere p-0;
   border: 0;
-  color: var(--ink);
+  @apply text-ink;
   font: 500 14px/1.35 var(--font-body);
 }
 :is(#conversation, .token-log)
   .journal-item.entry
   .chip:not(.citation):is(:hover, :focus-visible, [aria-pressed="true"]) {
-  color: var(--a);
+  @apply text-accent;
   background: none;
 }
 .journal-item :is(p, blockquote, code) {
-  white-space: pre-wrap;
+  @apply whitespace-pre-wrap;
 }
 .journal-item blockquote {
   padding-inline-start: 0;
-  margin-block: 0;
+  @apply my-0;
 }
 .journal-item details[open] summary {
-  margin-bottom: var(--space-2);
+  @apply mb-2;
 }
 .journal-report details {
-  margin-block: var(--space-3);
+  @apply my-3;
 }
 :is(.journal-report, .journal-item) summary {
-  cursor: pointer;
-  color: var(--a);
+  @apply cursor-pointer text-accent;
 }
 .journal-report .coverage {
-  display: grid;
+  @apply grid;
   grid-auto-flow: column;
-  align-items: start;
+  @apply items-start;
   grid-auto-columns: 1fr;
-  gap: var(--space-4);
-  margin-block: var(--space-4);
-  padding-bottom: var(--space-3);
+  @apply gap-4 my-4 pb-3;
   border-bottom: 1px solid var(--line);
   font: 13px/1.6 var(--font-body);
 }
 .coverage tbody {
   display: table;
-  width: 100%;
+  @apply w-full;
 }
 .coverage th {
-  font-weight: 400;
-  text-align: left;
-  color: var(--muted);
+  @apply font-normal text-left text-muted;
 }
 .coverage td {
-  text-align: right;
-  white-space: nowrap;
+  @apply text-right whitespace-nowrap;
   font-family: var(--font-mono);
-  padding-left: var(--space-2);
+  @apply pl-2;
 }
 @media (max-width: 760px) {
   .journal-report .coverage {
     grid-auto-flow: row;
-    gap: var(--space-2);
+    @apply gap-2;
   }
   .coverage tbody + tbody {
     border-top: 1px solid var(--line);
-    padding-top: var(--space-2);
+    @apply pt-2;
   }
 }
 .report-costs .coverage td {
-  white-space: normal;
-  overflow-wrap: anywhere;
+  @apply whitespace-normal wrap-anywhere;
 }
 .report-costs .coverage tbody {
   table-layout: fixed;
@@ -120,17 +107,15 @@
   width: 40%;
 }
 .report-costs .coverage:not(:has(caption)) tbody:last-child tr:last-child {
-  font-weight: 600;
+  @apply font-semibold;
 }
 .report-costs .coverage:has(caption) {
   display: table;
-  width: 100%;
+  @apply w-full;
   table-layout: fixed;
 }
 .report-costs .coverage caption {
-  text-align: left;
-  font-weight: 600;
-  padding-bottom: var(--space-2);
+  @apply text-left font-semibold pb-2;
 }
 .report-costs .coverage:has(caption) tbody {
   display: table-row-group;
@@ -140,64 +125,61 @@
   padding-top: 15px;
   border-top: 1px solid var(--line);
   font: 600 20px/1.25 var(--font-display);
-  margin-bottom: var(--space-3);
+  @apply mb-3;
 }
 .journal-report .report-entry > h5 {
   font: 600 15px/1.45 var(--font-body);
-  margin-bottom: var(--space-2);
+  @apply mb-2;
 }
 .journal-report .chip {
-  text-align: left;
-  max-width: 100%;
-  white-space: normal;
+  @apply text-left max-w-full whitespace-normal;
 }
 .journal-report a {
-  color: var(--a);
+  @apply text-accent;
   text-decoration: underline;
 }
 :is(#conversation, .token-log) .journal-item > .control {
-  justify-self: start;
+  @apply justify-self-start;
 }
 :is(#inspector, .token-inspector) > .report-body {
   flex: 0 0 100%;
-  min-width: 0;
-  overflow-wrap: anywhere;
+  @apply min-w-0 wrap-anywhere;
 }
 :is(#inspector, .token-inspector) .report-body > * + * {
-  margin-top: var(--space-3);
+  @apply mt-3;
 }
 .report-body table {
-  width: 100%;
+  @apply w-full;
   border-collapse: collapse;
   font-size: 14px;
   line-height: 1.45;
-  overflow-wrap: anywhere;
+  @apply wrap-anywhere;
 }
 .report-body :is(th, td, caption) {
-  text-align: left;
+  @apply text-left;
   vertical-align: top;
-  padding: var(--space-2);
+  @apply p-2;
   border-bottom: 1px solid var(--line);
 }
 .report-body :is(th, caption) {
-  font-weight: 600;
+  @apply font-semibold;
 }
 .report-body caption {
   font-size: 15px;
-  padding-top: 0;
+  @apply pt-0;
 }
 .report-body .dated-series {
-  margin-block: var(--space-4);
+  @apply my-4;
   font-variant-numeric: tabular-nums;
 }
 .report-body .dated-series :is(td, th):last-child {
-  text-align: right;
+  @apply text-right;
 }
 .report-body th[scope="row"] {
   width: 32%;
 }
 .report-body td[colspan] {
-  color: var(--muted);
+  @apply text-muted;
 }
 .report-body sup {
   vertical-align: super;
@@ -206,7 +188,7 @@
 }
 .report-body :is(ol, ul) {
   padding-inline-start: 1.5em;
-  margin-block: var(--space-2);
+  @apply my-2;
 }
 .report-body ol {
   list-style: decimal;
@@ -215,14 +197,13 @@
   list-style: disc;
 }
 .report-body li + li {
-  margin-top: var(--space-2);
+  @apply mt-2;
 }
 .report-body h5 {
-  font-weight: 600;
-  margin-top: var(--space-3);
+  @apply font-semibold mt-3;
 }
 .report-body pre {
-  white-space: pre-wrap;
+  @apply whitespace-pre-wrap;
 }
 :is(#conversation, .token-log)
   .journal-item.entry[data-verdict]
@@ -233,7 +214,7 @@
   color: var(--verdict, var(--muted));
 }
 #report .report-body .citation {
-  margin: 0;
+  @apply m-0;
 }
 #report-classification {
   color: var(--verdict, var(--muted));
@@ -243,50 +224,44 @@
 #benchmark-reference #reference-claim {
   padding: 0 var(--space-6);
   font-size: clamp(21px, 3vw, 28px);
-  text-align: center;
-  overflow-wrap: anywhere;
+  @apply text-center wrap-anywhere;
 }
 #report .report-summary {
-  text-align: center;
+  @apply text-center;
   border-block: 1px solid var(--line);
-  padding-block: var(--space-3);
-  margin-block: var(--space-4);
+  @apply py-3 my-4;
 }
 #report .report-entry + .report-entry {
   border-top: 1px solid var(--line);
-  margin-top: var(--space-4);
-  padding-top: var(--space-4);
+  @apply mt-4 pt-4;
 }
 .evidence-source {
-  display: grid;
+  @apply grid;
   grid-template-columns: auto minmax(0, 1fr);
-  column-gap: var(--space-2);
-  margin-top: var(--space-4);
+  @apply gap-x-2 mt-4;
 }
 .evidence-line {
-  display: grid;
+  @apply grid;
   grid-template-columns: auto minmax(0, 1fr);
-  align-items: baseline;
+  @apply items-baseline;
   gap: var(--space-1) var(--space-2);
-  margin-top: var(--space-2);
+  @apply mt-2;
   font: 14px/1.45 var(--font-body);
 }
 .evidence-source > .evidence-line {
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
-  margin-top: 0;
+  @apply mt-0;
 }
 .evidence-source ul {
-  display: grid;
+  @apply grid;
   grid-column: 2;
   grid-template-columns: auto minmax(0, 1fr);
-  column-gap: var(--space-2);
-  padding: 0;
-  margin: 0;
+  @apply gap-x-2 p-0 m-0;
   list-style: none;
 }
 .evidence-source li {
-  position: relative;
+  @apply relative;
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
 }
@@ -297,8 +272,7 @@
 .evidence-source > .evidence-line::after {
   content: "";
   grid-area: 1 / 1;
-  align-self: stretch;
-  justify-self: end;
+  @apply self-stretch justify-self-end;
   margin-top: calc(var(--chip-height) + var(--space-1));
   margin-right: calc(var(--space-4) - 1px);
   border-left: 1px solid var(--branch);
@@ -309,11 +283,11 @@
 .evidence-source li::before,
 .evidence-source li:not(:last-child)::after {
   content: "";
-  position: absolute;
+  @apply absolute;
   right: calc(100% + var(--space-1));
   width: calc(var(--stem) - var(--space-1));
   border-left: 1px solid var(--branch);
-  pointer-events: none;
+  @apply pointer-events-none;
 }
 .evidence-source li::before {
   top: calc(-1 * var(--space-2));
@@ -322,11 +296,10 @@
 }
 .evidence-source li:not(:last-child)::after {
   top: 0.75em;
-  bottom: 0;
+  @apply bottom-0;
 }
 
 .journal-item.entry > code {
-  overflow-wrap: anywhere;
-  color: var(--muted);
+  @apply wrap-anywhere text-muted;
   font: 12px/1.4 var(--font-mono);
 }

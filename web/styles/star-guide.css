@@ -1,58 +1,49 @@
 #star-targets {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
+  @apply absolute inset-0 pointer-events-none;
 }
 #star-targets button {
-  position: absolute;
+  @apply absolute;
   top: -9px;
   left: -9px;
   width: 18px;
   height: 18px;
   background: transparent;
   border: 0;
-  padding: 0;
-  pointer-events: auto;
-  cursor: pointer;
-  border-radius: 50%;
+  @apply p-0 pointer-events-auto cursor-pointer rounded-full;
 }
 #star-tip {
   font: 13px/1.4 var(--font-body);
   width: min(316px, calc(100vw - 2 * var(--space-2)));
-  overflow: auto;
-  overscroll-behavior: contain;
+  @apply overflow-auto overscroll-contain;
 }
 .star-heading,
 #star-tip dl {
-  display: grid;
+  @apply grid;
   grid-template-columns: 1fr auto;
-  align-items: center;
-  column-gap: var(--space-2);
+  @apply items-center gap-x-2;
 }
 #star-tip strong {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  @apply flex items-center gap-2;
   font: 600 20px/1.2 var(--font-display);
 }
 #star-tip strong::before {
   content: "";
-  flex: none;
+  @apply flex-none;
   width: 9px;
   height: 9px;
-  border-radius: 50%;
+  @apply rounded-full;
   background: var(--starlight);
   box-shadow: 0 0 9px var(--starlight);
 }
 .star-heading span,
 #star-tip dt,
 #star-tip small {
-  color: var(--muted);
+  @apply text-muted;
 }
 #star-tip small,
 .star-bayer,
 #star-tip dd {
-  text-align: right;
+  @apply text-right;
   font: 12px/1.4 var(--font-mono);
 }
 #star-tip .star-fact {
@@ -60,18 +51,17 @@
 }
 #star-tip dl {
   border-top: 1px solid var(--line);
-  padding-top: var(--space-2);
-  row-gap: var(--space-1);
+  @apply pt-2 gap-y-1;
 }
 #star-tip sup {
   font: 10px/0 var(--font-mono);
   vertical-align: baseline;
   top: -0.3em;
   margin-left: 3px;
-  color: var(--a);
+  @apply text-accent;
 }
 #star-tip .spectrum {
-  position: relative;
+  @apply relative;
   height: 5px;
   background: linear-gradient(
     to right,
@@ -92,7 +82,7 @@
 }
 #star-tip .spectrum::after {
   content: "";
-  position: absolute;
+  @apply absolute;
   left: var(--location);
   top: 50%;
   transform: translate(-50%, -50%);
@@ -100,18 +90,16 @@
   height: 11px;
   background: var(--starlight);
   border: 2px solid var(--paper);
-  border-radius: 50%;
+  @apply rounded-full;
   box-shadow: 0 0 0 1px var(--starlight);
 }
 #star-tip nav {
   margin-block: calc(-1 * var(--space-1));
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: var(--space-3);
+  @apply flex flex-wrap gap-x-3;
   font-size: 12px;
 }
 #star-tip a {
   text-decoration: underline;
   text-underline-offset: 3px;
-  padding-block: var(--space-1);
+  @apply py-1;
 }

@@ -6,38 +6,30 @@
 }
 
 .attach {
-  cursor: pointer;
-  position: relative;
+  @apply cursor-pointer relative;
 }
 .attach input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
+  @apply absolute inset-0 w-full h-full opacity-0 cursor-pointer;
 }
 .attach:focus-within {
   outline: var(--focus-ring);
 }
 #source-form summary {
-  cursor: pointer;
-  color: var(--muted);
-  width: fit-content;
+  @apply cursor-pointer text-muted w-fit;
 }
 #source-error {
-  color: var(--a);
+  @apply text-accent;
 }
 #custom-source {
-  overflow-wrap: anywhere;
+  @apply wrap-anywhere;
 }
 #attachments figure {
-  position: relative;
+  @apply relative;
   margin-top: 8px;
 }
 #attachments img {
   height: 80px;
-  max-width: 100%;
+  @apply max-w-full;
 }
 #attachments .close {
   width: 28px;

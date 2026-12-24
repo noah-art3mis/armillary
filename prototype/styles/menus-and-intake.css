@@ -1,66 +1,61 @@
 #start:not([hidden]) {
   min-height: calc(100dvh - 68px);
-  display: grid;
-  place-items: center;
+  @apply grid place-items-center;
 }
 #source-toggle {
-  display: flex;
-  align-items: center;
+  @apply flex items-center;
   gap: 8px;
   padding: 12px 18px;
-  color: var(--paper);
+  @apply text-paper;
   background: var(--a);
-  font-weight: 600;
+  @apply font-semibold;
 }
 #source-toggle svg {
   margin-inline-start: calc((1cap - 1em) / 2);
 }
 #show-example {
-  color: var(--muted);
+  @apply text-muted;
   font-size: 14px;
   text-underline-offset: 4px;
 }
 #show-example:hover {
-  color: var(--ink);
+  @apply text-ink;
 }
 :is(#more, .token-more) {
   padding: 9px;
-  display: grid;
-  place-items: center;
+  @apply grid place-items-center;
 }
 #menu {
   width: min(244px, calc(100vw - 32px));
   box-shadow: 0 10px 30px #0006;
   max-height: calc(100dvh - 80px);
-  overflow: auto;
+  @apply overflow-auto;
 }
 :is(#menu, .token-menu) svg {
   width: 17px;
   height: 17px;
-  flex: none;
+  @apply flex-none;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
-  color: var(--muted);
+  @apply text-muted;
 }
 :is(#menu, .token-menu) :is(a, button, summary):is(:hover, :focus-visible) svg {
-  color: var(--a);
+  @apply text-accent;
 }
 :is(#menu, .token-menu) :is(button, a, summary):not([hidden]) {
-  display: flex;
-  align-items: center;
+  @apply flex items-center;
   gap: 11px;
-  width: 100%;
+  @apply w-full;
   padding: 10px 12px;
-  cursor: pointer;
-  color: var(--ink);
+  @apply cursor-pointer text-ink;
   font:
     14px/1.4 Plex,
     sans-serif;
   border: none;
-  text-align: left;
+  @apply text-left;
   text-decoration: none;
   border-radius: 5px;
   background: transparent;
@@ -68,20 +63,20 @@
 #appearance label {
   padding: 4px 12px 4px 40px;
   font-size: 14px;
-  color: var(--muted);
+  @apply text-muted;
 }
 #appearance label + label {
-  margin-top: 0;
+  @apply mt-0;
 }
 summary {
   list-style: none;
 }
 summary::-webkit-details-marker {
-  display: none;
+  @apply hidden;
 }
 summary::after {
   content: "";
-  display: inline-block;
+  @apply inline-block;
   width: 7px;
   height: 7px;
   border-right: 1.5px solid;
@@ -91,7 +86,7 @@ summary::after {
 }
 details[open] > summary::after {
   rotate: 225deg;
-  margin-bottom: 0;
+  @apply mb-0;
 }
 #appearance summary::after {
   margin-inline-start: auto;
@@ -107,12 +102,10 @@ details[open] > summary::after {
 }
 #source-text,
 .context-fields input {
-  display: block;
-  width: 100%;
-  min-width: 0;
+  @apply block w-full min-w-0;
   border: 1px solid var(--line);
   border-radius: 7px;
-  color: var(--ink);
+  @apply text-ink;
   background: var(--paper);
   font:
     16px/1.5 Plex,
@@ -125,50 +118,46 @@ details[open] > summary::after {
   padding: 14px;
 }
 #source-text::placeholder {
-  color: var(--muted);
+  @apply text-muted;
 }
 #source-form :is(textarea, input:not([type="file"])):focus {
   outline: none;
-  border-color: var(--a);
+  @apply border-accent;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--a) 12%, transparent);
 }
 .source-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
+  @apply flex items-center justify-end;
   gap: 10px;
-  flex-wrap: wrap;
+  @apply flex-wrap;
   margin-top: 16px;
 }
 .source-actions details {
-  margin-right: auto;
+  @apply mr-auto;
 }
 .source-actions details[open] {
-  flex-basis: 100%;
-  min-width: 0;
+  @apply basis-full min-w-0;
 }
 #source-form summary {
   font:
     14px/1.5 Plex,
     sans-serif;
-  margin: 0;
+  @apply m-0;
   padding: 8px 0;
 }
 #source-form summary:is(:hover, :focus-visible),
 #source-form details[open] summary {
-  color: var(--ink);
+  @apply text-ink;
 }
 .context-fields {
-  display: grid;
+  @apply grid;
   gap: 12px;
   grid-template-columns: 1.2fr 1fr;
   padding: 4px 0 12px;
 }
 .context-fields label {
-  display: grid;
+  @apply grid;
   gap: 6px;
-  min-width: 0;
-  color: var(--muted);
+  @apply min-w-0 text-muted;
   font-size: 13px;
 }
 .context-fields input {
@@ -189,7 +178,7 @@ details[open] > summary::after {
     padding: 16px;
   }
   .source-actions details {
-    flex-basis: 100%;
+    @apply basis-full;
   }
   .source-actions {
     margin-top: 6px;
@@ -211,7 +200,7 @@ select:hover {
 }
 .entry .chip:hover,
 #connections:hover {
-  color: var(--ink);
+  @apply text-ink;
 }
 @media (prefers-reduced-motion: no-preference) {
   summary::after {

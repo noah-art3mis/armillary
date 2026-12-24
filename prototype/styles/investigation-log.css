@@ -1,20 +1,18 @@
 .entry {
   margin: 0 20px 1.15em;
-  overflow-wrap: anywhere;
-  color: var(--muted);
+  @apply wrap-anywhere text-muted;
   line-height: 1.6;
 }
 .entry:first-child {
   margin-top: 18px;
 }
 .entry:is(:has([aria-pressed="true"]), :hover, :focus-within) {
-  color: var(--ink);
+  @apply text-ink;
 }
 .entry .chip {
-  display: inline;
+  @apply inline;
   background: none;
-  padding: 0;
-  margin: 0;
+  @apply p-0 m-0;
   border: 0;
   font:
     600 1em Plex,
@@ -25,7 +23,7 @@
   text-underline-offset: 3px;
 }
 .chip {
-  color: var(--a);
+  @apply text-accent;
   padding: 4px 7px;
   margin: 2px 6px 2px 0;
 }
@@ -44,7 +42,7 @@
     .point[aria-pressed="true"][data-below="false"]
   )
   #detail {
-  align-self: start;
+  @apply self-start;
 }
 header nav:where(:not(#menu)) > :is(a, button) {
   border: 0;
@@ -54,9 +52,9 @@ header nav:where(:not(#menu)) > :is(a, button) {
     12px Mono,
     monospace;
   text-decoration: none;
-  color: var(--muted);
+  @apply text-muted;
 }
 header nav:where(:not(#menu)) > :is(a, button):hover {
-  color: var(--a);
+  @apply text-accent;
   text-decoration: underline;
 }

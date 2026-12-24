@@ -1,11 +1,11 @@
 .graph-controls .graph-pair {
-  gap: 0;
+  @apply gap-0;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
 }
 .graph-pair button.quiet {
-  border-radius: 0;
+  @apply rounded-none;
 }
 .graph-pair button:first-child {
   border-radius: var(--radius-control) 0 0 var(--radius-control);
@@ -15,17 +15,15 @@
 }
 @media (min-width: 960px) {
   #example[data-side-verdict] #case-summary #status {
-    position: absolute;
+    @apply absolute;
     bottom: 100%;
-    margin-bottom: var(--space-1);
+    @apply mb-1;
   }
   #example .graph-controls {
     translate: var(--shift, 0px) 0;
   }
   #example[data-side-log] .notes-slot {
-    position: fixed;
-    top: var(--space-2);
-    z-index: 21;
+    @apply fixed top-2 z-21;
   }
   #workbench:has(#example[data-side-log]:not([hidden])) header {
     --header-end: calc(var(--notes-width) + var(--space-6));

@@ -23,7 +23,11 @@
     visible={!!workspace.view}
   >
     {#snippet summary()}
-      <h2 id="case-title" title={workspace.view?.title}>
+      <h2
+        class="w-[min(100%,25em)] min-w-0 p-0 text-left text-pretty wrap-anywhere font-display font-semibold text-[18px] max-[960px]:text-[16px] leading-[1.3]"
+        id="case-title"
+        title={workspace.view?.title}
+      >
         {workspace.view?.title}
       </h2>
       <button
@@ -45,7 +49,11 @@
         hidden={!workspace.actions?.compose}
         class="m-3 shrink-0 rounded-xl border border-line bg-panel overflow-hidden"
       >
-        <div id="target-row" class="row max-h-[12vh] overflow-auto" hidden>
+        <div
+          id="target-row"
+          class="row p-2 gap-2 max-h-[12vh] overflow-auto"
+          hidden
+        >
           <span
             id="target"
             class="min-w-0 wrap-anywhere flex-1 text-[13px] text-accent"
@@ -56,6 +64,7 @@
         <div class="flex items-end p-[5px] gap-1">
           <textarea
             id="message"
+            class="flex-1 min-w-0 py-[6px] px-[7px] font-body text-[14px] leading-[20px] bg-transparent max-h-[22vh] overflow-x-hidden placeholder-shown:truncate"
             aria-label="Message to the investigator"
             placeholder="Ask about #04 or correct a detail"
             rows="1"

@@ -88,7 +88,10 @@
       </div>
       {#if !live}<button hidden id="open-report">Open report</button>{/if}
     </div>
-    {#if live}<div id="case-summary">
+    {#if live}<div
+        id="case-summary"
+        class="relative z-5 pointer-events-none flex flex-col items-start gap-1 pt-1 px-4 pb-2"
+      >
         {@render summary?.()}
       </div>{/if}
     <div class="relative">

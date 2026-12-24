@@ -3,38 +3,34 @@
 #benchmark-tip,
 .pin-tip,
 #cost-details {
-  position: fixed;
-  inset: auto;
-  margin: 0;
+  @apply fixed inset-auto m-0;
   width: min(330px, calc(100vw - 2 * var(--space-2)));
   max-height: calc(100dvh - 2 * var(--space-2));
   background: var(--panel);
-  color: var(--ink);
+  @apply text-ink;
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
-  padding: var(--space-4);
+  @apply p-4;
   box-shadow: 0 10px 30px #0006;
   font: 14px/1.4 var(--font-body);
 }
 #cost-details dl {
-  display: grid;
+  @apply grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--space-2) var(--space-3);
 }
 #cost-details dl + dl {
-  margin-top: var(--space-3);
-  padding-top: var(--space-3);
+  @apply mt-3 pt-3;
   border-top: 1px solid var(--line);
 }
 #cost-details dt {
-  color: var(--muted);
+  @apply text-muted;
 }
 #cost-details dd {
-  text-align: right;
+  @apply text-right;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  @apply wrap-anywhere;
 }
 #cost-details dl:last-of-type :nth-last-child(-n + 2) {
-  font-weight: 600;
-  color: var(--ink);
+  @apply font-semibold text-ink;
 }

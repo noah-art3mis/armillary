@@ -1,11 +1,10 @@
 #share:not([hidden]),
 #sharing form > div {
-  display: flex;
-  align-items: center;
+  @apply flex items-center;
   gap: 8px;
 }
 #sharing {
-  margin: auto;
+  @apply m-auto;
   color: inherit;
   background: var(--panel);
   border: 1px solid var(--line);
@@ -26,10 +25,10 @@
 }
 #sharing textarea,
 #import-code {
-  display: block;
+  @apply block;
   border: 1px solid var(--line);
   border-radius: 8px;
-  width: 100%;
+  @apply w-full;
   padding: 10px;
   font: 13px/1.5 Mono;
   margin-block: 16px;
@@ -38,31 +37,29 @@
 #sharing button,
 #read-code,
 #paste-code {
-  color: var(--a);
-  cursor: pointer;
+  @apply text-accent cursor-pointer;
 }
 #sharing form > div {
-  justify-content: space-between;
-  flex-wrap: wrap;
+  @apply justify-between flex-wrap;
   margin-top: 12px;
 }
 #code-import,
 #import-error {
   max-width: min(88vw, 430px);
-  text-align: center;
+  @apply text-center;
 }
 #code-import[open] {
   width: min(88vw, 430px);
 }
 @media (max-width: 760px) {
   header:has(#share:not([hidden])) .byline {
-    display: none;
+    @apply hidden;
   }
   #share span {
-    position: absolute;
+    @apply absolute;
     clip-path: inset(100%);
     width: 1px;
     height: 1px;
-    overflow: hidden;
+    @apply overflow-hidden;
   }
 }

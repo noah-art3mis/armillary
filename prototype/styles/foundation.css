@@ -9,7 +9,7 @@ body {
   --line: color-mix(in srgb, var(--ink) 17%, var(--paper));
   --grid: color-mix(in srgb, var(--ink) 9%, var(--paper));
   background: var(--paper);
-  color: var(--ink);
+  @apply text-ink;
   font:
     15px/1.45 Plex,
     sans-serif;
@@ -43,7 +43,7 @@ header h1 a {
   text-decoration: none;
 }
 header h1 a:hover {
-  color: var(--a);
+  @apply text-accent;
 }
 h1 svg {
   width: 34px;
@@ -76,11 +76,11 @@ input {
 }
 button,
 select {
-  cursor: pointer;
+  @apply cursor-pointer;
 }
 button:hover:where(:not(.point), body:not(.case-panels) *),
 select:hover {
-  border-color: var(--a);
+  @apply border-accent;
 }
 :focus-visible {
   outline: var(--focus-ring);
@@ -89,19 +89,17 @@ select:hover {
 #trace,
 #add-source {
   background: var(--a);
-  color: var(--paper);
-  font-weight: 600;
+  @apply text-paper font-semibold;
 }
 small,
 select {
-  color: var(--muted);
+  @apply text-muted;
 }
 [data-layout] {
-  color: var(--muted);
+  @apply text-muted;
   background: var(--panel);
 }
 [data-layout][aria-pressed="true"] {
-  color: var(--a);
-  border-color: var(--a);
+  @apply text-accent border-accent;
   background: color-mix(in srgb, var(--a) 9%, var(--panel));
 }

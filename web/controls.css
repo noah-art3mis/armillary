@@ -16,20 +16,15 @@ body {
 }
 body :is(button, input, select).control,
 #workbench .control:not(.chip) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
+  @apply inline-flex items-center justify-center gap-2;
   height: var(--control-height);
   padding: 0 var(--space-4);
   border-radius: var(--radius-control);
   border: 1px solid var(--line);
   font: 400 15px/1.4 var(--font-body);
-  color: var(--ink);
+  @apply text-ink;
   background: var(--paper);
-  min-width: 0;
-  max-width: 100%;
-  white-space: nowrap;
+  @apply min-w-0 max-w-full whitespace-nowrap;
 }
 #method-toggle.control.compact,
 body .control.compact,
@@ -41,8 +36,7 @@ body .control.compact,
 body button.control.primary,
 #workbench button.control.primary:not(.chip) {
   background: var(--a);
-  color: var(--paper);
-  font-weight: 600;
+  @apply text-paper font-semibold;
   border-color: transparent;
 }
 body button.control:hover:not(:disabled),
@@ -52,49 +46,38 @@ body button.control:hover:not(:disabled),
     [aria-expanded="true"],
     [aria-pressed="true"]
   ) {
-  border-color: var(--a);
+  @apply border-accent;
   background: var(--hover);
-  color: var(--ink);
+  @apply text-ink;
 }
 #submit-case .row {
-  display: grid;
+  @apply grid;
   grid-template-columns: auto auto minmax(0, 1fr);
-  gap: var(--space-2);
-  padding: var(--space-3);
-  align-items: center;
+  @apply gap-2 p-3 items-center;
 }
 #context {
   grid-column: 1/-1;
   order: 2;
-  display: flex;
-  gap: var(--space-2);
-  padding: 0;
-  flex-wrap: wrap;
+  @apply flex gap-2 p-0 flex-wrap;
 }
 #context > :is(label, .time-field) {
-  display: grid;
-  gap: var(--space-1);
-  flex: 1;
+  @apply grid gap-1 flex-1;
   min-width: min(240px, 100%);
-  margin: 0;
+  @apply m-0;
 }
 #context .time-field {
   grid-template-columns: minmax(0, 1fr) auto;
-  position: relative;
+  @apply relative;
 }
 #context .time-field label {
   grid-column: 1/-1;
-  margin: 0;
+  @apply m-0;
 }
 #context #date-picker {
-  position: absolute;
-  bottom: 0;
-  right: 0;
-  opacity: 0;
-  pointer-events: none;
+  @apply absolute bottom-0 right-0 opacity-0 pointer-events-none;
   width: 1px;
   height: 1px;
-  padding: 0;
+  @apply p-0;
   border: 0;
 }
 
@@ -106,77 +89,66 @@ body:has(#home[hidden])
   section:has(> #search-provider):has(
     #exa-external[hidden] + #exa-connect[hidden] + #exa-saved[hidden]
   ) {
-  display: none;
+  @apply hidden;
 }
 #settings-fields:has(#hosted-settings[hidden]) #guest-start,
 body:has(#home[hidden]) #guest-start,
 body:has(#guest-options:not([hidden])) #guest-start {
-  display: none;
+  @apply hidden;
 }
 #settings-fields > section:first-of-type {
   border: 0;
-  margin-top: var(--space-3);
-  padding: 0;
+  @apply mt-3 p-0;
 }
 #settings :is(#provider, #search-provider) {
-  width: 100%;
-  margin-top: var(--space-2);
+  @apply w-full mt-2;
 }
 
 #budget-field {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+  @apply flex items-center justify-between gap-2;
 }
 #settings #budget {
   width: 10ch;
-  flex: none;
+  @apply flex-none;
   appearance: textfield;
 }
 #settings :is(#provider, #search-provider) svg {
-  flex: none;
+  @apply flex-none;
 }
 #settings #access {
-  margin-inline: 0;
-  overflow-wrap: anywhere;
+  @apply mx-0 wrap-anywhere;
 }
 #settings .hint {
-  margin-inline: 0;
-  margin-top: var(--space-3);
+  @apply mx-0 mt-3;
   font-size: 13px;
 }
 #provider span {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  @apply overflow-hidden text-ellipsis;
 }
 .search-picker {
-  flex: none;
+  @apply flex-none;
 }
 .search-picker span {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
+  @apply inline-flex items-center gap-2;
 }
 
 #submit-case .row button {
-  width: fit-content;
-  justify-self: start;
+  @apply w-fit justify-self-start;
 }
 #submit-case .row #begin {
-  justify-self: end;
+  @apply justify-self-end;
 }
 @media (max-width: 480px) {
   #submit-case .row :is(#attach, #context-toggle) span {
-    position: absolute;
+    @apply absolute;
     width: 1px;
     height: 1px;
-    overflow: hidden;
+    @apply overflow-hidden;
     clip-path: inset(50%);
   }
 }
 #submit-case .row svg {
-  flex: none;
+  @apply flex-none;
 }
 #budget-sheet {
   border: 1px solid var(--line);
@@ -185,53 +157,47 @@ body:has(#guest-options:not([hidden])) #guest-start {
 :is(#budget, #amount)::-webkit-inner-spin-button,
 :is(#budget, #amount)::-webkit-outer-spin-button {
   appearance: none;
-  margin: 0;
+  @apply m-0;
 }
 #budget-sheet #amount {
   appearance: textfield;
-  display: block;
-  width: 100%;
-  margin-top: var(--space-2);
+  @apply block w-full mt-2;
 }
 #budget-sheet .budget-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
+  @apply flex justify-end gap-2;
   flex-direction: row-reverse;
 }
 #saved,
 :is(#settings, #privacy) {
   border: 1px solid var(--line);
-  color: var(--ink);
+  @apply text-ink;
   background: var(--panel);
-  padding: var(--space-6);
+  @apply p-6;
 }
 #saved {
-  margin: 0;
+  @apply m-0;
   inset: 0 0 0 auto;
   max-height: none;
   height: 100dvh;
   width: min(420px, 96vw);
   max-width: none;
-  overflow: auto;
+  @apply overflow-auto;
 }
 #saved h3 {
   padding-right: var(--compact-height);
-  margin-bottom: var(--space-4);
+  @apply mb-4;
 }
 #new-case,
 #cases > div {
-  display: grid;
+  @apply grid;
   grid-template-columns: 72px minmax(0, 1fr) auto;
   gap: var(--space-1) var(--space-2);
-  padding-block: var(--space-2);
+  @apply py-2;
   border-top: 1px solid var(--line);
-  overflow-wrap: anywhere;
+  @apply wrap-anywhere;
 }
 #new-case {
-  align-items: center;
-  padding-block: var(--space-4);
-  color: var(--a);
+  @apply items-center py-4 text-accent;
   text-decoration: none;
   font: 400 15px/1.4 var(--font-body);
 }
@@ -240,47 +206,41 @@ body:has(#guest-options:not([hidden])) #guest-start {
 }
 #cases a {
   grid-area: 1 / 1 / 3 / 3;
-  display: grid;
+  @apply grid;
   grid-template-columns: subgrid;
   grid-template-rows: subgrid;
   border-radius: var(--radius-control);
   font: 400 15px/1.4 var(--font-body);
-  color: var(--ink);
+  @apply text-ink;
   text-decoration: none;
 }
 #cases a:is(:hover, :focus-visible) {
   background: var(--hover);
-  color: var(--a);
+  @apply text-accent;
 }
 #cases a svg {
   grid-row: 1 / 3;
-  align-self: center;
-  width: 100%;
-  color: var(--a);
+  @apply self-center w-full text-accent;
 }
 #cases span {
-  padding-top: var(--space-2);
-  align-self: end;
+  @apply pt-2 self-end;
 }
 #cases small {
-  padding-bottom: var(--space-2);
+  @apply pb-2;
   grid-area: 2 / 2;
-  color: var(--muted);
+  @apply text-muted;
   font: 12px/1.4 var(--font-mono);
-  text-wrap: balance;
-  pointer-events: none;
+  @apply text-balance pointer-events-none;
 }
 #cases button.control.delete-case {
   grid-area: 1 / 3 / 3;
-  align-self: center;
-  display: grid;
-  place-items: center;
+  @apply self-center grid place-items-center;
   width: var(--control-height);
   height: var(--control-height);
-  padding: 0;
+  @apply p-0;
   background: transparent;
   border: none;
-  color: var(--muted);
+  @apply text-muted;
 }
 #cases
   button.control.delete-case:is(
@@ -289,7 +249,7 @@ body:has(#guest-options:not([hidden])) #guest-start {
     [aria-expanded="true"]
   ) {
   background: var(--hover);
-  color: var(--ink);
+  @apply text-ink;
 }
 .delete-case svg {
   width: 18px;
@@ -300,22 +260,18 @@ body:has(#guest-options:not([hidden])) #guest-start {
 }
 #delete-case h4 {
   font-size: 16px;
-  font-weight: 600;
+  @apply font-semibold;
 }
 #delete-case p {
   margin-block: var(--space-2) var(--space-4);
-  overflow-wrap: anywhere;
-  color: var(--muted);
+  @apply wrap-anywhere text-muted;
 }
 #delete-case > div {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
+  @apply flex justify-end gap-2;
 }
 :is(#workbench, #tokens) button.control.danger {
   background: #ff8985;
-  color: var(--paper);
-  font-weight: 600;
+  @apply text-paper font-semibold;
   border-color: transparent;
 }
 :is(#workbench, #tokens) button.control.danger:hover {
@@ -324,78 +280,63 @@ body:has(#guest-options:not([hidden])) #guest-start {
 :is(#settings, #privacy) {
   width: min(440px, 94vw);
   border-radius: 12px;
-  margin: auto;
+  @apply m-auto;
 }
 :is(#settings, #privacy) h3 {
-  padding-right: var(--space-6);
+  @apply pr-6;
 }
 #saved::backdrop,
 :is(#settings, #privacy)::backdrop {
   background: #0007;
 }
 #empty {
-  color: var(--muted);
+  @apply text-muted;
 }
 #workbench header {
-  position: relative;
-  z-index: 20;
+  @apply relative z-20;
 }
 #workbench header:has(#menu:popover-open) {
   z-index: auto;
 }
 #token-page {
-  position: fixed;
-  inset: 0;
-  overflow: auto;
-  z-index: 100;
+  @apply fixed inset-0 overflow-auto z-100;
   background: var(--paper);
 }
 #token-nav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-4);
+  @apply flex items-center justify-between p-4;
   border-bottom: 1px solid var(--line);
 }
 #token-nav a {
-  color: var(--a);
+  @apply text-accent;
 }
 #tokens .type-icons {
   grid-column: 1/-1;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
+  @apply flex items-center flex-wrap;
 }
 .type-icons h3 {
-  width: 100%;
+  @apply w-full;
 }
 .type-icons span {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  @apply flex items-center gap-2;
 }
 #workbench .chip > svg,
 .type-icons svg {
-  display: inline-block;
+  @apply inline-block;
   vertical-align: middle;
-  margin-right: var(--space-1);
-  color: var(--a);
+  @apply mr-1 text-accent;
 }
 body button.citation,
 :is(#workbench, #tokens) button.chip.citation {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  @apply inline-flex items-center justify-center;
   gap: 3px;
   height: var(--chip-height);
-  min-height: 0;
+  @apply min-h-0;
   padding: 0 5px;
   font: 600 11px/1 var(--font-mono);
   font-variant-numeric: tabular-nums;
   margin: 0 var(--space-1) 0 0;
   vertical-align: middle;
-  white-space: nowrap;
-  color: var(--a);
+  @apply whitespace-nowrap text-accent;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
@@ -403,28 +344,26 @@ body button.citation,
 :is(#workbench, #tokens) button.chip.citation > svg {
   width: 11px;
   height: 11px;
-  margin: 0;
+  @apply m-0;
 }
 :is(#workbench, #tokens)
   button.chip.citation:is(:hover, :focus-visible, [aria-pressed="true"]) {
   background: var(--hover);
-  border-color: var(--a);
+  @apply border-accent;
   text-decoration: none;
 }
 :is(#inspector, .token-inspector) .chip svg {
-  flex: none;
+  @apply flex-none;
 }
 :is(#conversation, .token-log) .entry .excerpt-wrap > .chip,
 :is(#conversation, .token-log) .entry > .chip {
-  white-space: normal;
-  text-align: left;
+  @apply whitespace-normal text-left;
 }
 .map[data-view="Pyramid"] .point .glyph {
-  display: inline-flex;
-  position: absolute;
+  @apply inline-flex absolute;
   top: 9px;
   right: 10px;
-  color: var(--a);
+  @apply text-accent;
 }
 .map[data-view="Pyramid"] .point .metadata {
   padding-right: 18px;
@@ -432,11 +371,11 @@ body button.citation,
 .map[data-view="Pyramid"] .point[data-assessment] .glyph {
   top: 10px;
   left: 10px;
-  right: auto;
+  @apply right-auto;
 }
 .map[data-view="Pyramid"] .point[data-assessment] .metadata {
   padding-left: 20px;
-  padding-right: 0;
+  @apply pr-0;
 }
 .map:not([data-view="Pyramid"]) .point .glyph svg {
   width: 22px;
@@ -450,17 +389,17 @@ body button.citation,
   }
   body :is(button, input, select).control,
   #workbench .control:not(.chip) {
-    padding-inline: var(--space-3);
+    @apply px-3;
   }
   body .control.compact,
   #workbench .control.compact:not(.chip) {
-    padding-inline: var(--space-2);
+    @apply px-2;
   }
   .map[data-view="Pyramid"] .point[data-assessment] .assessment {
-    align-self: end;
+    @apply self-end;
   }
   .map[data-view="Pyramid"] .point[data-assessment] .metadata {
-    padding-left: 0;
+    @apply pl-0;
   }
 }
 :is(#conversation, .token-log) .entry blockquote {
@@ -474,64 +413,56 @@ body button.citation,
 }
 #workbench header {
   --header-end: var(--space-4);
-  justify-content: flex-start;
+  @apply justify-start;
 }
 #workbench header .toolbar {
-  margin-inline: auto;
+  @apply mx-auto;
 }
 .select-field {
-  display: inline-flex;
-  position: relative;
-  max-width: 100%;
-  color: var(--ink);
+  @apply inline-flex relative max-w-full text-ink;
 }
 .select-field select.control {
   appearance: none;
   padding-inline-end: 36px;
-  cursor: pointer;
+  @apply cursor-pointer;
 }
 :is(#workbench, #tokens) .control.compact.cost {
   font-family: var(--font-mono);
-  white-space: normal;
-  overflow-wrap: anywhere;
-  height: auto;
+  @apply whitespace-normal wrap-anywhere h-auto;
   min-height: var(--compact-height);
 }
 @media (max-width: 959px) {
   :is(#workbench, #tokens) .control.compact.cost {
-    padding-inline: var(--space-1);
+    @apply px-1;
   }
 }
 :is(#workbench, #tokens) button.control.compact.report-link {
-  width: 100%;
+  @apply w-full;
   font: 600 16px/1.25 var(--font-display);
 }
 button.text-action {
   background: transparent;
   border: 0;
-  padding: 0;
-  color: var(--a);
+  @apply p-0 text-accent;
   text-decoration: underline;
   font: 400 15px/1.45 var(--font-body);
 }
 .select-field::after {
-  position: absolute;
-  right: var(--space-3);
+  @apply absolute right-3;
   top: 50%;
   transform: translateY(-70%) rotate(45deg);
 }
 :is(.search-picker span, #provider)::after {
-  flex: none;
+  @apply flex-none;
   transform: translateY(-20%) rotate(45deg);
 }
 .select-field::after,
 :is(.search-picker span, #provider)::after {
   content: "";
-  width: var(--space-2);
-  height: var(--space-2);
+  @apply w-2 h-2;
   border: solid currentColor;
   border-width: 0 1.5px 1.5px 0;
-  pointer-events: none;
+  @apply pointer-events-none;
 }
 
 #benchmark {
@@ -541,19 +472,17 @@ button.text-action {
   max-height: none;
   border: 1px solid var(--line);
   border-radius: 8px;
-  padding: var(--space-6);
+  @apply p-6;
   background: var(--panel);
-  color: var(--ink);
+  @apply text-ink;
   font: 400 15px/1.45 var(--font-body);
-  overflow-wrap: anywhere;
+  @apply wrap-anywhere;
 }
 #benchmark[open] {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+  @apply flex flex-col gap-3;
 }
 #benchmark :is(h3, p) {
-  margin: 0;
+  @apply m-0;
 }
 #benchmark h3 {
   font: 500 26px/1.2 var(--font-display);
@@ -562,7 +491,7 @@ button.text-action {
 #benchmark-description,
 #benchmark small,
 .benchmark-meta {
-  color: var(--muted);
+  @apply text-muted;
 }
 #benchmark small,
 #benchmark-count {
@@ -570,46 +499,35 @@ button.text-action {
 }
 .benchmark-tools,
 .benchmark-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+  @apply flex items-center justify-between gap-2;
 }
 .benchmark-meta {
   font-size: 13px;
 }
 #benchmark-search {
-  flex: 1;
-  text-align: left;
+  @apply flex-1 text-left;
 }
 #benchmark a {
-  color: var(--a);
-  cursor: pointer;
+  @apply text-accent cursor-pointer;
 }
 #benchmark a {
-  display: inline-block;
-  margin-right: var(--space-3);
+  @apply inline-block mr-3;
 }
 #benchmark-list {
-  overflow: auto;
-  overscroll-behavior: contain;
+  @apply overflow-auto overscroll-contain;
 }
 
 .benchmark-meta label {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  cursor: pointer;
-  color: var(--ink);
+  @apply flex items-center gap-2 cursor-pointer text-ink;
 }
 #benchmark-details {
-  accent-color: var(--a);
+  @apply accent-accent;
 }
 #benchmark-list table {
-  width: 100%;
+  @apply w-full;
   table-layout: fixed;
   border-spacing: 0;
-  text-align: left;
+  @apply text-left;
   font-size: 14px;
 }
 #benchmark-list :is(th, td) {
@@ -618,12 +536,10 @@ button.text-action {
   border-bottom: 1px solid var(--line);
 }
 #benchmark-list th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
+  @apply sticky top-0 z-1;
   background: var(--paper);
   font-size: 13px;
-  font-weight: 600;
+  @apply font-semibold;
   vertical-align: bottom;
 }
 #benchmark-list th:first-child {
@@ -637,16 +553,16 @@ button.text-action {
 }
 #benchmark-list th:last-child {
   width: calc(2 * var(--compact-height) + var(--space-6));
-  text-align: center;
+  @apply text-center;
 }
 #benchmark-list tbody {
-  cursor: pointer;
+  @apply cursor-pointer;
 }
 #benchmark-list tbody:hover {
   background: var(--hover);
 }
 #benchmark-list td div + div {
-  margin-top: var(--space-2);
+  @apply mt-2;
 }
 #benchmark-list td p {
   font-size: 15px;
@@ -654,102 +570,94 @@ button.text-action {
 }
 
 #benchmark-list .case-options {
-  text-align: center;
-  white-space: nowrap;
+  @apply text-center whitespace-nowrap;
 }
 #benchmark-list .case-options button.control.compact {
-  padding: 0;
+  @apply p-0;
   width: var(--compact-height);
-  color: var(--ink);
+  @apply text-ink;
 }
 #benchmark-list .case-options button.control.compact:hover {
-  color: var(--a);
+  @apply text-accent;
 }
 .case-options button + button {
-  margin-left: var(--space-2);
+  @apply ml-2;
 }
 .case-options span {
-  display: none;
+  @apply hidden;
 }
 #benchmark-tip,
 .pin-tip {
-  pointer-events: none;
-  width: fit-content;
+  @apply pointer-events-none w-fit;
   max-width: min(32ch, 90vw);
-  padding: var(--space-3);
+  @apply p-3;
 }
 @media (max-width: 380px) {
   #settings {
-    padding-inline: var(--space-3);
+    @apply px-3;
   }
   #settings #provider {
-    padding-inline: var(--space-2);
+    @apply px-2;
   }
   #settings-fields form input.control {
-    flex-basis: 100%;
+    @apply basis-full;
   }
 }
 #benchmark-tip strong {
-  display: block;
-  margin-bottom: var(--space-1);
+  @apply block mb-1;
 }
 #benchmark-reference {
-  overflow-wrap: anywhere;
+  @apply wrap-anywhere;
 }
 #benchmark-reference .report-sheet {
   font: 400 15px/1.5 var(--font-body);
 }
 #benchmark-reference small {
-  color: var(--muted);
+  @apply text-muted;
   font: 12px/1.5 var(--font-mono);
 }
 #benchmark-reference :is(#reference-label, #reference-id) {
-  display: block;
-  text-align: center;
+  @apply block text-center;
 }
 #benchmark-reference #reference-claim {
   font-family: var(--font-display);
-  margin-block: var(--space-3);
+  @apply my-3;
 }
 #reference-body {
-  margin-block: var(--space-4);
+  @apply my-4;
 }
 #reference-body strong {
-  display: block;
-  text-align: center;
+  @apply block text-center;
   font: 600 18px/1.3 var(--font-display);
   border-block: 1px solid var(--line);
-  padding-block: var(--space-3);
-  margin-block: var(--space-4);
+  @apply py-3 my-4;
 }
 #reference-body h4 {
-  font-weight: 600;
+  @apply font-semibold;
   margin: var(--space-5) 0 var(--space-2);
 }
 #reference-body p {
-  margin-block: var(--space-2);
+  @apply my-2;
 }
 #reference-body a {
-  display: inline-block;
-  color: var(--a);
-  margin-right: var(--space-3);
+  @apply inline-block text-accent mr-3;
 }
 #reference-body small {
-  margin-right: var(--space-3);
+  @apply mr-3;
 }
 #benchmark:not(:has(#benchmark-details:checked)) {
   width: min(800px, 96vw);
 }
 #benchmark:not(:has(#benchmark-details:checked))
   :is(th:not(:first-child):not(:last-child), td[data-label]) {
-  display: none;
+  @apply hidden;
 }
 #benchmark:not(:has(#benchmark-details:checked)) th:first-child {
-  width: auto;
+  @apply w-auto;
 }
 @media (min-width: 1151px) and (max-width: 1350px) {
   #benchmark-list :is(th, td) {
-    padding-inline: var(--space-1);
+    @apply px-1;
   }
   #benchmark-list td[data-label] {
     font-size: 13px;
@@ -760,51 +668,49 @@ button.text-action {
 }
 @media (max-width: 1150px) {
   #benchmark-list thead {
-    display: none;
+    @apply hidden;
   }
   #benchmark-list table,
   #benchmark-list tbody {
-    display: block;
+    @apply block;
   }
   #benchmark-list tr:not([hidden]) {
-    display: grid;
+    @apply grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    padding-block: var(--space-2);
+    @apply py-2;
     border-top: 1px solid var(--line);
   }
   #benchmark-list td {
     border: 0;
-    padding: var(--space-2);
+    @apply p-2;
   }
   #benchmark-list td:first-child {
     grid-column: 1/-1;
   }
   #benchmark-list .case-options {
     grid-column: 1/-1;
-    text-align: left;
+    @apply text-left;
   }
   #benchmark-list td[data-label]::before {
     content: attr(data-label);
-    display: block;
-    color: var(--muted);
+    @apply block text-muted;
     font-size: 13px;
   }
 }
 @media (max-width: 600px) {
   #benchmark {
-    padding: var(--space-4);
+    @apply p-4;
   }
   .benchmark-tools,
   .benchmark-meta {
-    flex-wrap: wrap;
+    @apply flex-wrap;
   }
   #benchmark-search {
-    flex: auto;
-    width: 100%;
+    @apply flex-auto w-full;
   }
   .benchmark-meta label {
     order: 1;
-    width: 100%;
+    @apply w-full;
   }
   #benchmark-list tr:not([hidden]) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -813,56 +719,48 @@ button.text-action {
 
 @media (max-width: 1150px) {
   #benchmark-list .case-options {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
+    @apply flex flex-wrap gap-2;
   }
   #benchmark-list .case-options button.control.compact {
-    width: auto;
-    margin: 0;
-    padding-inline: var(--space-2);
+    @apply w-auto m-0 px-2;
     min-height: var(--control-height);
   }
   .case-options span {
-    display: inline;
+    @apply inline;
   }
 }
 
 #benchmark-tabs {
-  display: flex;
-  justify-content: center;
+  @apply flex justify-center;
   border-bottom: 1px solid var(--line);
 }
 button.dataset-tab {
-  flex: 1;
+  @apply flex-1;
   max-width: 10rem;
   height: var(--control-height);
   background: transparent;
   border: 0;
   border-bottom: 2px solid transparent;
-  border-radius: 0;
+  @apply rounded-none;
   font: 500 15px/1 var(--font-body);
-  color: var(--muted);
+  @apply text-muted;
 }
 button.dataset-tab:hover {
   background: var(--hover);
-  color: var(--ink);
+  @apply text-ink;
 }
 button.dataset-tab[aria-selected="true"] {
-  color: var(--a);
+  @apply text-accent;
   border-bottom-color: var(--a);
 }
 #benchmark-panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-height: 0;
+  @apply flex flex-col gap-3 min-h-0;
 }
 #benchmark-description {
   font-size: 14px;
 }
 #benchmark-description a {
-  white-space: nowrap;
+  @apply whitespace-nowrap;
 }
 @media (max-height: 560px) {
   #benchmark-panel {
@@ -874,29 +772,25 @@ button.dataset-tab[aria-selected="true"] {
 }
 
 #benchmark-list {
-  overflow-wrap: anywhere;
+  @apply wrap-anywhere;
 }
 :is(#detail, #citation-preview, #tokens) button[data-pin] {
-  display: grid;
-  place-items: center;
-  padding: 0;
+  @apply grid place-items-center p-0;
   width: var(--compact-height);
   height: var(--compact-height);
   background: transparent;
   border-color: transparent;
-  color: var(--muted);
+  @apply text-muted;
 }
 :is(#detail, #citation-preview) button[data-pin]:is(:hover, :focus-visible) {
-  color: var(--a);
+  @apply text-accent;
 }
 :is(#detail, #citation-preview) button[data-pin] {
-  position: absolute;
-  top: var(--space-1);
-  right: var(--space-1);
+  @apply absolute top-1 right-1;
 }
 #detail button[data-pin] {
   right: calc(var(--control-height) + var(--space-2));
-  top: var(--space-2);
+  @apply top-2;
 }
 #detail #inspector:has([data-pin]) > small:first-child {
   padding-right: calc(2 * var(--control-height));
@@ -905,34 +799,27 @@ button.dataset-tab[aria-selected="true"] {
   padding-right: var(--compact-height);
 }
 .pinned-card .pin-bar {
-  display: flex;
-  align-items: center;
-  position: sticky;
+  @apply flex items-center sticky;
   top: calc(-1 * var(--space-3));
   margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) var(--space-2);
-  padding: var(--space-1);
+  @apply p-1;
   border-bottom: 1px solid var(--line);
   background: var(--panel);
-  z-index: 1;
+  @apply z-1;
 }
 #workbench .pin-bar [data-move] {
-  flex: 1;
-  min-width: 0;
-  justify-content: flex-start;
-  cursor: grab;
+  @apply flex-1 min-w-0 justify-start cursor-grab;
   touch-action: none;
-  user-select: none;
+  @apply select-none;
   border-color: transparent;
   background: none;
-  color: var(--muted);
+  @apply text-muted;
   font-family: var(--font-mono);
-  overflow: hidden;
-  white-space: nowrap;
+  @apply overflow-hidden whitespace-nowrap;
 }
 .pin-bar .close {
-  position: static;
-  flex: none;
+  @apply static flex-none;
 }
 .pin-bar [data-move]:active {
-  cursor: grabbing;
+  @apply cursor-grabbing;
 }

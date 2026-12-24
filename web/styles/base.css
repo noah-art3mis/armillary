@@ -1,19 +1,17 @@
 button:disabled {
-  cursor: default;
+  @apply cursor-default;
   opacity: 0.55;
 }
 .primary {
   background: var(--a);
-  color: var(--paper);
-  font-weight: 600;
+  @apply text-paper font-semibold;
 }
 .primary:hover {
-  color: var(--paper);
+  @apply text-paper;
   filter: brightness(1.12);
 }
 textarea {
-  width: 100%;
-  display: block;
+  @apply w-full block;
   resize: none;
   padding: 14px;
   font: inherit;

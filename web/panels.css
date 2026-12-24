@@ -10,22 +10,20 @@
       )
       .point:is([aria-current="step"])
   ) {
-  opacity: 1;
+  @apply opacity-100;
   outline: var(--focus-ring);
   outline-offset: var(--focus-gap);
-  z-index: 5;
-  overflow: visible;
+  @apply z-5 overflow-visible;
 }
 #example .map .point[data-agent] {
-  overflow: visible;
-  z-index: 4;
+  @apply overflow-visible z-4;
 }
 #example .map .point[data-agent]::before {
   content: "";
-  position: absolute;
+  @apply absolute;
   right: -10px;
   top: -10px;
-  border-radius: 50%;
+  @apply rounded-full;
   width: 23px;
   height: 23px;
   border: 2px solid var(--panel);
@@ -33,72 +31,59 @@
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23091215' stroke-width='2.2'%3E%3Cpath d='M2 12Q12 -4 22 12Q12 28 2 12Z'/%3E%3Ccircle cx='12' cy='12' r='3' fill='%23091215'/%3E%3C/svg%3E")
     center/17px no-repeat;
   box-shadow: 0 0 12px #3ad6e646;
-  z-index: 5;
+  @apply z-5;
 }
 
 .canvas:has(.case-results summary:is(:hover, :focus-visible))
   .point:not(.preview) {
-  opacity: 0.25;
+  @apply opacity-25;
 }
 #notes:has(.case-results[data-nodes]) #compose {
-  display: none;
+  @apply hidden;
 }
 
 .frame-name,
 .frame-fields,
 .frame-check {
-  flex-basis: 100%;
-  min-width: 0;
+  @apply basis-full min-w-0;
 }
 .frame-fields {
-  display: grid;
+  @apply grid;
   gap: var(--space-1) var(--space-3);
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  margin-block: var(--space-3);
+  @apply my-3;
   font: 14px/1.45 var(--font-body);
-  overflow-wrap: anywhere;
+  @apply wrap-anywhere;
 }
 .frame-fields dt {
-  color: var(--muted);
+  @apply text-muted;
 }
 
 .frame-check {
   padding-inline-start: var(--space-3);
   border-inline-start: 1px solid var(--line);
-  margin-block: var(--space-2);
+  @apply my-2;
   font: 14px/1.4 var(--font-body);
 }
 .frame-check strong {
-  color: var(--muted);
-  font-weight: 500;
+  @apply text-muted font-medium;
 }
 
 #notes .case-results .case-match {
-  display: grid;
+  @apply grid;
   gap: 3px;
-  text-align: left;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  flex: none;
-  height: auto;
-  width: 100%;
-  padding: 0;
-  margin: 0;
+  @apply text-left whitespace-normal wrap-anywhere flex-none h-auto w-full p-0 m-0;
   border: 0;
   font: 14px/1.45 var(--font-body);
 }
 #notes .case-results .case-match:hover strong {
-  color: var(--a);
+  @apply text-accent;
 }
 
 .case-results summary {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  cursor: pointer;
+  @apply flex items-center gap-2 cursor-pointer;
   font: 500 11px/1.4 var(--font-body);
-  color: var(--muted);
-  text-transform: uppercase;
+  @apply text-muted uppercase;
   letter-spacing: 0.08em;
   padding: 9px 4px;
   border-bottom: 1px solid var(--line);
@@ -110,7 +95,7 @@
 }
 .case-results summary:hover,
 .case-results summary:focus-visible {
-  color: var(--a);
+  @apply text-accent;
 }
 .case-results summary span {
   margin-inline-end: auto;
@@ -119,8 +104,7 @@
 
 .case-row,
 .excerpt-wrap {
-  position: relative;
-  min-width: 0;
+  @apply relative min-w-0;
 }
 .case-row {
   --row-inset: var(--space-2);
@@ -130,20 +114,17 @@
 #notes .case-row .excerpt,
 #notes .excerpt-wrap .excerpt {
   display: flow-root;
-  width: 100%;
+  @apply w-full;
   max-height: 3lh;
-  overflow: hidden;
-  margin: 0;
-  text-align: left;
-  overflow-wrap: anywhere;
+  @apply overflow-hidden m-0 text-left wrap-anywhere;
 }
 #notes .case-row .excerpt {
   font: inherit;
-  color: var(--ink);
+  @apply text-ink;
 }
 #notes .case-row .excerpt > * {
   font-size: inherit;
-  display: block;
+  @apply block;
 }
 #notes .reading .excerpt,
 #notes .excerpt:focus-within:not(button) {
@@ -158,15 +139,13 @@
   shape-outside: inset(2lh 0 0);
 }
 #notes .reading .excerpt::before {
-  display: none;
+  @apply hidden;
 }
 #notes button.read-more {
-  position: absolute;
-  right: 0;
-  bottom: 0;
+  @apply absolute right-0 bottom-0;
 }
 :is(#notes, #tokens) button.read-more {
-  color: var(--a);
+  @apply text-accent;
   font: 13px/1.4 var(--font-body);
   padding: 0 0 0 var(--space-1);
   border: 0;
@@ -179,12 +158,10 @@
   bottom: var(--row-inset);
 }
 #notes .reading button.read-more {
-  position: static;
-  display: block;
-  margin-left: auto;
+  @apply static block ml-auto;
 }
 #conversation .excerpt-wrap .chip {
-  margin: 0;
+  @apply m-0;
 }
 #conversation[data-view="list"] .journal-item.entry {
   margin: 0 14px;
@@ -192,15 +169,15 @@
   border-bottom: 1px solid var(--line);
   gap: 3px;
   font: 14px/1.45 var(--font-body);
-  color: var(--muted);
+  @apply text-muted;
 }
 #conversation[data-view="list"] .journal-item.entry::before {
   content: none;
 }
 #conversation[data-view="list"] .journal-item.entry .excerpt-wrap > .chip {
   font: 600 14px/1.35 var(--font-body);
-  color: var(--a);
+  @apply text-accent;
 }
 #notes .case-row strong {
-  color: var(--a);
+  @apply text-accent;
 }

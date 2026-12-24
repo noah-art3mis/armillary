@@ -5,9 +5,9 @@
 .map[data-view="Pyramid"]
   .point:is([data-kind="Fact-check"], [data-kind="Search"])
   .glyph {
-  display: block;
+  @apply block;
   float: right;
-  color: var(--muted);
+  @apply text-muted;
 }
 .map[data-view="Pyramid"] .glyph svg {
   width: 16px;
@@ -27,41 +27,37 @@
 }
 
 .plane > svg {
-  overflow: visible;
+  @apply overflow-visible;
 }
 #node-index {
   padding: 0 10px 12px;
 }
 #node-index h4 {
   font: 11px Mono;
-  text-transform: uppercase;
+  @apply uppercase;
   letter-spacing: 0.07em;
-  color: var(--muted);
+  @apply text-muted;
   margin: 18px 8px 5px;
 }
 #node-index .chip {
-  display: flex;
+  @apply flex;
   gap: 10px;
-  width: 100%;
-  margin: 0;
-  text-align: left;
-  align-items: baseline;
+  @apply w-full m-0 text-left items-baseline;
   background: none;
   border: none;
-  color: var(--ink);
+  @apply text-ink;
   font: 14px/1.4 Plex;
   padding: 7px 8px;
 }
 #node-index code {
-  flex: none;
+  @apply flex-none;
   font: 12px Mono;
 }
 #node-index .chip:is(:hover, :focus-visible, [aria-pressed="true"]) {
   background: color-mix(in srgb, var(--a) 9%, var(--panel));
 }
 .entry > span {
-  display: flex;
-  flex-wrap: wrap;
+  @apply flex flex-wrap;
   column-gap: 12px;
   margin-top: 4px;
 }
@@ -72,26 +68,24 @@
   text-decoration: underline;
 }
 #minimap {
-  pointer-events: auto;
+  @apply pointer-events-auto;
   box-shadow: 0 4px 14px #0004;
 }
 .relation {
-  display: flex;
-  align-items: baseline;
+  @apply flex items-baseline;
   gap: 10px;
   margin-top: 5px;
-  color: var(--muted);
+  @apply text-muted;
   font-size: 13px;
 }
 .relation .chip {
   padding: 2px 0;
   border: none;
   background: none;
-  text-align: left;
-  color: var(--a);
+  @apply text-left text-accent;
 }
 #detail[inert] #inspector .relation .chip {
-  display: inline;
+  @apply inline;
 }
 @media (max-width: 760px) {
   .graph-controls {
@@ -102,28 +96,23 @@
   }
 }
 header {
-  position: sticky;
-  top: 0;
-  z-index: 15;
+  @apply sticky top-0 z-15;
 }
 .graph-controls {
-  flex-direction: column;
+  @apply flex-col;
   gap: 4px;
   padding-block: 8px;
 }
 .control-row,
 .zoom-tools,
 .report-actions {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  @apply flex items-center justify-center;
   gap: 5px;
 }
 #open-report,
 #copy-report {
   background: var(--a);
-  color: var(--paper);
-  font-weight: 600;
+  @apply text-paper font-semibold;
 }
 .plane {
   transform-origin: 0 0;
@@ -133,18 +122,14 @@ header {
   min-height: 430px;
 }
 .minimap-slot {
-  display: flex;
-  align-items: center;
-  flex-direction: column;
-  position: sticky;
+  @apply flex items-center flex-col sticky;
   bottom: 12px;
   width: max-content;
   margin: -150px 12px 0 auto;
-  z-index: 4;
-  pointer-events: none;
+  @apply z-4 pointer-events-none;
 }
 :is(.minimap-slot, .token-zoom) button {
-  pointer-events: auto;
+  @apply pointer-events-auto;
   font: 12px Mono;
   padding: 5px 8px;
   background: var(--paper);
@@ -157,16 +142,15 @@ header {
 }
 #center-map {
   border: 0;
-  color: var(--muted);
+  @apply text-muted;
 }
 #center-map:hover {
-  color: var(--a);
+  @apply text-accent;
 }
 .trace-tools {
-  position: absolute;
+  @apply absolute;
   right: calc(100% + 12px);
-  bottom: 0;
-  white-space: nowrap;
+  @apply bottom-0 whitespace-nowrap;
 }
 #notes {
   top: calc(var(--header-height) + 10px);
