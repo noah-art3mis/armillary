@@ -11,7 +11,7 @@ import horizon from "./assets/horizon.svg?raw";
 export type Topic = Card & { href?: string; icon: () => string };
 type Renderer = (body: HTMLElement, item: Topic) => HTMLElement;
 
-export function mountMethodology() {
+export function mountMethodology(live = false) {
   const page = $("methodology");
   const outline = page.querySelector<HTMLElement>("#method-outline")!;
 

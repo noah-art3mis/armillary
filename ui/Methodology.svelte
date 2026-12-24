@@ -1,6 +1,6 @@
 <script lang="ts">
   import { labels } from "./labels.svelte.ts";
-  let { live = false, back = "#start" }: { back?: string; live?: boolean } =
+  let { live = false, back = "#start", inspector }: { inspector?: import("svelte").Snippet; back?: string; live?: boolean } =
     $props();
 </script>
 
