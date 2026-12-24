@@ -1,9 +1,19 @@
-import { ids, incomplete, setup, submit } from "./fixture.js";
+import { casePath, ids, incomplete, setup, submit } from "./fixture.js";
 
 export default async function (page) {
   const { check, data, finish } = await setup(page);
   incomplete(data);
   await submit(page);
+  await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url().endsWith(casePath) &&
+        response.request().method() === "GET" &&
+        response.ok(),
+    ),
+    page.reload(),
+  ]);
+  await page.locator(`#node-${ids.claim}`).waitFor();
   if (!(await page.isVisible("#activity"))) await page.click("#notes-toggle");
   check(
     await page.isVisible(
