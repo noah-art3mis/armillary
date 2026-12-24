@@ -2,7 +2,7 @@ import type { InvestigationEvent as Event, Failure } from "../domain/events.ts";
 import { partition } from "../domain/history.ts";
 import { emptyTurn } from "../projections/graph.ts";
 import { english } from "./language.js";
-import { housekeeping, eventTitle, label } from "./events.js";
+import { housekeeping, eventTitle, eventLabel } from "./events.js";
 export type Translate = (text: string) => string;
 export type LogState = {
   id: string;
@@ -18,44 +18,29 @@ export type Entry = {
   errors?: Event<"execution">[];
 };
 export type Row = [string, string | number];
-export function journal(
-  events: Event[],
-  activity = false,
-  view = partition(events),
-) {
+export function journal(events: Event[], view = partition(events)) {
   const entries: Entry[] = [],
     byId = new Map<string | undefined, Entry>();
   const { conversation, verdict } = view;
-  const errors = activity ? [] : events.filter((e) => e.type === "execution");
+  const errors = events.filter((e) => e.type === "execution");
   for (const event of events) {
     if (
-      !activity &&
       event.type === "report" &&
       event !== verdict &&
       !conversation.has(event.id)
     )
       continue;
-    if (!activity && event.type === "execution") {
+    if (event.type === "execution") {
       if (event === errors.at(-1))
         entries.push({ event, errors, sources: [], leads: [] });
       continue;
     }
-    if (emptyTurn(event) || (!activity && housekeeping(event))) continue;
+    if (emptyTurn(event) || housekeeping(event)) continue;
     const parent = byId.get(event.parent);
-    if (
-      !activity &&
-      parent &&
-      event.type === "source" &&
-      parent.event.type === "note"
-    ) {
+    if (parent && event.type === "source" && parent.event.type === "note") {
       parent.sources.push(event);
       byId.set(event.id, parent);
-    } else if (
-      !activity &&
-      parent &&
-      event.type === "lead" &&
-      event.actor === "reader"
-    ) {
+    } else if (parent && event.type === "lead" && event.actor === "reader") {
       parent.leads.push(event);
     } else {
       const row: Entry = { event, sources: [], leads: [] };
@@ -73,8 +58,8 @@ export function logText(event: Event, t: Translate = english) {
     if (text !== title) return { role: t("Claim to check"), text };
   }
   const role =
-    actor === "user"
-      ? t("You") + (intent || type === "claim" ? " · " + t(label(event)) : "")
-      : t(label(event));
+    actor === "user" && type !== "claim"
+      ? t("You") + (intent ? " · " + eventLabel(event, t) : "")
+      : eventLabel(event, t);
   return { role, text: eventTitle(event, t) };
 }

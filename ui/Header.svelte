@@ -152,7 +152,12 @@
           <option>Horizon</option>
         </select>
       </label>
-      {#if live}<label>
+      {#if live}
+        <label>Log view<select id="log-style">
+          <option value="list">List</option>
+          <option value="timeline">Timeline</option>
+        </select></label>
+        <label>
           Animate connections<input
             type="checkbox"
             id="animate-connections"

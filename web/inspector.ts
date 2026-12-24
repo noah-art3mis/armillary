@@ -1,3 +1,4 @@
+import { showTooltip } from "./costs.js";
 import { workspace } from "./workspace.svelte.ts";
 import { pinnedCards } from "./pinned.js";
 import { annotateAnswer } from "./answer-links.js";
@@ -11,7 +12,7 @@ import type { reportDialog } from "./panels.ts";
 import type { InvestigationEvent } from "../domain/events.ts";
 import type { Translate } from "./panel-search.ts";
 import { element as $, button, node, externalLink } from "./elements.ts";
-import { eventTitle, label, connections, impact } from "./events.js";
+import { eventTitle, eventLabel, connections, impact } from "./events.js";
 import { reportDetail } from "./report-content.ts";
 import { caseHash } from "./home.ts";
 import { sourceLink } from "../projections/graph.ts";
@@ -61,9 +62,8 @@ export function createInspector({
   function description(e: InspectorItem, code: string) {
     return [
       "#" + code,
-      t(label(e)),
+      eventLabel(e, t),
       e.status === "complete" ? null : e.status && t(e.status),
-      e.relation && t(e.relation),
       e.cost != null && money(e.cost),
     ]
       .filter(Boolean)
@@ -155,20 +155,23 @@ export function createInspector({
       link.href = caseHash(id);
       body.append(link);
     }
-    if (e.locator && !media) body.append(node("small", e.locator));
+    if (e.locator && !media && !/^Characters \d+–\d+$/.test(e.locator))
+      body.append(node("small", e.locator));
     const detail = result ? reportDetail(e) : e.detail;
-    if (!media && detail && detail !== e.title && !e.results?.length)
-      body.append(
+    if (!media && detail && detail !== e.title && !e.results?.length) {
+      const prose =
         e.type === "report"
           ? reportBody(detail)
           : e.type === "source" || e.actor === "investigator"
             ? markdownBody(detail)
-            : node("p", detail),
-      );
-    if (e.type === "report" && e.id !== undefined) {
-      const prose = body.querySelector(".report-body");
-      if (prose && byId(e.id) === e)
+            : node("p", detail);
+      if (
+        (e.type === "report" || e.type === "finding") &&
+        e.id !== undefined &&
+        byId(e.id) === e
+      )
         annotateAnswer(prose, active().events, citation);
+      body.append(prose);
     }
     return { title, header };
   }
@@ -207,7 +210,7 @@ export function createInspector({
     },
   });
   function pinAction(id: string, anchor: HTMLElement) {
-    const pin = button(t("Pin"), () => {
+    const pin = button("", () => {
       workspace.pause();
       pinned.add(id, anchor);
       if (anchor === panel) {
@@ -216,7 +219,28 @@ export function createInspector({
       }
       hidePreview();
     });
+    pin.className = "";
     pin.dataset.pin = "";
+    pin.setAttribute("aria-label", t("Pin"));
+    const tip = node("span", t("Pin"));
+    tip.className = "pin-tip";
+    tip.popover = "manual";
+    tip.setAttribute("role", "tooltip");
+    pin.append(tip);
+    const show = () => showTooltip(pin, tip);
+    const hide = () => tip.hidePopover();
+    pin.onfocus = show;
+    pin.onpointerenter = show;
+    pin.onblur = hide;
+    pin.onpointerleave = hide;
+    pin.addEventListener("click", hide);
+    pin.onkeydown = (event) => {
+      if (event.key === "Escape" && tip.matches(":popover-open")) {
+        event.preventDefault();
+        event.stopPropagation();
+        hide();
+      }
+    };
     pin.insertAdjacentHTML("afterbegin", icon("pin"));
     return pin;
   }
@@ -261,9 +285,6 @@ export function createInspector({
     );
   }
   function inspect(e: InvestigationEvent) {
-    $("expand").textContent = graph.expanded(e.id)
-      ? t("Collapse branch")
-      : t("Expand branch");
     const body = $("inspector");
     if (body.dataset.event !== e.id) $("detail").scrollTop = 0;
     body.dataset.event = e.id;
@@ -302,27 +323,41 @@ export function createInspector({
       );
 
     const linked = connections(current.events, e.id, view.snapshot);
-    for (const item of linked.filter(
-      (item) =>
-        item.label === "Evidence" ||
-        item.label === "Used in" ||
-        (graph.evidence && item.label === "From" && graph.cards[item.id]),
-    ))
-      body.append(node("small", t(item.label)), chip(item.id));
+    body.append(
+      ...connectionGroups(
+        linked.filter(
+          (item) =>
+            item.label === "Evidence" ||
+            item.label === "Used in" ||
+            (graph.evidence && item.label === "From" && graph.cards[item.id]),
+        ),
+      ),
+    );
     return { ...content, connected: linked.length > 0 };
   }
   $("connections").onclick = () => {
     const id = view.selection();
     if (id) showConnections(id);
   };
+  function connectionGroups(items: ReturnType<typeof connections>) {
+    return Array.from(
+      Map.groupBy(items, (item) => item.label),
+      ([label, group]) => {
+        const section = node("div");
+        section.className = "connection-group";
+        section.append(
+          node("small", t(label)),
+          ...group.map((item) => chip(item.id)),
+        );
+        return section;
+      },
+    );
+  }
   function showConnections(id: string) {
     const current = active();
     $("relations-title").textContent = eventTitle(byId(id), t);
     $("relationships").replaceChildren(
-      ...connections(current.events, id, view.snapshot).flatMap((r) => [
-        node("small", t(r.label)),
-        chip(r.id),
-      ]),
+      ...connectionGroups(connections(current.events, id, view.snapshot)),
     );
     $<HTMLDialogElement>("relations").showModal();
   }

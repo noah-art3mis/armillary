@@ -1,3 +1,4 @@
+import { caseTab, caseQuery } from "./sheet-controls.ts";
 import { icon } from "./icons.ts";
 import { buttonExamples, tokenExamples } from "./token-examples.js";
 const typography = [
@@ -46,6 +47,10 @@ function sample(tag, label, classes) {
 }
 
 function variantOf(item) {
+  if (item.matches("#notes [role=tab]")) return "caseTab";
+  if (item.matches(".case-search input")) return "caseQuery";
+  if (item.matches("[data-pin]")) return "pin";
+  if (item.matches(".read-more")) return "readMore";
   if (item.matches(".dataset-tab")) return "datasetTab";
   if (item.matches('input[type="checkbox"]')) return "checkbox";
   if (item.matches(".citation")) return "citation";
@@ -71,7 +76,7 @@ function audit(container, samples, result) {
   )) {
     if (
       container.contains(item) ||
-      item.closest("#menu,.minimap-slot,.node-order,.map,#star-targets") ||
+      item.closest("#menu,.minimap-slot,.map,#star-targets") ||
       (item.closest(".graph-controls") && !item.matches(".control")) ||
       item.matches(".close,.chip:not(.citation),#more")
     )
@@ -157,7 +162,15 @@ export function renderTokens(container, renderInspector) {
   const checkbox = sample("input", "Use guest credits");
   checkbox.type = "checkbox";
   checkbox.checked = true;
+  const pin = sample("button", "", "");
+  pin.dataset.pin = "";
+  pin.setAttribute("aria-label", "Pin");
+  pin.innerHTML = icon("pin");
   const samples = {
+    pin,
+    caseTab: sample("button", "Nodes", caseTab),
+    caseQuery: sample("input", "Search this case", caseQuery),
+    readMore: sample("button", "Read more", "read-more"),
     datasetTab: sample("button", "AVeriTeC", "dataset-tab"),
     checkbox,
     primary: sample("button", "Submit", "control primary"),
@@ -193,6 +206,7 @@ export function renderTokens(container, renderInspector) {
     ],
     ["--control-height", [samples.input, samples.select, samples.search]],
     ["--control-height", [samples.datasetTab]],
+    ["--a", [samples.caseTab, samples.caseQuery, samples.readMore]],
     ["--compact-height", [samples.compact, samples.cost, active, samples.text]],
     ["--a", [samples.checkbox, element("span", "Use guest credits")]],
     ["--chip-height", [samples.citation, element("span", "Flight log")]],

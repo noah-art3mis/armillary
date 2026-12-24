@@ -107,7 +107,6 @@
             <div id="inspector" aria-live="polite"></div>
             <div class="mt-3 flex items-center gap-4">
               <button id="connections">Connections</button>
-              {#if live}<button id="expand">Expand branch</button>{/if}
             </div>
           </section>
         </div>
@@ -163,9 +162,6 @@
         <aside id="notes" hidden inert aria-labelledby="notes-title">
           <div class="flex items-center justify-between pl-4 pr-14 py-4">
             <h3 id="notes-title">Investigation log</h3>
-            {#if live}<button id="activity" aria-pressed="false">
-                All activity
-              </button>{/if}
             <button class="close" id="notes-close" aria-label="Close"></button>
           </div>
           {#if journal}{@render journal()}{:else}

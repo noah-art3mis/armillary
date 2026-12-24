@@ -35,7 +35,7 @@ export function installControls() {
   ))
     field.classList.add("control");
   for (const control of document.querySelectorAll(
-    "#method-toggle,.toolbar button,#compose button,#activity,#connections,#expand",
+    "#method-toggle,.toolbar button,#compose button,#connections",
   ))
     control.classList.add("control", "compact");
   for (const [field, submit] of [

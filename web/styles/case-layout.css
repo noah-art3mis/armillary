@@ -6,10 +6,8 @@
   width: var(--compact-height);
   flex: none;
 }
-#conversation .journal-item[aria-current="step"] > small > svg {
-  background: var(--a);
-  color: var(--paper);
-  box-shadow: 0 0 0 var(--space-1) var(--a);
+#conversation .journal-item[aria-current="step"] > small {
+  color: var(--a);
 }
 @media (max-width: 959px) {
   #case-status[data-replaying] {

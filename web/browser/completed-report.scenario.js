@@ -5,9 +5,106 @@ export default async function (page) {
   await submit(page);
   if (!(await page.isVisible(`[data-event="${ids.report}"] .report-link`)))
     throw Error("Report link missing");
-  if (await page.isVisible(`[data-event="${ids.cargo}"] details p`))
-    throw Error("Question details expanded");
+  const question = page.locator(`#conversation [data-event="${ids.cargo}"]`);
+  check(
+    !(await question.locator("summary").count()) &&
+      (await question.locator("p.excerpt").isVisible()),
+    "Expected compact question text",
+  );
+  const finding = page.locator(`#conversation [data-event="${ids.fact}"]`);
+  check(
+    await finding.evaluate((row) => {
+      const title = row
+        .querySelector(".excerpt-wrap > .chip")
+        .getBoundingClientRect();
+      const chips = row.querySelector(":scope > span").getBoundingClientRect();
+      return (
+        chips.top >= title.bottom &&
+        chips.bottom <=
+          row.querySelector("p.excerpt").getBoundingClientRect().top
+      );
+    }),
+    "Finding citations belong between the title and detail",
+  );
+  check(
+    !(await page
+      .locator(
+        `#conversation [data-event="${ids.passage}"] > span .citation[data-node="${ids.source}"]`,
+      )
+      .count()),
+    "Passage repeats its source",
+  );
+  const quote = page.locator(
+    `#conversation [data-event="${ids.passage}"] blockquote`,
+  );
+  check(
+    await quote.evaluate(
+      (el) =>
+        getComputedStyle(el).fontStyle === "italic" &&
+        getComputedStyle(el).paddingInlineStart === "0px" &&
+        el.textContent.startsWith("“"),
+    ),
+    "Passage needs an inline quotation",
+  );
+  check(
+    (await page
+      .locator(
+        `#conversation [data-event="${ids.fact}"] p .citation[data-node="${ids.passage}"]`,
+      )
+      .count()) === 1,
+    "Missing inline passage chip",
+  );
+  check(
+    !(await page
+      .locator(`#conversation [data-event="${ids.lookup}"] summary`)
+      .count()),
+    "Search details must use the text preview",
+  );
+  const checkPreview = async (item) => {
+    const more = item.getByRole("button", { name: "Read more" });
+    await more.waitFor();
+    check(
+      await item.evaluate((row) => {
+        const link = row.querySelector(".read-more:not([hidden])"),
+          text = link.parentElement.querySelector(".excerpt");
+        const box = text.getBoundingClientRect(),
+          rect = link.getBoundingClientRect();
+        const line = parseFloat(getComputedStyle(text).lineHeight);
+        return (
+          Math.abs(box.height - 3 * line) < 1 &&
+          Math.abs(rect.right - box.right) < 2 &&
+          Math.abs(rect.bottom - box.bottom) < 2
+        );
+      }),
+      "Read more belongs at the end of line three",
+    );
+    await more.click();
+    await page.click("#more");
+    await page.selectOption("#language", "en");
+    if (!(await item.getByRole("button", { name: "Show less" }).isVisible()))
+      throw Error("Redraw collapsed entry");
+    await item.getByRole("button", { name: "Show less" }).click();
+    await more.waitFor();
+  };
+  await checkPreview(page.locator(`#conversation [data-event="${ids.fact}"]`));
   await page.getByRole("tab", { name: "Nodes" }).click();
+  await page.click('summary[data-kind="Finding"]');
+  const findingRow = page.locator(`.case-row:has([data-node=${ids.fact}])`);
+  check(
+    await findingRow.evaluate((row) => {
+      const heading = row.closest("details").querySelector("summary");
+      return (
+        heading.dataset.kind === "Finding" &&
+        row.querySelector("small").innerText === "#07 · Contradicts" &&
+        [row, heading].every(
+          (element) => getComputedStyle(element).borderBottomWidth === "0px",
+        )
+      );
+    }),
+    "Nodes should group findings without repeated types or rules",
+  );
+  await checkPreview(findingRow);
+  await page.click('summary[data-kind="Leads"]');
   if (
     (await page.locator('summary[data-kind="Leads"] span').innerText()) !==
       "2" ||
@@ -31,6 +128,18 @@ export default async function (page) {
   );
   await page.mouse.move(0, 0);
   await page.click(`[data-event="${ids.report}"] .report-link`);
+  const coverage = page.locator("#report .report-coverage");
+  if (
+    !(await coverage.isVisible()) ||
+    (await coverage.locator("table").isVisible()) ||
+    !(await page.locator("#report .report-coverage + .report-costs").count())
+  )
+    throw Error("Coverage should start collapsed directly above costs");
+  await coverage.locator("summary").click();
+  check(
+    await coverage.locator("table").isVisible(),
+    "Expand coverage independently",
+  );
   const reportCosts = page.locator("#report .report-costs");
   if (
     !(await reportCosts.isVisible()) ||
@@ -85,7 +194,7 @@ export default async function (page) {
   );
   check(
     (await page
-      .locator("#report .journal-report > table.coverage tbody:first-child tr")
+      .locator("#report .report-coverage > table.coverage tbody:first-child tr")
       .evaluateAll((rows) =>
         rows
           .map((row) =>

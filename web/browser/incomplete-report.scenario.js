@@ -14,21 +14,43 @@ export default async function (page) {
     page.reload(),
   ]);
   await page.locator(`#node-${ids.claim}`).waitFor();
-  if (!(await page.isVisible("#activity"))) await page.click("#notes-toggle");
+  if (await page.isHidden("#notes")) await page.click("#notes-toggle");
   check(
     await page.isVisible(
       `[data-event="${ids.explanation}"] .citation[data-node="${ids.passage}"]`,
     ),
     "Missing citation on saved answer",
   );
-  const progress = page.locator(`[data-event="${ids.progress}"]`);
   check(
-    (await progress.locator("button").first().innerText()) ===
+    await page.isHidden(`[data-event="${ids.explanation}"] .read-more`),
+    "Short cited answer must fit",
+  );
+  const progress = page.locator(`#conversation [data-event="${ids.progress}"]`);
+  check(
+    (await progress.locator("p.excerpt").innerText()) ===
       "Checking the date of the departure." &&
       !(await progress.innerText()).includes("Investigator"),
     "Show the update once without the generic actor title",
   );
-  const update = progress.locator("button").first();
+  const update = progress.locator("p.excerpt");
+  check(
+    await update.evaluate((el) => getComputedStyle(el).fontWeight === "400"),
+    "Updates use regular weight",
+  );
+  const search = page.getByRole("searchbox");
+  await search.fill("date of the departure");
+  const hit = page.locator(`.case-row [data-node="${ids.progress}"]`);
+  check(
+    !(await hit.innerText()).includes("Investigator"),
+    "Unexpected actor title in update results",
+  );
+  await hit.click();
+  check(
+    (await progress.isVisible()) &&
+      (await page.isHidden("#detail")) &&
+      (await page.isHidden("#node-" + ids.progress)),
+    "Return to the update in the log",
+  );
   const size = () => update.evaluate((el) => getComputedStyle(el).fontSize);
   await page.mouse.move(0, 0);
   const normalSize = await size();
@@ -41,11 +63,15 @@ export default async function (page) {
   );
   check(
     !(await page
-      .locator(`#node-${ids.r1}, #node-${ids.r2}, [data-event="${ids.r1}"]`)
+      .locator(
+        `#node-${ids.r1}, #node-${ids.r2}, [data-event="${ids.r1}"]:visible`,
+      )
       .count()),
     "Rejections leaked into map or log",
   );
-  await page.getByRole("button", { name: "View errors" }).click();
+  await page
+    .locator("#conversation summary", { hasText: "View errors" })
+    .click();
   check(
     (await page.isVisible(`[data-event="${ids.r1}"]`)) &&
       (await page.innerText(`[data-event="${ids.r2}"]`)).includes(

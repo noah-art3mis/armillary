@@ -30,4 +30,7 @@
   #workbench:has(#example[data-side-log]:not([hidden])) header {
     --header-end: calc(var(--notes-width) + var(--space-6));
   }
+  #workbench header #menu {
+    right: var(--header-end);
+  }
 }

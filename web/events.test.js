@@ -407,3 +407,77 @@ test("correction impact and connections include scope checks and resolved gaps",
     assert.ok(connections(events, parent).some((r) => r.id === "f"));
   }
 });
+
+test("progress notes do not become claim branches or connections when expanded", () => {
+  const events = [
+    { id: "root", type: "claim", title: "Closed?" },
+    {
+      id: "note",
+      type: "note",
+      actor: "investigator",
+      title: "Investigator",
+      detail: "Checking records.",
+      parent: "root",
+    },
+    {
+      id: "read",
+      type: "note",
+      actor: "reader",
+      title: "Read bulletin",
+      parent: "root",
+    },
+  ];
+  const cards = mapEvents(events, new Set(["root"]), "note");
+  assert.ok(!cards.note);
+  assert.equal(cards.read.code, "03");
+  assert.deepEqual(connections(events, "root"), [
+    { id: "read", label: "Led to" },
+  ]);
+  assert.deepEqual(connections(events, "note"), []);
+});
+test("a titled investigator note interprets linked evidence under its own parent", () => {
+  const question = { type: "question", id: "q", title: "When?" };
+  const note = {
+    type: "note",
+    actor: "investigator",
+    id: "n",
+    title: "The narrower reading",
+    links: ["s"],
+    parent: "q",
+  };
+  const cards = mapEvents(
+    [
+      question,
+      { type: "source", id: "s", parent: "q", title: "Schedule" },
+      note,
+    ],
+    new Set(["q"]),
+  );
+  assert.equal(cards.n.groupName, "Note");
+  assert.equal(cards.n.label, "Note · Analysis");
+  assert.equal(cards.n.parent, "q");
+});
+
+test("finding labels distinguish the relation from the graph edge", () => {
+  for (const relation of [
+    "context",
+    "supports",
+    "contradicts",
+    "insufficient",
+  ]) {
+    const card = mapEvents(
+      [{ id: "f", type: "finding", relation }],
+      new Set(),
+    ).f;
+    assert.equal(card.groupName, "Finding");
+    assert.equal(card.kindName, "Finding");
+    assert.equal(
+      card.assessment,
+      relation[0].toUpperCase() + relation.slice(1),
+    );
+    assert.equal(
+      card.stance,
+      relation === "context" ? "contextualizes" : relation,
+    );
+  }
+});

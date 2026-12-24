@@ -79,8 +79,7 @@ const { api, watch, disconnect } = transport((key: string) => t(key));
 let current: View | undefined,
   snapshot: ReturnType<typeof assessment> | undefined,
   selected: Selection,
-  budget: number | null | undefined,
-  activity = false;
+  budget: number | null | undefined;
 const byId = (id: Selection) => (id ? snapshot?.index.get(id) : undefined);
 function active() {
   if (!current) throw new Error("No investigation open");
@@ -214,16 +213,6 @@ function notes() {
     view: view.snapshot,
     t,
     chip: eventButton,
-    activity,
-    openActivity(id) {
-      $("activity").click();
-      const row = $("conversation").querySelector<HTMLElement>(
-        '[data-event="' + CSS.escape(id) + '"]',
-      )!;
-      row.tabIndex = -1;
-      row.focus({ preventScroll: true });
-      row.scrollIntoView({ block: "center" });
-    },
     openReport: () => $("open-report").click(),
     citation,
   });
@@ -249,10 +238,17 @@ function detail() {
   $("detail").hidden = !e;
   if (e) inspect(e);
 }
-$("activity").onclick = () => {
-  activity = !activity;
-  $("activity").setAttribute("aria-pressed", String(activity));
-  notes();
+const logStyle = $<HTMLSelectElement>("log-style");
+const logKey = "armillary.logView";
+try {
+  if (localStorage.getItem(logKey) === "timeline") logStyle.value = "timeline";
+} catch {}
+$("conversation").dataset.view = logStyle.value;
+logStyle.onchange = () => {
+  $("conversation").dataset.view = logStyle.value;
+  try {
+    localStorage.setItem(logKey, logStyle.value);
+  } catch {}
 };
 const allowMotion = matchMedia("(prefers-reduced-motion: no-preference)");
 const navigateSky = homeSky(document.querySelector("canvas.sky"), allowMotion);

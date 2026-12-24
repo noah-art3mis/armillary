@@ -75,24 +75,29 @@ export function airport() {
         detail:
           "Before ".repeat(100) +
           "Cargo flight NB24 departed at noon on 12 May." +
-          " After".repeat(100),
+          " After".repeat(100) +
+          "\n\n| Flight | | Time |\n| --- | --- | --- |\n" +
+          "| NB02 | | Dawn |\n".repeat(45) +
+          "| NB23<sup>7</sup> | | Morning |\n| NB24 | | Noon |\n| NB25 | | Evening |",
         url: "https://example.org/airport/flight-log",
         original: `${casePath}/original/${ids.source}`,
         quote: "Cargo flight NB24 departed at noon on 12 May.",
         locator: "12 May",
       }),
       item(ids.passage, "passage", "Noon departure", ids.source, {
+        locator: "Characters 701–744",
         quote: "Cargo flight NB24 departed at noon on 12 May.",
       }),
       item(ids.second, "passage", "Departure time", ids.source, {
-        quote: "at noon",
+        quote: "NB24 | | Noon",
       }),
       item(ids.fact, "finding", "A cargo flight took off at noon", ids.source, {
         relation: "contradicts",
-        actor: "investigator",
         stance: "Unsupported",
         links: [ids.passage, ids.second],
-        detail: `The departure rules out a closure to all flights [${ids.passage}].`,
+        detail:
+          `The departure rules out a closure to all flights [${ids.passage}]. ` +
+          "North Bay cargo records. ".repeat(12),
       }),
       item(ids.dispatch, "lead", "Check the dispatch log", ids.cargo, {
         status: "open",

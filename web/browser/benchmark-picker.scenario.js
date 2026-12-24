@@ -3,8 +3,8 @@ import { claim, setup } from "./fixture.js";
 export default async function (page) {
   const { check, finish, requests } = await setup(page);
   check(
-    await page.locator("#notes-title + #activity").count(),
-    "Activity missing from header",
+    !(await page.locator("#activity").count()),
+    "Unexpected activity toggle",
   );
   await page.click("#more");
   if (await page.isVisible("#browse-averitec"))
@@ -329,7 +329,7 @@ export default async function (page) {
   await page.click("#begin");
   await page.fill("#claim", "An unrelated draft");
   await page.evaluate(() => window.finishRead());
-  await page.waitForSelector("#activity");
+  await page.waitForSelector("#node-claim");
   check(
     requests[0]?.benchmark === true && !requests[0].sampleId,
     "Local benchmark lost its blind flag",

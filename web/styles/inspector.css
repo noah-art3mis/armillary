@@ -27,6 +27,16 @@
   display: block;
   margin-top: 14px;
 }
+.connection-group {
+  display: grid;
+  flex-basis: 100%;
+  min-width: 0;
+  justify-items: start;
+  gap: var(--space-1);
+}
+.connection-group .chip {
+  overflow-wrap: anywhere;
+}
 mark {
   background: var(--a);
   color: var(--paper);
@@ -46,4 +56,18 @@ mark {
 }
 .card-assessment {
   color: var(--muted);
+}
+.passage-table {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.report-body.passage-table table {
+  overflow-wrap: normal;
+  font-size: 13px;
+}
+.report-body.passage-table :is(th, td) {
+  overflow-wrap: normal;
+  word-break: normal;
+  padding: var(--space-1);
 }

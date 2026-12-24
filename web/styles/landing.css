@@ -161,7 +161,6 @@ body:has(#settings[data-local]) #usage-line {
 }
 #begin,
 #send,
-#expand,
 #clear {
   margin-left: auto;
 }

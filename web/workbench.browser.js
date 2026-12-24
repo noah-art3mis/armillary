@@ -40,6 +40,11 @@ async (page) => {
   check(steady, "Node width jumps on first frame");
   await page.waitForSelector("#example .map:not([data-moving])");
   await page.click("#open-evidence");
+  const branches = page.locator("#branches-toggle");
+  check(
+    (await branches.isVisible()) && (await branches.isDisabled()),
+    "Keep branches visible and disabled in Evidence",
+  );
   check(
     await page.locator("#example .edge[data-leaving]").count(),
     "Edges vanished before their nodes moved",
@@ -51,6 +56,7 @@ async (page) => {
   );
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.click("#open-investigation");
+  check(await branches.isEnabled(), "Restore branch controls in Investigation");
   await page.click("#example [data-layout=Pyramid]");
   const sheet = page.locator("#notes");
   check(
@@ -64,6 +70,11 @@ async (page) => {
     .locator("details")
     .filter({ has: page.locator("summary", { hasText: "Source" }) });
   const source = sources.locator(".case-match").first();
+  check(
+    !(await sheet.locator(".case-results details[open]").count()),
+    "Nodes should start with all groups collapsed",
+  );
+  await sources.locator("summary").click();
   check(await source.isVisible(), "Missing source card");
   await sources.locator("summary").click();
   check(await source.isHidden(), "Sources did not collapse");
@@ -161,7 +172,18 @@ async (page) => {
       mini && mini.x < mini.width && mini.y > height / 2,
       "Map controls should be bottom left at " + width,
     );
-    check(map.y + map.height <= mini.y, "Map controls overlap graph");
+    const minimap = await page.locator("#minimap").boundingBox();
+    check(
+      map.bottom >= mini.bottom,
+      "Graph must fill the space behind the minimap",
+    );
+    for (const id of ["center-map", "zoom-out", "zoom-in"]) {
+      const control = await page.locator("#" + id).boundingBox();
+      check(
+        control.y + control.height <= minimap.y,
+        id + " belongs above the minimap",
+      );
+    }
     const summary = page.locator("#case-summary");
     check(await summary.isVisible(), "Missing case summary");
     const verdict = await summary.locator("#status strong").boundingBox();
@@ -191,6 +213,13 @@ async (page) => {
       const logo = await page.locator("header h1").boundingBox();
 
       const log = await sheet.boundingBox();
+      await page.click("#more");
+      const dropdown = await page.locator("#menu").boundingBox();
+      check(
+        Math.abs(dropdown.x + dropdown.width - menu.x - menu.width) < 1,
+        "Align dropdown with its trigger beside the log",
+      );
+      await page.keyboard.press("Escape");
       check(
         log.y < logo.y + logo.height &&
           (await page.locator("#more").boundingBox()).x < log.x,
@@ -320,6 +349,19 @@ async (page) => {
   await sourceCard.hover();
   check(await page.isVisible("#citation-preview h3"), "Graph hover is delayed");
   const pop = page.locator("#citation-preview");
+  check(
+    await pop
+      .locator("[data-pin]")
+      .evaluate(
+        (el) =>
+          !el.innerText &&
+          el.querySelector("svg") &&
+          el.getAttribute("aria-label") === "Pin" &&
+          el.getBoundingClientRect().right >
+            el.closest("#citation-preview").getBoundingClientRect().right - 25,
+      ),
+    "Expected icon at right",
+  );
   const rect = await pop.boundingBox();
   await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2, {
     steps: 12,
@@ -369,11 +411,6 @@ async (page) => {
     const entry = page
       .locator("#conversation")
       .getByRole("button", { name, exact: true });
-    check(
-      (await entry.locator("..").locator(":scope > small > svg").count()) ===
-        1 && (await entry.locator("svg").count()) === 0,
-      "Missing log icon for " + name,
-    );
     await entry.press("Enter");
     check(
       (await page.innerText("#detail-title")) === name,
@@ -389,12 +426,15 @@ async (page) => {
       .count()) === 1,
     "Finding icon missing",
   );
-  const finding = page.locator(
-    '.journal-item > small > svg[data-relation="contradicts"]',
+  check(
+    !(await page.locator("#conversation article > small svg").count()),
+    "Unexpected log icons",
   );
   check(
-    (await finding.count()) === 1,
-    "Log finding icon does not show contradiction",
+    (await page
+      .locator("#conversation article:first-child > small")
+      .innerText()) === "#01 · Claim",
+    "Redundant claim speaker",
   );
   check(
     (await page
@@ -473,10 +513,7 @@ async (page) => {
       .isVisible(),
     "Lead missing on simple map",
   );
-  check(
-    (await page.isHidden("#compose")) && (await page.isHidden("#activity")),
-    "Log actions visible on Nodes",
-  );
+  check(await page.isHidden("#compose"), "Log actions visible on Nodes");
   check(
     (await page.locator("#notes summary strong").allTextContents())
       .join("|")
@@ -485,14 +522,19 @@ async (page) => {
       ),
     "Node groups and lead count",
   );
-  await page.click("#order-path");
   check(
-    (
-      await page.locator("#notes .case-match small").first().textContent()
-    ).startsWith("#01"),
-    "Chronological index lost the claim",
+    !(await sheet.locator("#order-path,#order-type,#activity").count()),
+    "Redundant log controls",
   );
-  await page.click("#order-type");
+  await sheet.locator('summary[data-kind="Question"]').click();
+  check(
+    await sheet.locator(".case-match[data-node=e1]").isVisible(),
+    "Missing question in Nodes",
+  );
+  check(
+    await sheet.locator(".case-row:has([data-node=e1]) .read-more").isHidden(),
+    "A three-line question should fit without Read more",
+  );
   const leads = sheet.locator('details:has(> summary[data-kind="Leads"])');
   check(
     (await leads.locator("summary span").innerText()) === "1",
@@ -501,11 +543,8 @@ async (page) => {
   const lead = leads.getByRole("button", {
     name: /Check the passenger schedule/,
   });
-  check(
-    (await sheet.locator(".node-order button").allTextContents()).join("|") ===
-      "By type|In order" && (await lead.isVisible()),
-    "Leads should be a group under By type",
-  );
+  await leads.locator("summary").click();
+  check(await lead.isVisible(), "Leads should be a group under By type");
   await leads.locator("summary").click();
   check(await lead.isHidden(), "Lead group should collapse");
   await leads.locator("summary").click();
@@ -523,7 +562,7 @@ async (page) => {
   await page.keyboard.press("Escape");
   await page.click("#dismiss");
   await sheet.getByRole("tab", { name: "Log" }).click();
-  check(await page.isVisible("#activity"), "Log actions missing");
+  check(await page.isVisible("#compose"), "Log actions missing");
   await page.click("#open-report");
   const billing = page.locator("#report .report-costs");
   await billing.locator("summary").click();
@@ -558,6 +597,7 @@ async (page) => {
       }),
     "Report section and finding headings need distinct levels",
   );
+  await page.click("#report .report-coverage summary");
   const heights = await page
     .locator("#report[open] .coverage")
     .first()
@@ -632,26 +672,22 @@ async (page) => {
     "Lost investigation pin",
   );
   await page.click("#dismiss");
-  if (!(await page.isVisible("#activity"))) await page.click("#notes-toggle");
-  const rows = page.locator("#conversation .journal-item");
-  const details = page.locator("#conversation details[open]");
-  const grouped = await rows.count();
-  await page.click("#activity");
-  check(
-    (await rows.count()) > grouped && (await details.count()) > 0,
-    "Expand activity",
-  );
-  await page.click("#activity");
-  check(
-    (await rows.count()) === grouped && !(await details.count()),
-    "Restore grouped log",
-  );
-  await page.locator("#conversation summary").first().click();
-  await page.click("#activity");
-  await page.click("#activity");
-  check((await details.count()) === 1, "Keep manually opened details");
+  if (await page.isHidden("#notes")) await page.click("#notes-toggle");
+  const first = page.locator("#conversation article").first();
+  const rail = () =>
+    first.evaluate((el) => getComputedStyle(el, "::before").content);
+  check((await rail()) === "none", "List should be the default");
+  await page.click("#more");
+  if (await page.isHidden("#log-style"))
+    await page.click("#appearance summary");
+  await page.selectOption("#log-style", "timeline");
+  check((await rail()) !== "none", "Timeline missing");
   await page.reload();
   await page.waitForSelector("#node-e1");
+  check(
+    (await page.inputValue("#log-style")) === "timeline",
+    "Remember log style",
+  );
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.click("#example [data-layout=Constellation]");
 
@@ -669,7 +705,7 @@ async (page) => {
   await page.waitForSelector(".map:not([data-moving])");
   await page.locator("#node-e1").press("Enter");
   const frames = await page.evaluate(async () => {
-    document.getElementById("expand").click();
+    document.getElementById("branches-toggle").click();
     const point = document.getElementById("node-e2");
     const frames = [];
     do {
@@ -697,10 +733,10 @@ async (page) => {
   check(
     await page.evaluate(
       () =>
-        document.querySelector(".map").getBoundingClientRect().bottom <=
-        document.querySelector(".zoom-tools").getBoundingClientRect().top,
+        document.querySelector(".zoom-tools").getBoundingClientRect().bottom <=
+        document.querySelector("#minimap").getBoundingClientRect().top,
     ),
-    "Zoom controls cover the mobile graph",
+    "Zoom controls overlap the mobile minimap",
   );
   const usable = await page.evaluate(async () => {
     const claim = document.querySelector("#case-title");

@@ -1,6 +1,6 @@
 :is(#conversation, .token-log) .journal-item.entry {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) fit-content(45%);
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px 8px;
   position: relative;
   margin: 0 14px 0 20px;
@@ -23,31 +23,15 @@
   margin-block: 0;
 }
 :is(#conversation, .token-log) .journal-item.entry > small {
-  grid-area: 1 / 1 / 2 / -1;
   display: flex;
   align-self: start;
   min-height: 18px;
   font: 13px/1.35 var(--font-body);
   color: var(--muted);
 }
-:is(#conversation, .token-log) .journal-item.entry:has(> span) > small {
-  grid-column-end: 2;
-}
-.journal-item.entry > small > svg {
-  position: absolute;
-  top: 18px;
-  left: 0;
-  transform: translate(-50%, -50%);
-  color: var(--a);
-  background: var(--panel);
-  border-radius: 50%;
-  box-shadow: 0 0 0 3px var(--panel);
-}
 :is(#conversation, .token-log) .journal-item.entry > span {
   display: flex;
   flex-wrap: wrap;
-  grid-area: 1 / 2;
-  justify-content: end;
   align-self: center;
   gap: 4px;
   margin-block: 0;
@@ -58,11 +42,8 @@
   font: 13px/1.45 var(--font-mono);
   color: var(--muted);
 }
-:is(#conversation, .token-log) .journal-item.entry > .chip {
-  display: flex;
-  align-items: flex-start;
-  justify-content: flex-start;
-  gap: var(--space-1);
+:is(#conversation, .token-log) .journal-item.entry .chip:not(.citation) {
+  display: flow-root;
   overflow-wrap: anywhere;
   padding: 0;
   border: 0;
@@ -71,21 +52,15 @@
 }
 :is(#conversation, .token-log)
   .journal-item.entry
-  > .chip:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  .chip:not(.citation):is(:hover, :focus-visible, [aria-pressed="true"]) {
   color: var(--a);
   background: none;
-}
-:is(#conversation, .token-log)
-  .journal-item.entry.progress-note
-  > .chip:not(:hover, :focus-visible, [aria-pressed="true"]) {
-  color: var(--muted);
 }
 .journal-item :is(p, blockquote, code) {
   white-space: pre-wrap;
 }
 .journal-item blockquote {
-  border-inline-start: 2px solid var(--line);
-  padding-left: var(--space-3);
+  padding-inline-start: 0;
   margin-block: 0;
 }
 .journal-item details[open] summary {
@@ -249,7 +224,9 @@
 .report-body pre {
   white-space: pre-wrap;
 }
-:is(#conversation, .token-log) .journal-item.entry[data-verdict] > .chip {
+:is(#conversation, .token-log)
+  .journal-item.entry[data-verdict]
+  .chip:not(.citation) {
   font: 600 16px/1.25 var(--font-display);
 }
 :is(#conversation, .token-log) .journal-item.entry[data-verdict] > small {

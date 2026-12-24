@@ -59,11 +59,11 @@ Show what the investigator could try next separately from what it has done. A re
 
 Keep the question, findings, corrections and important gaps visible in the conversation. Selecting a named source reveals the passage and its context. Expanding the activity reveals the individual queries, results, failures and times. The reader can inspect the full history without interrupting the investigation.
 
-## Expand a branch
+## Expand the investigation
 
 The graph opens with the claims, questions, key sources, findings and unresolved gaps. A reader can see that the airport allowed cargo flights and that whether any landed remains unknown.
 
-Expand “Did cargo flights land overnight?” to see the searches, alternative interpretations and leads the investigator set aside. The failed attempt to open the arrivals archive appears with its reason. Leads the investigator could still pursue are separate from work already attempted. Collapsing the branch hides those details while keeping the unanswered question visible. Neither action starts a search.
+Select “Expand all” to see the searches, alternative interpretations and leads the investigator set aside. The failed attempt to open the arrivals archive appears with its reason. Leads the investigator could still pursue are separate from work already attempted. “Collapse all” hides those details while keeping the unanswered question visible. Neither action starts a search.
 
 ## A search anyone can retrace
 

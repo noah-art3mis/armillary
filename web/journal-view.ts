@@ -1,3 +1,5 @@
+import { previewText } from "./read-more.js";
+import { eventTitle } from "./events.js";
 import { mount, unmount } from "svelte";
 import Report from "./Report.svelte";
 import {
@@ -29,8 +31,6 @@ type LogOptions = {
   chip: (id: string, title?: string) => HTMLButtonElement;
   citation: (id: string) => HTMLButtonElement;
   openReport: () => void;
-  openActivity?: (id: string) => void;
-  activity?: boolean;
   view?: ReturnType<typeof assessment>;
   t?: Translate;
 };
@@ -58,7 +58,6 @@ function logEntry(
     chip,
     citation,
     openReport,
-    openActivity,
     answer,
     verdict,
     conversation,
@@ -77,7 +76,7 @@ function logEntry(
     ((e.type === "note" && conversation.has(e.parent)) || e.type === "report");
   const update = investigatorUpdate(e) && e.detail;
   const title = chip(e.id, update || text);
-  if (update) article.classList.add("progress-note");
+
   const status =
     e.status === "complete"
       ? null
@@ -85,19 +84,17 @@ function logEntry(
         ? "In progress"
         : e.status;
   const meta = el("small");
+  title.querySelector("svg")?.remove();
   meta.append(
-    title.querySelector("svg")!,
     [
       "#" + title.dataset.number,
       reply
         ? t("Answer")
         : errors
           ? t("Update")
-          : e.type === "execution"
-            ? t("Tool error")
-            : e.type === "report" && e !== verdict
-              ? t("Previous verdict")
-              : role,
+          : e.type === "report" && e !== verdict
+            ? t("Previous verdict")
+            : role,
       status && t(status),
     ]
       .filter(Boolean)
@@ -105,10 +102,21 @@ function logEntry(
   );
   article.append(meta);
   if (errors) {
-    const button = el("button", t("View errors"));
-    button.className = "control compact";
-    button.type = "button";
-    button.onclick = () => openActivity?.(e.id);
+    const failures = disclosure(t("View errors"));
+    article.removeAttribute("data-event");
+    for (const error of errors) {
+      const line = el("div");
+      line.dataset.event = error.id;
+      line.append(
+        el(
+          "small",
+          "#" + chip(error.id).dataset.number + " · " + t("Tool error"),
+        ),
+        el("p", eventTitle(error, t)),
+        el("p", error.detail),
+      );
+      failures.append(line);
+    }
     article.append(
       el(
         "p",
@@ -116,15 +124,11 @@ function logEntry(
           "Some actions failed. The investigator kept the evidence collected so far.",
         ),
       ),
-      button,
+      failures,
     );
     return article;
   }
-  if (e.type === "execution") {
-    article.append(el("p", text), el("p", e.detail));
-    return article;
-  }
-  if (!chat && e !== answer) article.append(title);
+  if (!chat && e !== answer) article.append(update ? el("p", update) : title);
   if (chat && (e.type === "note" || e.type === "report")) {
     const body = reportBody(e.detail || text);
     annotateAnswer(body, events, citation);
@@ -140,55 +144,45 @@ function logEntry(
     link.onclick = openReport;
     article.append(link);
   } else if (e.query || e.type === "search") {
-    const summary = disclosure(
-      e.type === "search" ? t("Search details") : t("Lookup details"),
-    );
-    summary.append(el("code", e.query));
-    if (e.excludedByDate)
-      summary.append(el("p", t("Excluded by date") + " · " + e.excludedByDate));
-    if (e.status === "complete" || e.status === "failed")
-      summary.append(el("p", e.detail));
-    article.append(summary);
+    const excluded =
+      e.excludedByDate && t("Excluded by date") + " · " + e.excludedByDate;
+    const detail =
+      e.status === "complete" || e.status === "failed" ? e.detail : "";
+    const text = [e.query, excluded, detail].filter(Boolean).join("\n");
+    if (text) article.append(el("p", text));
   } else if (isObservation(e)) {
-    article.append(el("blockquote", e.quote));
+    const quote = e.quote.trim();
+    const quoted = /^(?:“[^]*”|"[^]*"|«[^]*»|‘[^]*’)$/.test(quote);
+    article.append(el("blockquote", quoted ? quote : "“" + quote + "”"));
   } else if (
     !update &&
     e.type !== "source" &&
     e.detail !== e.title &&
     e.detail !== e.url
   ) {
-    if (
-      e.detail &&
-      ["question", "lead", "gap"].includes(e.type) &&
-      e.actor !== "reader"
-    ) {
-      const more = disclosure(
-        e.type === "question" ? t("Question details") : t("Details"),
-      );
-      more.append(el("p", e.detail));
-      article.append(more);
-    } else if (e.detail) article.append(el("p", e.detail));
+    if (e.detail) {
+      const detail = el("p", e.detail);
+      if (e.type === "finding") annotateAnswer(detail, events, citation);
+      article.append(detail);
+    }
   }
   if (e.dateWarning) article.append(el("small", t(e.dateWarning)));
   const refs = new Set([...(e.links ?? []), ...sources.map((s) => s.id)]);
   if (
-    [
-      "message",
-      "correction",
-      "instruction",
-      "stop",
-      "passage",
-      "observation",
-    ].includes(e.type) &&
+    ["message", "correction", "instruction", "stop", "observation"].includes(
+      e.type,
+    ) &&
     e.parent
   )
     refs.add(e.parent);
   for (const ref of e.references ?? []) refs.add(ref.id);
+  if (e.type === "passage" && e.parent) refs.delete(e.parent);
   for (const id of refs) if (conversation.has(id)) refs.delete(id);
   if (refs.size) {
     const links = el("span");
     links.append(...Array.from(refs, (id) => citation(id)));
-    article.append(links);
+    if (title.parentElement === article) title.after(links);
+    else article.append(links);
   }
   if (leads.length) {
     const more = disclosure(t("Links from this source"));
@@ -209,6 +203,8 @@ export function installLog(container: HTMLElement) {
   let restored: number | undefined;
   const atEnd = (top: number) =>
     Math.ceil(top + container.clientHeight) >= container.scrollHeight;
+  let cleanup: Array<() => void> = [];
+  const reading = new Set<string>();
   function remember() {
     if (!container.clientHeight) return;
     const top = container.scrollTop;
@@ -233,9 +229,32 @@ export function installLog(container: HTMLElement) {
   for (const element of [container, container.closest("aside")!])
     visibility.observe(element, { attributeFilter: ["hidden"] });
   return (state: LogState, options: LogOptions) => {
-    if (container.dataset.case !== state.id) offset = null;
-    else remember();
+    if (container.dataset.case !== state.id) {
+      offset = null;
+      reading.clear();
+    } else remember();
+    for (const dispose of cleanup) dispose();
     renderLog(container, state, options);
+    cleanup = Array.from(
+      container.querySelectorAll<HTMLElement>(
+        "article > :is(p,blockquote,.chip,.report-body)",
+      ),
+      (text) => {
+        const wrap = el("div");
+        wrap.className = "excerpt-wrap";
+        text.before(wrap);
+        wrap.append(text);
+        text.classList.add("excerpt");
+        const id = wrap.closest("article")!.dataset.event;
+        return previewText(
+          text,
+          options.t ?? english,
+          wrap,
+          reading,
+          id + "-" + text.tagName,
+        );
+      },
+    );
     restore();
   };
 }
@@ -247,8 +266,6 @@ export function renderLog(
     chip,
     citation,
     openReport,
-    openActivity,
-    activity = false,
     view = assessment(state.events),
     t = english,
   }: LogOptions,
@@ -261,37 +278,30 @@ export function renderLog(
     chip,
     citation,
     openReport,
-    openActivity,
     answer: finalNote({ ...state, events: investigation }),
     verdict,
   };
   const sameCase = container.dataset.case === state.id;
   const expanded = new Set();
   if (sameCase)
-    for (const detail of container.querySelectorAll(
-      "details[open]:not([data-auto])",
-    ))
+    for (const detail of container.querySelectorAll("details[open]"))
       expanded.add(detail.closest("article")!.dataset.event);
-  const rows = journal(state.events, activity, view).map((entry) => {
+  const rows = journal(state.events, view).map((entry) => {
     const row = logEntry(entry, handlers);
-    const manual = expanded.has(entry.event.id);
-    for (const detail of row.querySelectorAll("details")) {
-      detail.open = activity || manual;
-      detail.toggleAttribute("data-auto", activity && !manual);
-    }
+    if (expanded.has(row.dataset.event))
+      for (const detail of row.querySelectorAll("details")) detail.open = true;
     return row;
   });
-  if (activity) {
-    for (const failure of state.failures ?? []) {
-      const row = el("article");
-      row.className = "journal-item entry";
-      row.append(
-        el("small", displayTime(failure.at)),
-        el("p", failureText(failure, t)),
-        el("code", failure.incidentId),
-      );
-      rows.push(row);
-    }
+  for (const failure of state.failures ?? []) {
+    const row = el("article");
+    row.className = "journal-item entry";
+    row.dataset.event = failure.incidentId;
+    row.append(
+      el("small", displayTime(failure.at)),
+      el("p", failureText(failure, t)),
+      el("code", failure.incidentId),
+    );
+    rows.push(row);
   }
   container.dataset.case = state.id;
   container.replaceChildren(...rows);
@@ -333,6 +343,7 @@ export function renderReport(
   dialog.querySelector("#report-title")!.textContent =
     model.conclusion || state.title;
   const historyOpen = !!container.querySelector(".report-history[open]");
+  const coverageOpen = !!container.querySelector(".report-coverage[open]");
   const costsOpen = !!container.querySelector(".report-costs[open]");
   clearReport(container);
   reports.set(
@@ -348,6 +359,7 @@ export function renderReport(
         t,
         billing,
         historyOpen,
+        coverageOpen,
         costsOpen,
       },
     }),

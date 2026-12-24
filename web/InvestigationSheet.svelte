@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { caseTab, caseQuery } from "./sheet-controls.ts";
+  import { previewText } from "./read-more.js";
+  import { tick } from "svelte";
   import { Tabs } from "bits-ui";
   import { SvelteSet } from "svelte/reactivity";
   import type { Investigation } from "../domain/events.ts";
@@ -13,14 +16,14 @@
 
   let { inspect }: { inspect: (id: string) => void } = $props();
   let tab = $state("log");
-  let order = $state<"type" | "path">("type");
+  const reading = new Set<string>();
   let query = $state("");
   let open = $state(false);
   let t = $state.raw<Translate>((s) => s);
   let cards = $state.raw<Cards>({});
   let investigation = $state.raw<Pick<Investigation, "id" | "events">>();
   let selected = $state<string | null>();
-  const collapsed = new SvelteSet<string>();
+  const expanded = new SvelteSet<string>();
   let cursor = -1;
 
   export function showLog() {
@@ -41,8 +44,8 @@
   ) {
     if (investigation?.id !== data.id) {
       showLog();
-      order = "type";
-      collapsed.clear();
+      reading.clear();
+      expanded.clear();
     }
     investigation = data;
     cards = index;
@@ -55,39 +58,67 @@
   const nodes = $derived(tab === "nodes");
   const results = $derived(
     open && investigation && (nodes || term)
-      ? search(investigation.events, cards, t, nodes ? order : "log", term)
+      ? search(investigation.events, cards, t, nodes ? "type" : "log", term)
       : null,
   );
 
-  function choose(item: Match) {
+  async function choose(item: Match) {
     if (!results) return;
+    if (item.update) {
+      const entry = document.querySelector<HTMLElement>(
+        `#conversation article[data-event="${CSS.escape(item.id)}"]`,
+      );
+      if (entry) {
+        showLog();
+        await tick();
+        entry.tabIndex = -1;
+        entry.focus({ preventScroll: true });
+        entry.scrollIntoView({ block: "center" });
+      }
+      return;
+    }
     cursor = results.matches.indexOf(item);
     inspect(item.id);
   }
 </script>
 
 {#snippet card(item: Match)}
-  <button
-    type="button"
-    class="chip case-match grid h-auto w-full flex-none gap-[5px] border-0 border-b border-(--line) px-1 py-3 text-left [font:14px/1.45_var(--font-body)] whitespace-normal wrap-anywhere hover:[&>strong]:text-(--a)"
-    data-node={item.id}
-    aria-pressed={selected === item.id}
-    onclick={() => choose(item)}
+  <div
+    class="case-row"
+    {@attach (row) =>
+      previewText(row.querySelector(".excerpt")!, t, row, reading, item.id)}
   >
-    <small class="text-[13px] text-(--muted)">
-      {item.code} · {item.kind}{item.status ? " · " + item.status : ""}
-    </small>
-    <strong>{item.title}</strong>
-    {#if item.detail && item.detail !== item.title}
-      <span class="text-[13px] text-(--muted)">{item.detail}</span>
-    {/if}
-  </button>
+    <button
+      type="button"
+      class="chip case-match"
+      data-node={item.id}
+      aria-pressed={selected === item.id}
+      onclick={() => choose(item)}
+    >
+      <small class="text-[13px] text-(--muted)">
+        {[item.code, nodes ? item.status : item.kind]
+          .filter(Boolean)
+          .join(" · ")}
+      </small>
+      <span class="excerpt">
+        {#if item.update}<span class="text-(--muted)">
+            {item.title}
+          </span>{:else}<strong>{item.title}</strong>{/if}
+        {#if item.detail && item.detail !== item.title}<span
+            class="text-(--muted)"
+          >
+            {item.detail}
+          </span>{/if}
+      </span>
+    </button>
+  </div>
 {/snippet}
 
 {#snippet matches()}
   {#if results}
-    {#key tab + order + term}
+    {#key tab + term}
       <div
+        data-nodes={nodes || undefined}
         class="case-results flex min-h-0 flex-1 flex-col overflow-auto px-3.5 [scrollbar-width:thin]"
       >
         {#if term || !results.matches.length}
@@ -98,21 +129,18 @@
           </output>
         {/if}
         {#if results.sections.length}
-          {#each results.sections as { name, items } (name)}
-            <details class="flex-none" open={!!term || !collapsed.has(name)}>
+          {#each results.sections as { type, name, items } (type)}
+            <details class="flex-none" open={!!term || expanded.has(type)}>
               <summary
-                class="flex cursor-pointer items-center gap-2 border-b border-(--line) px-1 py-[9px] [font:600_14px/1.4_var(--font-body)] hover:text-(--a) focus-visible:text-(--a)"
                 data-kind={name}
                 onclick={(event) => {
                   if (term) return;
                   event.preventDefault();
-                  if (!collapsed.delete(name)) collapsed.add(name);
+                  if (!expanded.delete(type)) expanded.add(type);
                 }}
               >
                 <strong>{name}</strong>
-                <span
-                  class="me-auto font-(family-name:--font-mono) text-[13px] text-(--muted)"
-                >
+                <span>
                   {items.length}
                 </span>
               </summary>
@@ -143,10 +171,7 @@
       class="mx-3.5 flex rounded-lg bg-(--paper) p-[3px]"
     >
       {#each ["Log", "Nodes"] as name}
-        <Tabs.Trigger
-          value={name.toLowerCase()}
-          class="flex-1 rounded-md p-1.5 text-[14px] text-(--muted) aria-selected:bg-[color-mix(in_srgb,var(--a)_14%,var(--paper))] aria-selected:text-(--a)"
-        >
+        <Tabs.Trigger value={name.toLowerCase()} class={caseTab}>
           {t(name)}
         </Tabs.Trigger>
       {/each}
@@ -159,7 +184,7 @@
       </span>
       <input
         type="search"
-        class="h-full min-h-(--compact-height) w-full min-w-0 rounded-(--radius-control) p-1 ps-7 [font:14px/1.3_var(--font-body)] text-ellipsis text-(--ink)"
+        class={caseQuery}
         aria-label={t("Search this case")}
         placeholder={t("Search this case")}
         bind:value={query}
@@ -174,24 +199,6 @@
         }}
       />
     </label>
-    {#if nodes}
-      <div class="node-order flex gap-1.5 px-3.5 pb-3">
-        {#each ["type", "path"] as key}
-          <button
-            type="button"
-            class="flex-1 px-[3px] py-[5px] [font:13px/1.3_var(--font-body)] aria-pressed:border-(--a) aria-pressed:text-(--a)"
-            id={"order-" + key}
-            aria-pressed={order === key}
-            onclick={() => {
-              order = key === "type" ? "type" : "path";
-              cursor = -1;
-            }}
-          >
-            {t(key === "type" ? "By type" : "In order")}
-          </button>
-        {/each}
-      </div>
-    {/if}
   {/if}
   <Tabs.Content value="log" class="flex min-h-0 flex-1 flex-col">
     <!-- The journal renderer owns these children. Keep its scroll and selection across tabs. -->

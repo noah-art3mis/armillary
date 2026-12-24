@@ -81,9 +81,8 @@ export function caseGraph({
       ? evidenceCards(current.events, t, view.snapshot)
       : mapEvents(current.events, expanded, selected, t, view.snapshot);
 
-    $("expand").hidden = Boolean(camera.projection);
-    $("branches-toggle").hidden = Boolean(camera.projection);
-    const toggle = $("branches-toggle");
+    const toggle = $<HTMLButtonElement>("branches-toggle");
+    toggle.disabled = Boolean(camera.projection);
     toggle.title = expanded.size
       ? t("Collapse all branches")
       : t("Expand all branches");
@@ -165,17 +164,6 @@ export function caseGraph({
     if (selected && !cards[selected]) select(thread(active().events, selected));
     else if (selected) detail();
   };
-  $("expand").onclick = () => {
-    allBranches = false;
-    const selected = view.selection();
-    if (!selected) return;
-    const branch = thread(active().events, selected)!;
-    if (expanded.has(branch)) expanded.delete(branch);
-    else expanded.add(branch);
-    draw();
-    if (!document.getElementById("node-" + selected)) select(branch);
-    else detail();
-  };
   const viewRow = graphTools();
   for (const id of ["open-investigation", "open-evidence"]) {
     const button = $(id);
@@ -213,9 +201,6 @@ export function caseGraph({
     },
     get evidence() {
       return !!camera.projection;
-    },
-    expanded(id: string) {
-      return expanded.has(thread(active().events, id)!);
     },
   };
 }

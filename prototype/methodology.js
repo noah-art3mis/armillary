@@ -231,9 +231,6 @@ function mountPanel() {
     oldConnections = connections.onclick;
   const hidden = panel.hidden,
     linked = connections.hidden;
-  const expand = $("expand");
-  const wasExpanded = expand?.hidden;
-  if (expand) expand.hidden = true;
   map.parentNode.append(panel);
   connections.hidden = false;
   connections.onclick = showConnections;
@@ -243,7 +240,6 @@ function mountPanel() {
     document.removeEventListener("keydown", escape, true);
     hidePreview();
     dialog.close();
-    if (expand) expand.hidden = wasExpanded;
     connections.hidden = linked;
     connections.onclick = oldConnections;
     dismiss.onclick = oldClose;

@@ -17,13 +17,33 @@ import { icon } from "./icons.ts";
 export const label = (event) =>
   ({
     claim: "Claim",
-    finding: event.relation === "context" ? "Context" : "Finding",
+    finding: "Finding",
     message: event.intent === "question" ? "Question" : "Your message",
-    note: event.actor === "reader" ? "Read source" : "Update",
+    note: "Note",
     lead: "Possible next step",
     report: "Verdict",
     gap: "Open question",
   })[event.type] ?? event.type[0].toUpperCase() + event.type.slice(1);
+export function qualifier(event) {
+  if (event.type === "finding" && event.relation)
+    return event.relation[0].toUpperCase() + event.relation.slice(1);
+  if (event.type !== "note") return;
+  if (event.actor === "reader") return "Read source";
+  if (
+    event.actor === "investigator" &&
+    event.links?.length &&
+    event.title &&
+    !["Investigator", "Answer", "Earlier investigations"].includes(event.title)
+  )
+    return "Analysis";
+  return "Update";
+}
+
+export function eventLabel(event, t) {
+  const detail = qualifier(event);
+  return [t(label(event)), detail && t(detail)].filter(Boolean).join(" · ");
+}
+
 // Match only whole administrative updates. Mixed or unfamiliar prose stays visible.
 export function housekeeping(e) {
   if (!investigatorUpdate(e)) return false;
@@ -85,15 +105,20 @@ export function eventTitle(event, t = (s) => s) {
 }
 
 export function eventCard(e, ordinal, t, semantics = cardSemantics(e)) {
-  const group = e.type === "lead" && !extractedLink(e) ? "Leads" : label(e);
+  const group = e.type === "lead" ? "Leads" : label(e);
+  const kind = e.type === "note" ? eventLabel(e, t) : t(label(e));
   return {
     ...semantics,
     group,
-    kindName: t(label(e)),
+    kindName: kind,
     groupName: t(group),
     indexStatus: group === "Leads" && !openLead(e) ? t(e.status) : undefined,
-    label: t(label(e)),
-    assessment: t(semantics.verdict ?? semantics.stance),
+    label: kind,
+    assessment: t(
+      e.type === "finding"
+        ? qualifier(e)
+        : (semantics.verdict ?? semantics.stance),
+    ),
     code: number(ordinal),
     icon: () => icon(e.type, e.relation),
     summary: eventTitle(e, t),
@@ -137,6 +162,7 @@ export function impact(events, id) {
 export function connections(events, id, view = assessment(events)) {
   const event = view.index.get(id);
   const related = [];
+  if (investigatorUpdate(event)) return related;
   // Only link the captures when an extracted reference led to the same URL.
   const { conversation } = view;
   const { index } = view;
@@ -161,7 +187,12 @@ export function connections(events, id, view = assessment(events)) {
     if (source.id === id) related.push({ id: citing.id, label: "Cited by" });
   }
   for (const e of events) {
-    if (conversation.has(e.id) || e.type === "execution" || extractedLink(e))
+    if (
+      conversation.has(e.id) ||
+      investigatorUpdate(e) ||
+      e.type === "execution" ||
+      extractedLink(e)
+    )
       continue;
     if (event.links?.includes(e.id))
       related.push({ id: e.id, label: "Evidence" });

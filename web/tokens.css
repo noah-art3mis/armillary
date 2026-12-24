@@ -132,7 +132,7 @@
   max-width: 10rem;
   white-space: normal;
 }
-#tokens .token-controls .close {
+#tokens .token-controls :is(.close, [data-pin]) {
   position: relative;
   inset: auto;
 }
@@ -149,9 +149,6 @@
 }
 #tokens .token-log {
   max-width: 350px;
-}
-#tokens .token-log > article > small svg {
-  margin: 0;
 }
 #tokens .token-timeline {
   grid-column: auto;

@@ -37,7 +37,44 @@ async (page) => {
       );
       return image !== canvas.toDataURL();
     });
+  const target = page.locator("#star-targets button").first();
+  await target.waitFor();
+  const rect = await target.boundingBox();
+  const x = rect.x + rect.width / 2,
+    y = rect.y + rect.height / 2;
+  const brightness = () =>
+    sky.evaluate(
+      async (canvas, { x, y }) => {
+        await new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        );
+        const box = canvas.getBoundingClientRect();
+        const scale = canvas.width / box.width;
+        const pixels = canvas
+          .getContext("2d")
+          .getImageData(
+            (x - box.left - 6) * scale,
+            (y - box.top - 6) * scale,
+            12 * scale,
+            12 * scale,
+          ).data;
+        return pixels.reduce((total, channel) => total + channel, 0);
+      },
+      { x, y },
+    );
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.mouse.move(0, 0);
+  const idle = await brightness();
+  await page.mouse.move(x, y + 30);
+  if ((await brightness()) <= idle || (await page.isVisible("#star-tip")))
+    throw Error("Nearby stars should brighten without opening a card");
+  await page.mouse.move(0, 0);
+  if ((await brightness()) !== idle)
+    throw Error("Sky should return to its idle brightness");
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.mouse.move(x, y + 30);
+  if ((await brightness()) !== idle)
+    throw Error("Reduced motion should keep stars still");
   await frames();
   if (await frames()) throw Error("Constellation ignores reduced motion");
   const rigel = page.getByRole("button", { name: "Rigel", exact: true });

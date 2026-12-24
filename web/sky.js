@@ -185,7 +185,7 @@ export function homeSky(canvas, motion) {
   }
 
   const targets = starButtons();
-  function paint(pen, field, paths) {
+  function paint(pen, field, paths, pointer = null) {
     pen.strokeStyle = accent;
     pen.globalAlpha = 0.49;
     pen.lineWidth = 0.9;
@@ -195,13 +195,18 @@ export function homeSky(canvas, motion) {
       pen.stroke();
     }
     for (const { x, y, size, highlight, color, phase, button } of field) {
-      pen.globalAlpha = button ? 1 : 0.65 + 0.14 * Math.sin(phase);
+      const light = pointer
+        ? Math.max(0, 1 - Math.hypot(pointer.x - x, pointer.y - y) / 150)
+        : 0;
+      pen.globalAlpha = button
+        ? 1
+        : 0.65 + 0.14 * Math.sin(phase) + light * 0.2;
       pen.fillStyle = color ?? "#f4f6ff";
       if (button) {
         pen.shadowColor = color;
         pen.shadowBlur = 8 * devicePixelRatio;
       }
-      const r = size;
+      const r = size * (1 + light * 0.45);
       pen.beginPath();
       if (highlight) {
         pen.moveTo(x, y - r * 4);
@@ -214,11 +219,41 @@ export function homeSky(canvas, motion) {
       if (button) pen.shadowBlur = 0;
     }
   }
+  const home = canvas.closest("#home");
+  let pointer = null,
+    frame;
+  function repaint() {
+    frame = undefined;
+    ctx.clearRect(0, 0, width, height);
+    paint(ctx, stars, lines, pointer);
+  }
+  function clearGlow() {
+    if (!pointer) return;
+    pointer = null;
+    cancelAnimationFrame(frame);
+    repaint();
+  }
+  document.addEventListener("pointermove", (event) => {
+    if (
+      !stars ||
+      home.hidden ||
+      !motion.matches ||
+      event.pointerType === "touch"
+    )
+      return;
+    const box = canvas.getBoundingClientRect();
+    pointer = { x: event.clientX - box.left, y: event.clientY - box.top };
+    frame ??= requestAnimationFrame(repaint);
+  });
+  document.addEventListener("pointerleave", clearGlow);
+  window.addEventListener("blur", clearGlow);
+  motion.addEventListener("change", clearGlow);
   function refresh() {
     theme();
-    ctx.clearRect(0, 0, width, height);
+    cancelAnimationFrame(frame);
+    pointer = null;
     project(stars, width, height, 0, true);
-    paint(ctx, stars, lines);
+    repaint();
   }
   function layout(w, h) {
     if (!w || !h) return;
@@ -301,6 +336,7 @@ export function homeSky(canvas, motion) {
   let flight, viewportWidth, viewportHeight;
   return function navigateSky(entering, returning) {
     targets.hide();
+    clearGlow();
     flight?.remove();
     if (!motion.matches || (!entering && !returning)) return;
     if (entering) {

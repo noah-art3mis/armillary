@@ -46,7 +46,7 @@ Open a question to see its sources and the work under way. Choose a passage to c
 
 Questions about a finished check are answered in the log. To reopen the investigation, ask the investigator to check a new source or correct a premise.
 
-A rejected action leaves the evidence unchanged. Choose **View errors** in the log to see each attempt in **All activity**. The investigator receives the invalid reference, its type and the action needed to fix it. An open question records something still unknown about the claim.
+A rejected action leaves the evidence unchanged. Select **View errors** in the log to see each rejected action. The investigator receives the invalid reference, its type and the action needed to fix it. An open question records something still unknown about the claim.
 
 The investigator can finish only with a current report linked to findings or evidence gaps. If it stops without one, the case shows **Incomplete investigation**. Open the provisional report to see what was established or choose **Resume** to continue from the saved evidence.
 

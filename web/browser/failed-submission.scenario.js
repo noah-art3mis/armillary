@@ -60,8 +60,7 @@ export default async function (page) {
       !(await page.isVisible("#error")),
     "Interruption should use the status row",
   );
-  if (!(await page.isVisible("#activity"))) await page.click("#notes-toggle");
-  await page.locator("#activity").click();
+  if (await page.isHidden("#notes")) await page.click("#notes-toggle");
   check(
     (await page.innerText("#conversation")).includes(incidentId),
     "Missing failure history",
@@ -78,7 +77,6 @@ export default async function (page) {
     }),
     "Incident details overlap",
   );
-  await page.locator("#activity").click();
   if (
     requests[0].endPublishedDate !==
       (await page.evaluate(() => new Date("2025-05-12T22:15").toISOString())) ||

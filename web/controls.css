@@ -423,6 +423,7 @@ body button.citation,
 :is(#inspector, .token-inspector) .chip svg {
   flex: none;
 }
+:is(#conversation, .token-log) .entry .excerpt-wrap > .chip,
 :is(#conversation, .token-log) .entry > .chip {
   white-space: normal;
   text-align: left;
@@ -472,7 +473,7 @@ body button.citation,
   }
 }
 :is(#conversation, .token-log) .entry blockquote {
-  font: 13px/1.4 var(--font-body);
+  font: italic 13px/1.4 var(--font-body);
   letter-spacing: normal;
 }
 @media (min-width: 48rem) {
@@ -679,7 +680,8 @@ button.text-action {
 .case-options span {
   display: none;
 }
-#benchmark-tip {
+#benchmark-tip,
+.pin-tip {
   pointer-events: none;
   width: fit-content;
   max-width: min(32ch, 90vw);
@@ -884,12 +886,21 @@ button.dataset-tab[aria-selected="true"] {
 #benchmark-list {
   overflow-wrap: anywhere;
 }
-#citation-preview [data-pin] {
-  float: right;
-  margin-left: var(--space-2);
-  position: sticky;
-  top: 0;
-  z-index: 1;
+button[data-pin] {
+  line-height: 1;
+}
+button[data-pin] > svg {
+  width: 18px;
+  height: 18px;
+}
+#detail button[data-pin] {
+  right: calc(var(--icon-target) + var(--space-1));
+}
+#detail #inspector:has([data-pin]) > small:first-child {
+  padding-right: calc(2 * var(--control-height));
+}
+#citation-preview [data-pin] + small {
+  padding-right: var(--compact-height);
 }
 .pinned-card .pin-bar {
   display: flex;

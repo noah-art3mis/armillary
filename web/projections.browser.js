@@ -335,5 +335,59 @@ async (page) => {
     await pinned.locator("details[open]").isVisible(),
     "Pinned image region collapsed on first pin",
   );
+  await page.route("**/api/cases/context-fixture", (route) =>
+    route.fulfill({
+      json: {
+        id: "context-fixture",
+        status: "done",
+        title: "North Bay",
+        events: [
+          { id: "claim", type: "claim", title: "North Bay" },
+          {
+            id: "f",
+            type: "finding",
+            title:
+              "North Bay cargo flights were exempt under the closure notice issued to incoming and outgoing airline operators. Additional conditions applied on Tuesdays and Wednesdays throughout the month. The airport confirmed that the same rule applied to evening flights on all routes.",
+            relation: "context",
+            parent: "claim",
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto(new URL("/#case=context-fixture", page.url()).href);
+  await page.reload();
+  await page.locator("#node-f").press("Enter");
+  const heading = await page.locator("#inspector small").first().innerText();
+  check(
+    heading === "#02 · Finding · Context",
+    "Use the finding type and context qualifier in the inspector",
+  );
+  await page.click("#dismiss");
+  if (await page.isHidden("#notes")) await page.click("#notes-toggle");
+  const more = page.locator('#conversation [data-event="f"] .read-more');
+  await more.waitFor();
+  check(
+    await more.evaluate((link) => {
+      const range = document.createRange();
+      const title = link.previousElementSibling;
+      if (
+        Math.abs(
+          title.getBoundingClientRect().height -
+            5 * parseFloat(getComputedStyle(title).lineHeight),
+        ) > 1
+      )
+        return false;
+      range.selectNodeContents(title);
+      const box = link.getBoundingClientRect();
+      return !Array.from(range.getClientRects()).some(
+        (line) =>
+          line.top < box.bottom &&
+          line.bottom > box.top &&
+          line.right > box.left,
+      );
+    }),
+    "Long clickable title overlaps Read more",
+  );
   return "Evidence and knowledge passed";
 };

@@ -1,3 +1,4 @@
+import { passageTable } from "./report-markdown.js";
 // Count Unicode characters, not UTF-16 code units. A quote is never shortened.
 export function excerpt(text: string, quote: string) {
   const at = text.indexOf(quote);
@@ -29,6 +30,8 @@ export function excerpt(text: string, quote: string) {
 export function highlightedPassage(text: string, quote: string) {
   const parts = excerpt(text, quote);
   if (!parts) return null;
+  const table = passageTable(text, quote, parts);
+  if (table) return table;
   const p = document.createElement("p");
   const highlight = document.createElement("mark");
   highlight.textContent = quote;
