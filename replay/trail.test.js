@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { trail } from "./trail.js";
+import { trail } from "./trail.ts";
 test("trace a finding through a reference chain without showing repeated quotes or workflow events", () => {
   const doc = (name) => ({
     url: "https://example.org/" + name,
@@ -38,8 +38,8 @@ test("trace a finding through a reference chain without showing repeated quotes 
   assert.ok(all.step);
   assert.ok(trail(all, edges, false).cards.d);
 });
-import { presentation } from "./layout.js";
-import { graphData } from "./archive.js";
+import { presentation } from "./layout.ts";
+import { graphData } from "./archive.ts";
 test("opaque story identifiers yield to the article slug or publisher", () => {
   const events = [
     { type: "claim", text: "Airport" },

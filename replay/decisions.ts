@@ -1,6 +1,7 @@
 import { PublicError } from "../domain/rejection.ts";
 import { z } from "zod";
-import { url } from "./report.js";
+import type { ReplayEvent, WorkingEvent } from "./archive.ts";
+import { url } from "./report.ts";
 
 export const routes = {
   submitted: "decompose",
@@ -16,7 +17,9 @@ export const routes = {
   ready: "report",
   leave: null,
   finish: null,
-};
+} as const;
+
+type Skill = NonNullable<(typeof routes)[keyof typeof routes]>;
 const text = z.string().trim().min(1);
 const decisionFields = {
   scope: z
@@ -30,7 +33,7 @@ const decisionFields = {
     .describe(
       "Required only on submitted. Restate the original, preserve stated time and place or use null, and list independently checkable propositions.",
     ),
-  event: z.enum(Object.keys(routes)),
+  event: z.enum(Object.keys(routes) as (keyof typeof routes)[]),
   thread: text.describe("Target thread name, reused across calls"),
   decision: z.enum([
     "open",
@@ -56,7 +59,17 @@ const decisionFields = {
     ),
 };
 export const decisionSchema = z.object(decisionFields);
-function transition(state, step) {
+export type Decision = z.infer<typeof decisionSchema>;
+
+type ThreadStatus = "available" | "defer" | "abandon" | "finished" | "active";
+type TraceState = {
+  active: Decision | null;
+  threads: Map<string, ThreadStatus>;
+  documents: Set<string>;
+  finished: boolean;
+};
+
+function transition(state: TraceState, step: Decision) {
   const { event, thread, decision, previous } = step;
   const { active, threads } = state;
   if (state.finished) throw new PublicError("Already finished");
@@ -88,7 +101,7 @@ function transition(state, step) {
       : decision === "switch"
         ? threads.get(thread) !== "available"
         : decision === "reopen"
-          ? !["defer", "abandon"].includes(threads.get(thread))
+          ? !["defer", "abandon"].includes(threads.get(thread) ?? "")
           : thread !== active?.thread
   )
     throw new PublicError(
@@ -112,7 +125,7 @@ function transition(state, step) {
     leaving ? decision : state.finished ? "finished" : "active",
   );
 }
-function initial() {
+function initial(): TraceState {
   return {
     active: null,
     threads: new Map(),
@@ -120,18 +133,31 @@ function initial() {
     finished: false,
   };
 }
-function setThread(state, { thread, state: status }) {
+function setThread(
+  state: TraceState,
+  { thread, state: status }: NonNullable<WorkingEvent["threadChange"]>,
+) {
   if (status === "closed") {
     if (state.active?.thread === thread) state.active = null;
     if (state.threads.has(thread)) state.threads.set(thread, "abandon");
-  } else if (["abandon", "defer"].includes(state.threads.get(thread)))
+  } else if (["abandon", "defer"].includes(state.threads.get(thread) ?? ""))
     state.threads.set(thread, "available");
 }
-export function trace(events) {
-  const state = initial(),
-    activations = [];
+type Activation = {
+  index: number;
+  skill: Skill;
+  thread: string;
+  trigger: string;
+  outcome: string | null;
+  webCalls: number;
+  elapsedMs: number | null;
+};
+
+export function trace(events: readonly ReplayEvent[]) {
+  const state = initial();
+  const activations: Activation[] = [];
   for (const [index, e] of events.entries()) {
-    const active = activations.at(-1);
+    const active = activations[activations.length - 1];
     if (e.type === "web" && state.active) active.webCalls++;
     if (e.type === "working" && e.threadChange) {
       if (
@@ -150,10 +176,11 @@ export function trace(events) {
       active.elapsedMs = Date.parse(e.at) - Date.parse(events[active.index].at);
     }
     transition(state, e);
-    if (state.active)
+    const skill = routes[e.event];
+    if (skill)
       activations.push({
         index,
-        skill: routes[e.event],
+        skill,
         thread: e.thread,
         trigger: e.trigger,
         outcome: null,
@@ -163,7 +190,7 @@ export function trace(events) {
   }
   return { activations, finished: state.finished };
 }
-export function describe(step) {
+export function describe(step: Decision) {
   return [
     step.decision,
     step.thread,

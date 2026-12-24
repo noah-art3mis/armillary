@@ -1,5 +1,7 @@
-import { reader } from "../prototype/reader.js";
-import { intention } from "./step-text.js";
+import { reader } from "../prototype/reader.ts";
+import type { ReplayEvent } from "./archive.ts";
+import type { Translate } from "./step-text.ts";
+import { intention } from "./step-text.ts";
 // Prefer the recorded destination over the private name the agent gave a lead.
 const publishers = new Map([
   ["washingtonpost.com", "The Washington Post"],
@@ -10,18 +12,21 @@ const publishers = new Map([
   ["instagram.com", "Instagram"],
   ["vejario.abril.com.br", "Veja Rio"],
 ]);
-export function publisher(url) {
+export function publisher(url: string) {
   const host = new URL(url).hostname.replace(/^www\./, "");
   for (const [domain, name] of publishers)
     if (host === domain || host.endsWith("." + domain)) return name;
   return host;
 }
-export function threadNames(history, { t, code } = reader()) {
+export function threadNames(
+  history: readonly ReplayEvent[],
+  { t, code }: { t: Translate; code: string } = reader(undefined, undefined),
+) {
   const groups = Map.groupBy(
     history.filter((e) => e.type === "skill"),
     (e) => e.thread,
   );
-  const names = new Map();
+  const names = new Map<string, string>();
   for (const [id, steps] of groups) {
     const first = steps[0];
     const site = first.trigger === "claim" ? null : publisher(first.trigger);

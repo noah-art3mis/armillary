@@ -1,21 +1,28 @@
-import { publisher } from "./threads.js";
-import { trail } from "./trail.js";
-import { sourceRow } from "./submission.js";
-import { installShare } from "./share-view.js";
-import { readLink } from "./share.js";
-import { investigationLog } from "./log.js";
-import { reader } from "../prototype/reader.js";
-import { showMethodology } from "../prototype/methodology.js";
-import { nodePreview } from "../prototype/preview.js";
-import { installImport } from "./import.js";
-import { loadArchive, timeline, graphData } from "./archive.js";
-import { graph } from "../prototype/graph.js";
-import { report } from "../prototype/workbench.js";
-import { installDrawers } from "../prototype/drawers.js";
+import { publisher } from "./threads.ts";
+import { trail } from "./trail.ts";
+import { sourceRow } from "./submission.ts";
+import { installShare } from "./share-view.ts";
+import { readLink } from "./share.ts";
+import { investigationLog } from "./log.ts";
+import { reader } from "../prototype/reader.ts";
+import { showMethodology } from "../prototype/methodology.ts";
+import { nodePreview } from "../prototype/preview.ts";
+import { installImport } from "./import.ts";
+import type { Archive, TimelineEvent } from "./archive.ts";
+import { loadArchive, timeline, graphData } from "./archive.ts";
+import { graph } from "../prototype/graph.ts";
+import "../prototype/workbench.ts";
+import { installDrawers } from "../prototype/drawers.ts";
 const compact = matchMedia("(max-width: 959px)");
-import { presentation } from "./layout.js";
-const $ = (s) => document.querySelector(s);
-const el = (tag, text, cls) => {
+import type { ReplayRecord } from "./layout.ts";
+import { presentation } from "./layout.ts";
+const $ = <T extends HTMLElement = HTMLElement>(selector: string): T =>
+  document.querySelector<T>(selector)!;
+const el = <Tag extends keyof HTMLElementTagNameMap>(
+  tag: Tag,
+  text?: string | null,
+  cls?: string,
+) => {
   const node = document.createElement(tag);
   if (text) node.textContent = text;
   if (cls) node.className = cls;
@@ -25,6 +32,7 @@ const map = $(".map"),
   inspector = $("#inspector"),
   detail = $("#detail"),
   notes = $("#conversation");
+const report = $<HTMLDialogElement>("#report");
 document.body.classList.add("investigation");
 $(".map").style.removeProperty("--card-width");
 $("#start").hidden = true;
@@ -39,7 +47,8 @@ function readRoute() {
   $("#workbench").hidden = method;
   if (returning) render();
 }
-$("#close-relations").onclick = () => $("#relations").close();
+$("#close-relations").onclick = () =>
+  $<HTMLDialogElement>("#relations").close();
 $("#trace").remove();
 $("#skip").remove();
 $("#open-report").hidden = true;
@@ -51,25 +60,25 @@ $("header nav").before(heading);
 const claim = el("blockquote", null, "claim-text");
 
 const reportBody = $("#verification");
-$("#report-title").nextElementSibling.remove();
-$("#report-title").nextElementSibling.remove();
-reportBody.nextElementSibling.remove();
+$("#report-title").nextElementSibling!.remove();
+$("#report-title").nextElementSibling!.remove();
+reportBody.nextElementSibling!.remove();
 const summary = el("div");
 summary.id = "report-summary";
 reportBody.before(summary);
 summary.append(claim);
-function menuItem(label, path) {
+function menuItem(label: string, path: string) {
   const button = el("button");
   button.innerHTML =
     '<svg aria-hidden="true" viewBox="0 0 24 24"><path/></svg><span></span>';
-  button.querySelector("path").setAttribute("d", path);
-  button.lastChild.textContent = label;
+  button.querySelector("path")!.setAttribute("d", path);
+  button.lastChild!.textContent = label;
   return button;
 }
 const follow = menuItem("End", "M5 5l11 7-11 7zM19 5v14");
 let cursor = 0;
-let canvas,
-  records = {};
+let canvas: ReturnType<typeof graph> | null = null;
+let records: Record<string, ReplayRecord> = {};
 const drawers = installDrawers(chip, {}, []);
 if (!compact.matches) $("#notes-toggle").click();
 const previewCard = nodePreview(detail, renderDetail);
@@ -80,17 +89,17 @@ const camera = {
     follow.hidden = false;
   },
 };
-let cards = {},
-  focusTarget = new Map();
+let cards: ReturnType<typeof trail>["cards"] = {};
+let focusTarget = new Map<string, string>();
 function drawGraph() {
   previewCard.clear();
   const previous = canvas?.snapshot();
   canvas?.destroy();
-  canvas = graph(map, inspect, dismiss, cards, previous, camera);
+  canvas = graph(map, (id) => inspect(id), dismiss, cards, previous, camera);
   previewCard.bind(cards);
 }
-const home = detail.parentElement;
-let returnChip;
+const home = detail.parentElement!;
+let returnChip: HTMLButtonElement | null = null;
 function closeDrawer() {
   if (!report.contains(detail)) return;
   if (detail.matches(":popover-open")) detail.hidePopover();
@@ -122,7 +131,7 @@ document.addEventListener("keydown", (e) => {
     else dismiss();
   }
 });
-function chip(id) {
+function chip(id: string) {
   const node = records[id],
     b = el("button", node.code + " " + node.label, "chip");
   b.dataset.node = id;
@@ -133,7 +142,7 @@ function chip(id) {
   };
   return b;
 }
-function inspect(id, manual = true) {
+function inspect(id: string, manual = true) {
   previewCard.clear();
   if (manual) {
     camera.hold();
@@ -147,11 +156,11 @@ function inspect(id, manual = true) {
   } else if (manual) drawers.reveal(id);
   drawers.select(id);
   selected = id;
-  canvas.select(focusTarget.get(id) ?? id);
+  canvas?.select(focusTarget.get(id) ?? id);
   renderDetail(id, manual);
 }
 
-function renderDetail(id, manual = false) {
+function renderDetail(id: string, manual = false) {
   const item = records[id],
     title = el("code", item.code + " · " + item.kindName);
   title.id = "detail-title";
@@ -183,22 +192,23 @@ function renderDetail(id, manual = false) {
     inspector.append(link);
   }
   const card = cards[id];
-  const t = reader(data?.report, data?.plan.language, events[0]?.text).t;
+  const t = reader(data?.report, data?.plan.language, data?.events[0].text).t;
   if (id === "claim" && data?.plan.submittedText)
     inspector.append(
       el("h4", t("Source")),
       el("blockquote", data.plan.submittedText),
     );
-  function step(label, key) {
+  function step(label: string, key: string) {
     const p = el("p", t(label) + " ");
     const link = chip(key);
-    if (records[key].url)
+    const source = records[key];
+    if (source.url)
       link.textContent =
-        records[key].code +
+        source.code +
         " " +
-        (item.url && publisher(item.url) === publisher(records[key].url)
-          ? new URL(records[key].url).pathname
-          : publisher(records[key].url));
+        (item.url && publisher(item.url) === publisher(source.url)
+          ? new URL(source.url).pathname
+          : publisher(source.url));
     p.append(link);
     inspector.append(p);
   }
@@ -221,7 +231,7 @@ function renderDetail(id, manual = false) {
   toggle.setAttribute("aria-expanded", "false");
   toggle.onclick = () => {
     related.hidden = !related.hidden;
-    toggle.setAttribute("aria-expanded", !related.hidden);
+    toggle.setAttribute("aria-expanded", String(!related.hidden));
   };
   detail.hidden = false;
   if (report.open && !detail.matches(":popover-open")) detail.showPopover();
@@ -230,9 +240,9 @@ function renderDetail(id, manual = false) {
   else if (manual) detail.scrollIntoView({ block: "nearest" });
 }
 
-let events = [];
-let following = true,
-  selected = null;
+let events: TimelineEvent[] = [];
+let following = true;
+let selected: string | null = null;
 follow.onclick = () => {
   camera.held = false;
   $("#menu").hidePopover();
@@ -241,24 +251,31 @@ follow.onclick = () => {
   selected = null;
   render();
 };
+type Metric = Archive["metrics"][string];
+
+function metricAt(
+  value: Metric | undefined,
+  index: number,
+): Metric | undefined {
+  if (Array.isArray(value)) return value[index];
+  if (value && typeof value === "object") return value[index];
+}
+
 function render() {
   if (!$("#methodology").hidden) return;
   const focus = document.activeElement;
-  const region = focus.closest(".map, #conversation");
-  const focusId = focus.dataset.node;
+  const region = focus?.closest(".map, #conversation");
+  const focusId = focus instanceof HTMLElement ? focus.dataset.node : undefined;
   if (following) cursor = events.length - 1;
   const history = events.slice(0, cursor + 1);
   const last = history.at(-1);
-  if (!last) return;
-  const result = last.report;
-  const locale = reader(
-    data?.report ?? result,
-    data?.plan.language ?? events[0].language,
-    events[0].text,
-  );
+  if (!last || !data) return;
+  const original = data.events[0].text;
+  const result = last.type === "report" ? last.report : undefined;
+  const locale = reader(data.report ?? result, data.plan.language, original);
   const { t } = locale;
   report.lang = locale.language;
-  reset.lastChild.textContent = t("Reset");
+  reset.lastChild!.textContent = t("Reset");
   for (const [id, key] of Object.entries({
     "open-report": "Open report",
     "copy-report": "Copy report",
@@ -270,11 +287,11 @@ function render() {
     "notes-toggle": "Investigation log",
   })) {
     const control = $("#" + id);
-    if (control.querySelector("svg")) control.lastChild.textContent = t(key);
+    if (control.querySelector("svg")) control.lastChild!.textContent = t(key);
     else control.textContent = t(key);
   }
   follow.hidden = !camera.held && cursor === events.length - 1;
-  claim.textContent = result?.claim ?? events[0].text;
+  claim.textContent = result?.claim ?? original;
   const state = $(".case [role=status]");
   document.body.dataset.verdict = result?.verdict ?? "";
   if (result) {
@@ -296,10 +313,11 @@ function render() {
   const model = graphData(history, result);
   const view = presentation(model, history, result, locale);
   records = view.records;
+  const { quoteMatches } = data.metrics;
   if (result)
     result.facts.forEach((f, i) =>
-      f.citations.forEach((c, j) => {
-        const match = data?.metrics.quoteMatches?.[i]?.[j];
+      f.citations.forEach((_, j) => {
+        const match = metricAt(metricAt(quoteMatches, i), j);
         records["citation-" + i + "-" + j].capture = t(
           match === true
             ? "Quote found"
@@ -338,7 +356,7 @@ function render() {
       el("span", t("Claim")),
       claim,
       el("span", t("Source")),
-      sourceRow(data, events[0].text, chip, t),
+      sourceRow(data, original, chip, t),
       el("span", t("Origin")),
       origin,
     );
@@ -362,8 +380,8 @@ function render() {
   if (region) {
     const dest =
       region === map
-        ? document.getElementById(focus.id)
-        : notes.querySelector('[data-node="' + focusId + '"]');
+        ? document.getElementById(focus!.id)
+        : notes.querySelector<HTMLElement>('[data-node="' + focusId + '"]');
     dest?.focus({ preventScroll: true });
   }
 }
@@ -404,20 +422,20 @@ reset.onclick = () => {
 };
 const download = menuItem("Save JSON", "M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5");
 const play = menuItem("Replay", "M6 4l13 8-13 8z");
-let data = null,
-  frame = null;
+let data: Archive | null = null;
+let frame: number | null = null;
 function pause() {
-  cancelAnimationFrame(frame);
+  if (frame !== null) cancelAnimationFrame(frame);
   frame = null;
-  play.lastChild.textContent = "Replay";
-  play.querySelector("path").setAttribute("d", "M6 4l13 8-13 8z");
+  play.lastChild!.textContent = "Replay";
+  play.querySelector("path")!.setAttribute("d", "M6 4l13 8-13 8z");
 }
-export function showArchive(restored) {
+export function showArchive(restored: Archive) {
   pause();
   data = restored;
   installShare(
     $("#share"),
-    $("#sharing"),
+    $<HTMLDialogElement>("#sharing"),
     data,
     reader(data.report, data.plan.language, data.events[0].text).t,
   );
@@ -453,10 +471,10 @@ play.onclick = () => {
   if (cursor === events.length - 1)
     cursor = events.findIndex((e) => e.type === "start");
   const offset = Date.parse(events[cursor].at) - performance.now();
-  play.lastChild.textContent = "Pause";
-  play.querySelector("path").setAttribute("d", "M8 5v14M16 5v14");
+  play.lastChild!.textContent = "Pause";
+  play.querySelector("path")!.setAttribute("d", "M8 5v14M16 5v14");
   render();
-  function step(now) {
+  function step(now: number) {
     let i = cursor;
     while (events[i + 1] && Date.parse(events[i + 1].at) <= now + offset) i++;
     if (i !== cursor) {
@@ -479,7 +497,7 @@ reset.hidden = true;
 $("#start").hidden = false;
 $("#source-toggle").hidden = $("#show-example").hidden = true;
 heading.hidden = $("#example").hidden = true;
-const embedded = $("#recording");
+const embedded = document.querySelector("#recording");
 if (location.hash.startsWith("#run="))
   readLink(location.hash)
     .then(showArchive)
@@ -488,4 +506,5 @@ if (location.hash.startsWith("#run="))
         ($("#import-error").textContent =
           "Couldn’t open this link. Ask for the full link or the JSON file."),
     );
-else if (embedded) showArchive(loadArchive(JSON.parse(embedded.textContent)));
+else if (embedded)
+  showArchive(loadArchive(JSON.parse(embedded.textContent ?? "")));

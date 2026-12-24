@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { url } from "./report.js";
+import type { Archive } from "./archive.ts";
+import type { Translate } from "./step-text.ts";
+import { url } from "./report.ts";
 const kinds = {
   text: "Pasted text",
   url: "Web page",
@@ -10,7 +12,7 @@ const kinds = {
 };
 export const submittedSource = z
   .strictObject({
-    kind: z.enum(Object.keys(kinds)),
+    kind: z.enum(Object.keys(kinds) as (keyof typeof kinds)[]),
     url: url.optional(),
     archiveUrl: url.optional(),
   })
@@ -18,16 +20,21 @@ export const submittedSource = z
     (s) => s.kind === "text" || s.url || s.archiveUrl,
     "Provide the submitted URL or an archived copy",
   );
-export function sourceRow(data, claim, chip, t) {
+export function sourceRow(
+  data: Archive | null,
+  claim: string,
+  chip: (id: string) => HTMLButtonElement,
+  t: Translate,
+) {
   const row = document.createElement("div");
   row.id = "report-source";
   const standalone =
     URL.canParse(claim) && !/\s/.test(claim) && url.safeParse(claim).success;
-  const source =
+  const source: z.infer<typeof submittedSource> =
     data?.plan.source ??
     (standalone ? { kind: "url", url: claim } : { kind: "text" });
   const name = t(kinds[source.kind]);
-  function link(label, href) {
+  function link(label: string, href: string) {
     const a = document.createElement("a");
     a.textContent = label + " ↗";
     a.href = href;

@@ -1,11 +1,19 @@
-import { scopeLines } from "./step-text.js";
-export function investigationLog(history, records, chip, t) {
-  const entries = [],
-    seen = new Set();
-  let active,
-    closing,
-    web = 0;
-  function add(id, line) {
+import type { ReplayEvent } from "./archive.ts";
+import type { ReplayRecord } from "./layout.ts";
+import type { Translate } from "./step-text.ts";
+import { scopeLines } from "./step-text.ts";
+export function investigationLog(
+  history: readonly ReplayEvent[],
+  records: Record<string, ReplayRecord>,
+  chip: (id: string) => HTMLButtonElement,
+  t: Translate,
+) {
+  const entries: HTMLElement[] = [];
+  const seen = new Set<string>();
+  let active: HTMLElement | undefined;
+  let closing: HTMLElement | null = null;
+  let web = 0;
+  function add(id: string, line: HTMLElement) {
     if (seen.has(id)) return;
     seen.add(id);
     const item = records[id],
@@ -13,7 +21,7 @@ export function investigationLog(history, records, chip, t) {
     link.title = [item.kindName, item.summary].join(" · ");
     link.setAttribute("aria-label", item.code + " " + link.title);
     link.textContent = item.code;
-    line.querySelector("span").append(link);
+    line.querySelector("span")!.append(link);
   }
   function entry() {
     const line = document.createElement("article");
@@ -39,7 +47,7 @@ export function investigationLog(history, records, chip, t) {
           const scope = document.createElement("p");
           scope.textContent = scopeLines(event.scope, t).slice(1).join("\n");
           scope.className = "claim-scope";
-          active.querySelector("span").before(scope);
+          active.querySelector("span")!.before(scope);
           add("claim", active);
         }
       }

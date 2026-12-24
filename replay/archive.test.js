@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { archive, loadArchive, timeline } from "./archive.js";
+import { archive, loadArchive, timeline } from "./archive.ts";
 const at = "2026-12-19T02:00:00.000Z";
 const claim = "Airport closed";
 const report = {
@@ -130,7 +130,7 @@ test("complete runs need a finished trace and failed runs cannot claim invented 
   assert.deepEqual(failed.metrics.activations, []);
 });
 test("only documented relations propagate from cited findings to the claim", async () => {
-  const { presentation } = await import("./layout.js");
+  const { presentation } = await import("./layout.ts");
   const data = sample();
   for (const relation of [
     "contradicts",
@@ -172,7 +172,7 @@ test("uncited or unverified findings retain the raw relation but never export a 
   }
 });
 test("the submitted item and its archived copy survive replay without changing origin", async () => {
-  const { readCode, shareCode } = await import("./share.js");
+  const { readCode, shareCode } = await import("./share.ts");
   const input = sample();
   const source = {
     kind: "image",

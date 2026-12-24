@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { submission } from "../bench/submission.js";
+import { classifications } from "../domain/classifications.ts";
 const text = z.string().refine((s) => !!s.trim());
 export const url = z.url({ protocol: /^https?$/ }).refine((s) => {
   const u = new URL(s);
@@ -52,8 +52,8 @@ export const reportSchema = z.object({
   language: language.optional(),
   labels: labels.nullable().optional(),
   summary: text.optional(),
-  initialVerdict: submission.label.nullable(),
-  verdict: submission.label,
+  initialVerdict: z.enum(classifications).nullable(),
+  verdict: z.enum(classifications),
   origin: text.nullable(),
   facts: z.array(
     z.object({
@@ -69,18 +69,26 @@ export const reportSchema = z.object({
   ),
 });
 
-export function findingStance(fact) {
+export type Report = z.infer<typeof reportSchema>;
+type Fact = Report["facts"][number];
+
+export function findingStance(fact: Fact) {
   if (fact.status !== "checked" || !fact.citations.length)
     return "insufficient";
   return fact.relation;
 }
-export function needsRevision(report) {
+export function needsRevision(report: Report) {
   return (
     !report.facts.length ||
     report.facts.some((f) => f.status !== "checked" || !f.citations.length)
   );
 }
-export function validateReport(report, claim, count, agent = false) {
+export function validateReport(
+  report: Report,
+  claim: string,
+  count: number,
+  agent = false,
+) {
   const unresolved =
     agent && report.verdict === "Not Enough Evidence" && !report.facts.length;
   if (!count && !unresolved) throw Error("Missing web activity");

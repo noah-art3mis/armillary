@@ -1,7 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { archive } from "./archive.js";
-import { shareLink, readLink, shareCode, readCode } from "./share.js";
+import { archive } from "./archive.ts";
+import { shareLink, readLink, shareCode, readCode } from "./share.ts";
 const at = "2026-12-19T02:00:00.000Z";
 const data = archive({
   plan: { model: "fixture", strategy: "primary-first", evidence: "live-web" },
