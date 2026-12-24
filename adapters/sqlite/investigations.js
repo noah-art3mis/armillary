@@ -40,28 +40,30 @@ export function openStore(dir) {
       JSON.stringify(thumbnail(state.events)),
     ];
   }
-  const index = db.prepare(
-    "INSERT INTO case_index(id,summary,graph) VALUES(?,?,?)",
-  );
+  let index;
   try {
     db.exec("BEGIN IMMEDIATE");
     try {
-      const { user_version: version } = db.prepare("PRAGMA user_version").get();
-      if (version !== caseIndexVersion) {
-        db.exec("DELETE FROM case_index");
-        for (const { id, data } of db
-          .prepare("SELECT id,data FROM investigations")
-          .iterate())
-          index.run(id, ...project(JSON.parse(data)));
-        db.exec(`PRAGMA user_version = ${caseIndexVersion}`);
-      } else {
-        // An older installation can invalidate rows using the existing triggers.
-        for (const { id } of db
-          .prepare(
-            "SELECT id FROM investigations EXCEPT SELECT id FROM case_index",
-          )
-          .all())
-          index.run(id, ...project(JSON.parse(select.get(id).data)));
+      const columns = db.prepare("PRAGMA table_info(case_index)").all();
+      if (!columns.some(({ name }) => name === "version")) {
+        // Older installations omit this column when writing their projections.
+        db.exec(
+          "ALTER TABLE case_index ADD COLUMN version INTEGER NOT NULL DEFAULT 0",
+        );
+      }
+      index = db.prepare(
+        "INSERT OR REPLACE INTO case_index(id,summary,graph,version) VALUES(?,?,?,?)",
+      );
+      // Fix the set of rows to rebuild before replacing any of them.
+      const stale = db.prepare(`
+        WITH stale AS MATERIALIZED (
+          SELECT i.id FROM investigations i LEFT JOIN case_index c ON i.id=c.id
+          WHERE c.version IS NULL OR c.version<>?
+        )
+        SELECT i.id,i.data FROM stale JOIN investigations i USING(id)
+      `);
+      for (const { id, data } of stale.iterate(caseIndexVersion)) {
+        index.run(id, ...project(JSON.parse(data)), caseIndexVersion);
       }
       db.exec("COMMIT");
     } catch (error) {
@@ -119,7 +121,7 @@ export function openStore(dir) {
       db.exec("BEGIN");
       try {
         save.run(value.id, data);
-        index.run(value.id, ...fields);
+        index.run(value.id, ...fields, caseIndexVersion);
         db.exec("COMMIT");
       } catch (error) {
         db.exec("ROLLBACK");
