@@ -1,3 +1,4 @@
+import { publishedCheckCount } from "../adapters/sqlite/claim-checks.ts";
 import type { IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Browser } from "./access.ts";
@@ -85,6 +86,9 @@ export async function start({
   space?: () => number;
 }) {
   const config = settings(env);
+  const publishedChecks = env.ARMILLARY_CLAIM_INDEX
+    ? publishedCheckCount(env.ARMILLARY_CLAIM_INDEX)
+    : 0;
   const storageLow = () => space() < 100 * 1024 * 1024;
   if (!preview) {
     const origin = new URL(env.ARMILLARY_ORIGIN || env.RENDER_EXTERNAL_URL!);
@@ -173,7 +177,11 @@ export async function start({
       const { method } = req;
       if (method === "GET" && req.url === "/healthz") {
         await expire();
-        return reply(200, { ok: true, storageLow: storageLow() });
+        return reply(200, {
+          ok: true,
+          storageLow: storageLow(),
+          publishedChecks,
+        });
       }
       const url = new URL(req.url!, config.origin),
         path = url.pathname;
