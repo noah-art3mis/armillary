@@ -1,3 +1,50 @@
+<script lang="ts">
+  import { flushSync } from "svelte";
+  import { icon } from "./icons.ts";
+  import { models, search, type Row } from "./models.ts";
+  import { defaultModel } from "../adapters/openrouter/catalog.ts";
+  let modelButton: HTMLButtonElement;
+  let searchButton: HTMLButtonElement;
+  let modelDialog: HTMLDialogElement;
+  let searchDialog: HTMLDialogElement;
+  const model = $derived($models.selected);
+  const engine = $derived($search.selected);
+  const searchTitle = $derived(
+    $search.t("Search provider") + " · " + engine?.label,
+  );
+  const columns = [
+    "intelligence",
+    "input",
+    "output",
+    "cached",
+    "example",
+  ] as const;
+  function choose(row: Row, picker: typeof models) {
+    const [dialog, button] =
+      picker === models
+        ? ([modelDialog, modelButton] as const)
+        : ([searchDialog, searchButton] as const);
+    flushSync(() => picker.select(row));
+    dialog.close();
+    button.dispatchEvent(new Event("change"));
+  }
+</script>
+
+{#snippet option(row: Row, picker: typeof models, selected: Row | undefined)}
+  <td class="text-left pl-0">
+    <button
+      type="button"
+      class="control compact"
+      data-provider={row.provider.id}
+      aria-pressed={row === selected}
+      disabled={row.disabled}
+      onclick={() => choose(row, picker)}
+    >
+      {row.modelId === defaultModel ? "★ " : ""}{row.label}
+    </button>
+  </td>
+{/snippet}
+
 <dialog id="privacy" aria-labelledby="privacy-title">
   <h3 id="privacy-title">Privacy</h3>
   <button id="close-privacy" class="close" aria-label="Close privacy notice"
@@ -33,16 +80,22 @@
       <p id="model-info">
         OpenRouter provides the AI model that analyzes the evidence.
       </p>
-      <!-- svelte-ignore a11y_consider_explicit_label (label supplied by the controller before display) -->
       <button
         aria-describedby="model-info"
         type="button"
         class="control"
         id="provider"
+        bind:this={modelButton}
+        value={model?.provider.id}
+        data-model-id={model?.modelId}
+        title={model
+          ? $models.t("Choose model") + " · " + model.label
+          : undefined}
+        onclick={() => modelDialog.showModal()}
         aria-haspopup="dialog"
         aria-controls="models"
       >
-        <span></span>
+        {@html icon("provider")}<span>{model?.label ?? ""}</span>
       </button>
       <p id="access"></p>
       <p role="status" class="key-error" id="openrouter-error"></p>
@@ -54,8 +107,9 @@
             href="https://openrouter.ai/settings/keys"
             target="_blank"
             rel="noreferrer"
-            >Get a key</a
           >
+            Get a key
+          </a>
         </p>
         <div>
           <input
@@ -88,16 +142,22 @@
       <p id="search-info">
         Exa searches the web for sources to check the claim.
       </p>
-      <!-- svelte-ignore a11y_consider_explicit_label (label supplied by the controller before display) -->
       <button
         aria-describedby="search-info"
         type="button"
         id="search-provider"
+        bind:this={searchButton}
+        value={engine?.provider.id}
+        title={engine ? (engine.hint ?? searchTitle) : undefined}
+        aria-label={engine ? searchTitle + " · " + engine.status : undefined}
+        onclick={() => searchDialog.showModal()}
         class="control search-picker"
         aria-haspopup="dialog"
         aria-controls="search-providers"
       >
-        <span></span>
+        {@html icon(engine?.disabled ? "warning" : "search")}<span>
+          {engine?.label ?? ""}
+        </span>
       </button>
       <p role="status" class="key-error" id="exa-error"></p>
       <p id="exa-external" hidden>Set outside Armillary</p>
@@ -108,8 +168,9 @@
             href="https://dashboard.exa.ai/api-keys"
             target="_blank"
             rel="noreferrer"
-            >Get a key</a
           >
+            Get a key
+          </a>
         </p>
         <div>
           <input
@@ -189,28 +250,55 @@
 </dialog>
 <dialog
   id="search-providers"
+  bind:this={searchDialog}
   class="provider-picker"
   aria-labelledby="search-providers-title"
 >
   <h3 id="search-providers-title">Choose a search provider</h3>
-  <button type="button" class="close" aria-label="Close"></button>
-  <table>
+  <button
+    type="button"
+    class="close"
+    aria-label="Close"
+    onclick={() => searchDialog.close()}
+  ></button>
+  <table class="w-full border-collapse text-right font-mono text-[13px]/[1.5]">
     <thead>
       <tr>
         <th>Search provider</th>
         <th>Status</th>
       </tr>
     </thead>
-    <tbody></tbody>
+    <tbody>
+      {#each $search.rows as row}
+        <tr>
+          {@render option(row, search, engine)}<td>
+            {row.status}
+          </td>
+        </tr>
+      {/each}
+    </tbody>
   </table>
-  <footer hidden>
+  <footer
+    class="grid gap-1 mt-4 text-muted"
+    hidden={$search.rows.every((row) => row.provider.available)}
+  >
     <p>Add an Exa key in Settings to enable web search.</p>
   </footer>
 </dialog>
-<dialog id="models" class="provider-picker" aria-labelledby="models-title">
+<dialog
+  id="models"
+  bind:this={modelDialog}
+  class="provider-picker"
+  aria-labelledby="models-title"
+>
   <h3 id="models-title">Choose a model</h3>
-  <button type="button" class="close" aria-label="Close models"></button>
-  <table>
+  <button
+    type="button"
+    class="close"
+    aria-label="Close models"
+    onclick={() => modelDialog.close()}
+  ></button>
+  <table class="w-full border-collapse text-right font-mono text-[13px]/[1.5]">
     <thead>
       <tr>
         <th>Model</th>
@@ -221,9 +309,32 @@
         <th>Example</th>
       </tr>
     </thead>
-    <tbody></tbody>
+    <tbody>
+      {#each $models.rows as row}
+        <tr>
+          {@render option(row, models, model)}
+          {#if row.modelId}
+            {#each columns as key}
+              <td
+                data-label={$models.t(
+                  key === "intelligence"
+                    ? "AA Index"
+                    : key[0].toUpperCase() + key.slice(1),
+                )}
+              >
+                {row[key]}
+              </td>
+            {/each}
+          {:else}
+            <td colspan="5">
+              {row.provider.available ? row.label : $models.t("Unavailable")}
+            </td>
+          {/if}
+        </tr>
+      {/each}
+    </tbody>
   </table>
-  <footer>
+  <footer class="grid gap-1 mt-4 text-muted">
     <p>
       <a
         href="https://artificialanalysis.ai/models/"

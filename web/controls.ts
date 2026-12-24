@@ -11,8 +11,6 @@ export function installControls() {
     ["context-toggle", "time"],
     ["pick-time", "calendar"],
     ["attach", "attach"],
-    ["provider", "provider"],
-    ["search-provider", "search"],
     ["language-field", "language"],
     ["show-tokens", "tokens"],
     ["hosted-sample", "shuffle"],

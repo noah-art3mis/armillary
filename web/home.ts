@@ -1,12 +1,12 @@
 import { installIntake } from "./intake.ts";
 import { installBenchmarks } from "./benchmarks.ts";
-import { element as $, button, node } from "./elements.ts";
+import { element as $ } from "./elements.ts";
 
 import { caseUrl, type transport } from "./transport.ts";
 import { hostedControls } from "./hosted.ts";
-import { icon } from "./icons.ts";
-import { installChoices } from "./models.ts";
-import { thumbnail } from "./thumbnail.ts";
+import { flushSync } from "svelte";
+import { writable } from "svelte/store";
+import { installChoices, type Provider } from "./models.ts";
 import type { Investigation } from "./workspace.ts";
 
 export const caseHash = (id: string) => "#case=" + encodeURIComponent(id);
@@ -18,7 +18,6 @@ export type Summary = {
   updatedAt: string;
   graph: [number, string, string?][];
 };
-import type { Provider } from "./models.ts";
 export type Configuration = {
   providers: Provider[];
   cases: Pick<Summary, "id" | "title">[];
@@ -36,6 +35,16 @@ export type HomeSession = {
   navigate: (data?: Investigation) => Promise<void>;
   t: (label: string) => string;
 };
+type Library = {
+  hosted: boolean;
+  guest: boolean;
+  t: HomeSession["t"];
+  remove: (button: HTMLButtonElement, id: string) => void;
+  cases?: Summary[];
+  error?: string;
+};
+export const library = writable<Library | null>(null);
+
 export function installHome(session: HomeSession) {
   const { api, operation, error, t } = session;
   const account = hostedControls(api, t, home);
@@ -59,7 +68,7 @@ export function installHome(session: HomeSession) {
     caseTitles = new Map(cases.map((c) => [c.id, c.title]));
     const live = providers.filter((p) => p.id !== "airport");
     const select = $<HTMLButtonElement>("provider");
-    installChoices(account.models(live), searchProviders, t);
+    flushSync(() => installChoices(account.models(live), searchProviders, t));
     const update = () => {
       const p = live.find((p) => p.id === select.value);
       providerSettings(localKeys ? undefined : p);
@@ -124,15 +133,8 @@ export function installHome(session: HomeSession) {
   newInvestigation.onclick = () => $("menu").hidePopover();
   $("new-case").before(newInvestigation);
   $("cases").before($("new-case"));
-  $("new-case").onclick = $("close-saved").onclick = () =>
-    $<HTMLDialogElement>("saved").close();
-  $<HTMLDialogElement>("saved").onclick = (e) => {
-    if (
-      e.target === $<HTMLDialogElement>("saved") &&
-      e.clientX < $<HTMLDialogElement>("saved").getBoundingClientRect().left
-    )
-      $<HTMLDialogElement>("saved").close();
-  };
+  const saved = $<HTMLDialogElement>("saved");
+  $("new-case").onclick = () => saved.close();
   $("home-library").prepend(
     $("menu-library").querySelector("svg")!.cloneNode(true),
   );
@@ -140,117 +142,43 @@ export function installHome(session: HomeSession) {
     $(id).onclick = () => {
       $("menu").hidePopover();
       $("backup-error").textContent = "";
-      $("zip-help").hidden = !account.enabled;
-      $("guest-history").hidden = !account.enabled || account.signedIn;
-      $<HTMLDialogElement>("saved").showModal();
-      showCases();
+      flushSync(() => {
+        void showCases();
+      });
+      saved.showModal();
     };
   }
-  const deletion = $("delete-case");
-  function confirmDeletion(trigger: HTMLButtonElement, id: string) {
-    const confirm = $<HTMLButtonElement>("confirm-delete");
-    confirm.onclick = () =>
-      operation(confirm, async () => {
-        deletion.hidePopover();
-        await api(caseUrl(id), undefined, "DELETE");
-        if (session.current?.id === id) location.hash = "";
-        else await showCases();
-      });
-    deletion.onbeforetoggle = (event) =>
-      trigger.setAttribute("aria-expanded", String(event.newState === "open"));
-    deletion.showPopover({ source: trigger });
-    const box = trigger.getBoundingClientRect();
-    const gap = parseFloat(
-      getComputedStyle(deletion).getPropertyValue("--space-2"),
-    );
-    deletion.style.left =
-      Math.max(gap, box.right - deletion.offsetWidth) + "px";
-    const above = box.top - gap - deletion.offsetHeight;
-    deletion.style.top =
-      (box.bottom + gap + deletion.offsetHeight <= innerHeight
-        ? box.bottom + gap
-        : Math.max(gap, above)) + "px";
+
+  function remove(button: HTMLButtonElement, id: string) {
+    operation(button, async () => {
+      await api(caseUrl(id), undefined, "DELETE");
+      if (session.current?.id === id) location.hash = "";
+      else await showCases();
+    });
   }
-  $<HTMLDialogElement>("saved").addEventListener("scroll", () =>
-    deletion.hidePopover(),
-  );
-  window.addEventListener("resize", () => deletion.hidePopover());
-  const previews = new WeakMap();
-  const visible = new IntersectionObserver((entries) => {
-    for (const { target, isIntersecting } of entries)
-      if (isIntersecting && target.isConnected && previews.has(target)) {
-        visible.unobserve(target);
-        target.replaceWith(thumbnail(previews.get(target)));
-      }
-  });
-  $<HTMLDialogElement>("saved").addEventListener("close", () =>
-    visible.disconnect(),
-  );
   let listRequest = 0;
   async function showCases() {
     const request = ++listRequest;
-    const active = () =>
-      request === listRequest && $<HTMLDialogElement>("saved").open;
-    visible.disconnect();
-    $("cases").replaceChildren();
-    $("empty").hidden = $("export-all").hidden = true;
-    $("list-error").textContent = "";
-    $("list-loading").hidden = false;
-    let cases: Summary[];
+    const active = () => request === listRequest && saved.open;
+    const state = {
+      hosted: account.enabled,
+      guest: account.enabled && !account.signedIn,
+      t,
+      remove,
+    };
+    library.set(state);
     try {
-      cases = await api("/api/cases");
+      const cases = await api("/api/cases");
+      if (!active()) return;
+      caseTitles = new Map(cases.map((c) => [c.id, c.title]));
+      library.set({ ...state, cases });
     } catch (e) {
       if (active())
-        $("list-error").textContent =
-          e instanceof Error ? e.message : String(e);
-      return;
-    } finally {
-      if (active()) $("list-loading").hidden = true;
+        library.set({
+          ...state,
+          error: e instanceof Error ? e.message : String(e),
+        });
     }
-    if (!active()) return;
-    caseTitles = new Map(cases.map((c) => [c.id, c.title]));
-    $("cases").replaceChildren(
-      ...cases.map((c) => {
-        const row = node("div", "");
-        const link = node("a");
-        const title = node("span", c.title);
-        const slot = document.createElementNS(
-          "http://www.w3.org/2000/svg",
-          "svg",
-        );
-        slot.setAttribute("aria-hidden", "true");
-        previews.set(slot, c.graph);
-        visible.observe(slot);
-        link.append(slot, title);
-        link.href = caseHash(c.id);
-        link.onclick = () => $<HTMLDialogElement>("saved").close();
-        const timestamp = node(
-          "small",
-          t(c.status) +
-            " · " +
-            new Date(c.updatedAt).toLocaleString(
-              document.documentElement.lang === "en"
-                ? "en-GB"
-                : document.documentElement.lang,
-              {
-                dateStyle: "short",
-                timeStyle: "short",
-                hourCycle: "h23",
-              },
-            ),
-        );
-        const remove = button("", () => confirmDeletion(remove, c.id));
-        remove.classList.add("delete-case");
-        remove.setAttribute("aria-label", t("Delete investigation"));
-        remove.setAttribute("aria-expanded", "false");
-        remove.setAttribute("aria-controls", deletion.id);
-        remove.innerHTML = icon("delete");
-        row.append(link, timestamp, remove);
-        return row;
-      }),
-    );
-    $("empty").hidden = cases.length > 0;
-    $("export-all").hidden = !account.enabled || !cases.length;
   }
 
   return { home, account, caseTitle: (id: string) => caseTitles.get(id) };
