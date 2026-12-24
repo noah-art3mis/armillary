@@ -327,7 +327,7 @@ export default async function (page) {
   await page.click("#begin");
   await page.fill("#claim", "An unrelated draft");
   await page.evaluate(() => window.finishRead());
-  await page.waitForSelector("#activity");
+  await page.waitForSelector("#node-claim");
   check(
     requests[0]?.benchmark === true && !requests[0].sampleId,
     "Local benchmark lost its blind flag",
