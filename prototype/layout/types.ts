@@ -15,6 +15,7 @@ export type LayoutNode = XY &
     depth: number;
     radius: number;
     route: number[];
+    otherRoutes?: Map<string, number[]>;
   };
 export type LayoutTree = {
   nodes: LayoutNode[];
@@ -27,6 +28,14 @@ export type LayoutTree = {
 };
 export type LayoutCards = Record<
   string,
-  { kind: string; parent?: string; thread?: string; inactive?: unknown }
+  {
+    tier?: number;
+    detached?: boolean;
+    otherParents?: string[];
+    kind: string;
+    parent?: string;
+    thread?: string;
+    inactive?: unknown;
+  }
 >;
 export type Pins = Map<string, XY>;

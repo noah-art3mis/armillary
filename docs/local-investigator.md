@@ -35,7 +35,7 @@ From the repository root, import a ClaimReview JSON file or run a public Google 
 mkdir -p "$HOME/.armillary"
 export ARMILLARY_CLAIM_INDEX="$HOME/.armillary/checks.sqlite"
 node local/import-checks.ts "$ARMILLARY_CLAIM_INDEX" --file feed.json
-node local/import-checks.ts "$ARMILLARY_CLAIM_INDEX" --google "North Bay airport"
+node local/import-checks.ts "$ARMILLARY_CLAIM_INDEX" --google "Springfield Ohio"
 ```
 
 Set `ARMILLARY_CLAIM_INDEX` to the SQLite file before starting the local or hosted server. In hosted mode, every account can search this file, so import only public material. Private investigations stay in each owner's library.

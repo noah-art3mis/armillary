@@ -297,7 +297,7 @@ export async function start({
             },
             searchProviders: [{ id: "exa", label: "Exa", available: true }],
             providers: [
-              { id: "airport", label: "Airport example", available: true },
+              { id: "airport", label: "Test fixture", available: true },
               {
                 id: "openrouter",
                 label: "OpenRouter",

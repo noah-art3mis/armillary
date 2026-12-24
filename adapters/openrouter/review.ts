@@ -42,7 +42,7 @@ function instructions({ task, schema }: { task: string; schema: z.ZodType }) {
     // docs/research.md – chronology and repetition alone cannot establish origin.
     "<scope>Check only the supplied record and the claim at its original time. Distinguish repetition from corroboration, circulation from authorship, and failed access from contrary evidence. Test plausible dates, baselines, populations and measures. Unresolved readings that change the answer require Not Enough Evidence.</scope>",
     "<task>" + task + "</task>",
-    "<example>A notice that the passenger terminal closed does not establish that the whole airport shut down. Cargo flights may still have departed.</example>",
+    "<example>A post that attributes footage to a city establishes what the author claimed. Check the location independently before treating the footage as evidence about that city.</example>",
     "<output>Return only JSON matching " +
       JSON.stringify(z.toJSONSchema(schema)) +
       "</output>",

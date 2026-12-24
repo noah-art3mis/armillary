@@ -14,120 +14,123 @@ type Example = {
 }[EventKind];
 
 const samples: Example[] = [
-  ["claim", "North Bay Airport closed to all flights."],
-  ["question", "Did any flights leave on 12 May?"],
+  ["claim", "The arrest video was filmed in Springfield, Ohio."],
+  ["question", "Where was the video filmed?"],
   [
     "search",
-    "Check the departure board",
+    "Trace the footage",
     {
-      query: "North Bay cargo departures",
-      cost: 0.007,
+      query: "Springfield arrest video Canton PolitiFact",
+
       actor: "reader",
       results: [
         {
-          title: "Airport departure log",
-          text: "Cargo flight NB24 departed at noon.",
+          title: "PolitiFact · 12 Sep 2024",
+          text: "PolitiFact traced the arrest video to Canton, Ohio.",
         },
       ],
     },
   ],
   [
     "source",
-    "Airport departure log",
+    "PolitiFact · 12 Sep 2024",
     {
       detail:
-        "| Flight | Status |\n|---|---|\n| NB24 | Departed at noon |\n| NB28 | Cancelled |",
+        "| Location | Evidence |\n|---|---|\n| Canton | Arrest video |\n| Springfield | Social media claim |",
     },
   ],
   [
     "passage",
-    "Flight NB24",
-    { quote: "Departed at noon", parent: "source", locator: "Cargo terminal" },
+    "Location of the arrest",
+    { quote: "Canton", parent: "source", locator: "Location column" },
   ],
-  [
-    "observation",
-    "NB24 departure",
-    { quote: "Departed at noon", parent: "source" },
-  ],
+  ["observation", "Canton, Ohio", { quote: "Canton", parent: "source" }],
   [
     "assertion",
-    "The log records a noon departure.",
+    "The video shows an arrest in Canton.",
     {
       parent: "observation",
       links: ["observation"],
       frame: "event",
-      roles: { time: "noon" },
-      missing: ["location"],
+      roles: { location: "Canton" },
+      missing: ["time"],
     },
   ],
   [
     "finding",
-    "A cargo flight departed",
+    "The arrest took place in Canton",
     {
       relation: "contradicts",
       links: ["assertion"],
-      detail: "The log rules out a complete closure.",
+      detail: "Canton and Springfield are different cities.",
     },
   ],
   [
     "finding",
-    "Passenger service was suspended",
-    { relation: "supports", id: "support" },
+    "The footage circulated with the Springfield claim",
+    { relation: "context", id: "circulation" },
   ],
   [
     "finding",
-    "The notice covered one terminal",
+    "The city received no credible reports",
     { relation: "context", id: "context" },
   ],
   [
     "finding",
-    "No arrival log was available",
+    "The first upload remains unidentified",
     { relation: "insufficient", id: "insufficient" },
   ],
-  ["lead", "Check the passenger schedule", { status: "open" }],
-  ["gap", "When did passenger service resume?"],
-  ["note", "Compare the notice with the flight log."],
-  ["instruction", "Check the cargo terminal first."],
-  ["message", "Did flights arrive?"],
-  ["correction", "The notice was issued on 12 May."],
-  ["stop", "Stop checking arrivals."],
+  ["lead", "Find the original upload", { status: "open" }],
+  ["gap", "Who first linked the video to Springfield?"],
+  ["note", "Compare the caption with the reporting."],
+  ["instruction", "Check the location first."],
+  ["message", "What did the city say?"],
+  ["correction", "The arrest took place in Canton."],
+  ["stop", "Stop tracing the upload."],
   [
     "report",
-    "North Bay Airport stayed open to cargo flights on 12 May",
+    "The arrest video was filmed in Canton, Ohio",
     {
       links: ["finding"],
-      detail: "**Refuted.** One departure rules out a complete closure.",
+      detail: "PolitiFact traced the video to Canton, refuting the Springfield caption.",
     },
   ],
-  ["search", "Read the updated schedule", { id: "pending", status: "pending" }],
   [
     "search",
-    "Check the archived notice",
+    "Read the debate transcript",
+    { id: "pending", status: "pending" },
+  ],
+  [
+    "search",
+    "Check the original post",
     { id: "failed", status: "failed", detail: "The archive was unavailable." },
   ],
   [
     "source",
-    "Passenger notice",
+    "Debate excerpt",
     {
       id: "notice",
       mime: "image/png",
       regions: [
         {
-          location: "Gate notice",
+          location: "Transcript",
           description: "",
-          text: "Passenger terminal closed",
-          uncertainty: "The date is obscured.",
+          text: "they're eating the cats",
+          uncertainty: "The excerpt omits the speaker’s name.",
         },
       ],
     },
   ],
   [
     "source",
-    "Airport bulletin",
+    "Springfield coverage",
     {
       id: "bulletin",
       mime: "application/pdf",
-      pages: ["Cargo flights continue.", "Passenger flights are suspended."],
+      pages: [
+        "The city received no credible reports of harm to pets.",
+        "Police reported no incidents of stolen pets being eaten.",
+      ],
     },
   ],
 ];

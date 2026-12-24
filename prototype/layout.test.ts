@@ -1,3 +1,4 @@
+import { crosses, distanceToSegment } from "./layout/geometry.ts";
 import type { LayoutNode, LayoutCards, Anchors } from "./layout/types.ts";
 import { test } from "vitest";
 import assert from "node:assert/strict";
@@ -551,4 +552,133 @@ test("Pyramid routes expanded verdict branches clear of the claim and investigat
   for (const n of [instruction, next])
     for (let i = 1; i < n.route.length; i += 2)
       assert.ok(n.route[i] < claim.y - claim.height / 2);
+});
+
+test("Pyramid stacks findings from the same evidence column and preserves each assertion connector", () => {
+  const cards: LayoutCards = {
+    s: { kind: "Source" },
+    a: { kind: "Evidence", parent: "s" },
+    b: { kind: "Evidence", parent: "s" },
+    f: { kind: "Finding", parent: "a" },
+    g: { kind: "Finding", parent: "b" },
+    h: { kind: "Finding", parent: "a" },
+  };
+  const {
+    nodes: [, , b, f, g, h],
+  } = arrange(
+    cards,
+    "Pyramid",
+    Object.keys(cards).map((id) => ({ id, width: 90, height: 60 })),
+    800,
+    600,
+  );
+  assert.equal(g.x, f.x);
+  assert.equal(h.x, f.x);
+  assert.ok(f.y + f.height < g.y && g.y + g.height < h.y);
+  assert.equal(g.route[1], b.y);
+});
+
+test("Evidence aligns branches even when observations arrive in a different order", () => {
+  const graph: LayoutCards = { root: { kind: "Verdict", tier: 0 } };
+  for (const id of ["a", "b", "c", "d"])
+    graph[id] = { kind: "Finding", parent: "root", tier: 1 };
+  for (const id of ["b", "d", "a", "c"])
+    graph[id + "-obs"] = { kind: "Evidence", parent: id, tier: 3 };
+  const sizes = Object.keys(graph).map((id) => ({ id, width: 80, height: 90 }));
+  const { nodes } = arrange(graph, "Constellation", sizes, 900, 600);
+  const [root, ...rest] = nodes;
+  for (const n of rest.slice(4)) {
+    const parent = nodes.find((p) => p.id === n.parent)!;
+    assert.ok(
+      Math.hypot(n.x - parent.x, n.y - parent.y) <
+        Math.hypot(n.x - root.x, n.y - root.y),
+    );
+  }
+});
+
+test("a shared citation reorders the Evidence rings to keep both branches clear", () => {
+  const graph: LayoutCards = { root: { kind: "Verdict", tier: 0 } };
+  for (const id of ["a", "b", "c", "d"]) {
+    graph[id] = { kind: "Finding", parent: "root", tier: 1 };
+    graph[id + id] = { kind: "Evidence", parent: id, tier: 2 };
+  }
+  const sizes = Object.keys(graph).map((id) => ({ id, width: 80, height: 90 }));
+  const layout = createLayout();
+  const render = () => layout(graph, "Constellation", sizes, 900, 600).nodes;
+  const initial = render();
+  graph.aa.otherParents = ["c"];
+  const updated = render();
+  assert.notEqual(initial, updated);
+  const byId = new Map(updated.map((n) => [n.id, n]));
+  const links = updated.flatMap((n) =>
+    [n.parent, ...(graph[n.id].otherParents ?? [])]
+      .filter(Boolean)
+      .map((id) => [byId.get(id!)!, n] as const),
+  );
+  for (const [a, b] of links)
+    for (const [c, d] of links) assert.ok(!crosses(a, b, c, d));
+});
+
+test("a finding citing another finding does not draw a false link through the verdict", () => {
+  const graph = {
+    r: { kind: "Verdict", tier: 0 },
+    f: { kind: "Finding", tier: 1, parent: "r" },
+    g: { kind: "Finding", tier: 1, parent: "f" },
+  };
+  const sizes = Object.keys(graph).map((id) => ({ id, width: 80, height: 90 }));
+  const {
+    nodes: [r, f, g],
+  } = arrange(graph, "Constellation", sizes, 900, 600);
+  let from = { x: f.x, y: f.y };
+  const path = [...g.route, g.x, g.y];
+  for (let i = 0; i < path.length; i += 2) {
+    const to = { x: path[i], y: path[i + 1] };
+    assert.ok(distanceToSegment(r, from, to) >= r.width / 2);
+    from = to;
+  }
+});
+
+test("new findings clear an existing pin as evidence arrives", () => {
+  const graph: LayoutCards = {
+    r: { kind: "Verdict", tier: 0 },
+    f: { kind: "Finding", tier: 1, parent: "r" },
+    g: { kind: "Finding", tier: 1, parent: "r" },
+  };
+  const sizes = Object.keys(graph).map((id) => ({ id, width: 80, height: 90 }));
+  const {
+    nodes: [r, f, g],
+  } = arrange(
+    graph,
+    "Constellation",
+    sizes,
+    900,
+    600,
+    new Map([["f", { x: -132, y: 0 }]]),
+  );
+  assert.equal(f.x - r.x, -132);
+  assert.ok(Math.abs(f.x - g.x) >= 80 || Math.abs(f.y - g.y) >= 90);
+});
+
+test("a shared evidence link also bends around the verdict when its endpoints are pinned", () => {
+  const graph = {
+    r: { kind: "Verdict", tier: 0 },
+    f: { kind: "Finding", tier: 1, parent: "r" },
+    g: { kind: "Finding", tier: 1, parent: "r" },
+    a: { kind: "Evidence", tier: 2, parent: "g", otherParents: ["f"] },
+  };
+  const sizes = Object.keys(graph).map((id) => ({ id, width: 80, height: 90 }));
+  const {
+    nodes: [, , , a],
+  } = arrange(
+    graph,
+    "Constellation",
+    sizes,
+    900,
+    600,
+    new Map([
+      ["f", { x: -150, y: 0 }],
+      ["a", { x: 250, y: 0 }],
+    ]),
+  );
+  assert.ok(a.otherRoutes?.get("f")?.length);
 });

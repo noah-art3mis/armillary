@@ -267,3 +267,88 @@ test("PDF passage carries the exact cited page for inspection", async (t) => {
   assert.deepEqual(events[1].pages, ["Introduction", "Flight confirmed"]);
   assert.equal(events[2].pageText, "Flight confirmed");
 });
+
+test("missing and empty report links get distinct diagnostics and usable repair IDs", async (t) => {
+  const draft = {
+    parent: "claim",
+    type: "report",
+    title: "Cargo",
+    detail: "No log",
+    classification: "Not Enough Evidence",
+  };
+  const feedback: string[] = [];
+  const steps: ReturnType<RecordedTurns>[] = [
+    [
+      [
+        "record",
+        {
+          parent: "claim",
+          type: "gap",
+          title: "No log",
+          detail: "Missing log",
+        },
+      ],
+    ],
+    [["record", draft]],
+    [["record", { ...draft, links: [] }]],
+    [["record", { ...draft, links: ["e1"] }]],
+    ["Done"],
+  ];
+  const { app } = await setup(
+    t,
+    fake((ms) => {
+      const last = toolResult(ms.at(-1));
+      if (last?.isError) feedback.push(present(toolData(last).error));
+      return steps.shift() ?? ["Stop"];
+    }),
+  );
+  const { id } = await app.create(input);
+  const state = await app.idle(id);
+  const errors = state.events.filter((e) => e.type === "execution");
+  assert.equal(errors.length, 2);
+  assert.match(errors[0].detail!, /links field is missing/);
+  assert.match(errors[1].detail!, /links array is empty/);
+  assert.equal(feedback.length, 2);
+  for (const reply of feedback) assert.match(reply, /Available IDs \["e1"\]/);
+  assert.equal(state.status, "done");
+});
+
+test("the model sees mandatory report links without requiring links on notes", async (t) => {
+  const { recorded } = await import("../../fixtures/airport.ts");
+  const { validateToolArguments } =
+    await import("@earendil-works/pi-ai/utils/validation");
+  const connection = recorded(() => ["Done"]);
+  const stream = connection.models.streamSimple;
+  let schema: object | undefined;
+  connection.models.streamSimple = (model, context, options) => {
+    const tools =
+      context.tools ??
+      context.messages.flatMap((m) =>
+        m.role === "system" ? (m.toolsAdded ?? []) : [],
+      );
+    schema = tools.find((tool) => tool.name === "record")?.parameters;
+    return stream(model, context, options);
+  };
+  const { app } = await setup(t, {
+    providers: { connect: async () => connection },
+  });
+  await app.idle((await app.create(input)).id);
+  const tool = { name: "record", description: "", parameters: present(schema) };
+  const call = (type: string, fields: object = {}) =>
+    validateToolArguments(tool, {
+      type: "toolCall",
+      id: "test",
+      name: "record",
+      arguments: {
+        type,
+        parent: "claim",
+        title: "Airport",
+        detail: "Log",
+        ...fields,
+      },
+    });
+  call("note");
+  call("report", { classification: "Refuted", links: ["e8"] });
+  assert.throws(() => call("report", { classification: "Refuted" }), /links/);
+  assert.throws(() => call("report", { classification: "Refuted", links: [] }));
+});

@@ -2,7 +2,7 @@
   import { labels } from "../ui/labels.svelte.ts";
   import { workspace } from "./workspace.svelte.ts";
   import { categories } from "./projections.ts";
-  import { eventTitle } from "./events.ts";
+
   import { hidePreview } from "../prototype/preview.ts";
 
   let dialog: HTMLDialogElement,
@@ -68,7 +68,7 @@
   id="knowledge-view"
   aria-labelledby="knowledge-title"
   bind:this={dialog}
-  onclose={() => (open = false)}
+  onclose={() => {hidePreview(); open = false}}
   class="w-[900px] max-w-[calc(100vw-24px)] max-h-[calc(100dvh-24px)] flex-col open:flex bg-panel text-ink rounded-xl p-0 overflow-auto border border-line font-body text-[15px]/[1.45] max-[601px]:max-w-screen max-[601px]:max-h-dvh max-[601px]:rounded-none"
 >
   <div
@@ -142,16 +142,14 @@
             <div
               class="premises justify-self-end flex flex-wrap gap-1 max-[601px]:max-w-32"
             >
-              {#each row.ids as id}
-                {const title = $derived(
-                  eventTitle(workspace.snapshot!.index.get(id)!, workspace.t),
-                )}
+              {#each row.ids as id (id)}
+                {const chip = $derived(workspace.journal!.chip(id))}
                 <button
                   type="button"
                   class="chip font-mono text-[12px]/[1.4] text-accent rounded-(--radius-control) py-1 px-2 bg-panel"
                   data-premise={id}
-                  {title}
-                  aria-label={code(id) + " " + title}
+                  {@attach chip.preview}
+                  aria-label={code(id) + " " + chip.title}
                   onclick={() => inspect(id)}
                 >
                   {code(id)}

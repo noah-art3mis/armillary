@@ -1,5 +1,5 @@
 import type { LayoutCards, Size, LayoutTree, LayoutNode } from "./types.ts";
-// Only discovery parents affect geometry. Other relationships stay in Connections.
+// Build the primary tree. Evidence also uses shared citations to order each ring.
 export function tree(records: LayoutCards, sizes: Size[]): LayoutTree {
   // Depth is assigned in parent order below. Each layout then places the nodes before fitting.
   const nodes = sizes.map(

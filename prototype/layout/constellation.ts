@@ -6,7 +6,7 @@ function spacing(a: LayoutNode, b: LayoutNode) {
 
 // Walk a ray from the parent until the measured label clears every
 // occupied disc. No shared radius or depth determines the destination.
-function candidate(
+export function candidate(
   parent: LayoutNode,
   node: LayoutNode,
   angle: number,

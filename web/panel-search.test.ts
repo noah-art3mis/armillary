@@ -149,3 +149,22 @@ test("lead status stays searchable in Nodes and the log", () => {
     );
   }
 });
+
+test("node sections follow evidence tiers from verdict to original sources", () => {
+  const events = [
+    sample.claim,
+    sample.source,
+    sample.observation,
+    sample.assertion,
+    sample.finding,
+    sample.report,
+  ];
+  const cards = Object.fromEntries(
+    events.map((e) => [e.id, { groupName: e.type }]),
+  );
+  const result = search(events, cards, (s) => s, "type", "");
+  assert.deepEqual(
+    result.sections.map((s) => s.type),
+    ["report", "claim", "finding", "assertion", "observation", "source"],
+  );
+});

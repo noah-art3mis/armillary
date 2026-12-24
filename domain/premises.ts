@@ -1,5 +1,5 @@
 import type { Investigation, InvestigationEvent as Event } from "./events.ts";
-import { active, dependsOnParent } from "./dependencies.ts";
+import { active, dependsOnParent, assessHistory } from "./dependencies.ts";
 import { PublicError } from "./rejection.ts";
 // Tool feedback is data, not an evidence node. Only send the IDs, kinds
 // and corrective actions needed to retry, never a dump of the case.
@@ -74,7 +74,23 @@ export function validateReferences(
       reject(id, "Use an accepted event instead of an execution error.");
   }
   const missing = [];
-  if ((finding || report) && !args.links?.length) missing.push(guidance);
+  if (finding && !args.links?.length) missing.push(guidance);
+  if (report && !args.links?.length) {
+    const { current, gaps } = assessHistory(state.events);
+    const ids = current
+      .filter((e) => e.type === "finding" || gaps.has(e.id))
+      .map((e) => e.id);
+    missing.push(
+      args.links === undefined
+        ? "Report rejected because the links field is missing."
+        : "Report rejected because the links array is empty.",
+      ids.length
+        ? "Set links to a JSON array of the finding or open gap IDs you relied on. Available IDs " +
+            JSON.stringify(ids) +
+            ". Inline citations alone do not supply links."
+        : guidance,
+    );
+  }
   if (finding && !args.relation)
     missing.push(
       "Specify relation: supports, contradicts, context, or insufficient.",

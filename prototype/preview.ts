@@ -102,6 +102,10 @@ export function bindPopover(
         8,
         above ? Math.ceil(r.top) - pop.offsetHeight : Math.floor(r.bottom),
       ) + "px";
+    body.addEventListener("focusout", (e) => {
+      const next = e.relatedTarget as Node | null;
+      if (!pop.contains(next) && !b.contains(next)) hidePreview();
+    });
     pop.onpointerleave = (e) => {
       if (!b.contains(e.relatedTarget as Node | null)) hidePreview();
     };

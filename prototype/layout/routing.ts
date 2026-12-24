@@ -1,8 +1,11 @@
-import type { XY, LayoutNode, LayoutTree } from "./types.ts";
+import type { LayoutCards, XY, LayoutNode, LayoutTree } from "./types.ts";
 import { gap, crosses, side } from "./geometry.ts";
 // Dense forks sometimes leave no clear straight spoke. Keep discoveries in
 // place and route only obstructed links around the measured label boxes.
-export function routeConstellation({ order, byId }: LayoutTree) {
+export function routeConstellation(
+  { order, byId }: LayoutTree,
+  evidence?: LayoutCards,
+) {
   const boxes = order.map((node) => ({
     node,
     x: node.x,
@@ -71,20 +74,35 @@ export function routeConstellation({ order, byId }: LayoutTree) {
       a = next;
     }
   }
-  for (const node of order) {
-    const parent = byId.get(node.parent);
-    if (!parent) continue;
-    if (clear(parent, node, parent, node) && !blocked(parent, node)) {
+
+  function route(parent: LayoutNode, node: LayoutNode) {
+    if (
+      clear(parent, node, parent, node) &&
+      (evidence || !blocked(parent, node))
+    ) {
       edges.push([parent, node]);
-      continue;
+      return [];
     }
-    const path = detour(parent, node, true) ??
+    // Evidence has already minimized crossings. Detour only around labels,
+    // so one shared citation cannot force a long trip around the ring.
+    const path = (evidence ? undefined : detour(parent, node, true)) ??
       detour(parent, node, false) ?? [node];
+    const bends: number[] = [];
     let last: XY = parent;
     for (const p of path) {
       edges.push([last, p]);
-      if (p !== node) node.route.push(p.x, p.y);
+      if (p !== node) bends.push(p.x, p.y);
       last = p;
+    }
+    return bends;
+  }
+  for (const node of order) {
+    const parent = byId.get(node.parent);
+    const card = evidence?.[node.id];
+    if (parent && !card?.detached) node.route = route(parent, node);
+    for (const id of card?.otherParents ?? []) {
+      const bends = route(byId.get(id)!, node);
+      if (bends.length) (node.otherRoutes ??= new Map()).set(id, bends);
     }
   }
 }

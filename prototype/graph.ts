@@ -26,6 +26,8 @@ export type Card = {
   date?: string;
   place?: string;
   skills?: string[];
+  otherParents?: string[];
+  tier?: number;
   detached?: boolean;
 };
 export type GraphPoint = SimulationNodeDatum &
@@ -35,6 +37,7 @@ export type GraphPoint = SimulationNodeDatum &
     width: number;
     height: number;
     route: number[];
+    otherRoutes?: Map<string, number[]>;
     edge?: { parent: string; el: SVGPathElement };
   };
 type GraphLink = {
@@ -161,12 +164,15 @@ export function graph(
     else y = obstacle.y + Math.sign(dy || point.y - obstacle.y || 1) * height;
     return others.some(hit) ? point : { x, y };
   }
+  const evidence = Object.values(records).some((card) => card.tier === 0);
+  const placementKey = (view: string) =>
+    view === "Constellation" && evidence ? "Evidence" : view;
   function movePoint(point: GraphPoint) {
     const view = map.dataset.view!;
     previous = snapshot(points, viewport);
-    const pinned = placements.get(view) ?? new Map<string, XY>();
+    const pinned = placements.get(placementKey(view)) ?? new Map<string, XY>();
     pinned.set(point.id, { x: point.x - origin.x, y: point.y - origin.y });
-    placements.set(view, pinned);
+    placements.set(placementKey(view), pinned);
     signature = undefined;
     layout(view);
   }
@@ -277,6 +283,7 @@ export function graph(
     const el = document.createElementNS("http://www.w3.org/2000/svg", "path");
     el.setAttribute("class", "edge");
     el.dataset.target = target.id;
+    el.dataset.source = source.id;
     const assessment = records[target.id].inactive
       ? undefined
       : (records[target.id].edgeStance ?? target.el.dataset.assessment);
@@ -289,7 +296,8 @@ export function graph(
       "http://www.w3.org/2000/svg",
       "linearGradient",
     );
-    gradient.id = "fill-" + target.id;
+    gradient.id =
+      "fill-" + target.id + (target.edge ? "-via-" + source.id : "");
     gradient.setAttribute("gradientUnits", String("userSpaceOnUse"));
     for (const color of ["var(--a)", "var(--muted)"]) {
       const stop = document.createElementNS(
@@ -304,12 +312,14 @@ export function graph(
     if (assessment) svg.append(el);
     else svg.prepend(el);
 
-    target.edge = { parent: source.id, el };
+    target.edge ??= { parent: source.id, el };
     links.push({ source, target, el, gradient });
   }
   for (const p of points) {
     const { parent } = records[p.id];
     if (parent && !records[p.id].detached) connect(byId.get(parent)!, p);
+    for (const id of records[p.id].otherParents ?? [])
+      connect(byId.get(id)!, p);
   }
   decorateLinks?.(links, motion, lifecycle.signal);
   function draw() {
@@ -325,7 +335,21 @@ export function graph(
       gradient.setAttribute("y2", String(to.y));
       el.setAttribute(
         "d",
-        ["M", s.x, s.y, "L", ...t.route, t.x, t.y].join(" "),
+        [
+          "M",
+          s.x,
+          s.y,
+          "L",
+          ...(t.edge?.el === el
+            ? t.route
+            : map.dataset.view === "Pyramid" && s.y !== t.y
+              ? [s.x, (s.y + t.y) / 2, t.x, (s.y + t.y) / 2]
+              : map.hasAttribute("data-moving")
+                ? []
+                : (t.otherRoutes?.get(s.id) ?? [])),
+          t.x,
+          t.y,
+        ].join(" "),
       );
     }
   }
@@ -405,15 +429,27 @@ export function graph(
     ]);
     if (key === signature) return;
     signature = key;
-    const { nodes, scale } = arrange(
+    const { nodes, scale, rings } = arrange(
       records,
       view,
       dimensions,
       width,
       height,
-      placements.get(view),
+      placements.get(placementKey(view)),
     );
     origin = nodes.find((n) => !n.parent)!;
+    svg.querySelectorAll(".tier-ring").forEach((ring) => ring.remove());
+    for (const radius of rings) {
+      const ring = document.createElementNS(
+        "http://www.w3.org/2000/svg",
+        "circle",
+      );
+      ring.classList.add("tier-ring");
+      ring.setAttribute("cx", String(origin.x));
+      ring.setAttribute("cy", String(origin.y));
+      ring.setAttribute("r", String(radius));
+      svg.prepend(ring);
+    }
     sim.stop().alphaTarget(0);
     const fitted: Anchors = {};
     nodes.forEach(({ x, y, id }, i) => {
@@ -484,10 +520,18 @@ export function graph(
   });
   function select(active?: string | null) {
     const path = new Set<string>();
-    for (let id = active; id && !path.has(id); id = records[id]?.parent)
-      path.add(id);
-    for (const { target, el } of links)
-      el.classList.toggle("on-path", path.has(target.id));
+    if (active) path.add(active);
+    for (const id of path) {
+      const card = records[id];
+      if (card?.parent) path.add(card.parent);
+      for (const parent of card?.otherParents ?? []) path.add(parent);
+    }
+    for (const { source, target, el } of links)
+      el.classList.toggle(
+        "on-path",
+        path.has(target.id) ||
+          (!!records[target.id].otherParents && source.id === active),
+      );
     map.classList.toggle("tracing", path.size > 1);
 
     for (const p of points) {

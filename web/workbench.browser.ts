@@ -551,7 +551,7 @@ export default async (page: Page) => {
     (await page.locator("#notes summary strong").allTextContents())
       .join("|")
       .startsWith(
-        "Verdict|Claim|Question|Finding|Assertion|Source|Observation|Leads",
+        "Verdict|Claim|Question|Finding|Assertion|Observation|Source|Leads",
       ),
     "Node groups and lead count",
   );
