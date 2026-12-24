@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { localCredentials } from "./credentials.js";
 test("dedicated Armillary credentials cannot mix with older project keys", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "credentials-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const env = {
     ARMILLARY_OPENROUTER_API_KEY: "other",
     ARMILLARY_EXA_API_KEY: "other",

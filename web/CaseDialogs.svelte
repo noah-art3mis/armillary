@@ -7,6 +7,7 @@
     <h3 id="budget-title">Spending budget</h3>
     <label>
       USD
+      <!-- svelte-ignore a11y_autofocus (initial focus when the user opens this dialog) -->
       <input
         id="amount"
         autofocus
@@ -39,6 +40,7 @@
       aria-label="Close"
     ></button>
   </div>
+  <!-- svelte-ignore a11y_missing_content (populated from the active document before display) -->
   <h3 id="knowledge-title"></h3>
   <input
     class="control"

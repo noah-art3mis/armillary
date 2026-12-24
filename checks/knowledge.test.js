@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -155,7 +155,7 @@ test("prior finds role values in the owner's saved investigations and forgets th
         }),
     },
   });
-  t.after(async () => {
+  t.onTestFinished(async () => {
     await app.close();
     await rm(dir, { recursive: true, force: true });
   });

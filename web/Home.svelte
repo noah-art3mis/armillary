@@ -91,7 +91,8 @@
       type="button"
     >
       Saved investigations
-    </button><button
+    </button><!-- svelte-ignore a11y_consider_explicit_label (label supplied by the controller before display) -->
+    <button
       hidden
       id="account-action"
       type="button"

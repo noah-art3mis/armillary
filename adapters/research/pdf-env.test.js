@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -10,7 +10,7 @@ test(
   async (t) => {
     const dir = await mkdtemp(join(tmpdir(), "pdf-helper-"));
     const env = process.env;
-    t.after(() => {
+    t.onTestFinished(() => {
       process.env = env;
       return rm(dir, { recursive: true });
     });

@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { reference } from "./reference.js";
 test("only completed, matching cases with an accepted report can reveal the reference", () => {

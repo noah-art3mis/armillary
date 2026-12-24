@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { translate } from "./language.js";
 import { transport, failureText } from "./transport.js";

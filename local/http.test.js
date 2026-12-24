@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -6,14 +6,14 @@ import { join } from "node:path";
 import { serve } from "./http.js";
 test("restarting the preview on a selected loopback port keeps saved links usable", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "restart-"));
-  t.after(() => rm(dir, { recursive: true }));
+  t.onTestFinished(() => rm(dir, { recursive: true }));
   const first = await serve({ dir, env: {} });
   await first.close();
   const next = await serve({
     dir,
     env: { ARMILLARY_PORT: new URL(first.origin).port },
   });
-  t.after(next.close);
+  t.onTestFinished(next.close);
   assert.equal(next.origin, first.origin);
 });
 test("AVeriTeC lists blind claims and reveals only a matching reference on request and never starts a case", async (t) => {
@@ -23,7 +23,7 @@ test("AVeriTeC lists blind claims and reveals only a matching reference on reque
     collectionDir: dir,
     env: {},
   });
-  t.after(async () => {
+  t.onTestFinished(async () => {
     await close();
     await rm(dir, { recursive: true });
   });
@@ -87,7 +87,7 @@ test("case comparison joins matching metadata without exposing answers or verdic
     collectionDir: dir,
     env: {},
   });
-  t.after(async () => {
+  t.onTestFinished(async () => {
     await close();
     await rm(dir, { recursive: true });
   });
@@ -156,7 +156,7 @@ test("loopback browser can investigate, stream, download and delete, cross-site 
     dir,
     env: { ARMILLARY_OPENROUTER_API_KEY: "fictional" },
   });
-  t.after(async () => {
+  t.onTestFinished(async () => {
     await close();
     await rm(dir, { recursive: true });
   });
@@ -259,7 +259,7 @@ test("case intake saves the chosen model and exposes only Exa availability", asy
       ARMILLARY_EXA_API_KEY: "private",
     },
   });
-  t.after(async () => {
+  t.onTestFinished(async () => {
     await close();
     await rm(dir, { recursive: true });
   });
@@ -302,7 +302,7 @@ test("saved plan investigations are read-only after removing the provider", asyn
   });
   db.close();
   const app = openCases({ dir });
-  t.after(async () => {
+  t.onTestFinished(async () => {
     await app.close();
     await rm(dir, { recursive: true, force: true });
   });
@@ -315,7 +315,7 @@ test("the local server ignores keys from other projects", async (t) => {
     dir,
     env: { OPENROUTER_API_KEY: "foreign", EXA_API_KEY: "foreign" },
   });
-  t.after(async () => {
+  t.onTestFinished(async () => {
     await close();
     await rm(dir, { recursive: true, force: true });
   });
@@ -330,7 +330,7 @@ test("an existing investigation can be indexed and reopened without changing the
   const { DatabaseSync } = await import("node:sqlite");
   const { openStore } = await import("../adapters/sqlite/investigations.js");
   const dir = await mkdtemp(join(tmpdir(), "old-library-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const path = join(dir, "investigations.sqlite");
   function write(title) {
     const db = new DatabaseSync(path);
@@ -361,11 +361,11 @@ test("an existing investigation can be indexed and reopened without changing the
 test("HTTP distinguishes bad input, missing cases and internal storage failures without private details", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "fault-"));
   const { origin, close } = await serve({ dir, env: {} });
-  t.after(async () => {
+  t.onTestFinished(async () => {
     await close();
     await rm(dir, { recursive: true });
   });
-  const log = t.mock.method(console, "error", () => {});
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const url = origin + "/api/cases/abc";
   const bad = await fetch(origin + "/api/cases", {
     method: "POST",
@@ -387,12 +387,12 @@ test("HTTP distinguishes bad input, missing cases and internal storage failures 
   const body = await response.json();
   assert.equal(log.mock.calls.length, 1);
   assert.equal(
-    JSON.parse(log.mock.calls[0].arguments[0]).incidentId,
+    JSON.parse(log.mock.calls[0][0]).incidentId,
     body.incidentId,
   );
   assert.ok(body.incidentId);
   assert.doesNotMatch(
-    JSON.stringify([body, log.mock.calls[0].arguments]),
+    JSON.stringify([body, log.mock.calls[0]]),
     /PRIVATE_MARKER/,
   );
 });

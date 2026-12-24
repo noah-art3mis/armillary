@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,7 +17,7 @@ test("scripted schedule investigation follows saved links and recovers from unre
       args: ["bench/document.js", "frozen", out],
     }),
   );
-  t.after(() => client.close());
+  t.onTestFinished(() => client.close());
   async function call(name, args = {}, error = false) {
     const r = await client.callTool({ name, arguments: args });
     assert.equal(!!r.isError, error, r.content[0].text);
@@ -260,7 +260,7 @@ test("live run keeps the local answer key out of get_case and requires separate 
       args: ["bench/document.js", "live", out, input],
     }),
   );
-  t.after(() => client.close());
+  t.onTestFinished(() => client.close());
   const result = await client.callTool({ name: "get_case", arguments: {} });
   assert.deepEqual(JSON.parse(result.content[0].text), {
     question: "Which courses?",

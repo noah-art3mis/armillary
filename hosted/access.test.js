@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { access } from "./access.js";
@@ -11,7 +11,7 @@ const config = {
 };
 function setup(t) {
   const db = new DatabaseSync(":memory:");
-  t.after(() => db.close());
+  t.onTestFinished(() => db.close());
   let now = Date.now();
   const sent = [];
   const a = access(
@@ -98,7 +98,7 @@ test("rotating a session invalidates all other pending links", async (t) => {
 });
 test("email requests respect cancellation and flag unknown email delivery", async (t) => {
   const db = new DatabaseSync(":memory:");
-  t.after(() => db.close());
+  t.onTestFinished(() => db.close());
   const signals = [];
   const a = access(db, config, async (url, init) => {
     signals.push(init.signal);
@@ -152,7 +152,7 @@ test("cleanup continues after a failed guest deletion and retries it later", asy
   a.setKey(first, "exa", "first");
   a.setKey(second, "exa", "second");
   advance(30 * 86400000);
-  const logs = t.mock.method(console, "warn", () => {});
+  const logs = vi.spyOn(console, "warn").mockImplementation(() => {});
   await a.expire(async (owner) => {
     if (owner === first.owner)
       throw Object.assign(Error("private path"), { code: "EBUSY" });
@@ -160,7 +160,7 @@ test("cleanup continues after a failed guest deletion and retries it later", asy
   });
   assert.equal(a.key(second, "exa"), undefined);
   assert.equal(a.key(first, "exa"), "first");
-  assert.deepEqual(logs.mock.calls[0].arguments, [
+  assert.deepEqual(logs.mock.calls[0], [
     "Guest cleanup deferred",
     "EBUSY",
   ]);

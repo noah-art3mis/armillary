@@ -5,7 +5,8 @@
 <dialog id="report" aria-labelledby="report-title">
   <div class="report-sheet">
     <button class="close" id="close-report" aria-label="Close report"></button>
-    {#if live}<h3 id="report-title"></h3>
+    {#if live}<!-- svelte-ignore a11y_missing_content (populated from the active document before display) -->
+      <h3 id="report-title"></h3>
       <div id="report-content"></div>{:else}
       <h3 id="report-title">The Springfield pet rumour</h3>
       <small>September 2024</small>

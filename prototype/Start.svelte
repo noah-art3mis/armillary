@@ -39,13 +39,18 @@
 </section>
 <dialog id="sharing" aria-labelledby="sharing-title">
   <form method="dialog">
+    <!-- svelte-ignore a11y_missing_content (populated from the active document before display) -->
     <h3 id="sharing-title"></h3>
     <p></p>
     <textarea readonly id="share-value" aria-labelledby="sharing-title"
     ></textarea><output></output>
     <div>
-      <button value="close">Dismiss</button><button type="button" id="copy-code"
-      ></button><button type="button" id="copy-link"></button>
+      <button value="close">
+        Dismiss
+      </button><!-- svelte-ignore a11y_consider_explicit_label (label supplied by the controller before display) -->
+      <button type="button" id="copy-code"
+      ></button><!-- svelte-ignore a11y_consider_explicit_label (label supplied by the controller before display) -->
+      <button type="button" id="copy-link"></button>
     </div>
   </form>
 </dialog>
@@ -54,6 +59,7 @@
   <h3 id="source-title">Add source</h3>
   <form id="source-form">
     <div class="source-editor">
+      <!-- svelte-ignore a11y_autofocus (initial focus when the user opens this dialog) -->
       <textarea
         id="source-text"
         autofocus

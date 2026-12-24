@@ -30,6 +30,7 @@
       <p id="model-info">
         OpenRouter provides the AI model that analyzes the evidence.
       </p>
+      <!-- svelte-ignore a11y_consider_explicit_label (label supplied by the controller before display) -->
       <button
         aria-describedby="model-info"
         type="button"
@@ -69,6 +70,7 @@
       <p id="search-info">
         Exa searches the web for sources to check the claim.
       </p>
+      <!-- svelte-ignore a11y_consider_explicit_label (label supplied by the controller before display) -->
       <button
         aria-describedby="search-info"
         type="button"

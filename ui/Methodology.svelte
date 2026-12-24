@@ -4,6 +4,7 @@
     All topics
   </button>
   <div class="method-heading">
+    <!-- svelte-ignore a11y_missing_content (populated from the active document before display) -->
     <h1></h1>
   </div>
   <div class="method-body">

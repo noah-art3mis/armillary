@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { score, replay, ollama } from "./ev2r.js";
 const at = "2025-01-01T00:00:00Z";

@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -9,7 +9,7 @@ import { archive, openArchive, graphJSON } from "../projections/archive.ts";
 async function airport(t) {
   const dir = await mkdtemp(join(tmpdir(), "portable-"));
   const app = openCases({ dir });
-  t.after(async () => {
+  t.onTestFinished(async () => {
     await app.close();
     await rm(dir, { recursive: true, force: true });
   });

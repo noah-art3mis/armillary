@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { thread, sourceLink } from "../projections/graph.ts";
 import { replayStops, mapEvents } from "./events.js";

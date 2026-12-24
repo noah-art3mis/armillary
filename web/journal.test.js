@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { mapEvents } from "./events.js";
 import { journal, assessment, outcome, logText } from "./journal.js";

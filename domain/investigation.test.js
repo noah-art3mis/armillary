@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { append, register, revise } from "./investigation.ts";
 import { canSpend, totalCost } from "./spending.ts";

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   let { status }: { status?: Snippet } = $props();
-  const live = !!status;
+  const live = $derived(!!status);
 </script>
 
 <header
@@ -25,6 +25,7 @@
     </a>
 
     {#if live}
+      <!-- svelte-ignore a11y_consider_explicit_label (label supplied by the controller before display) -->
       <button
         hidden
         id="spent"
@@ -88,6 +89,7 @@
         </svg><span>Saved investigations</span>
       </button>
       <button hidden id="replay">Replay</button>
+      <!-- svelte-ignore a11y_consider_explicit_label (label supplied by the controller before display) -->
       <button id="copy-link"><span>Copy local case link</span></button>
       <a id="show-tokens" href="#tokens">Design tokens</a><button
         id="settings-toggle"

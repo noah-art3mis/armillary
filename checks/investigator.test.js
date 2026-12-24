@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -8,7 +8,7 @@ import { openCases } from "../adapters/workspace.js";
 async function setup(t, options = {}) {
   const dir = await mkdtemp(join(tmpdir(), "local-airport-"));
   const app = openCases({ dir, ...options });
-  t.after(async () => {
+  t.onTestFinished(async () => {
     await app.close();
     await rm(dir, { recursive: true, force: true });
   });
@@ -368,7 +368,7 @@ test("a paused case reopens without work, then continues only on explicit resume
   assert.equal((await app.act(id, { action: "pause" })).status, "paused");
   await app.close();
   const viewer = openCases({ dir, ...options });
-  t.after(() => viewer.close());
+  t.onTestFinished(() => viewer.close());
   assert.equal(viewer.get(id).status, "paused");
   await assert.rejects(viewer.act(id, { action: "message", text: "Find it" }));
   assert.equal(turns, 1);
@@ -798,7 +798,7 @@ test("pausing an active model request preserves the unknown charge on reopen", a
   await app.act(id, { action: "pause" });
   await app.close();
   const viewer = openCases({ dir });
-  t.after(() => viewer.close());
+  t.onTestFinished(() => viewer.close());
   assert.equal(viewer.get(id).uncertain, true);
 });
 test("a live investigation cannot consult the fictional example by title or ID", async (t) => {
@@ -1170,7 +1170,7 @@ test("a failed terminal save ends the stream without claiming durable completion
     "CREATE TRIGGER fail BEFORE INSERT ON investigations WHEN json_extract(new.data,'$.status')!='running' BEGIN SELECT RAISE(FAIL,'PRIVATE_MARKER'); END",
   );
   db.close();
-  const log = t.mock.method(console, "error", () => {});
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const { id } = await app.create({ provider: "airport" });
   const states = [];
   app.watch(id, (s) => states.push(s));
@@ -1182,11 +1182,11 @@ test("a failed terminal save ends the stream without claiming durable completion
   assert.equal(app.get(id).status, "paused");
   assert.equal(log.mock.calls.length, 1);
   assert.match(
-    log.mock.calls[0].arguments[0],
+    log.mock.calls[0][0],
     new RegExp(result.failure.incidentId),
   );
   assert.doesNotMatch(
-    JSON.stringify([states, log.mock.calls[0].arguments]),
+    JSON.stringify([states, log.mock.calls[0]]),
     /PRIVATE_MARKER/,
   );
 });
@@ -1225,7 +1225,7 @@ test("failed attempts survive resume without stale warnings or provider guesses"
 
 test("malformed Exa responses stay out of the model, log and portable archive", async (t) => {
   const { archive } = await import("../projections/archive.ts");
-  const log = t.mock.method(console, "error", () => {});
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
   let reply;
   const { app } = await setup(t, {
     ...fake((messages) => {
@@ -1250,7 +1250,7 @@ test("malformed Exa responses stay out of the model, log and portable archive", 
     JSON.stringify([
       reply,
       archive(result),
-      log.mock.calls.map((c) => c.arguments),
+      log.mock.calls,
     ]),
     /PRIVATE_MARKER/,
   );

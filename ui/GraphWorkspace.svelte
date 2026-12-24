@@ -2,7 +2,7 @@
   import type { Snippet } from "svelte";
   import Report from "./Report.svelte";
   let { journal }: { journal?: Snippet } = $props();
-  const live = !!journal;
+  const live = $derived(!!journal);
 </script>
 
 <section id="example" hidden>
@@ -13,7 +13,7 @@
       aria-label="Graph layout"
     >
       <div class="control-row">
-        <button class:quiet={live} data-layout="Pyramid">
+        <button class={{ quiet: live }} data-layout="Pyramid">
           <span aria-hidden="true">△</span> Pyramid
         </button>
         {#if !live}
@@ -21,7 +21,7 @@
             <span aria-hidden="true">◎</span> Radial
           </button>
         {/if}
-        <button class:quiet={live} data-layout="Constellation">
+        <button class={{ quiet: live }} data-layout="Constellation">
           <span aria-hidden="true">✺</span> Constellation
         </button>
       </div>
@@ -84,7 +84,10 @@
       </div>
       <button hidden id="open-report">Open report</button>
     </div>
-    {#if live}<div id="case-summary"><h2 id="case-title"></h2></div>{/if}
+    {#if live}<div id="case-summary">
+        <!-- svelte-ignore a11y_missing_content (populated from the active document before display) -->
+        <h2 id="case-title"></h2>
+      </div>{/if}
     <div class="relative">
       <div class="left relative min-w-0">
         <div class="relative">

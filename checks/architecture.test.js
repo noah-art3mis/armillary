@@ -1,6 +1,8 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { globSync } from "node:fs";
+import { compile } from "svelte/compiler";
+import { readFile } from "node:fs/promises";
 import { build } from "esbuild";
 
 // Inspect every internal module, including ones reached through shared helpers.
@@ -11,8 +13,8 @@ test("domain, projections and application stay independent of adapters", async (
     application: ["domain/", "projections/", "application/"],
   };
   const entryPoints = globSync(
-    Object.keys(layers).map((layer) => layer + "/**/*.js"),
-  ).filter((path) => !path.endsWith(".test.js"));
+    Object.keys(layers).map((layer) => layer + "/**/*.{js,ts}"),
+  ).filter((path) => !/[.]test[.][jt]s$/.test(path));
   const inputs = await dependencies(entryPoints);
   for (const layer of Object.keys(layers))
     assert.ok(
@@ -32,13 +34,13 @@ test("domain, projections and application stay independent of adapters", async (
 });
 
 test("MCP dependencies stay confined to the benchmark harness", async () => {
-  const entryPoints = globSync("**/*.{js,jsx}", {
+  const entryPoints = globSync("**/*.{js,ts,svelte}", {
     exclude: [
       "node_modules/**",
       "dist/**",
       "bench/**",
       "checks/**",
-      "**/*.test.js",
+      "**/*.test.{js,ts}",
       "**/*.browser.js",
     ],
   });
@@ -59,6 +61,17 @@ async function dependencies(entryPoints) {
     platform: "node",
     format: "esm",
     packages: "external",
+    plugins: [
+      {
+        name: "svelte",
+        setup(builder) {
+          builder.onLoad({ filter: /[.]svelte$/ }, async ({ path }) => ({
+            contents: compile(await readFile(path, "utf8"), { filename: path })
+              .js.code,
+          }));
+        },
+      },
+    ],
     loader: { ".svg": "text" },
     bundle: true,
     write: false,

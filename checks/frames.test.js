@@ -1,6 +1,6 @@
 import { completion, restoreHistory, partition } from "../domain/history.ts";
 
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { tools } from "../adapters/pi/tools.js";
 import { revise } from "../domain/investigation.ts";

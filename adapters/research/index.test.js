@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, readFile, rename } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
@@ -9,7 +9,7 @@ import { createResearch } from "./index.js";
 
 async function scratch(t) {
   const dir = await mkdtemp(join(tmpdir(), "armillary-research-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   return dir;
 }
 const data = Buffer.from(

@@ -5,7 +5,9 @@
   <div id="benchmark-tabs" role="tablist" aria-label="Dataset"></div>
   <div id="benchmark-panel" role="tabpanel">
     <p id="benchmark-description">
-      <span></span> <a target="_blank" rel="noreferrer">Original benchmark</a>
+      <span></span>
+      <!-- svelte-ignore a11y_missing_attribute (URL follows the selected dataset) -->
+      <a target="_blank" rel="noreferrer">Original benchmark</a>
     </p>
     <div class="benchmark-tools">
       <input
@@ -31,9 +33,11 @@
   aria-labelledby="reference-label reference-claim"
 >
   <div class="report-sheet">
+    <!-- svelte-ignore a11y_autofocus (initial focus when the user opens this dialog) -->
     <button class="close" id="close-reference" aria-label="Close" autofocus
     ></button>
     <small id="reference-label">Full reference</small>
+    <!-- svelte-ignore a11y_missing_content (populated from the active document before display) -->
     <h3 id="reference-claim"></h3>
     <small id="reference-id"></small>
     <div id="reference-body" aria-live="polite"></div>
@@ -90,6 +94,7 @@
       copies are not affected.
     </p>
     <div>
+      <!-- svelte-ignore a11y_autofocus (initial focus when the user opens this dialog) -->
       <button
         class="control"
         popovertarget="delete-case"

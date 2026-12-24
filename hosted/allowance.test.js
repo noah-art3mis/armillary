@@ -1,6 +1,6 @@
 import * as diagnostics from "../diagnostics.js";
 import { tmpdir } from "node:os";
-import test from "node:test";
+import { test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { allowance } from "./allowance.js";
@@ -17,7 +17,7 @@ const config = {
 };
 function setup(t, settings = {}) {
   const db = new DatabaseSync(":memory:");
-  t.after(() => db.close());
+  t.onTestFinished(() => db.close());
   let now = Date.now();
   const policy = () =>
     allowance(db, { ...config, ...settings }, () => new Date(now));
@@ -226,14 +226,14 @@ test("search charges distinguish denial, receipt and replay without another requ
       { query: "flight", parent: "claim", purpose: "lookup" },
       { taskId },
     );
-  const log = t.mock.method(console, "error", () => {});
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const first = await search(1);
   const replay = await search(1);
   assert.equal(state.events[1].cost, 0.005);
   assert.deepEqual(replay, first);
   assert.equal(log.mock.calls.length, 1);
   assert.doesNotMatch(
-    JSON.stringify([log.mock.calls[0].arguments, replay]),
+    JSON.stringify([log.mock.calls[0], replay]),
     /PRIVATE_MARKER/,
   );
   await search(2);
