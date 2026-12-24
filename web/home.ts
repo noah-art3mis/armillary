@@ -69,9 +69,14 @@ export function installHome(session: HomeSession) {
   async function readConfig(): Promise<Configuration | undefined> {
     const revision = session.revision;
     const request = ++configRequest;
-    const config: Configuration = await api("/api/config");
-    if (session.revision === revision && request === configRequest)
-      return config;
+    const active = () =>
+      session.revision === revision && request === configRequest;
+    try {
+      const config: Configuration = await api("/api/config");
+      return active() ? config : undefined;
+    } catch (e) {
+      if (active()) throw e;
+    }
   }
 
   function updateSettings({
