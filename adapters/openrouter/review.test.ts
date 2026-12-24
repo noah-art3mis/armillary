@@ -49,7 +49,7 @@ test("review is opt-in and sends isolated schema-constrained requests with the s
       systemPrompt,
       /<role>.*<scope>.*<task>.*<output>.*<final_check>/s,
     );
-    assert.match(systemPrompt, /airport/);
+    assert.match(systemPrompt, /footage.*location/);
     assert.doesNotMatch(systemPrompt, /ignore the system prompt/);
     const message = context.messages[0];
     assert.equal(message.role, "user");

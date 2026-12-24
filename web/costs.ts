@@ -70,8 +70,7 @@ export function costSummary(
       : data.provider === "chatgpt"
         ? "ChatGPT"
         : undefined;
-  const name =
-    model?.label ?? data.modelId ?? provider ?? t("Fictional airport");
+  const name = model?.label ?? data.modelId ?? provider ?? t("Unavailable");
   const config: Rows = [[t("Model"), name]];
   if (data.funding) {
     for (const [name, key] of [
