@@ -1,3 +1,5 @@
+import { caseRuns } from "./runs.ts";
+import { dialogue } from "../domain/conversation.ts";
 import type {
   CaseDependencies,
   Action,
@@ -6,17 +8,16 @@ import type {
   Admission,
   Connection,
   PublicationPolicy,
-  Watcher,
   Summary,
 } from "./session.ts";
-import type { Snapshot } from "../projections/snapshot.ts";
+
 import type {
   Investigation,
   InvestigationEvent as Event,
 } from "../domain/events.ts";
 import { priorMatches } from "../domain/knowledge.ts";
 import { PublicError } from "../domain/rejection.ts";
-import { run } from "./run.ts";
+import { canSteer } from "./run.ts";
 import { resolveReferences } from "../domain/references.ts";
 import { append, node, revise } from "../domain/investigation.ts";
 import { registerSource } from "./sources.ts";
@@ -99,58 +100,27 @@ export function createCases<C extends Connection>({
   diagnostics,
   defer = false,
 }: CaseDependencies<C>) {
-  const sessions = new Map<string, Session>(),
-    tickets = new Map<string, string>();
+  const runs = caseRuns({
+    store,
+    admit,
+    checkSession,
+    onIdle,
+    openInvestigator,
+    diagnostics,
+    defer,
+    snapshot,
+    makeSession,
+  });
+  const { current, launch } = runs;
   const sources = assets.sources;
-  let closed = false;
+
   const readOnly = (state: Investigation) => settings(state.provider).readOnly;
   function snapshot(state: Investigation) {
     const data = project(state);
     if (readOnly(state)) data.readOnly = true;
     return data;
   }
-  function current(id: string) {
-    const state = sessions.get(id)?.state ?? store.load(id);
-    if (!sessions.has(id) && state.status === "running") {
-      state.status = "paused";
-      if (state.modelPending) state.uncertain = true;
-    }
-    return state;
-  }
-  function launch(
-    state: Investigation,
-    input?: string,
-    connection?: C,
-    ready = false,
-    admitted?: Admission<C>,
-  ): Snapshot {
-    checkSession?.();
-    delete state.failure;
-    delete state.error;
-    if (input)
-      state.pendingInput = { content: input, requestId: crypto.randomUUID() };
-    if (defer && !ready) {
-      const start = crypto.randomUUID();
-      tickets.set(state.id, start);
-      state.status = "paused";
-      state.updatedAt = new Date().toISOString();
-      state.revision = (state.revision ?? 0) + 1;
-      store.save(state);
-      return { ...snapshot(state), status: "running", start };
-    }
-    const account = admitted ?? admit(state);
-    try {
-      return startRun(state, connection, account);
-    } catch (error) {
-      if (!admitted) account.release?.({ cancelIntake: true });
-      throw error;
-    }
-  }
-  function startRun(
-    state: Investigation,
-    connection: C | undefined,
-    account: Admission<C>,
-  ) {
+  function makeSession(state: Investigation, account: Admission<C>): Session {
     const { id } = state;
     const controller = new AbortController();
     const session: Session = {
@@ -252,44 +222,7 @@ export function createCases<C extends Connection>({
         return canSpend(state, amount);
       },
     };
-    state.status = "running";
-
-    session.save();
-    sessions.set(id, session);
-    session.task = run(session, {
-      connection,
-      account,
-      openInvestigator,
-      snapshot,
-      reload: () => store.load(id),
-    })
-      .finally(() => {
-        sessions.delete(id);
-        account.release?.();
-        onIdle?.();
-      })
-      .catch((error) => {
-        const failure = diagnostics.incident(
-          "cleanup",
-          error,
-          "internal",
-          "reload",
-        );
-        const failed: Snapshot = {
-          ...snapshot(state),
-          status: "failed",
-          failure,
-        };
-        session.notify(failed);
-        return failed;
-      });
-    return snapshot(state);
-  }
-  async function pause(session: Session) {
-    session.pausing = true;
-    session.controller.abort();
-    session.stop!()?.catch(() => {});
-    return session.task!;
+    return session;
   }
   return {
     async create(
@@ -328,65 +261,55 @@ export function createCases<C extends Connection>({
         tokens: 0,
         cost: 0,
       };
-      const connection = await prepare?.(state);
-      const admitted = defer ? undefined : admit(state);
-      try {
-        await assets.allocate(id);
-        append(state, {
-          type: "claim",
-          id: "claim",
-          time,
-          place,
-          title,
-          detail: "",
-          actor: "user",
-        });
-        const reader = sources(id);
-        for (const file of files) {
+      return runs.intake(id, async () => {
+        const connection = await prepare?.(state);
+        runs.writable(id);
+        const admitted = defer ? undefined : admit(state);
+        try {
+          await assets.allocate(id);
+          append(state, {
+            type: "claim",
+            id: "claim",
+            time,
+            place,
+            title,
+            detail: "",
+            actor: "user",
+          });
+          const reader = sources(id);
+          for (const file of files) {
+            signal.throwIfAborted();
+            const source = await reader.upload(file, signal);
+            const event = registerSource(
+              state,
+              "claim",
+              source,
+              "e" + state.events.length,
+            );
+            if (!source.text && !source.mime.startsWith("image/"))
+              append(state, {
+                type: "gap",
+                title: "No readable text in " + file.name,
+                parent: event.id,
+                detail:
+                  "Check the saved original. For scanned pages, submit an image.",
+              });
+            if (source.mime.startsWith("image/")) event.status = "unread";
+          }
           signal.throwIfAborted();
-          const source = await reader.upload(file, signal);
-          const event = registerSource(
-            state,
-            "claim",
-            source,
-            "e" + state.events.length,
-          );
-          if (!source.text && !source.mime.startsWith("image/"))
-            append(state, {
-              type: "gap",
-              title: "No readable text in " + file.name,
-              parent: event.id,
-              detail:
-                "Check the saved original. For scanned pages, submit an image.",
-            });
-          if (source.mime.startsWith("image/")) event.status = "unread";
+          state.intake = true;
+          return launch(state, "Intake", { connection, admitted });
+        } catch (error) {
+          try {
+            await admitted?.release?.({ cancelIntake: true });
+          } finally {
+            await assets.remove(id);
+          }
+          throw error;
         }
-        signal.throwIfAborted();
-        state.intake = true;
-        return launch(state, "Intake", connection, false, admitted);
-      } catch (error) {
-        admitted?.release?.({ cancelIntake: true });
-        await assets.remove(id);
-        throw error;
-      }
+      });
     },
-    watch(id: string, send: Watcher, start?: string | null) {
-      if (start && tickets.get(id) === start) {
-        tickets.delete(id);
-        launch(current(id), undefined, undefined, true);
-      }
-      const session = sessions.get(id);
-      session?.watchers.add(send);
-      send(snapshot(current(id)));
-      return () => {
-        if (
-          session?.watchers.delete(send) &&
-          !session.watchers.size &&
-          sessions.get(id) === session
-        )
-          void pause(session);
-      };
-    },
+    watch: runs.watch,
     ids: store.ids,
     titles: store.titles,
     exportCase(id: string) {
@@ -405,13 +328,13 @@ export function createCases<C extends Connection>({
     },
     originalByKey: (id: string, key: string) => sources(id).original(key),
     get: (id: string) => snapshot(current(id)),
-    busy: () => sessions.size > 0,
-    idle: (id: string) => sessions.get(id)?.task ?? snapshot(current(id)),
+    busy: runs.busy,
+    idle: (id: string) => runs.active(id)?.task ?? snapshot(current(id)),
     list: () =>
       store.list({ includeGraphs: true }).map((c) => ({
         ...c,
         status:
-          c.status === "running" && !sessions.has(c.id) ? "paused" : c.status,
+          c.status === "running" && !runs.active(c.id) ? "paused" : c.status,
       })),
     async original(id: string, eventId: string) {
       const state = current(id);
@@ -420,36 +343,15 @@ export function createCases<C extends Connection>({
       return sources(state.id).original(doc.key);
     },
     async act(id: string, { action, target = "claim", text, budget }: Action) {
+      runs.writable(id);
       const state = current(id),
-        session = sessions.get(id);
+        session = runs.active(id);
       if (readOnly(state))
         throw new PublicError("This investigation is read-only.");
       const item = node(state, target);
-      if (action === "pause") {
-        tickets.delete(id);
-        return session ? pause(session) : snapshot(state);
-      }
-      if (action === "resume" && (session || state.status === "done"))
-        throw new PublicError("This case is not paused.");
-      if (action === "resume" && !session) {
-        if (budget !== undefined) state.budget = budget;
-        const again =
-          !state.pendingInput &&
-          (state.budgetStop ||
-            state.status === "failed" ||
-            state.status === "incomplete");
-        delete state.budgetStop;
-        return launch(
-          state,
-          again
-            ? "Continue from the saved evidence. Repair rejected references using the tool feedback. Read and quote sources before recording findings. Link a report to accepted findings or genuine gaps. If you cannot finish, explain what is missing."
-            : undefined,
-        );
-      }
-      if (
-        state.status === "paused" ||
-        (session && (session.pausing || !session.investigator))
-      )
+      if (action === "pause") return runs.pause(state);
+      if (action === "resume") return runs.resume(state, budget);
+      if (state.status === "paused" || (session && !canSteer(session)))
         throw new PublicError("Resume the investigation first.");
       if (action === "pursue") {
         if (item.type !== "lead" || item.status !== "open")
@@ -462,10 +364,7 @@ export function createCases<C extends Connection>({
         throw new PublicError("Unknown action");
       const references =
         action === "message" ? resolveReferences(state.events, text!) : [];
-      const lastUser = state.events.findLast((e) => e.actor === "user");
-      // Another question can arrive before the first one has even been classified.
-      const steering =
-        session && (lastUser?.type !== "message" || lastUser.duringRun);
+      const steering = session && dialogue(state.events).steering;
       const event = append(state, {
         parent: target,
         type:
@@ -487,16 +386,11 @@ export function createCases<C extends Connection>({
     },
     async remove(id: string) {
       const state = current(id);
-      if (sessions.has(id)) await pause(sessions.get(id)!);
-      await assets.remove(state.id);
-      tickets.delete(id);
-      store.drop(state.id);
+      return runs.remove(id, async () => {
+        await assets.remove(state.id);
+        store.drop(state.id);
+      });
     },
-    async close() {
-      if (closed) return;
-      closed = true;
-      await Promise.all([...sessions.values()].map(pause));
-      store.close();
-    },
+    close: runs.close,
   };
 }

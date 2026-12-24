@@ -120,11 +120,12 @@ export type Session = {
   signal: AbortSignal;
   metered: boolean;
   providerStatus?: number;
-  pausing?: boolean;
-  exhausted?: boolean;
+  stopReason?: "guest" | "budget" | "user";
+  phase?:
+    "connect" | "intake" | "runtime" | "investigate" | "closing" | "settled";
   task?: Promise<Snapshot>;
   investigator?: Investigator;
-  stop?(): Promise<void> | undefined;
+  stop?(): Promise<void>;
   copy(caseId: string, sourceId: string): Promise<Document>;
   recall(request: { query: string; caseId?: string }): { id: string }[];
   save(): void;

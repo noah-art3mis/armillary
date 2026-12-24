@@ -1,3 +1,4 @@
+import type { Turn } from "./conversation.ts";
 import type {
   Document,
   EventInput,
@@ -57,17 +58,12 @@ export function register(
   state.documents[source.id] = doc;
   return source;
 }
-export function awaitingIntent(state: Investigation) {
-  return state.events.find(
-    (e): e is Event<"message"> =>
-      e.type === "message" && e.actor === "user" && !e.intent,
-  );
-}
 export function classify(
   state: Investigation,
   args: { message: string; intent: Intent },
+  turn: Turn,
 ) {
-  const event = awaitingIntent(state);
+  const event = turn.kind === "classify" ? turn.message : undefined;
   if (!event || event.id !== args.message) {
     const kind =
       state.events.find((e) => e.id === args.message)?.type ?? "unknown";

@@ -5,7 +5,8 @@ export type PiConnection = Connection & {
   models: Models;
   model: { provider: string; modelId: string };
 };
-import { followUp } from "../../domain/history.ts";
+import { admitWork } from "../../application/run.ts";
+import { dialogue } from "../../domain/conversation.ts";
 import { join } from "node:path";
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/chord/context";
 import {
@@ -27,7 +28,7 @@ import { instructions } from "./prompt.ts";
 // reports final model cost after a turn, so a turn can cross the threshold.
 function guarded(models: Models, session: Session) {
   const gate: Models["streamSimple"] = (model, context, options) => {
-    if (!session.pausing && !session.exhausted && session.canSpend(0)) {
+    if (admitWork(session, 0)) {
       if (session.metered) {
         beginTurn(session.state);
         session.save();
@@ -43,12 +44,12 @@ function guarded(models: Models, session: Session) {
       return models.streamSimple(
         model,
         context,
-        followUp(session.state.events)
+        dialogue(session.state.events).turn.kind === "answer"
           ? { ...request, toolChoice: "none" }
           : request,
       );
     }
-    if (!session.pausing) session.exhausted = true;
+
     const output = createAssistantMessageEventStream();
     const zero = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
     output.push({

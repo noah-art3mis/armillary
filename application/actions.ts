@@ -1,3 +1,5 @@
+import { admitWork } from "./run.ts";
+import { operations, type Controls } from "./operations.ts";
 import type { Session } from "./session.ts";
 import type {
   Description,
@@ -7,7 +9,7 @@ import type {
 } from "../domain/events.ts";
 import { capture, organize } from "../domain/observation.ts";
 import { PublicError } from "../domain/rejection.ts";
-import { followUp } from "../domain/history.ts";
+import { dialogue } from "../domain/conversation.ts";
 import { validateReferences } from "../domain/premises.ts";
 import {
   append,
@@ -15,26 +17,25 @@ import {
   record,
   inactive,
   classify,
-  awaitingIntent,
 } from "../domain/investigation.ts";
 import { registerSource } from "./sources.ts";
 
-type Request =
+export type Request<K = string> =
   | [
       name: "classify",
       args: { message: string; intent: Intent; parent?: never },
-      key: string,
+      key: K,
     ]
-  | [name: "record", args: Parameters<typeof record>[1], key: string]
+  | [name: "record", args: Parameters<typeof record>[1], key: K]
   | [
       name: "quote",
       args: Parameters<typeof capture>[2] & { parent: string },
-      key: string,
+      key: K,
     ]
   | [
       name: "describe",
       args: { parent: string; links?: string[]; assertions: Description[] },
-      key: string,
+      key: K,
     ]
   | [
       name: "prior",
@@ -45,17 +46,17 @@ type Request =
         sourceId?: string;
         caseId?: string;
       },
-      key: string,
+      key: K,
     ]
   | [
       name: "search",
       args: { parent: string; query: string; purpose: string; url?: never },
-      key: string,
+      key: K,
     ]
   | [
       name: "read",
       args: { parent: string; url: string; purpose: string; query?: never },
-      key: string,
+      key: K,
     ];
 export function actions(
   session: Session,
@@ -64,54 +65,24 @@ export function actions(
   const { state, research, save } = session;
   let unavailable:
     { error: string; retryable: false; action: string } | undefined;
-  return async function execute(...[name, args, key]: Request) {
-    const old = state.operations[key];
-    // A previously recorded intent protects the external call even if the
-    // process exited between response receipt and Durable's transcript commit.
-    if (old) {
-      if (old.reply) return old.reply;
-      const action = node(state, old.id!);
-      action.status = "interrupted";
-      if (action.cost) state.uncertain = true;
-      action.detail =
-        "The previous attempt was interrupted. Its outcome is unknown.";
-      old.reply = encode(action.detail, true);
-      save();
-      return old.reply;
-    }
+  return operations(session, encode, dispatch);
+  async function dispatch(
+    ...[name, args, { reserve, finish }]: Request<Controls>
+  ) {
     let pending: InvestigationEvent<"search" | "note"> | undefined;
-    function finish(value: unknown, error = false) {
-      const reply = encode(value, error);
-      state.operations[key] = { reply };
-      // The intent is durable. A failed checkpoint must not erase the receipt
-      // or turn completed work into a rejected action. The next save includes it.
-      try {
-        save();
-      } catch (cause) {
-        (state.failures ??= []).push(
-          session.diagnostics.incident(
-            "tool_save",
-            cause,
-            "save_failed",
-            "reload",
-          ),
-        );
-      }
-      return reply;
-    }
     try {
-      if (session.pausing) throw new PublicError("Investigation paused.");
-      if (name === "classify") return finish(classify(state, args));
-      const pendingMessage = awaitingIntent(state);
-      if (pendingMessage)
+      if (session.stopReason) throw new PublicError("Investigation paused.");
+      const { turn } = dialogue(state.events);
+      if (name === "classify") return finish(classify(state, args, turn));
+      if (turn.kind === "classify")
         return finish(
           {
             error: "Classify the user message first.",
-            message: pendingMessage,
+            message: turn.message,
           },
           true,
         );
-      if (followUp(state.events))
+      if (turn.kind === "answer")
         return finish(
           {
             error:
@@ -160,8 +131,7 @@ export function actions(
       }
       if (name === "search" && unavailable) return finish(unavailable, true);
       const estimate = name === "search" ? research.prices.search : 0;
-      if (!session.canSpend(estimate)) {
-        session.exhausted = true;
+      if (!admitWork(session, estimate)) {
         throw new PublicError(
           "Budget reached. Ask to resume with a revised budget.",
         );
@@ -179,8 +149,7 @@ export function actions(
         actor: "reader",
         cost: estimate,
       });
-      state.operations[key] = { id: pending.id };
-      save();
+      reserve(pending);
       const signal = session.signal;
       if (pending.type === "search") {
         const { results, cost, excludedByDate } = await research.search(
@@ -210,10 +179,12 @@ export function actions(
         endPublishedDate: state.endPublishedDate,
         beforeFallback() {
           signal.throwIfAborted();
-          if (awaitingIntent(state) || inactive(state, read))
+          if (
+            dialogue(state.events).turn.kind === "classify" ||
+            inactive(state, read)
+          )
             throw new PublicError("The question changed before fallback.");
-          if (session.exhausted || !session.canSpend(research.prices.read)) {
-            session.exhausted = true;
+          if (!admitWork(session, research.prices.read)) {
             throw new PublicError("No budget for a fallback copy.");
           }
           read.cost = research.prices.read;
@@ -248,9 +219,10 @@ export function actions(
       return finish({ ...source, outgoing: leads });
     } catch (cause) {
       const error = cause as Error & { cost?: number; uncertain?: boolean };
-      const reason = session.pausing
-        ? "Investigation paused."
-        : session.diagnostics.safeMessage(name, error);
+      const reason =
+        session.stopReason === "user"
+          ? "Investigation paused."
+          : session.diagnostics.safeMessage(name, error);
       if (pending) {
         pending.status = inactive(state, pending) ?? "failed";
         if (error.uncertain) state.uncertain = true;
@@ -288,5 +260,5 @@ export function actions(
       }
       return finish(reason, true);
     }
-  };
+  }
 }
