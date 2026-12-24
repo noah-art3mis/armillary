@@ -54,13 +54,10 @@ export function sourceLink(value, local = false) {
   }
 }
 export function projectGraph(events, expanded, selected) {
-  const { conversation, verdict } = partition(events);
+  const { conversation, current, verdict } = partition(events);
   const nested = new Set(
-    events
-      .filter(
-        (e) =>
-          e.type === "assertion" && !["outdated", "stopped"].includes(e.status),
-      )
+    current
+      .filter((e) => e.type === "assertion")
       .flatMap((e) => e.links ?? []),
   );
   const followed = new Set(events.map((e) => e.parent));

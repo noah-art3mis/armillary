@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { evidenceCards } from "./projections.js";
+import { projectGraph } from "../projections/graph.js";
 
 test("evidence tracks active premises in reverse order, even before a verdict and in passage archives", () => {
   const events = [
@@ -52,4 +53,27 @@ test("evidence tracks active premises in reverse order, even before a verdict an
   assert.equal(final.f.edgeStance, "supports");
   assert.equal(final.other.edgeStance, "contradicts");
   assert.equal(Object.keys(final).length, 6);
+});
+
+test("an inactive assertion stays in the investigation without hiding its active observation", () => {
+  const events = [
+    { id: "claim", type: "claim" },
+    { id: "source", type: "source", parent: "claim" },
+    { id: "passage", type: "observation", parent: "source" },
+    { id: "old", type: "source", parent: "claim", status: "stopped" },
+    {
+      id: "assertion",
+      type: "assertion",
+      parent: "old",
+      links: ["passage"],
+    },
+  ];
+  const { records } = projectGraph(events, new Set());
+  assert.ok(records.assertion);
+  assert.ok(records.passage);
+  assert.deepEqual(Object.keys(evidenceCards(events)), [
+    "claim",
+    "passage",
+    "source",
+  ]);
 });
