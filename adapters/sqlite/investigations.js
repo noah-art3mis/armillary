@@ -5,6 +5,9 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
+// Increment when restored history or thumbnail rules change.
+const caseIndexVersion = 1;
+
 // Only the public investigation and private capture metadata live here.
 // Durable owns its execution checkpoints in each case directory.
 export function openStore(dir) {
@@ -40,10 +43,34 @@ export function openStore(dir) {
   const index = db.prepare(
     "INSERT INTO case_index(id,summary,graph) VALUES(?,?,?)",
   );
-  for (const { id } of db
-    .prepare("SELECT id FROM investigations EXCEPT SELECT id FROM case_index")
-    .all()) {
-    index.run(id, ...project(JSON.parse(select.get(id).data)));
+  try {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const { user_version: version } = db.prepare("PRAGMA user_version").get();
+      if (version !== caseIndexVersion) {
+        db.exec("DELETE FROM case_index");
+        for (const { id, data } of db
+          .prepare("SELECT id,data FROM investigations")
+          .iterate())
+          index.run(id, ...project(JSON.parse(data)));
+        db.exec(`PRAGMA user_version = ${caseIndexVersion}`);
+      } else {
+        // An older installation can invalidate rows using the existing triggers.
+        for (const { id } of db
+          .prepare(
+            "SELECT id FROM investigations EXCEPT SELECT id FROM case_index",
+          )
+          .all())
+          index.run(id, ...project(JSON.parse(select.get(id).data)));
+      }
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  } catch (error) {
+    db.close();
+    throw error;
   }
   const drop = db.prepare("DELETE FROM investigations WHERE id=?");
   const all = db.prepare(
