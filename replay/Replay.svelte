@@ -316,8 +316,7 @@
         (id) => inspect(id),
         dismiss,
         current.cards,
-        previous,
-        camera,
+        { previous, camera },
       );
       bindHover(current.cards);
       if (selected && current.records[selected]) {

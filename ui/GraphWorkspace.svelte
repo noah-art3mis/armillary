@@ -1,4 +1,11 @@
 <script lang="ts">
+  import { methodState } from "../ui/method-state.svelte.ts";
+  import CameraControls from "./CameraControls.svelte";
+  import LayoutButtons from "./LayoutButtons.svelte";
+  import {
+    graphState,
+    workbenchControls as controls,
+  } from "./graph-state.svelte.ts";
   import { labels } from "./labels.svelte.ts";
   import { icon } from "../web/icons.ts";
   import type { Snippet } from "svelte";
@@ -44,29 +51,25 @@
       role="group"
       aria-label={labels.t("Graph layout")}
     >
-      <div class={["control-row", { "graph-pair": live }]}>
-        <button class={{ quiet: live }} data-layout="Pyramid">
-          <span aria-hidden="true">△</span>
-          {labels.t("Pyramid")}
-        </button>
-        {#if !live}
-          <button data-layout="Radial">
-            <span aria-hidden="true">◎</span> Radial
-          </button>
-        {/if}
-        <button class={{ quiet: live }} data-layout="Constellation">
-          <span aria-hidden="true">✺</span>
-          {labels.t("Constellation")}
-        </button>
-      </div>
+      <LayoutButtons
+        {live}
+        view={controls.layout}
+        choose={(view) => controls.choose?.(view)}
+      />
       {#if live}<div class="control-row graph-pair">
-          <button id="open-investigation" class="quiet" aria-pressed="true">
+          <button
+            id="open-investigation"
+            class="quiet"
+            aria-pressed={!graphState.evidence}
+            onclick={() => graphState.project(false)}
+          >
             {@html icon("search")}
             {labels.t("Investigation")}
           </button><button
             id="open-evidence"
             class="quiet"
-            aria-pressed="false"
+            aria-pressed={graphState.evidence}
+            onclick={() => graphState.project(true)}
           >
             {@html icon("evidence")}
             {labels.t("Evidence")}
@@ -83,9 +86,19 @@
             {labels.t("Browse")}
           </button><button
             id="branches-toggle"
+            disabled={graphState.evidence}
+            onclick={() => graphState.toggleBranches()}
             class="quiet"
-            aria-label={labels.t("Expand all branches")}
-            title={labels.t("Expand all branches")}
+            aria-label={labels.t(
+              graphState.expanded
+                ? "Collapse all branches"
+                : "Expand all branches",
+            )}
+            title={labels.t(
+              graphState.expanded
+                ? "Collapse all branches"
+                : "Expand all branches",
+            )}
           >
             <svg
               aria-hidden="true"
@@ -96,8 +109,14 @@
               stroke-linecap="round"
               stroke-linejoin="round"
             >
-              <path d="M6 9l6-6 6 6M6 15l6 6 6-6" />
-            </svg><span>{labels.t("Expand all")}</span>
+              <path
+                d={graphState.expanded
+                  ? "M6 4l6 6 6-6M6 20l6-6 6 6"
+                  : "M6 9l6-6 6 6M6 15l6 6 6-6"}
+              />
+            </svg><span>
+              {labels.t(graphState.expanded ? "Collapse all" : "Expand all")}
+            </span>
           </button>{/if}
         <button
           id="notes-toggle"
@@ -135,7 +154,12 @@
     <div class="relative">
       <div class="left relative min-w-0 [--camera-space:150px]">
         <div class="relative">
-          <div class="map relative">
+          <div
+            class={[
+              "map relative",
+              { panning: controls.panning, tracing: controls.tracing },
+            ]}
+          >
             <div class="plane absolute inset-0">
               <svg class="absolute inset-0 size-full" aria-hidden="true"></svg>
             </div>
@@ -146,7 +170,7 @@
             data-above={replay?.detailAbove === undefined
               ? undefined
               : String(replay.detailAbove)}
-            id="detail"
+            id={methodState.visible ? undefined : "detail"}
             aria-labelledby="detail-title"
             class={[
               "z-10 rounded-lg p-4",
@@ -156,12 +180,12 @@
             <button
               class="close"
               type="button"
-              id="dismiss"
+              id={methodState.visible ? undefined : "dismiss"}
               aria-label={labels.t("Close")}
               onclick={replay?.dismiss}
             ></button>
             <div
-              id="inspector"
+              id={methodState.visible ? undefined : "inspector"}
               aria-live="polite"
               class={{ "wrap-anywhere": !!replay }}
             >
@@ -170,7 +194,7 @@
             <div class="mt-3 flex items-center gap-4">
               <button
                 class={{ control: live, compact: live }}
-                id="connections"
+                id={methodState.visible ? undefined : "connections"}
                 aria-controls={replay ? "related" : undefined}
                 aria-expanded={replay?.expanded}
                 onclick={replay?.toggleConnections}
@@ -194,45 +218,7 @@
               </button>
             </div>
           {/if}
-          <button
-            id="center-map"
-            data-camera="center-map"
-            title={labels.t("Recenter (Home)")}
-          >
-            {labels.t("Recenter")}
-          </button>
-          <div class="zoom-tools">
-            <button
-              id="zoom-out"
-              data-camera="zoom-out"
-              aria-label={labels.t("Zoom out")}
-            >
-              −
-            </button><button
-              id="pan-mode"
-              data-camera="pan-mode"
-              aria-pressed="false"
-            >
-              Pan
-            </button><button
-              id="zoom-in"
-              data-camera="zoom-in"
-              aria-label={labels.t("Zoom in")}
-            >
-              +
-            </button>
-          </div>
-          <button
-            id="minimap"
-            data-camera="minimap"
-            aria-label="Minimap"
-            title="Click to navigate"
-          >
-            <svg viewBox="0 0 100 60" aria-hidden="true">
-              <g></g>
-              <rect />
-            </svg>
-          </button>
+          <CameraControls {controls} />
         </div>
       </div>
       <div class="notes-slot">

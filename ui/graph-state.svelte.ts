@@ -10,3 +10,14 @@ class GraphState {
   toggleBranches!: () => void;
 }
 export const graphState = new GraphState();
+
+export class GraphControls {
+  layout = $state("Pyramid");
+  tracing = $state(false);
+  panning = $state(false);
+  choose?: (view: string) => void;
+  zoom?: (ratio: number) => void;
+  center?: () => void;
+  navigate?: (event: MouseEvent) => void;
+}
+export const workbenchControls = new GraphControls();

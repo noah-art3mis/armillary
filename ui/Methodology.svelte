@@ -1,13 +1,26 @@
 <script lang="ts">
+  import { methodState as method } from "./method-state.svelte.ts";
+  import MethodReader from "../prototype/MethodReader.svelte";
+  import MethodLinks from "../prototype/MethodLinks.svelte";
+  import LayoutButtons from "./LayoutButtons.svelte";
+  import CameraControls from "./CameraControls.svelte";
+  const controls = method.controls;
   import { labels } from "./labels.svelte.ts";
-  let { live = false, back = "#start", inspector }: { inspector?: import("svelte").Snippet; back?: string; live?: boolean } =
-    $props();
+  let {
+    live = false,
+    back = "#start",
+    inspector,
+  }: {
+    inspector?: import("svelte").Snippet;
+    back?: string;
+    live?: boolean;
+  } = $props();
 </script>
 
 <main
   id="methodology"
   class="py-5 px-[clamp(14px,_3vw,_52px)] max-w-[1800px] m-auto"
-  hidden
+  hidden={!method.visible}
 >
   <a class="text-[14px]" href={back}>← Back to investigation</a>
   <button
@@ -25,35 +38,79 @@
   <div
     class="method-heading flex items-center flex-wrap gap-2 mt-3 mb-4.5 mx-0 [@media(max-width:850px)]:clear-both [@media(max-width:850px)]:mb-3"
   >
-    <!-- svelte-ignore a11y_missing_content (populated from the active document before display) -->
     <h1
       class="mr-auto text-[clamp(26px,_3vw,_44px)] text-balance [@media(max-width:850px)]:w-full"
-    ></h1>
+    >
+      {method.title}
+    </h1>
   </div>
   <div
     class="method-body grid grid-cols-[minmax(0,_1fr)_clamp(280px,_24vw,_360px)] gap-5 [@media(max-width:850px)]:block"
   >
-    <div class="canvas left">
-      <div
-        class="graph-controls relative top-auto flex items-center justify-center"
-        role="group"
-        aria-label={labels.t("Graph layout")}
-      >
-        <div class="control-row method-switch"></div>
-      </div>
-      <div class="relative">
+    {#if method.visible}
+      <div class="canvas left">
         <div
-          class="map relative h-[calc(100dvh_-_248px)] min-h-[450px] [@media(max-width:850px)]:min-h-[360px]"
+          class="graph-controls relative top-auto flex items-center justify-center"
+          role="group"
+          aria-label={labels.t("Graph layout")}
         >
-          <div class="plane absolute inset-0">
-            <svg class="absolute inset-0 size-full" aria-hidden="true"></svg>
+          <LayoutButtons
+            {live}
+            method
+            view={controls.layout}
+            choose={(view) => controls.choose?.(view)}
+          />
+        </div>
+        <div class="relative">
+          <div
+            class={[
+              "map relative h-[calc(100dvh_-_248px)] min-h-[450px] [@media(max-width:850px)]:min-h-[360px]",
+              { panning: controls.panning, tracing: controls.tracing },
+            ]}
+          >
+            <div class="plane absolute inset-0">
+              <svg class="absolute inset-0 size-full" aria-hidden="true"></svg>
+            </div>
           </div>
+          <section
+            id="detail"
+            hidden={!method.item}
+            aria-labelledby="detail-title"
+            class="z-10 rounded-lg p-4"
+          >
+            <button
+              id="dismiss"
+              class="close"
+              type="button"
+              aria-label={labels.t("Close")}
+              onclick={method.close}
+            ></button>
+            <div id="inspector" tabindex="-1" aria-live="polite">
+              {#if inspector}
+                {@render inspector()}
+              {:else if method.item && method.links}
+                <MethodReader item={method.item} preview={false} />
+                <MethodLinks {...method.links} />
+              {/if}
+            </div>
+            <div class="mt-3 flex items-center gap-4">
+              <button
+                class={{ control: live, compact: live }}
+                id="connections"
+                onclick={method.showConnections}
+              >
+                {labels.t("Connections")}
+              </button>
+            </div>
+          </section>
+        </div>
+        <div
+          class="method-camera flex items-center flex-wrap gap-2 justify-center p-2.5 [@media(max-width:850px)]:gap-1 [@media(max-width:850px)]:py-1.5 [@media(max-width:850px)]:px-0"
+        >
+          <CameraControls {controls} method />
         </div>
       </div>
-      <div
-        class="method-camera flex items-center flex-wrap gap-2 justify-center p-2.5 [@media(max-width:850px)]:gap-1 [@media(max-width:850px)]:py-1.5 [@media(max-width:850px)]:px-0"
-      ></div>
-    </div>
+    {/if}
     <nav
       id="method-outline"
       class="overflow-auto overscroll-contain border-l border-line ps-3.5 pe-1 h-[max(550px,_calc(100dvh_-_148px))] backdrop:bg-[#0006] [@media(max-width:850px)]:fixed [@media(max-width:850px)]:top-0 [@media(max-width:850px)]:right-0 [@media(max-width:850px)]:bottom-0 [@media(max-width:850px)]:left-auto [@media(max-width:850px)]:m-0 [@media(max-width:850px)]:bg-panel [@media(max-width:850px)]:w-[min(340px,_90vw)] [@media(max-width:850px)]:h-dvh [@media(max-width:850px)]:ps-4 [@media(max-width:850px)]:pe-4 [@media(max-width:850px)]:py-4 [@media(max-width:850px)]:border-y-0 [@media(max-width:850px)]:border-r-0"

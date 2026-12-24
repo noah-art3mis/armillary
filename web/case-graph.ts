@@ -1,4 +1,5 @@
-import { pulse, type Link } from "./pulse.ts";
+import { graphState } from "../ui/graph-state.svelte.ts";
+import { pulse } from "./pulse.ts";
 import { graph, type Camera } from "../prototype/graph.ts";
 import { graphTools } from "./controls.ts";
 import { element as $ } from "./elements.ts";
@@ -35,7 +36,7 @@ export function caseGraph({
   let canvas: ReturnType<typeof graph> | null;
   const expanded = new Set<string>();
   let allBranches = false;
-  const camera: Camera & { projection?: boolean } = {
+  const camera: Camera = {
     held: false,
     hold() {
       camera.held = true;
@@ -58,76 +59,52 @@ export function caseGraph({
       for (const e of current.events)
         if (e.type === "claim" || e.type === "question") expanded.add(e.id);
     const map = $("workbench").querySelector<HTMLElement>(".map")!;
-    $("open-investigation").setAttribute(
-      "aria-pressed",
-      String(!camera.projection),
-    );
-    $("open-evidence").setAttribute(
-      "aria-pressed",
-      String(!!camera.projection),
-    );
-    cards = camera.projection
+    cards = graphState.evidence
       ? evidenceCards(current.events, t, view.snapshot)
       : mapEvents(current.events, expanded, selected, t, view.snapshot);
 
-    const toggle = $<HTMLButtonElement>("branches-toggle");
+    graphState.expanded = expanded.size > 0;
     camera.singleBranch =
-      !camera.projection &&
+      !graphState.evidence &&
       current.status === "running" &&
       Object.values(cards).filter((card) => card.kind === "Question").length ===
         1;
-    toggle.disabled = Boolean(camera.projection);
-    toggle.title = expanded.size
-      ? t("Collapse all branches")
-      : t("Expand all branches");
-    toggle.setAttribute("aria-label", toggle.title);
-    toggle.querySelector("span")!.textContent = expanded.size
-      ? t("Collapse all")
-      : t("Expand all");
-    toggle
-      .querySelector("path")!
-      .setAttribute(
-        "d",
-        expanded.size
-          ? "M6 4l6 6 6-6M6 20l6-6 6 6"
-          : "M6 9l6-6 6 6M6 15l6 6 6-6",
-      );
+    graphState.busy = current.status === "running" && !current.readOnly;
+    graphState.lost = workspace.lost;
+    const latest = current.events.at(-1);
+    graphState.agent =
+      (current.status === "running" || workspace.playback) &&
+      latest?.actor &&
+      ["investigator", "reader", "reviewer"].includes(latest.actor)
+        ? latest.id
+        : undefined;
     canvas = graph(
       map,
-      (id: string, event: PointerEvent) => {
-        if (!event.detail || event.pointerType === "touch" || workspace.playing)
+      (id: string, event: MouseEvent) => {
+        if (
+          !event.detail ||
+          (event instanceof PointerEvent && event.pointerType === "touch") ||
+          workspace.playing
+        )
           select(id);
       },
       () => select(null),
       cards,
-      prior,
-      camera,
-      (links: Link[], motion: MediaQueryList, signal: AbortSignal) =>
-        pulse(
-          links,
-          cards,
-          $<HTMLInputElement>("animate-connections"),
-          motion,
-          signal,
-        ),
+      {
+        previous: prior,
+        camera,
+        decorateLinks: (links, motion, signal) =>
+          pulse(
+            links,
+            cards,
+            $<HTMLInputElement>("animate-connections"),
+            motion,
+            signal,
+          ),
+      },
     );
-    document
-      .getElementById("node-claim")
-      ?.setAttribute(
-        "aria-busy",
-        String(current.status === "running" && !current.readOnly),
-      );
     refreshPins();
     for (const id of Object.keys(cards)) bindPreview($("node-" + id), id);
-    const latest = current.events.at(-1);
-    if (
-      (current.status === "running" || workspace.playback) &&
-      latest?.actor &&
-      ["investigator", "reader", "reviewer"].includes(latest.actor)
-    )
-      document
-        .getElementById("node-" + latest.id)
-        ?.setAttribute("data-agent", "");
     canvas.select(selected);
     if (focus) document.getElementById(focus)?.focus({ preventScroll: true });
     sheet.update(current, t, cards, selected);
@@ -147,7 +124,7 @@ export function caseGraph({
       previous && previous.id !== id && extractedLink(previous);
     changeSelection(id);
     const reveal = id && !cards[id];
-    if (reveal && camera.projection) camera.projection = undefined;
+    if (reveal && graphState.evidence) graphState.evidence = false;
     if (reveal) expanded.add(thread(current.events, id)!);
     if (reveal || leavingLink) draw();
     else sheet.update(current, t, cards, id);
@@ -156,7 +133,7 @@ export function caseGraph({
     detail();
     if (id) $("inspector").focus({ preventScroll: true });
   }
-  $("branches-toggle").onclick = () => {
+  graphState.toggleBranches = () => {
     allBranches = !expanded.size;
     expanded.clear();
     draw();
@@ -165,27 +142,26 @@ export function caseGraph({
     else if (selected) detail();
   };
   graphTools();
-  for (const id of ["open-investigation", "open-evidence"]) {
-    const button = $(id);
-    button.onclick = () => {
-      const evidence = id === "open-evidence";
-      if (Boolean(camera.projection) === evidence) return;
-      camera.projection = evidence;
-      camera.held = false;
-      draw();
-      const selected = view.selection();
-      if (selected && !cards[selected]) select(null);
-    };
-  }
+  graphState.project = (evidence) => {
+    if (graphState.evidence === evidence) return;
+    graphState.evidence = evidence;
+    camera.held = false;
+    draw();
+    const selected = view.selection();
+    if (selected && !cards[selected]) select(null);
+  };
 
   function reset() {
     canvas?.destroy();
     canvas = null;
     camera.held = false;
     camera.positions?.clear();
-    camera.projection = undefined;
+    graphState.evidence = false;
     expanded.clear();
     allBranches = false;
+    graphState.expanded = false;
+    graphState.affected = new Set();
+    graphState.step = graphState.agent = undefined;
     cards = {};
   }
   return {
@@ -199,7 +175,7 @@ export function caseGraph({
       return cards;
     },
     get evidence() {
-      return !!camera.projection;
+      return graphState.evidence;
     },
   };
 }

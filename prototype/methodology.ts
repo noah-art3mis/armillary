@@ -1,6 +1,5 @@
-import { mount, unmount } from "svelte";
-import MethodLinks from "./MethodLinks.svelte";
-import MethodReader from "./MethodReader.svelte";
+import { flushSync, mount, unmount } from "svelte";
+import { methodState as method } from "../ui/method-state.svelte.ts";
 import MethodOutline from "./MethodOutline.svelte";
 import { element as $ } from "../web/elements.ts";
 import { graph, type Card } from "./graph.ts";
@@ -9,45 +8,17 @@ import { icon } from "../web/icons.ts";
 import horizon from "./assets/horizon.svg?raw";
 
 export type Topic = Card & { href?: string; icon: () => string };
-type Renderer = (body: HTMLElement, item: Topic) => HTMLElement;
 
-export function mountMethodology(live = false) {
+export function mountMethodology() {
   const page = $("methodology");
   const outline = page.querySelector<HTMLElement>("#method-outline")!;
 
-  const reader = $("inspector");
-  const panel = $("detail");
   const dialog = $<HTMLDialogElement>("relations");
-  const dismiss = $("dismiss"),
-    connections = $("connections");
-
-  const map = page.querySelector<HTMLElement>(".map")!;
   const source = document.importNode(
     $<HTMLTemplateElement>("method-data").content,
     true,
   );
-  page.querySelector("h1")!.textContent =
-    source.querySelector("h1")!.textContent;
-  const workbench = $("workbench");
-  for (const name of ["Pyramid", "Constellation"]) {
-    const button = workbench
-      .querySelector('[data-layout="' + name + '"]')!
-      .cloneNode(true);
-    page.querySelector(".method-switch")!.append(button);
-  }
-  for (const name of [
-    "zoom-out",
-    "pan-mode",
-    "zoom-in",
-    "center-map",
-    "minimap",
-  ]) {
-    const control = workbench
-      .querySelector('[data-camera="' + name + '"]')!
-      .cloneNode(true) as Element;
-    control.removeAttribute("id");
-    page.querySelector(".method-camera")!.append(control);
-  }
+  method.title = source.querySelector("h1")!.textContent;
 
   // Each section groups ideas. Each list item describes how one reference
   // relates to the idea directly above it in docs/methodology.md.
@@ -109,20 +80,8 @@ export function mountMethodology(live = false) {
     selected: string | null,
     visible: Record<string, Topic>;
 
-  let render: Renderer | undefined;
-  let detailView: Record<string, unknown> | undefined;
-  let previewView: Record<string, unknown> | undefined;
-  let linksView: Record<string, unknown> | undefined;
-
-  function clearViews() {
-    if (detailView) void unmount(detailView);
-    if (previewView) void unmount(previewView);
-    if (linksView) void unmount(linksView);
-    detailView = previewView = linksView = undefined;
-  }
-  function useMethodInspector(renderer: Renderer) {
-    render = renderer;
-  }
+  method.close = close;
+  method.showConnections = () => dialog.showModal();
 
   function related(id: string) {
     return [records[id].parent, ...children(id)].filter(
@@ -139,47 +98,21 @@ export function mountMethodology(live = false) {
     selected = id;
     canvas!.select(id);
 
-    clearViews();
-    reader.replaceChildren();
-    if (render) render(reader, records[id]).id = "detail-title";
-    else
-      detailView = mount(MethodReader, {
-        target: reader,
-        props: { item: records[id], preview: false },
-      });
-    linksView = mount(MethodLinks, {
-      target: reader,
-      props: { ids: related(id), records, select: follow },
+    flushSync(() => {
+      method.item = records[id];
+      method.links = { ids: related(id), records, select: follow };
     });
-    reader.tabIndex = -1;
-    panel.hidden = false;
-    panel.scrollTop = 0;
-    reader.focus({ preventScroll: true });
+    $("detail").scrollTop = 0;
+    $("inspector").focus({ preventScroll: true });
   }
   function close() {
     hidePreview();
-    panel.hidden = true;
+    method.item = method.links = undefined;
     const prior = selected;
     selected = null;
     canvas?.select(null);
     if (prior)
       document.getElementById("node-" + prior)?.focus({ preventScroll: true });
-  }
-  function showConnections() {
-    $("relations-title").textContent = records[selected!].label;
-    const target = $("relationships");
-    target.replaceChildren();
-    const links = mount(MethodLinks, {
-      target,
-      props: {
-        ids: related(selected!),
-        records,
-        select: follow,
-        withKinds: true,
-      },
-    });
-    dialog.addEventListener("close", () => void unmount(links), { once: true });
-    dialog.showModal();
   }
   function escape(e: KeyboardEvent) {
     if (
@@ -203,18 +136,12 @@ export function mountMethodology(live = false) {
       for (const child of children(id)) visit(child, id, thread ?? child);
     }
     visit(active);
-    canvas = graph(map, inspect, close, visible);
-    for (const [id, item] of Object.entries(visible))
-      bindPopover($("node-" + id), (body) => {
+    const map = page.querySelector<HTMLElement>(".map")!;
+    canvas = graph(map, inspect, close, visible, { controls: method.controls });
+    for (const id of Object.keys(visible))
+      bindPopover($("node-" + id), () => {
         if (canvas?.captured) return;
-        if (render) render(body, item);
-        else {
-          if (previewView) void unmount(previewView);
-          previewView = mount(MethodReader, {
-            target: body,
-            props: { item, preview: true },
-          });
-        }
+        flushSync(() => (method.preview = visible[id]));
         return page;
       });
   }
@@ -238,60 +165,29 @@ export function mountMethodology(live = false) {
   }
   narrow.addEventListener("change", positionOutline);
   positionOutline();
-  const heading = page.querySelector(".method-heading")!;
-  const body = page.querySelector(".method-body")!;
-  // Borrow the workbench's inspector for this route, preserving a pinned
-  // investigation and its event handlers across history navigation.
-  function mountPanel() {
-    const home = panel.parentNode!;
-    const original = [...reader.childNodes];
-    const oldClose = dismiss.onclick,
-      oldConnections = connections.onclick;
-    const hidden = panel.hidden,
-      linked = connections.hidden;
-    map.parentNode!.append(panel);
-    connections.hidden = false;
-    connections.onclick = showConnections;
-    dismiss.onclick = close;
-    document.addEventListener("keydown", escape, true);
-    return () => {
+  function showMethodology(show: boolean) {
+    if (show === method.visible) return;
+    if (show) {
+      flushSync(() => (method.visible = true));
+      document.addEventListener("keydown", escape, true);
+      draw();
+    } else {
+      if (outline.matches(":popover-open")) outline.hidePopover();
       document.removeEventListener("keydown", escape, true);
       hidePreview();
       dialog.close();
-      connections.hidden = linked;
-      connections.onclick = oldConnections;
-      dismiss.onclick = oldClose;
-      clearViews();
-      reader.replaceChildren(...original);
-      home.append(panel);
-      panel.hidden = hidden;
-    };
-  }
-  let restorePanel: (() => void) | undefined;
-  function showMethodology(show: boolean) {
-    page.hidden = !show;
-    if (page.hidden) {
-      if (outline.matches(":popover-open")) outline.hidePopover();
-      restorePanel?.();
-      restorePanel = undefined;
+      method.item = method.links = method.preview = undefined;
+      selected = null;
       canvas?.destroy();
       canvas = null;
-      heading.remove();
-      body.remove();
-    } else if (!canvas) {
-      page.append(heading, body);
-      restorePanel = mountPanel();
-      draw();
+      flushSync(() => (method.visible = false));
     }
   }
-  showMethodology(false);
   return {
     showMethodology,
-    useMethodInspector,
     destroy() {
       showMethodology(false);
       narrow.removeEventListener("change", positionOutline);
-      page.append(heading, body);
       void unmount(navigation);
     },
   };

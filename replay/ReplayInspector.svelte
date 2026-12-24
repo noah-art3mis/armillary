@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { methodState } from "../ui/method-state.svelte.ts";
   import { publisher } from "./threads.ts";
   import type { ReplayView } from "./view.ts";
 
@@ -55,7 +56,9 @@
   <p>{t(label)} {@render chip(key, sourceLabel(key))}</p>
 {/snippet}
 
-<code id="detail-title">{item.code} · {item.kindName}</code>
+<code id={methodState.visible ? undefined : "detail-title"}>
+  {item.code} · {item.kindName}
+</code>
 {#if item.detail !== source?.hostname}<blockquote>
     {item.detail}
   </blockquote>{/if}

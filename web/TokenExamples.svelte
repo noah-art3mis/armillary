@@ -1,7 +1,7 @@
 <script lang="ts">
   import { labels } from "../ui/labels.svelte.ts";
-  import { graphCard } from "../prototype/graph.ts";
-  import type { InvestigationEvent } from "../domain/events.ts";
+  import GraphCard from "../ui/GraphCard.svelte";
+  import LayoutButtons from "../ui/LayoutButtons.svelte";
   import { mapEvents } from "./events.ts";
   import Journal from "./Journal.svelte";
   import type { LogState } from "./journal.ts";
@@ -9,17 +9,6 @@
 
   let { renderInspector }: { renderInspector: RenderInspector } = $props();
   const records = mapEvents(examples, new Set(["claim", "question"]));
-  const layoutBar = document.querySelector(
-    "#example [data-layout]",
-  )!.parentElement!;
-  const layoutButtons = Array.from(
-    layoutBar.querySelectorAll<HTMLButtonElement>(":scope > button"),
-    (button) => ({
-      labelMarkup: button.innerHTML,
-      layout: button.dataset.layout!,
-      className: button.className,
-    }),
-  );
   let view = $state("Pyramid");
   let dialog: HTMLDialogElement;
   let body: HTMLElement;
@@ -36,15 +25,6 @@
     dialog.scrollTop = 0;
   }
 
-  function attachCard(event: InvestigationEvent) {
-    return (host: HTMLElement) => {
-      const card = graphCard(records[event.id]);
-      card.dataset.type = event.type;
-      card.onclick = () => open(event.id);
-      host.append(card);
-      return () => card.remove();
-    };
-  }
   const logState: LogState = {
     id: "sample",
     events: examples.filter((e) =>
@@ -67,22 +47,15 @@
 <section class="token-examples">
   <h3>Investigation cards</h3>
   <div class="graph-controls">
-    <div class={layoutBar.className}>
-      {#each layoutButtons as button (button.layout)}
-        <button
-          class={button.className}
-          data-layout={button.layout}
-          aria-pressed={view === button.layout}
-          onclick={() => (view = button.layout)}
-        >
-          {@html button.labelMarkup}
-        </button>
-      {/each}
-    </div>
+    <LayoutButtons live {view} choose={(layout) => (view = layout)} />
   </div>
   <div class="map" data-view={view}>
     {#each examples as event (event.id)}
-      <div class="contents" {@attach attachCard(event)}></div>
+      <GraphCard
+        item={records[event.id]}
+        type={event.type}
+        onclick={() => open(event.id)}
+      />
     {/each}
   </div>
   <dialog aria-labelledby="sample-title" bind:this={dialog}>
