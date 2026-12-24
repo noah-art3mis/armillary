@@ -51,28 +51,16 @@ const fonts = [
       ') format("woff2")}',
   )
   .join("");
-const licenses =
-  "franc-min\n" +
-  read("licenses/franc-min.txt") +
-  "\n" +
-  ["n-gram", "trigram-utils", "collapse-white-space"]
-    .map((pkg) => pkg + "\n" + read("node_modules/" + pkg + "/license"))
-    .join("\n") +
-  "\n" +
-  [
+// Vite collects notices for imported modules. Embedded fonts, data and the
+// separately distributed franc-min license are outside its module graph.
+const embedded = [
+  read("licenses/franc-min.txt"),
+  ...[
     "@fontsource-variable/fraunces",
     "@fontsource/ibm-plex-mono",
     "@fontsource/ibm-plex-sans",
-    "zod",
-    "d3-ease",
-    "d3-force",
-    "d3-timer",
-    "d3-dispatch",
-    "d3-quadtree",
-  ]
-    .map((pkg) => pkg + "\n" + read("node_modules/" + pkg + "/LICENSE"))
-    .join("\n");
-
+  ].map((pkg) => pkg + "\n" + read("node_modules/" + pkg + "/LICENSE")),
+].join("\n");
 const template = read("ui/index.html")
   .replace(
     "ICON_DATA",
@@ -92,6 +80,7 @@ async function bundle(target) {
     plugins: [svelte({ configFile: false }), tailwind()],
     build: {
       write: false,
+      license: true,
       lib: { entry: target + "/main.ts", name: "Armillary", formats: ["iife"] },
     },
     define: { "process.env.NODE_ENV": JSON.stringify("production") },
@@ -100,10 +89,13 @@ async function bundle(target) {
   const js = files.find((file) => file.type === "chunk").code;
   const css =
     fonts + files.find((file) => file.fileName.endsWith(".css")).source;
-  return { css, js };
+  const notices = files.find(
+    (file) => file.fileName === ".vite/license.md",
+  ).source;
+  return { css, js, licenses: embedded + "\n" + notices };
 }
 async function offline(target, file) {
-  const { css, js } = await bundle(target);
+  const { css, js, licenses } = await bundle(target);
   const html =
     template
       .replace("<!-- HEAD -->", () => "<style>" + css + "</style>")
@@ -116,7 +108,7 @@ async function offline(target, file) {
           '"></script>',
       ) +
     "\n<!--\n" +
-    licenses +
+    licenses.replaceAll("-->", "-- >") +
     "\n-->";
   writeFileSync("dist/" + file, html);
   return html;
@@ -124,7 +116,7 @@ async function offline(target, file) {
 async function live() {
   const out = "dist/local/";
   mkdirSync(out, { recursive: true });
-  const { css, js } = await bundle("web");
+  const { css, js, licenses } = await bundle("web");
   for (const file of ["share.png", "touch.png"])
     copyFileSync("prototype/assets/" + file, out + file);
   const html = template
@@ -133,7 +125,7 @@ async function live() {
       '<link rel="apple-touch-icon" href="/touch.png"><meta property="og:image" content="/share.png"><meta name="twitter:card" content="summary_large_image"><link rel="stylesheet" href="./app.css">',
     )
     .replace("<!-- ENTRY -->", '<script defer src="./app.js"></script>');
-  const notices = ["NOTICE", "LICENSE"]
+  const notices = ["NOTICE"]
     .map((file) => read("node_modules/@paper-design/shaders/" + file))
     .concat(
       ["d3-celestial", "hyg-stars", "shadcn"].map((file) =>
@@ -144,7 +136,10 @@ async function live() {
   writeFileSync(out + "app.css", css);
   writeFileSync(
     out + "app.js",
-    "/*!\n" + [licenses, ...notices].join("\n") + "*/\n" + js,
+    "/*!\n" +
+      [licenses, ...notices].join("\n").replaceAll("*/", "* /") +
+      "*/\n" +
+      js,
   );
 }
 mkdirSync("dist", { recursive: true });

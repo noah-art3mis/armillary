@@ -13,6 +13,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:local
+      - run: node checks/distribution.js
       - run: npm run check
       - run: npm test
       - run: npm install --global @playwright/cli@0.1.23
