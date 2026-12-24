@@ -14,7 +14,9 @@
     id="method-toggle"
     popovertarget="method-outline"
     class={[
-      "quiet hidden [@media(max-width:850px)]:block [@media(max-width:850px)]:float-right [@media(max-width:850px)]:py-1 [@media(max-width:850px)]:px-2 [@media(max-width:850px)]:font-mono [@media(max-width:850px)]:text-[12px] [@media(max-width:850px)]:leading-[normal] [@media(max-width:850px)]:font-normal",
+      "quiet hidden [@media(max-width:850px)]:block [@media(max-width:850px)]:float-right",
+      !live &&
+        "[@media(max-width:850px)]:py-1 [@media(max-width:850px)]:px-2 [@media(max-width:850px)]:font-mono [@media(max-width:850px)]:text-[12px] [@media(max-width:850px)]:leading-[normal] [@media(max-width:850px)]:font-normal",
       { control: live, compact: live },
     ]}
   >

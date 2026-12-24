@@ -5,7 +5,6 @@
   import { onMount, flushSync } from "svelte";
   let message: HTMLTextAreaElement;
   let send: HTMLButtonElement;
-  const allowMotion = matchMedia("(prefers-reduced-motion: no-preference)");
   const ids = $derived.by(() => {
     try {
       return references(workspace.view?.events ?? [], workspace.message);
@@ -63,7 +62,12 @@
     if (message.value && message.clientWidth)
       message.style.height = message.scrollHeight + "px";
     const end = message.offsetHeight;
-    if (start && end && start !== end && allowMotion.matches) {
+    if (
+      start &&
+      end &&
+      start !== end &&
+      matchMedia("(prefers-reduced-motion: no-preference)").matches
+    ) {
       messageResize = message.animate(
         { height: [start + "px", end + "px"] },
         { duration: 160, easing: "ease-out" },
