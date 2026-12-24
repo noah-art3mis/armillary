@@ -1,3 +1,11 @@
+import { installControls, graphTools } from "./controls.ts";
+import {
+  destination,
+  closeTransientDialogs,
+  followLocation,
+} from "./navigation.ts";
+import { installHome, caseHash } from "./home.ts";
+import { workspace } from "./workspace.svelte.ts";
 import { pinnedCards } from "./pinned.js";
 import { evidenceCards, knowledgeDialog, qualifiers } from "./projections.js";
 import { homeSky } from "./sky.js";
@@ -6,22 +14,19 @@ import {
   showMethodology,
   useMethodInspector,
 } from "../prototype/methodology.js";
-import { transport, failureText, caseUrl } from "./transport.js";
+import { transport, caseUrl } from "./transport.js";
 import { partition } from "../domain/history.ts";
-import { hostedControls, appendReference } from "./hosted.js";
+import { appendReference } from "./hosted.js";
 import { bindLabels, english, languageFor, translate } from "./language.js";
 import { annotateAnswer } from "./answer-links.js";
-import { displayTime, parseTime } from "./time.js";
-import { thumbnail } from "./thumbnail.js";
+import { displayTime } from "./time.js";
 import { highlightedPassage } from "./excerpt.js";
-import { costPopover, costSummary, showTooltip } from "./costs.js";
+import { costPopover, costSummary } from "./costs.js";
 import { markdownBody, reportBody } from "./report-markdown.js";
-import { installChoices } from "./models.js";
 import { pulse } from "./pulse.js";
 import { graph } from "../prototype/graph.js";
 import { extractedLink, sourceLink, thread } from "../projections/graph.ts";
 import {
-  replayStops,
   mapEvents,
   eventTitle,
   number,
@@ -34,17 +39,13 @@ import "../prototype/chrome.js";
 import { reportDialog, investigationSheet } from "./panels.ts";
 import { installDrawers } from "../prototype/drawers.js";
 
-import {
-  outcome,
-  reportDetail,
-  installLog,
-  renderReport,
-  reportText,
-} from "./journal.js";
+import { reportDetail, reportText } from "./journal.ts";
+import { installLog, renderReport, clearReport } from "./journal-view.ts";
 import { renderMedia } from "./media.js";
-import { archive, openArchive, graphJSON } from "../projections/archive.ts";
+import { installTransfers } from "./transfers.ts";
 import { renderTokens } from "./tokens.js";
 import { icon, nodeTypes } from "./icons.js";
+import { node, button, externalLink } from "./elements.ts";
 const $ = (id) => document.getElementById(id);
 let t = english;
 const message = $("message");
@@ -81,23 +82,7 @@ new ResizeObserver(([entry]) => {
 }).observe($("case-summary"));
 
 let cards = {},
-  imported,
-  replaying,
-  stops = [],
-  timer,
-  step = 0;
-const node = (tag, text) => {
-  const el = document.createElement(tag);
-  el.textContent = text;
-  return el;
-};
-function button(title, run) {
-  const b = node("button", title);
-  b.type = "button";
-  b.className = "control compact";
-  b.onclick = run;
-  return b;
-}
+  imported;
 const money = (n) =>
   Number(n).toLocaleString("en-US", {
     style: "currency",
@@ -106,14 +91,12 @@ const money = (n) =>
   });
 const costs = costPopover($("spent"), $("cost-details"));
 const { api, watch, disconnect } = transport((key) => t(key));
-const caseHash = (id) => "#case=" + encodeURIComponent(id);
 let current,
   canvas,
   selected,
   target,
   budget,
   activity = false,
-  files = [],
   revision = 0;
 const expanded = new Set();
 let allBranches = false;
@@ -141,144 +124,14 @@ async function operation(control, task) {
     control.disabled = false;
   }
 }
-let thumbnails = [];
-function attachments() {
-  for (const url of thumbnails) URL.revokeObjectURL(url);
-  thumbnails = [];
-  $("uploads").replaceChildren(
-    ...files.map((file, i) => {
-      const remove = button(file.name + " ×", () => {
-        files.splice(i, 1);
-        attachments();
-      });
-      if (file.type.startsWith("image/")) {
-        const image = node("img", "");
-        image.alt = "";
-        image.src = URL.createObjectURL(file);
-        thumbnails.push(image.src);
-        remove.prepend(image);
-      }
-      return remove;
-    }),
-  );
-}
-function attach(list) {
-  files.push(...list);
-  attachments();
-}
-$("attach").onclick = () => $("files").click();
-$("files").onchange = (e) => {
-  attach(e.target.files);
-  e.target.value = "";
-};
-$("claim").onpaste = (e) => {
-  if (e.clipboardData.files.length) attach(e.clipboardData.files);
-};
-function encode(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () =>
-      resolve({
-        name: file.name,
-        type: file.type,
-        data: reader.result.split(",")[1],
-      });
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
-}
-for (const [id, type] of [
-  ["begin", "instruction"],
-  ["replay", "play"],
-  ["open-investigation", "search"],
-  ["open-evidence", "evidence"],
-  ["view-knowledge", "knowledge"],
-  ["context-toggle", "time"],
-  ["pick-time", "calendar"],
-  ["attach", "attach"],
-  ["provider", "provider"],
-  ["search-provider", "search"],
-  ["language-field", "language"],
-  ["show-tokens", "tokens"],
-  ["hosted-sample", "shuffle"],
-  ["browse-averitec", "advanced"],
-  ["benchmark-shuffle", "shuffle"],
-  ["settings-toggle", "settings"],
-  ["funding-button", "settings"],
-  ["save", "save"],
-  ["export-all", "download"],
-  ["import-case", "open"],
-  ["use-keys", "settings"],
-  ["advanced-label", "advanced"],
-  ["download", "download"],
-  ["copy-link", "connect"],
-  ["copy-report", "copy"],
-])
-  $(id).insertAdjacentHTML("afterbegin", icon(type));
-let submitting = false;
-let caseTitles = new Map(),
-  numbers = new Map();
-for (const field of document.querySelectorAll(
-  "#home button:not(.text-action),#home input:not([type=file]),#home select,#budget-sheet input,#budget-sheet button,#report .report-actions button",
-))
-  field.classList.add("control");
-for (const control of document.querySelectorAll(
-  "#method-toggle,.toolbar button,#compose button,#activity,#connections,#expand",
-))
-  control.classList.add("control", "compact");
-const timeInput = $("source-date"),
-  picker = $("date-picker");
-$("pick-time").onclick = () => {
-  picker.value = parseTime(timeInput.value) ?? "";
-  if (picker.showPicker) picker.showPicker();
-  else picker.click();
-};
-picker.oninput = () => {
-  timeInput.value = displayTime(picker.value);
-};
-timeInput.onchange = () => {
-  const time = parseTime(timeInput.value);
-  if (time) timeInput.value = displayTime(time);
-};
-$("context-toggle").onclick = () => {
-  $("context").hidden = !$("context").hidden;
-  $("context-toggle").setAttribute("aria-expanded", !$("context").hidden);
-};
+let numbers = new Map();
+installControls();
 const header = document.querySelector("#workbench header");
 const brand = header.querySelector("h1");
 brand.append(document.querySelector(".beta-label"));
 document
   .querySelector("#home-footer nav")
   .prepend(header.querySelector(".byline"));
-$("new-case").hidden = false;
-const newInvestigation = $("new-case").cloneNode(true);
-newInvestigation.id = "menu-new-case";
-newInvestigation.onclick = () => $("menu").hidePopover();
-$("new-case").before(newInvestigation);
-$("cases").before($("new-case"));
-$("case-title").after($("open-report"));
-$("open-report").classList.add("control", "compact", "primary", "report-link");
-$("new-case").onclick = $("close-saved").onclick = () => $("saved").close();
-$("saved").onclick = (e) => {
-  if (
-    e.target === $("saved") &&
-    e.clientX < $("saved").getBoundingClientRect().left
-  )
-    $("saved").close();
-};
-$("home-library").prepend(
-  $("menu-library").querySelector("svg").cloneNode(true),
-);
-for (const id of ["menu-library", "home-library"]) {
-  $(id).onclick = () => {
-    $("menu").hidePopover();
-    $("backup-error").textContent = "";
-    $("zip-help").hidden = !account.enabled;
-    $("guest-history").hidden = !account.enabled || account.signedIn;
-    $("saved").showModal();
-    showCases();
-  };
-}
 function tokens() {
   renderTokens($("tokens"), renderInspector);
   const list = node("section", "");
@@ -300,657 +153,6 @@ $("token-theme").onclick = () => {
 };
 $("show-tokens").onclick = () =>
   ($("tokens-back").hash = location.hash || "#start");
-const deletion = $("delete-case");
-function confirmDeletion(trigger, id) {
-  const confirm = $("confirm-delete");
-  confirm.onclick = () =>
-    operation(confirm, async () => {
-      deletion.hidePopover();
-      await api(caseUrl(id), undefined, "DELETE");
-      if (current?.id === id) location.hash = "";
-      else await showCases();
-    });
-  deletion.onbeforetoggle = (event) =>
-    trigger.setAttribute("aria-expanded", event.newState === "open");
-  deletion.showPopover({ source: trigger });
-  const box = trigger.getBoundingClientRect();
-  const gap = parseFloat(
-    getComputedStyle(deletion).getPropertyValue("--space-2"),
-  );
-  deletion.style.left = Math.max(gap, box.right - deletion.offsetWidth) + "px";
-  const above = box.top - gap - deletion.offsetHeight;
-  deletion.style.top =
-    (box.bottom + gap + deletion.offsetHeight <= innerHeight
-      ? box.bottom + gap
-      : Math.max(gap, above)) + "px";
-}
-$("saved").addEventListener("scroll", () => deletion.hidePopover());
-window.addEventListener("resize", () => deletion.hidePopover());
-function providerSettings(provider) {
-  $("access").textContent = t(provider?.reason) ?? "";
-}
-async function home() {
-  const n = revision;
-  const { providers, cases, searchProviders, hosted } =
-    await api("/api/config");
-  if (n !== revision) return;
-  account.update(hosted);
-  caseTitles = new Map(cases.map((c) => [c.id, c.title]));
-  const live = providers.filter((p) => p.id !== "airport");
-  const select = $("provider");
-  installChoices(account.models(live), searchProviders, t);
-  const update = () => {
-    const p = live.find((p) => p.id === select.value);
-    providerSettings(p);
-    $("begin").disabled = submitting;
-    $("begin").dataset.available = String(!!p?.available);
-  };
-  select.onchange = update;
-  update();
-  $("home").hidden = !!current;
-}
-const previews = new WeakMap();
-const visible = new IntersectionObserver((entries) => {
-  for (const { target, isIntersecting } of entries)
-    if (isIntersecting && target.isConnected && previews.has(target)) {
-      visible.unobserve(target);
-      target.replaceWith(thumbnail(previews.get(target)));
-    }
-});
-$("saved").addEventListener("close", () => visible.disconnect());
-let listRequest = 0;
-async function showCases() {
-  const request = ++listRequest;
-  const active = () => request === listRequest && $("saved").open;
-  visible.disconnect();
-  $("cases").replaceChildren();
-  $("empty").hidden = $("export-all").hidden = true;
-  $("list-error").textContent = "";
-  $("list-loading").hidden = false;
-  let cases;
-  try {
-    cases = await api("/api/cases");
-  } catch (e) {
-    if (active()) $("list-error").textContent = e.message;
-    return;
-  } finally {
-    if (active()) $("list-loading").hidden = true;
-  }
-  if (!active()) return;
-  caseTitles = new Map(cases.map((c) => [c.id, c.title]));
-  $("cases").replaceChildren(
-    ...cases.map((c) => {
-      const row = node("div", "");
-      const link = node("a");
-      const title = node("span", c.title);
-      const slot = document.createElementNS(
-        "http://www.w3.org/2000/svg",
-        "svg",
-      );
-      slot.setAttribute("aria-hidden", "true");
-      previews.set(slot, c.graph);
-      visible.observe(slot);
-      link.append(slot, title);
-      link.href = caseHash(c.id);
-      link.onclick = () => $("saved").close();
-      const timestamp = node(
-        "small",
-        t(c.status) +
-          " · " +
-          new Date(c.updatedAt).toLocaleString(
-            document.documentElement.lang === "en"
-              ? "en-GB"
-              : document.documentElement.lang,
-            {
-              dateStyle: "short",
-              timeStyle: "short",
-              hourCycle: "h23",
-            },
-          ),
-      );
-      const remove = button("", () => confirmDeletion(remove, c.id));
-      remove.classList.add("delete-case");
-      remove.setAttribute("aria-label", t("Delete investigation"));
-      remove.setAttribute("aria-expanded", "false");
-      remove.setAttribute("aria-controls", deletion.id);
-      remove.innerHTML = icon("delete");
-      row.append(link, timestamp, remove);
-      return row;
-    }),
-  );
-  $("empty").hidden = cases.length > 0;
-  $("export-all").hidden = !account.enabled || !cases.length;
-}
-async function create() {
-  if (submitting || $("begin").disabled) return;
-  const n = revision;
-  const input = $("claim").value;
-  const text = input.trim();
-  const provider = $("provider").value;
-  const modelId = $("provider").dataset.modelId;
-  const searchProvider = $("search-provider").value;
-  const limit = $("budget");
-  if (!limit.validity.valid) {
-    $("settings").showModal();
-    limit.reportValidity();
-    return;
-  }
-  const amount = limit.value ? limit.valueAsNumber : undefined;
-  const draftTime = timeInput.value;
-  const time = parseTime(draftTime),
-    place = $("source-place").value.trim();
-  if (draftTime.trim() && !time) {
-    if ($("context").hidden) $("context-toggle").click();
-    timeInput.focus();
-    return error(t("Enter a valid local date and time (DD/MM/YYYY HH:mm)."));
-  }
-  const endPublishedDate =
-    (!$("sample-id").hidden && $("sample-id").dataset.cutoff) ||
-    (time ? new Date(time).toISOString() : undefined);
-  const uploads = [...files];
-  if (!text && !uploads.length)
-    return error(t("Enter a claim or attach a file."));
-  submitting = true;
-  $("begin").disabled = true;
-  error("");
-  try {
-    const encoded = await Promise.all(uploads.map(encode));
-    if (n !== revision) return;
-    const data = await api("/api/cases", {
-      provider,
-      modelId,
-      searchProvider,
-      text,
-      files: encoded,
-      funding: account.funding(),
-      sampleId:
-        account.enabled && !$("sample-id").hidden
-          ? $("sample-id").dataset.id
-          : undefined,
-      endPublishedDate,
-      time:
-        time ||
-        (!$("sample-id").hidden && $("sample-id").dataset.date) ||
-        undefined,
-      place: place || undefined,
-      budget: amount,
-    });
-    if (n !== revision) return;
-    files = files.filter((f) => !uploads.includes(f));
-    attachments();
-    if (timeInput.value === draftTime) timeInput.value = "";
-    if ($("source-place").value.trim() === place) $("source-place").value = "";
-    if ($("claim").value === input) {
-      $("claim").value = "";
-      $("sample-id").hidden = true;
-    }
-    history.pushState(null, "", caseHash(data.id));
-    navigate(data);
-  } catch (e) {
-    if (
-      n === revision &&
-      account.enabled &&
-      (e.code === "guest_limit" || e.status === 507)
-    )
-      await home().catch(() => {});
-    if (n === revision) error(e.message);
-  } finally {
-    submitting = false;
-    $("begin").disabled = false;
-  }
-}
-for (const [field, submit] of [
-  ["claim", "begin"],
-  ["message", "send"],
-]) {
-  $(field).addEventListener("keydown", (event) => {
-    if (
-      event.key !== "Enter" ||
-      event.shiftKey ||
-      event.isComposing ||
-      event.defaultPrevented
-    )
-      return;
-    event.preventDefault();
-    if (!event.repeat && !$(submit).disabled) $(submit).click();
-  });
-}
-$("submit-case").onsubmit = (e) => {
-  e.preventDefault();
-  if ($("begin").dataset.available === "false") $("settings").showModal();
-  else create();
-};
-$("claim").oninput = () => ($("sample-id").hidden = true);
-
-const comparisonColumns = [
-  ["speaker", "Speaker"],
-  ["reportingSource", "Reporting source"],
-  ["location", "Location"],
-  ["types", "Claim type"],
-  ["strategies", "Checking strategy"],
-  ["answerTypes", "Answer types"],
-  ["formats", "Source formats"],
-  ["reannotation", "Required reannotation"],
-];
-const benchmark = $("benchmark");
-const datasets = [
-  {
-    id: "averitec",
-    name: "AVeriTeC",
-    columns: comparisonColumns,
-    url: "https://fever.ai/dataset/averitec.html",
-    description:
-      "Claims with questions, answers and web sources explaining each verdict (dev set only).",
-  },
-  {
-    id: "druid",
-    name: "DRUID",
-    columns: [
-      ["claimant", "Claimant or subject"],
-      ["passages", "Passages"],
-      ["sources", "Sources"],
-      ["earliest", "Earliest evidence"],
-      ["latest", "Latest evidence"],
-    ],
-    url: "https://huggingface.co/datasets/copenlu/druid",
-    description:
-      "Evidence passages annotated for relevance and whether they support or contradict a claim (single split).",
-  },
-  {
-    id: "multifc-dev",
-    name: "MultiFC",
-    columns: [
-      ["linkHost", "Link host"],
-      ["speaker", "Speaker"],
-      ["checker", "Fact-checker"],
-      ["categories", "Categories"],
-      ["published", "Fact-check date"],
-    ],
-    url: "https://huggingface.co/datasets/pszemraj/multi_fc",
-    description:
-      "Claims from multiple fact-checking publishers, each with its own rating system (dev set only).",
-  },
-];
-let selectedDataset = datasets[0];
-const datasetTabs = datasets.map((dataset, index) => {
-  const tab = node("button", dataset.name);
-  tab.id = "tab-" + dataset.id;
-  tab.className = "dataset-tab";
-  tab.setAttribute("role", "tab");
-  tab.setAttribute("aria-controls", "benchmark-panel");
-  tab.onclick = () => {
-    if (dataset === selectedDataset) return;
-    selectedDataset = dataset;
-    loadCases();
-  };
-  tab.onkeydown = (event) => {
-    const last = datasetTabs.length - 1;
-    const next = {
-      ArrowLeft: index === 0 ? last : index - 1,
-      ArrowRight: index === last ? 0 : index + 1,
-      Home: 0,
-      End: last,
-    }[event.key];
-    if (next === undefined) return;
-    event.preventDefault();
-    datasetTabs[next].focus();
-    datasetTabs[next].click();
-  };
-  $("benchmark-tabs").append(tab);
-  return tab;
-});
-const resizeCases = new ResizeObserver(() => {
-  if (benchmark.open) $("benchmark-list").onscroll?.();
-});
-benchmark.onclose = () => resizeCases.disconnect();
-$("close-benchmark").onclick = () => benchmark.close();
-$("hosted-sample").onclick = () => {
-  $("menu").hidePopover();
-  if (submitting) return;
-  const owner = revision;
-  operation($("hosted-sample"), async () => {
-    const item = await api("/api/averitec");
-    if (owner === revision) await openSample(item);
-  });
-};
-$("browse-averitec").onclick = () => {
-  $("menu").hidePopover();
-  if (submitting) return;
-  benchmark.showModal();
-  loadCases();
-};
-async function loadCases() {
-  const { id: dataset, description, url, columns } = selectedDataset;
-  datasetTabs.forEach((tab, index) => {
-    const selected = datasets[index] === selectedDataset;
-    tab.tabIndex = selected ? 0 : -1;
-    tab.setAttribute("aria-selected", String(selected));
-    if (selected) $("benchmark-panel").setAttribute("aria-labelledby", tab.id);
-  });
-  $("benchmark-description").querySelector("span").textContent = t(description);
-  $("benchmark-description").querySelector("a").href = url;
-
-  const list = $("benchmark-list"),
-    search = $("benchmark-search"),
-    shuffle = $("benchmark-shuffle"),
-    count = $("benchmark-count");
-  const table = node("table"),
-    header = table.createTHead(),
-    titles = header.insertRow();
-  table.dataset.benchmark = dataset;
-  table.setAttribute("aria-labelledby", "tab-" + dataset);
-  for (const title of [
-    "Claim",
-    ...columns.map(([, label]) => label),
-    "Options",
-  ]) {
-    const th = node("th", t(title));
-    th.scope = "col";
-    titles.append(th);
-  }
-  list.replaceChildren(table);
-  search.value = "";
-  search.oninput = shuffle.onclick = null;
-  shuffle.disabled = true;
-  count.textContent = t("Loading…");
-  list.onscroll = null;
-  resizeCases.disconnect();
-  const active = () => benchmark.open && search.oninput === filter;
-  let cases;
-  const rows = new Map();
-  function filter() {
-    hideTip();
-    const query = search.value.trim().toLowerCase();
-    const matches = [];
-    cases.forEach((item, index) => {
-      if ((item.id + " " + item.claim).toLowerCase().includes(query))
-        matches.push(index);
-    });
-    count.textContent = matches.length
-      ? matches.length + " / " + cases.length
-      : t("No matching cases");
-    shuffle.disabled = matches.length < 2;
-    shuffle.onclick = () => {
-      // Shuffle only matching positions, always leading with a different case.
-      for (let i = 0; i < matches.length - 1; i++) {
-        const start = i === 0 ? 1 : i;
-        const j = start + Math.floor(Math.random() * (matches.length - start));
-        const a = matches[i],
-          b = matches[j];
-        [cases[a], cases[b]] = [cases[b], cases[a]];
-      }
-      filter();
-    };
-    table.replaceChildren(header);
-    table.hidden = !matches.length;
-    list.scrollTop = 0;
-    let index = 0;
-    function fill() {
-      while (
-        index < matches.length &&
-        list.scrollHeight <= list.scrollTop + list.clientHeight + 1
-      ) {
-        const item = cases[matches[index++]];
-        if (!rows.has(item)) rows.set(item, caseRow(item, dataset, columns));
-        table.append(rows.get(item));
-      }
-    }
-    list.onscroll = fill;
-    resizeCases.observe(list);
-    resizeCases.observe(table);
-    fill();
-  }
-  search.oninput = filter;
-  search.disabled = true;
-  try {
-    cases = await api("/api/" + dataset);
-    if (!active()) return;
-    search.disabled = false;
-
-    filter();
-  } catch (e) {
-    if (!active()) return;
-    list.textContent = t(e.message);
-    count.textContent = "";
-  }
-}
-
-const referenceDialog = $("benchmark-reference");
-$("dismiss-reference").onclick = $("close-reference").onclick = () =>
-  referenceDialog.close();
-async function openReference(item, dataset) {
-  const content = node("div");
-  $("reference-body").replaceChildren(content);
-  $("reference-claim").textContent = item.claim;
-  $("reference-id").textContent = [item.id, item.date]
-    .filter(Boolean)
-    .join(" · ");
-  content.textContent = t("Loading…");
-  referenceDialog.showModal();
-  referenceDialog.querySelector(".report-sheet").scrollTop = 0;
-  try {
-    const id = encodeURIComponent(item.id.slice(dataset.length + 1));
-    const data = await api("/api/" + dataset + "/" + id);
-    if (data.claim !== item.claim) throw Error();
-    renderReference(content, data);
-  } catch {
-    content.textContent = t(
-      dataset === "averitec"
-        ? "Reference unavailable. Save the full development set as ~/.armillary/averitec-reference.json."
-        : "Dataset unavailable",
-    );
-  }
-}
-
-const tip = $("benchmark-tip");
-function hideTip() {
-  tip.hidePopover();
-}
-$("benchmark-list").addEventListener("scroll", hideTip);
-window.addEventListener("resize", hideTip);
-benchmark.addEventListener("close", hideTip);
-referenceDialog.addEventListener("close", hideTip);
-benchmark.addEventListener("cancel", (event) => {
-  if (tip.matches(":popover-open")) {
-    event.preventDefault();
-    hideTip();
-  }
-});
-function option(label, description, glyph, action) {
-  const title = t(label);
-  const control = button("", () => {
-    hideTip();
-    action();
-  });
-  control.setAttribute("aria-label", title);
-  control.innerHTML = icon(glyph);
-  control.append(node("span", title));
-  function show() {
-    tip.replaceChildren(node("strong", title), node("div", t(description)));
-    showTooltip(control, tip);
-  }
-  control.onpointerenter = (e) => {
-    if (e.pointerType !== "touch") show();
-  };
-  control.onpointerleave = control.onblur = hideTip;
-  control.onfocus = show;
-  control.setAttribute("aria-description", t(description));
-  return control;
-}
-
-function caseRow(item, dataset, columns) {
-  const group = node("tbody"),
-    row = group.insertRow(),
-    claim = row.insertCell();
-  claim.append(
-    node(
-      "small",
-      [item.id, item.date || t("No date cutoff")].filter(Boolean).join(" · "),
-    ),
-    node("p", item.claim),
-  );
-  for (const [key, label] of columns) {
-    const td = row.insertCell(),
-      value = item.metadata?.[key];
-    td.dataset.label = t(label);
-    if (
-      key === "categories" &&
-      value?.startsWith("['") &&
-      value.endsWith("']")
-    ) {
-      td.textContent = value.slice(2, -2).split("', '").join(", ");
-    } else if (Array.isArray(value) && value.length) {
-      for (const text of value) td.append(node("div", text));
-    } else
-      td.textContent =
-        typeof value === "boolean"
-          ? t(value ? "Yes" : "No")
-          : value === "" || value == null || Array.isArray(value)
-            ? "–"
-            : value;
-  }
-  const options = row.insertCell();
-  options.className = "case-options";
-  const use = option(
-    "Use as example",
-    "Load this example without starting an investigation.",
-    "correction",
-    () => openSample(item),
-  );
-  const full = option(
-    "Full reference",
-    "View the original verdict and supporting material.",
-    "report",
-    () => openReference(item, dataset),
-  );
-  full.setAttribute("aria-haspopup", "dialog");
-  options.append(use, full);
-  row.onclick = (event) => {
-    if (event.target.closest("button")) return;
-    const selection = window.getSelection();
-    if (
-      selection &&
-      !selection.isCollapsed &&
-      selection.containsNode(row, true)
-    )
-      return;
-    full.focus({ preventScroll: true });
-    full.click();
-  };
-  return group;
-}
-
-function renderReference(root, data) {
-  function link(label, value) {
-    const href = sourceLink(value);
-    if (!href) return;
-    root.append(externalLink(t(label), href));
-  }
-  root.replaceChildren(node("strong", data.label ?? t("No reference verdict")));
-  for (const e of data.evidence ?? []) {
-    root.append(
-      node(
-        "h4",
-        [
-          e.id,
-          t(e.relevant ? "Relevant" : "Irrelevant"),
-          e.stance,
-          e.gold ? t("Fact-check") : "",
-          e.date,
-        ]
-          .filter(Boolean)
-          .join(" · "),
-      ),
-      node("p", e.text),
-    );
-    link("Source", e.url);
-  }
-  if (data.justification) root.append(node("p", data.justification));
-  link("Original claim", data.original_claim_url);
-  link("Archive", data.cached_original_claim_url);
-  link("Fact-check", data.fact_checking_article);
-  for (const q of data.questions ?? []) {
-    root.append(node("h4", q.question));
-    for (const answer of q.answers ?? []) {
-      root.append(
-        node(
-          "p",
-          [answer.answer, answer.boolean_explanation].filter(Boolean).join(" "),
-        ),
-      );
-      const metadata = [answer.answer_type, answer.source_medium].filter(
-        Boolean,
-      );
-      if (metadata.length) root.append(node("small", metadata.join(" · ")));
-      link("Source", answer.source_url);
-      link("Archive", answer.cached_source_url);
-    }
-  }
-}
-
-async function openSample(item) {
-  if (submitting) return;
-  if (
-    message.value &&
-    !confirm(t("Discard your unsent message and open this claim?"))
-  )
-    return;
-  const claim = $("claim"),
-    time = $("source-date"),
-    place = $("source-place");
-  if (
-    ((claim.value && $("sample-id").hidden) ||
-      files.length ||
-      time.value ||
-      place.value) &&
-    !confirm(
-      t("Replace the current claim, files, time and place with this example?"),
-    )
-  )
-    return;
-  benchmark.close();
-  files = [];
-  attachments();
-  time.value = place.value = "";
-  claim.value = item.claim;
-  $("sample-id").dataset.id = item.id;
-  $("sample-id").dataset.date = item.date ?? "";
-  $("sample-id").dataset.cutoff = item.endPublishedDate ?? "";
-  $("sample-id").textContent =
-    item.id +
-    (item.endPublishedDate
-      ? " · Exa · " +
-        t("Published before") +
-        " " +
-        displayTime(item.endPublishedDate)
-      : " · " + t("No date cutoff"));
-  $("sample-id").hidden = false;
-  if ($("home").hidden) {
-    history.pushState(null, "", "#start");
-    await navigate();
-  }
-  if (!$("home").hidden) claim.focus();
-}
-
-$("settings-toggle").onclick = async () => {
-  $("menu").hidePopover();
-  if (current) {
-    const owner = revision;
-    try {
-      const { providers, hosted } = await api("/api/config");
-      if (owner !== revision) return;
-      account.update(hosted);
-      providerSettings(providers.find((p) => p.id === current.provider));
-    } catch (e) {
-      error(e.message);
-      return;
-    }
-  }
-  $("settings").showModal();
-};
-$("open-privacy").onclick = () => $("privacy").showModal();
-$("close-privacy").onclick = () => $("privacy").close();
-$("close-settings").onclick = () => $("settings").close();
 let methodPin;
 async function navigate(data) {
   const fromCase = !!current && !$("example").hidden && !$("workbench").hidden;
@@ -961,14 +163,11 @@ async function navigate(data) {
       : undefined;
   const n = ++revision;
   disconnect();
-  const toTokens = !account.enabled && location.hash === "#tokens";
-  if (!toTokens) replaying = null;
-  pauseReplay();
-  const toCase =
-    location.hash.startsWith("#case=") ||
-    (location.hash === "#archive" && imported);
-  const toHome =
-    !toCase && !["#tokens", "#methodology"].includes(location.hash);
+  const route = destination(location.hash, account.enabled, !!imported);
+  if (route === "tokens") workspace.pause();
+  else workspace.clear();
+  const toCase = route === "case" || route === "archive";
+  const toHome = route === "home";
   const flight = navigateSky?.(
     toCase && $("home").getClientRects().length > 0,
     fromCase && toHome,
@@ -980,20 +179,12 @@ async function navigate(data) {
     revealHome = await flight;
     if (n !== revision) return;
   }
-  referenceDialog.close();
   pinned.clear();
-  $("knowledge-view").close();
-  $("benchmark").close();
-  $("saved").close();
-  $("settings").close();
-  $("privacy").close();
-  $("models").close();
-  $("search-providers").close();
-  $("budget-sheet").close("cancel");
+  closeTransientDialogs();
   hidePreview();
   costs.hide();
-  $("token-page").hidden = !toTokens;
-  if (toTokens) {
+  $("token-page").hidden = route !== "tokens";
+  if (route === "tokens") {
     $("menu").hidePopover();
     $("workbench").hidden = false;
     showMethodology(false);
@@ -1007,20 +198,13 @@ async function navigate(data) {
   hidePreview();
   drawers.hideAll();
   report.close();
-  $("report-content").replaceChildren();
+  clearReport($("report-content"));
   $("relations").close();
   $("menu").hidePopover();
   $("detail").hidden = true;
-  for (const id of [
-    "save",
-    "download",
-    "copy-link",
-    "case-status",
-    "spent",
-    "replay",
-  ])
+  for (const id of ["save", "download", "copy-link", "spent", "replay"])
     $(id).hidden = true;
-  $("workbench").hidden = location.hash === "#methodology";
+  $("workbench").hidden = route === "methodology";
   showMethodology($("workbench").hidden);
   canvas?.destroy();
   canvas = null;
@@ -1049,7 +233,7 @@ async function navigate(data) {
     }
     header.prepend(brand);
     const snapshot =
-      location.hash === "#archive"
+      route === "archive"
         ? imported
         : (data ??
           (await api(caseUrl(decodeURIComponent(location.hash.slice(6))))));
@@ -1063,13 +247,9 @@ async function navigate(data) {
     if (n === revision) error(e.message);
   }
 }
-window.onhashchange = () =>
-  location.hash.startsWith("#sign-in=") ? location.reload() : navigate();
-window.addEventListener("pagehide", disconnect);
-window.addEventListener("pageshow", (e) => {
-  if (e.persisted) navigate();
-});
+followLocation(navigate, disconnect);
 function render(data) {
+  const replaying = workspace.playback?.original;
   setLanguage(replaying ?? data);
   const { verdict } = partition(data.events);
   if (
@@ -1079,37 +259,16 @@ function render(data) {
     partition(current.events).verdict?.id === selected
   )
     selected = verdict?.id;
-  const resumable = ["paused", "failed", "incomplete"].includes(data.status);
   if (data !== current && !replaying && current?.status !== "replaying")
     budget = data.budget;
   current = data;
   hidePreview();
   numbers = new Map(data.events.map((e, i) => [e.id, number(i + 1)]));
-  $("example").hidden = $("case-status").hidden = $("spent").hidden = false;
+  workspace.show(data, t);
+  $("example").hidden = $("spent").hidden = false;
   $("copy-link").hidden = !!data.readOnly;
   $("download").hidden = $("save").hidden = !!replaying;
-  $("play").hidden = !replaying;
-  $("replay").hidden = !!replaying || data.status === "running";
-  $("end").hidden = !replaying;
-  $("case-status").toggleAttribute("data-replaying", !!replaying);
-  $("speed-field").hidden = $("position").hidden = !replaying;
-  const state = replaying
-    ? t("Replay") + " " + (step + 1) + " / " + stops.length
-    : outcome(data);
-  const interruption =
-    data.status === "failed" &&
-    (data.failure ? failureText(data.failure, t) : data.error);
-  const statusHost =
-    data.status === "done"
-      ? $("case-summary")
-      : document.querySelector("#case-status .case-heading");
-  if ($("status").parentElement !== statusHost) statusHost.prepend($("status"));
-  $("status").replaceChildren(
-    node(data.status === "done" ? "strong" : "span", t(interruption || state)),
-    ...(data.readOnly && !replaying
-      ? [node("small", t("Read-only archive"))]
-      : []),
-  );
+  $("replay").hidden = !workspace.actions.replay;
   const billing = costSummary(
     replaying ?? data,
     budget,
@@ -1122,22 +281,14 @@ function render(data) {
     money(data.cost ?? 0) +
     (budget != null ? " / " + money(budget) : "") +
     (data.uncertain ? " · " + t("charge unconfirmed") : "");
-  error(interruption ? "" : t(data.error));
+  error(workspace.interruption ? "" : t(data.error));
   const running = data.status === "running";
-  $("status").toggleAttribute("data-running", running);
-  $("status").toggleAttribute("data-paused", data.status === "paused");
-  $("run").hidden = data.readOnly || (!running && !resumable);
-  $("run").textContent = running ? t("Pause") : t("Resume");
-  $("change-budget").hidden =
-    data.readOnly || !resumable || data.provider === "airport";
   $("open-report").hidden = false;
   $("open-report").textContent = verdict
     ? t("Open report")
     : t("Provisional report");
-  $("compose").hidden =
-    !!data.readOnly || (resumable && data.status !== "incomplete");
+  $("compose").hidden = !workspace.actions.compose;
   $("case-title").textContent = $("case-title").title = data.title;
-  $("status").dataset.verdict = data.status === "done" ? state : "";
   renderReport($("report-content"), data, { chip: citation, t, billing });
   appendReference($("report-content"), data, api, t);
   knowledge.update(data, t, numbers);
@@ -1152,7 +303,7 @@ function render(data) {
         if (state.revision >= current.revision) render(state);
       },
       () => {
-        $("status").removeAttribute("data-running");
+        workspace.lost = true;
         $("node-claim")?.setAttribute("aria-busy", "false");
         error(t("Connection lost. Reload to check the saved investigation."));
       },
@@ -1201,7 +352,8 @@ function draw() {
   canvas = graph(
     map,
     (id, event) => {
-      if (!event.detail || event.pointerType === "touch" || timer) select(id);
+      if (!event.detail || event.pointerType === "touch" || workspace.playing)
+        select(id);
     },
     () => select(null),
     cards,
@@ -1218,7 +370,7 @@ function draw() {
   for (const id of Object.keys(cards)) bindPreview($("node-" + id), id);
   const latest = current.events.at(-1);
   if (
-    (current.status === "running" || replaying) &&
+    (current.status === "running" || workspace.playback) &&
     ["investigator", "reader", "reviewer"].includes(latest?.actor)
   )
     $("node-" + latest.id)?.setAttribute("data-agent", "");
@@ -1233,7 +385,7 @@ function refreshAfterDrag(event) {
   });
 }
 function select(id) {
-  if (id && timer) pauseReplay();
+  if (id) workspace.pause();
   hidePreview();
   const leavingLink = selected !== id && extractedLink(byId(selected));
   selected = id;
@@ -1286,7 +438,7 @@ const pinned = pinnedCards({
 });
 function pinAction(id, anchor) {
   const pin = button(t("Pin"), () => {
-    if (timer) pauseReplay();
+    workspace.pause();
     pinned.add(id, anchor);
     if (anchor === panel) {
       if (report.contains(panel)) closeReference();
@@ -1324,7 +476,11 @@ function bindPreview(b, id, result) {
   bindPopover(
     b,
     (body) => {
-      if (b.classList.contains("point") && (canvas.captured || timer)) return;
+      if (
+        b.classList.contains("point") &&
+        (canvas.captured || workspace.playing)
+      )
+        return;
       const item = byId(id);
       if (!item || report.contains(panel)) return;
       renderInspector(body, item, numbers.get(id), byId(item.parent));
@@ -1363,7 +519,7 @@ function notes() {
     openReport: () => $("open-report").click(),
     citation,
   });
-  if (replaying) {
+  if (workspace.playback) {
     const row = $("conversation").lastElementChild;
     row?.setAttribute("aria-current", "step");
     if (row)
@@ -1401,13 +557,6 @@ function syncTarget() {
       ? ids.map((id) => "#" + numbers.get(id)).join(" · ")
       : "#" + numbers.get(pinned.id) + " · " + eventTitle(pinned, t)
     : "";
-}
-function externalLink(title, url) {
-  const link = node("a", title);
-  link.href = url;
-  link.target = "_blank";
-  link.rel = "noopener noreferrer";
-  return link;
 }
 function detail() {
   syncTarget();
@@ -1486,7 +635,7 @@ function renderInspector(body, e, code, parent, onCorrect) {
     if (result.text) body.append(markdownBody(result.text));
   }
   for (const id of e.cases ?? []) {
-    const link = node("a", caseTitles.get(id) ?? t("Earlier case") + " " + id);
+    const link = node("a", caseTitle(id) ?? t("Earlier case") + " " + id);
     link.href = caseHash(id);
     body.append(link);
   }
@@ -1727,159 +876,31 @@ $("copy-report").onclick = async () => {
     );
   }
 };
-$("import-case").onclick = () => {
-  $("backup-error").textContent = "";
-  $("archive").click();
-};
-$("archive").onchange = async () => {
-  const file = $("archive").files[0];
-  $("archive").value = "";
-  if (!file) return;
-  try {
-    const value = openArchive(await file.text());
+installTransfers({
+  api,
+  error,
+  t: (key) => t(key),
+  get current() {
+    return current;
+  },
+  get hosted() {
+    return account.enabled;
+  },
+  open(value) {
     imported = value;
     history.pushState(null, "", "#archive");
     navigate();
-  } catch {
-    const warning = t("Choose a saved Armillary case data file.");
-    if ($("saved").open) $("backup-error").textContent = warning;
-    else error(warning);
-  }
-};
-function download(contents, name, type) {
-  const link = node("a", "");
-  link.href = URL.createObjectURL(new Blob([contents], { type }));
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href));
-}
-$("export-all").onclick = async () => {
-  const button = $("export-all");
-  button.disabled = true;
-  $("backup-error").textContent = "";
-  try {
-    download(
-      await api("/api/cases/export"),
-      "armillary.zip",
-      "application/zip",
-    );
-  } catch {
-    $("backup-error").textContent = t("Export failed. Try again.");
-  } finally {
-    button.disabled = false;
-  }
-};
-$("save").onclick = () => {
-  $("menu").hidePopover();
-  download(archive(current), "case.json", "application/json");
-};
-$("download").onclick = () => {
-  $("menu").hidePopover();
-  download(graphJSON(current), "graph.jsonld", "application/ld+json");
-};
-$("copy-link").onclick = async () => {
-  try {
-    await navigator.clipboard.writeText(location.href);
-    $("copy-link").querySelector("span").textContent = t(
-      account.enabled ? "Copied" : "Copied · opens on this device",
-    );
-  } catch {
-    error(
-      t(
-        account.enabled
-          ? "Copy the address from your browser."
-          : "Copy this local address from your browser.",
-      ),
-    );
-  }
-};
-$("menu").addEventListener("toggle", (event) => {
-  if (event.newState === "closed") $("advanced").open = false;
-  $("copy-link").querySelector("span").textContent = t(
-    account.enabled ? "Copy private case link" : "Copy local case link",
-  );
+  },
 });
-function pauseReplay() {
-  clearInterval(timer);
-  timer = null;
-  setPlayback(false);
-}
-$("end").innerHTML = icon("end");
-function setPlayback(playing) {
-  const play = $("play");
-  play.title = playing ? t("Pause") : replaying ? t("Play") : t("Replay");
-  play.setAttribute("aria-label", play.title);
-  if (replaying) play.innerHTML = icon(playing ? "pause" : "play");
-  else play.textContent = play.title;
-}
-function startPlayback() {
-  clearInterval(timer);
-  setPlayback(true);
-  timer = setInterval(() => showStep(step + 1), 850 / Number($("speed").value));
-}
-$("speed").onchange = () => {
-  if (timer) startPlayback();
+workspace.onFrame = (frame) => {
+  if (frame.status === "replaying") selected = undefined;
+  render(frame);
 };
-function showStep(i) {
-  selected = undefined;
-  step = i;
-  $("position").value = i;
-  render({
-    ...replaying,
-    readOnly: true,
-    status: "replaying",
-    events: replaying.events.slice(0, stops[step]),
-  });
-  if (step === stops.length - 1) pauseReplay();
-}
-$("position").oninput = () => {
-  pauseReplay();
-  showStep(Number($("position").value));
-};
-$("replay").onclick = $("play").onclick = () => {
+$("replay").onclick = () => {
   $("menu").hidePopover();
-  if (timer) return pauseReplay();
-  if (!replaying || step === stops.length - 1) {
-    replaying = current.readOnly && replaying ? replaying : current;
-    stops = replayStops(replaying.events);
-    $("position").max = stops.length - 1;
-    showStep(0);
-  }
-  if (step < stops.length - 1) {
-    startPlayback();
-  }
+  workspace.toggle();
 };
-$("end").onclick = () => {
-  const original = replaying;
-  replaying = null;
-  pauseReplay();
-  render(original);
-};
-const toolbar = document.querySelector("#example .graph-controls");
-const layoutRow = toolbar.querySelector(".control-row");
-const viewRow = document.createElement("div");
-viewRow.className = layoutRow.className = "control-row graph-pair";
-layoutRow.after(viewRow);
-// Use the free space beside the tools only when the complete group fits.
-const notesSlot = $("notes").closest(".notes-slot");
-const alignTools = new ResizeObserver(() => {
-  const inset = parseFloat(getComputedStyle(toolbar).paddingLeft);
-  const status = $("status");
-  const spare = (toolbar.parentElement.clientWidth - toolbar.offsetWidth) / 2;
-  const left =
-    status.parentElement === $("case-summary") ? status.offsetWidth + inset : 0;
-  const right = $("notes").hidden ? 0 : notesSlot.offsetWidth + inset;
-  const shift = Math.max(0, right - spare);
-  const beside = spare - shift >= left;
-  toolbar.style.setProperty("--shift", (beside ? -shift : 0) + "px");
-  $("example").toggleAttribute("data-side-log", beside && right > 0);
-  $("example").toggleAttribute(
-    "data-side-verdict",
-    spare >= left && toolbar.offsetHeight >= status.offsetHeight,
-  );
-});
-for (const item of [toolbar, toolbar.parentElement, $("status"), $("notes")])
-  alignTools.observe(item);
+const viewRow = graphTools();
 for (const id of ["open-investigation", "open-evidence"]) {
   const button = $(id);
   viewRow.append(button);
@@ -1893,10 +914,23 @@ for (const id of ["open-investigation", "open-evidence"]) {
   };
 }
 $("view-knowledge").onclick = () => {
-  if (timer) pauseReplay();
+  workspace.pause();
   hidePreview();
   knowledge.show(current, t, numbers);
 };
+const { account, home, caseTitle } = installHome({
+  api,
+  operation,
+  error,
+  navigate,
+  t: (key) => t(key),
+  get revision() {
+    return revision;
+  },
+  get current() {
+    return current;
+  },
+});
 const language = $("language"),
   applyLabels = bindLabels(document.body);
 const preferenceKey = "armillary.language";
@@ -1911,7 +945,6 @@ function setLanguage(data) {
   document.documentElement.lang = locale = next;
   t = translate(locale);
   applyLabels(t);
-  setPlayback(!!timer);
 }
 language.onchange = () => {
   try {
@@ -1936,7 +969,6 @@ useMethodInspector((body, item) =>
     item.code,
   ),
 );
-const account = hostedControls(api, (key) => t(key), home);
 setLanguage(null);
 async function boot() {
   try {
