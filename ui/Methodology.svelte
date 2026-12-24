@@ -27,7 +27,9 @@
 
   const controls = method.controls;
   const { title, root, records, children, related, branch } = readMethodology(
-    element<HTMLTemplateElement>("method-data"),
+    typeof document === "undefined"
+      ? undefined
+      : element<HTMLTemplateElement>("method-data"),
   );
   const narrow = new MediaQuery("(max-width: 850px)");
   const first = children(root)[0];

@@ -4,9 +4,9 @@ import horizon from "./assets/horizon.svg?raw";
 
 export type Topic = Card & { href?: string; icon: () => string };
 
-export function readMethodology(template: HTMLTemplateElement) {
-  const source = document.importNode(template.content, true);
-  const title = source.querySelector("h1")!.textContent;
+export function readMethodology(template?: HTMLTemplateElement) {
+  const source = template && document.importNode(template.content, true);
+  const title = source?.querySelector("h1")!.textContent;
 
   // Each section groups ideas. Each list item describes how one reference
   // relates to the idea directly above it in docs/methodology.md.
@@ -36,7 +36,7 @@ export function readMethodology(template: HTMLTemplateElement) {
   }
   const root = add("Armillary", "Methodology", undefined, horizon);
   let section: string | undefined, idea: string | undefined;
-  for (const el of source.children) {
+  for (const el of source?.children ?? []) {
     if (el.tagName === "H2") {
       section = add(el.textContent, "Question", root, icon("question"));
     } else if (el.tagName === "H3") {
