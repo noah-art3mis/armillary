@@ -635,3 +635,41 @@ test("copying a finding includes the original quotation and URL once across shar
   assert.equal(text.split("Cargo departed at noon.").length, 2);
   assert.ok(text.includes("https://example.org/log"));
 });
+
+test("copied checks identify which comparison the finding assessed", () => {
+  const text = reportText({
+    title: "Revenue and expenses",
+    status: "incomplete",
+    events: [
+      { type: "claim", id: "claim", title: "Revenue and expenses" },
+      {
+        type: "question",
+        id: "q",
+        title: "What changed?",
+        scopes: [
+          { title: "Income rose", frame: "comparison", missing: ["unit"] },
+          { title: "Costs fell", frame: "comparison", missing: ["unit"] },
+        ],
+      },
+      {
+        type: "finding",
+        id: "f",
+        title: "Measure",
+        links: [],
+        checks: [
+          {
+            target: "q",
+            scope: 1,
+            role: "unit",
+            status: "contextualized",
+            value: "BRL",
+            reason: "Printed in the heading.",
+          },
+        ],
+      },
+    ],
+  });
+  assert.match(text, /Costs fell.*BRL/);
+  assert.ok(text.includes("Printed in the heading."));
+  assert.doesNotMatch(text, /Income rose/);
+});

@@ -1,3 +1,4 @@
+import { checkLabel } from "./check-target.js";
 import { assessment } from "../projections/assessment.js";
 import { isObservation } from "../domain/premises.js";
 import { assessHistory } from "../domain/dependencies.js";
@@ -562,6 +563,18 @@ export function renderReport(
               : reportBody(text),
         );
     }
+    for (const check of e.checks ?? []) {
+      const note = el("div");
+      note.className = "frame-check";
+      note.append(
+        el(
+          "strong",
+          checkLabel(check, (id) => byId.get(id), t),
+        ),
+        el("div", check.reason),
+      );
+      entry.append(note);
+    }
     const groups = new Map();
     for (const evidence of citations(e)) {
       const id = evidence.id;
@@ -669,6 +682,11 @@ export function reportText(
       event === verdict
         ? [reportDetail(event)]
         : [event.title, event.detail !== event.title && event.detail];
+    for (const check of event.checks ?? [])
+      body.push(
+        checkLabel(check, (id) => byId.get(id), t),
+        check.reason,
+      );
     for (const item of citations(event)) {
       const source = isObservation(item) && byId.get(item.parent);
       body.push(

@@ -1,5 +1,5 @@
 import { isObservation } from "../domain/premises.js";
-import { checkTarget } from "./check-target.js";
+import { checkLabel, term } from "./check-target.js";
 import { activeAssertions, knowledge } from "../domain/knowledge.js";
 import { assessment } from "../projections/assessment.js";
 
@@ -13,14 +13,6 @@ function el(tag, text, className) {
   if (text) item.textContent = text;
   if (className) item.className = className;
   return item;
-}
-
-function term(key, t) {
-  const name =
-    key === "comparisonPeriod"
-      ? "Comparison period"
-      : key[0].toUpperCase() + key.slice(1);
-  return t(name);
 }
 
 export function qualifiers(event, t, byId) {
@@ -38,17 +30,7 @@ export function qualifiers(event, t, byId) {
   for (const check of event.checks ?? []) {
     const note = el("div", null, "frame-check");
     note.append(
-      el(
-        "strong",
-        [
-          checkTarget(check, byId),
-          term(check.role, t),
-          term(check.status, t),
-          check.value,
-        ]
-          .filter(Boolean)
-          .join(" · "),
-      ),
+      el("strong", checkLabel(check, byId, t)),
       el("div", check.reason),
     );
     body.append(note);
