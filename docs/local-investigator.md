@@ -27,6 +27,8 @@ Submit a claim, public link or files together. The selected provider receives th
 
 ## Match published claims
 
+Only import material you have permission to store and share with all users – public access alone does not let you build a permanent database. Check [Google's API terms](https://developers.google.com/terms#e_prohibitions_on_content) before saving search results.
+
 From the repository root, import a ClaimReview JSON file or run a public Google Fact Check search. Google searches require `GOOGLE_FACT_CHECK_API_KEY` in the shell environment. Only the import command queries Google.
 
 ```sh

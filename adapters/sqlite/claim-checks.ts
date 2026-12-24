@@ -87,3 +87,13 @@ export function findChecks(path: string, query: string): PublishedCheck[] {
     db.close();
   }
 }
+
+export function publishedCheckCount(path: string) {
+  const db = new DatabaseSync(path, { readOnly: true });
+  try {
+    const result = db.prepare("SELECT count(*) AS total FROM claims").get();
+    return Number(result!.total);
+  } finally {
+    db.close();
+  }
+}

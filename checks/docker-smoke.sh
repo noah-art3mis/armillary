@@ -13,5 +13,11 @@ while ! docker logs "$container" 2>&1 | grep -q 'Armillary listening'; do
   docker inspect "$container" >/dev/null
   sleep 1
 done
-curl -fsS "http://$address/healthz" | grep '"ok":true'
+curl -fsS "http://$address/healthz" | grep '"ok":true' | grep '"publishedChecks":1300'
+docker exec --user node "$container" node --input-type=module -e '
+  import {findChecks} from "./adapters/sqlite/claim-checks.ts";
+  import assert from "node:assert/strict";
+  const results = findChecks(process.env.ARMILLARY_CLAIM_INDEX, "eleições");
+  assert.equal(new Set(results.map(r => r.publisher)).size, 3);
+'
 curl -fsS -H 'Host: example.test' "http://$address/" -o /dev/null
