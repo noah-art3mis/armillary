@@ -1,4 +1,9 @@
 <script lang="ts">
+  import { flushSync } from "svelte";
+  import { element as $ } from "../web/elements.ts";
+  import { graph } from "./graph.ts";
+  import { nodePreview } from "./preview.ts";
+  import { returnSteps } from "./session.ts";
   import Reader from "./Reader.svelte";
   import Relationships from "./Relationships.svelte";
   import References from "./References.svelte";
@@ -27,31 +32,14 @@
   onDestroy(() => URL.revokeObjectURL(download));
   const relations = $derived(links(active));
   let follow: (id: string) => void, dismiss: () => void;
-  export function connect(select: typeof follow, close: typeof dismiss) {
-    follow = select;
-    dismiss = close;
-    return notes.install();
-  }
-  export function select(id: string) {
-    active = id;
-  }
-  export function display(id?: string, previewAbove?: boolean) {
+  function display(id?: string, previewAbove?: boolean) {
     inspected = id;
     above = previewAbove;
-  }
-  export function inspecting() {
-    return inspected !== undefined;
-  }
-  export function previewing() {
-    return above !== undefined;
   }
   function dialog() {
     return document.querySelector<HTMLDialogElement>("#relations")!;
   }
-  let show: (archive: Archive) => Promise<void>;
-  export function onArchive(handler: typeof show) {
-    show = handler;
-  }
+  let { show }: { show: (archive: Archive) => Promise<void> } = $props();
   import { ArchiveImports } from "../replay/imports.svelte.ts";
   const imports = new ArchiveImports((data) => show(data));
   let source = $state.raw<SubmittedSource>();
@@ -61,19 +49,12 @@
   const custom = $derived(!!source && route === source.route);
   let tracing = $state(false);
   let trace: () => void, finish: () => void;
-  export function configureTrace(start: () => void, end: () => void) {
-    trace = start;
-    finish = end;
-  }
-  export function setTracing(value: boolean) {
+  function setTracing(value: boolean) {
     const prior = tracing;
     tracing = value;
     return prior;
   }
-  export function isTracing() {
-    return tracing;
-  }
-  export function navigate(hash: string) {
+  function navigate(hash: string) {
     imports.cancel();
     if (hash.startsWith("#source") && hash !== source?.route) {
       hash = "#start";
@@ -91,6 +72,150 @@
     const url = source?.download;
     if (url) return () => URL.revokeObjectURL(url);
   });
+  let initialized = false;
+  function mountWorkspace() {
+    const lifecycle = new AbortController();
+    const { signal } = lifecycle;
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    function draw() {
+      return graph(
+        document.querySelector<HTMLElement>("#example .map")!,
+        inspect,
+        () => dismiss(),
+        records,
+        { redraw },
+      );
+    }
+    let canvas = draw();
+    function redraw() {
+      canvas.destroy();
+      canvas = draw();
+      canvas.select(active);
+      bind(records);
+    }
+    let frame: number;
+    const detail = $("detail");
+
+    follow = (id: string) => {
+      drawers.reveal(id);
+      inspect(id);
+    };
+    const drawers = notes.install();
+    function select(id: string) {
+      active = id;
+      canvas.select(id);
+    }
+    const { clear: clearHover, bind } = nodePreview(
+      {
+        inspecting: () => !!inspected,
+        previewing: () => above !== undefined,
+        display,
+      },
+      renderDetail,
+    );
+    bind(records);
+
+    function inspect(id: string) {
+      clearHover();
+      $<HTMLDialogElement>("report").close();
+      stop();
+      select(id);
+      renderDetail(id);
+      detail.scrollIntoView({ block: "nearest" });
+      $("node-" + id).scrollIntoView({ block: "nearest" });
+    }
+    function renderDetail(id: string, above?: boolean) {
+      flushSync(() => display(id, above));
+      detail.scrollTop = 0;
+    }
+    dismiss = () => {
+      clearHover();
+      if (detail.contains(document.activeElement)) $("node-" + active).focus();
+      display();
+    };
+    document.addEventListener(
+      "keydown",
+      (event) => {
+        if (document.body.hasAttribute("data-offline")) return;
+        if (
+          event.key === "Escape" &&
+          !document.querySelector(":modal, :popover-open")
+        ) {
+          if (!drawers.escape(!inspected)) dismiss();
+        }
+      },
+      { signal },
+    );
+    const layers = returnSteps();
+    function stop() {
+      cancelAnimationFrame(frame);
+      if (setTracing(false)) canvas.fill([]);
+    }
+    finish = () => {
+      stop();
+      canvas.fill(layers.flat());
+      select("main");
+    };
+    trace = () => {
+      dismiss();
+      canvas.recenter();
+      if (motion.matches) return finish();
+      setTracing(true);
+      const duration = 850;
+      const start = performance.now();
+      function tick(now: number) {
+        const position = Math.max(0, now - start) / duration;
+        const step = Math.floor(position);
+        if (step >= layers.length) return finish();
+        canvas.fill(
+          layers.slice(0, step).flat(),
+          layers[step],
+          position - step,
+        );
+        frame = requestAnimationFrame(tick);
+      }
+      tick(start);
+    };
+    motion.addEventListener(
+      "change",
+      () => {
+        if (motion.matches && tracing) finish();
+      },
+      { signal },
+    );
+
+    function read() {
+      const { methodology, example } = flushSync(() => navigate(location.hash));
+      $("menu").hidePopover();
+      $<HTMLDialogElement>("source-dialog").close();
+      clearHover();
+      if (!methodology && !example) dismiss();
+      if (!example) {
+        drawers.hideAll();
+        stop();
+        $<HTMLDialogElement>("report").close();
+        $<HTMLDialogElement>("relations").close();
+        $<HTMLDetailsElement>("appearance").open = false;
+      }
+
+      document.title = methodology ? "Methodology · Armillary" : "Armillary";
+      window.scrollTo(0, 0);
+    }
+    window.addEventListener("hashchange", read, { signal });
+    select(active);
+    if (!initialized) {
+      initialized = true;
+      read();
+    }
+
+    return () => {
+      lifecycle.abort();
+      stop();
+      clearHover();
+      canvas.destroy();
+      drawers.destroy();
+    };
+  }
 </script>
 
 <main id="workbench" hidden={route === "#methodology"}>
@@ -118,6 +243,7 @@
       />
     </Journal>{/snippet}
   <GraphWorkspace
+    onWorkspaceMount={mountWorkspace}
     {notes}
     {notebook}
     {references}
