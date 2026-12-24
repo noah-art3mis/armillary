@@ -1,5 +1,5 @@
 import { reconcileHistory } from "./history.js";
-import { dependsOnParent, checksOrResolves } from "./dependencies.js";
+import { dependsOnParent, reachable } from "./dependencies.js";
 import { validateAssessment, scopeStatements } from "./frames.js";
 import { PublicError } from "./rejection.js";
 export function append(state, event) {
@@ -76,20 +76,15 @@ export function classify(state, args, turn) {
 }
 
 export function affected(state, id) {
-  const ids = new Set([id]);
-  for (const event of state.events) {
-    if (
-      ids.has(event.parent) ||
-      checksOrResolves(event, (id) => ids.has(id)) ||
-      event.links?.some((ref) => ids.has(ref))
-    )
-      ids.add(event.id);
-  }
-  return ids;
+  return reachable(state.events, [id], dependsOnParent);
 }
 export function revise(state, target, status) {
-  for (const id of affected(state, target)) {
-    const event = node(state, id);
+  const ids =
+    status === "stopped"
+      ? reachable(state.events, [target])
+      : affected(state, target);
+  for (const event of state.events) {
+    if (!ids.has(event.id)) continue;
     if (status === "outdated" && event.status === "pending")
       event.status = "outdated";
     if (

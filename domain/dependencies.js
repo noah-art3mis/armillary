@@ -36,6 +36,24 @@ export function checksOrResolves(event, has) {
   return event.checks?.some((c) => has(c.target)) || event.resolves?.some(has);
 }
 
+// Stopping a thread and excluding historical sources follow every edge.
+// Corrections follow only evidence dependencies, including explicit citations.
+export function reachable(events, roots, parentDependency = () => true) {
+  const ids = new Set(roots);
+  const seen = new Map();
+  const has = (id) => ids.has(id);
+  for (const e of events) {
+    if (
+      (has(e.parent) && parentDependency(e, seen.get(e.parent))) ||
+      checksOrResolves(e, has) ||
+      e.links?.some(has)
+    )
+      ids.add(e.id);
+    seen.set(e.id, e);
+  }
+  return ids;
+}
+
 // Events only reference earlier entries. Derive validity in event order,
 // retaining object identity for callers that display the original history.
 export function assessHistory(events) {
