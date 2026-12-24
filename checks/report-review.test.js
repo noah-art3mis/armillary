@@ -1,3 +1,4 @@
+import { investigator } from "../application/investigator.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { tools } from "../adapters/pi/tools.js";
@@ -79,7 +80,9 @@ function investigation(review) {
   };
   let taskId = 0;
   function connect() {
-    const record = tools(session).find((tool) => tool.name === "record");
+    const record = tools(investigator(session)).find(
+      (tool) => tool.name === "record",
+    );
     return (input = draft, key = ++taskId) =>
       record
         .execute(input, { taskId: key })

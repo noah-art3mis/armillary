@@ -1,3 +1,4 @@
+import { investigator } from "../application/investigator.js";
 import * as diagnostics from "../diagnostics.js";
 import { tmpdir } from "node:os";
 import test from "node:test";
@@ -220,7 +221,7 @@ test("search charges distinguish denial, receipt and replay without another requ
       throw Error("PRIVATE_MARKER");
     }
   };
-  const tool = tools(session).find((t) => t.name === "search");
+  const tool = tools(investigator(session)).find((t) => t.name === "search");
   const search = (taskId) =>
     tool.execute(
       { query: "flight", parent: "claim", purpose: "lookup" },
