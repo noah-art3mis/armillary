@@ -4,7 +4,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openCases } from "../adapters/workspace.ts";
-import { archive, openArchive, graphJSON } from "../projections/archive.ts";
+import { archive, openArchive } from "../projections/archive.ts";
+import { graphJSON } from "../projections/jsonld.ts";
 
 async function airport(t) {
   const dir = await mkdtemp(join(tmpdir(), "portable-"));
@@ -200,7 +201,7 @@ test("JSON-LD maps checked quotations, assessments and reports separately from s
 });
 
 test("an archive preserves reused document counts without exposing case IDs", async (t) => {
-  const { reportText } = await import("./journal.ts");
+  const { reportText } = await import("./report-text.ts");
   const state = await airport(t);
   for (const e of state.events.filter((e) => e.type === "source")) {
     e.fromCase = "private-case-id";

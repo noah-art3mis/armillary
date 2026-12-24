@@ -8,7 +8,7 @@ import type {
 } from "./events.ts";
 import { PublicError } from "./rejection.ts";
 import { verify } from "./evidence.ts";
-import { append } from "./investigation.ts";
+import { eventAt, node, inactive } from "./investigation.ts";
 import { describe } from "./frames.ts";
 
 type Quote = {
@@ -77,48 +77,71 @@ function select(
 }
 
 function attach(
-  state: Investigation,
-  observations: { id: string }[],
+  index: number,
+  observations: Event[],
   descriptions: Assertion[],
+  at: string,
 ) {
   const links = observations.map((e) => e.id);
-  return descriptions.map((data) =>
-    append(state, {
-      ...data,
-      type: "assertion",
-      parent: links[0],
-      links,
-      detail: "",
-    }),
+  return descriptions.map((data, i) =>
+    eventAt(
+      index + i,
+      {
+        ...data,
+        type: "assertion",
+        parent: links[0],
+        links,
+        detail: "",
+      },
+      at,
+    ),
   );
 }
 
 export function capture(
-  { state }: { state: Investigation },
+  state: Investigation,
   source: Event,
   args: Quote,
+  at: string,
 ) {
   const selected = select(state.documents[source.id], source, args);
   // Validate the entire extraction before writing any part of it.
   const descriptions =
     args.assertions === undefined ? [] : describe(args.assertions, [selected]);
-  const event = append(state, {
-    ...selected,
-    type: "observation",
-    title: args.title,
-    parent: source.id,
-    original: source.original,
-    detail: "",
-  });
-  return { ...event, assertions: attach(state, [event], descriptions) };
+  const event = eventAt(
+    state.events.length,
+    {
+      ...selected,
+      type: "observation",
+      title: args.title,
+      parent: source.id,
+      original: source.original,
+      detail: "",
+    },
+    at,
+  );
+  const assertions = attach(state.events.length + 1, [event], descriptions, at);
+  return { events: [event, ...assertions], reply: { ...event, assertions } };
 }
 
 export function organize(
   state: Investigation,
-  observations: Event<"observation">[],
-  values: Description[],
+  args: { parent: string; links?: string[]; assertions: Description[] },
+  at: string,
 ) {
-  return {
-    assertions: attach(state, observations, describe(values, observations)),
-  };
+  const observations = [...new Set([args.parent, ...(args.links ?? [])])].map(
+    (id) => node(state, id),
+  );
+  for (const item of observations)
+    if (item.type !== "observation" || inactive(state, item))
+      throw new PublicError(
+        item.id + " must be a current observation. Use quote first.",
+      );
+  const assertions = attach(
+    state.events.length,
+    observations,
+    describe(args.assertions, observations as Event<"observation">[]),
+    at,
+  );
+  return { events: assertions, reply: { assertions } };
 }

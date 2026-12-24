@@ -1,0 +1,82 @@
+import { casePath, ids, claim, mockStream, running, setup } from "./fixture.js";
+
+export default async function (page) {
+  const { check, data, finish } = await setup(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockStream(page);
+  running(data);
+  await page.fill("#claim", claim);
+  await page.click("#begin");
+  await page.locator(`#node-${ids.claim}`).waitFor();
+  check(
+    (await page.evaluate(() => window.streamUrl)) ===
+      casePath + "/events?start=ticket%3F",
+    "Missing start ticket",
+  );
+  // A slow return animation must not keep the investigator running.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const hold = await page.addStyleTag({
+    content:
+      ".star-flight.returning { animation-play-state: paused !important; }",
+  });
+  await page.click("#symbol");
+  await page.locator(".star-flight.returning").waitFor({ state: "attached" });
+  if (!(await page.evaluate(() => window.stream.closed)))
+    throw Error("Investigation still connected during return home");
+  const zoom = page.locator("#zoom-in");
+  if (
+    await zoom.evaluate((button) => {
+      button.focus();
+      return document.activeElement === button;
+    })
+  )
+    throw Error("Outgoing case still accepts keyboard focus");
+  await hold.evaluate((el) => el.remove());
+  await page.locator("#home").waitFor();
+  check(
+    await page.evaluate(() =>
+      document
+        .querySelector(".star-flight.returning")
+        ?.getAnimations()
+        .some((a) => a.playState === "running"),
+    ),
+    "Home appears without a fade",
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.fill("#claim", claim);
+  await page.click("#begin");
+  await page.locator(`#node-${ids.claim}`).waitFor();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  if (await page.isVisible("#message")) await page.click("#notes-close");
+  await page.click("#example [data-layout=Constellation]");
+
+  await page.waitForSelector(".map:not([data-moving])");
+  const point = await page.locator(`#node-${ids.cargo}`).elementHandle();
+  const box = await point.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 30, box.y + box.height / 2);
+  await page.evaluate(
+    (next) => window.stream.onmessage({ data: JSON.stringify(next) }),
+    data,
+  );
+  await page.mouse.move(box.x + box.width / 2 + 55, box.y + box.height / 2);
+  check(await point.evaluate((p) => p.isConnected), "Stream interrupted drag");
+  await page.mouse.up();
+  await page.locator("#notes-toggle").click();
+  await page.locator("#message").fill("Check bulletin");
+  await page.route("**" + casePath, async (route) => {
+    await page.evaluate(
+      (next) => window.stream.onmessage({ data: JSON.stringify(next) }),
+      { ...data, status: "done", revision: 3 },
+    );
+    await route.fulfill({ json: data });
+  });
+  await page.locator("#send").click();
+  await page.waitForFunction(() => !document.getElementById("send").disabled);
+  check(
+    (await page.locator("#status").innerText()).includes("Refuted"),
+    "Stale POST rolled back terminal snapshot",
+  );
+  return finish();
+}

@@ -3,7 +3,8 @@ import { test } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { archive, graphJSON, openArchive } from "../projections/archive.ts";
+import { archive, openArchive } from "../projections/archive.ts";
+import { graphJSON } from "../projections/jsonld.ts";
 import { recorded } from "../fixtures/airport.js";
 import { openCases } from "../adapters/workspace.ts";
 import { openStore } from "../adapters/sqlite/investigations.ts";
@@ -359,6 +360,31 @@ test("a deliberate query can surface differently worded prior assertions about t
   );
 });
 
+test("prior keeps repetitions and conflicting values in the same scope in either order", () => {
+  const three = "Three cargo flights departed.";
+  const earlier = caseFile();
+  const previous = earlier.report(three);
+  for (const values of [
+    ["3", "5"],
+    ["5", "3"],
+    ["3", "5", "5.0", "3"],
+  ]) {
+    const { state, report } = caseFile();
+    const entries = values.map((value) =>
+      report(value === "3" ? three : "Five flights departed.", { value }),
+    );
+    const result = priorMatches(state.events, "north bay")(earlier.state.events);
+    assert.deepEqual(result.assertionIds, [previous]);
+    assert.deepEqual(
+      result.comparisons.sort((a, b) => a.kind.localeCompare(b.kind)),
+      [
+        { current: entries[values.indexOf("5")], previous, kind: "conflict" },
+        { current: entries[values.indexOf("3")], previous, kind: "duplicate" },
+      ],
+    );
+  }
+});
+
 test("scoped comparison questions survive export and cannot be silently bypassed", () => {
   const { state, append, report } = caseFile();
   const question = append({
@@ -502,4 +528,24 @@ test("knowledge includes evidence gathered from a gap raised against a supersede
     knowledge(state).assertions.map((a) => [a.id, a.sources]),
     [[assertion, [source.id]]],
   );
+});
+
+test("a nonnumeric measurement cannot hide a same-case conflict", () => {
+  for (const values of [
+    ["several", "3", "5", "3"],
+    ["3", "5", "3", "several"],
+  ]) {
+    const { state, report } = caseFile();
+    const ids = values.map((value) => report(value + " flights", { value }));
+    const three = ids[values.indexOf("3")];
+    const five = ids[values.indexOf("5")];
+    const repeated = ids[values.lastIndexOf("3")];
+    const { matches } = knowledge(state);
+    assert.deepEqual(matches.filter((m) => m.kind === "conflict"), [
+      { left: three, right: five, kind: "conflict" },
+    ]);
+    assert.deepEqual(matches.filter((m) => m.kind === "duplicate"), [
+      { left: three, right: repeated, kind: "duplicate" },
+    ]);
+  }
 });

@@ -2,6 +2,11 @@ import type { InvestigationEvent as Event } from "./events.ts";
 export type Turn =
   | { kind: "investigate" }
   | { kind: "classify" | "answer"; message: Event<"message"> };
+const investigatorNote = (e: Event) =>
+  e?.type === "note" && e.actor === "investigator";
+export const investigatorUpdate = (e: Event) =>
+  investigatorNote(e) && e.title === "Investigator";
+
 // Reconstruct the same turn for the tool gate, the model and saved history.
 // Classification is FIFO. Overlapping questions share the latest answer target.
 export function dialogue(events: Event[]): {
@@ -30,8 +35,8 @@ export function dialogue(events: Event[]): {
       }
       turn = { kind: "investigate" };
     }
-    const note = e.type === "note" && e.actor === "investigator";
-    if (note && conversation.has(e.parent)) {
+    const note = investigatorNote(e);
+    if (note && conversation.has(e.parent!)) {
       if (e.id) conversation.add(e.id);
       if (turn.kind === "answer" && e.parent === turn.message.id)
         turn = { kind: "investigate" };
@@ -39,7 +44,7 @@ export function dialogue(events: Event[]): {
     }
     // Historical sessions could write an entire second investigation in chat.
     if (turn.kind === "answer") {
-      const chatNote = note && e.title === "Investigator";
+      const chatNote = investigatorUpdate(e);
       if (chatNote || (reported && ["question", "report"].includes(e.type)))
         if (e.id) conversation.add(e.id);
       if (chatNote || reported) continue;

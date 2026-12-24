@@ -78,17 +78,18 @@ export function fundingPolicy(
       const providers = await createProviders({
         env: { ARMILLARY_OPENROUTER_API_KEY: key },
         hostedStream(router, model, context, options) {
-          let hold: ReturnType<Billing["model"]> | undefined;
+          let hold: ReturnType<Billing["model"]>["hold"] | undefined;
           const stream = router.streamSimple(model, context, {
             ...options,
             fetch: async (url, init) => {
               check("openrouter", key);
               if (state.funding.openrouter === "guest") {
                 const payload = JSON.parse(init!.body as string);
-                hold = reserve(() =>
+                const approved = reserve(() =>
                   billing.model(state.id, state.modelId, payload),
                 );
-                init = { ...init, body: JSON.stringify(payload) };
+                hold = approved.hold;
+                init = { ...init, body: JSON.stringify(approved.payload) };
               }
               return request(url, { ...init, redirect: "error" });
             },

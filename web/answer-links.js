@@ -1,5 +1,5 @@
+import { isObservation } from "../domain/premises.ts";
 import { sourceLink } from "../projections/graph.ts";
-import { isObservation } from "./events.js";
 
 // A publisher mention is a navigation aid. It never creates an evidence link.
 // Only use unambiguous publisher domains, preferring a saved copy of the same URL.

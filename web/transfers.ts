@@ -1,4 +1,5 @@
-import { archive, graphJSON, openArchive } from "../projections/archive.ts";
+import { graphJSON } from "../projections/jsonld.ts";
+import { archive, openArchive } from "../projections/archive.ts";
 import { element as $, node } from "./elements.ts";
 import type { transport } from "./transport.ts";
 import type { Investigation } from "./workspace.ts";

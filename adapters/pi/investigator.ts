@@ -1,12 +1,12 @@
+import type { Port } from "../../application/investigator.ts";
 import type { Models, ModelsSimpleStreamOptions } from "@earendil-works/pi-ai";
-import type { Session, Connection } from "../../application/session.ts";
+import type { Connection } from "../../application/session.ts";
 import type { Input } from "../../domain/events.ts";
 export type PiConnection = Connection & {
   models: Models;
   model: { provider: string; modelId: string };
 };
-import { admitWork } from "../../application/run.ts";
-import { dialogue } from "../../domain/conversation.ts";
+import { usageReceipt } from "./receipt.ts";
 import { join } from "node:path";
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/chord/context";
 import {
@@ -19,34 +19,27 @@ import {
 } from "@earendil-works/pi-durable";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { tools } from "./tools.ts";
-import { beginTurn, recordTurn } from "../../domain/turn.ts";
 import { identity } from "../openrouter/index.ts";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
 import { instructions } from "./prompt.ts";
 
 // Apply the threshold at dispatch, including retries. A provider only
 // reports final model cost after a turn, so a turn can cross the threshold.
-function guarded(models: Models, session: Session) {
+function guarded(models: Models, port: Port) {
   const gate: Models["streamSimple"] = (model, context, options) => {
-    if (admitWork(session, 0)) {
-      if (session.metered) {
-        beginTurn(session.state);
-        session.save();
-      }
-      delete session.providerStatus;
+    const permission = port.request();
+    if (permission) {
       const request: ModelsSimpleStreamOptions = {
         ...options,
         onResponse(response, providerModel) {
-          session.providerStatus = response.status;
+          port.responseStatus(response.status);
           return options?.onResponse?.(response, providerModel);
         },
       };
       return models.streamSimple(
         model,
         context,
-        dialogue(session.state.events).turn.kind === "answer"
-          ? { ...request, toolChoice: "none" }
-          : request,
+        !permission.allowTools ? { ...request, toolChoice: "none" } : request,
       );
     }
 
@@ -78,16 +71,15 @@ function guarded(models: Models, session: Session) {
 }
 
 export async function runtime(
-  session: Session,
+  port: Port,
   connection: PiConnection,
   dir: string,
 ) {
-  const { state, save } = session;
   const registry = createRegistry();
   registry.install(
     defineExtension({
       name: "investigator",
-      tools: tools(session),
+      tools: tools(port),
       hooks: [
         hook(GenerationTask, {
           afterResponse(message) {
@@ -96,16 +88,11 @@ export async function runtime(
               .map((p) => p.text)
               .join("\n")
               .trim();
-            recordTurn(state, {
+            port.received({
               text,
-              cost: message.usage.cost.total,
-              tokens: message.usage.totalTokens,
-              receipted: message.usage.cost.totalFromProvider,
-              metered: session.metered,
-              aborted: message.stopReason === "aborted",
+              ...usageReceipt(message),
               complete: message.stopReason === "stop",
             });
-            save();
           },
         }),
       ],
@@ -114,7 +101,7 @@ export async function runtime(
   const harness = await Harness.open(
     await openNodeSqliteStorage(join(dir, "runtime.sqlite")),
     {
-      models: guarded(connection.models, session),
+      models: guarded(connection.models, port),
       registry,
       identity,
       settings: {
@@ -146,8 +133,7 @@ export async function runtime(
     async run(input?: Input) {
       if (input) {
         await submit(input.content, false, input.requestId);
-        delete state.pendingInput;
-        save();
+        port.submitted();
       }
       harness.resume();
       await root.waitForIdle(ctx);

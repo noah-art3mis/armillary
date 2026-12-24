@@ -186,3 +186,39 @@ test("judge request is cancellable", async () => {
   );
   await assert.rejects(score(run, ref, judge), { name: "AbortError" });
 });
+
+test("score a shared observation through nested findings and assertions exactly once", async () => {
+  const observation = {
+    ...events[2],
+    type: "observation",
+    selector: { type: "TextQuoteSelector", exact: events[2].quote },
+  };
+  const assertion = {
+    id: "e3",
+    type: "assertion",
+    at,
+    parent: "e2",
+    links: ["e2"],
+    title: "Cargo flew",
+    frame: "other",
+    roles: {},
+    missing: [],
+  };
+  const current = {
+    ...run,
+    events: [
+      events[0],
+      events[1],
+      observation,
+      assertion,
+      { ...events[4], links: ["e3"] },
+      { ...events[5], links: ["e4", "e3"] },
+      events[6],
+    ],
+  };
+  const result = await score(current, ref, async ({ predicted }) => {
+    assert.deepEqual(predicted, [{ id: "e2", text: observation.quote }]);
+    return { model: "fixture", judgment };
+  });
+  assert.equal(result.recall, 1);
+});

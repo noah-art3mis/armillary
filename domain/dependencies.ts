@@ -40,21 +40,56 @@ export function checksOrResolves(event: Event, has: (id: string) => boolean) {
   return event.checks?.some((c) => has(c.target)) || event.resolves?.some(has);
 }
 
+// Stopping a thread and excluding historical sources follow every edge.
+// Corrections follow only evidence dependencies, including explicit citations.
+export function reachable(
+  events: Event[],
+  roots: string[],
+  parentDependency: typeof dependsOnParent = () => true,
+) {
+  const ids = new Set(roots);
+  const seen = new Map<string | undefined, Event>();
+  const has = (id?: string) => id !== undefined && ids.has(id);
+  for (const e of events) {
+    if (
+      (has(e.parent) && parentDependency(e, seen.get(e.parent))) ||
+      checksOrResolves(e, has) ||
+      e.links?.some(has)
+    )
+      ids.add(e.id);
+    seen.set(e.id, e);
+  }
+  return ids;
+}
+
 // Events only reference earlier entries. Derive validity in event order,
 // retaining object identity for callers that display the original history.
-export function assessHistory(events: Event[]) {
+export type HistoryIndex = {
+  byId: Map<string | undefined, Event>;
+  gaps: Map<string, Event<"gap">>;
+  obligations: {
+    question: Event<"question">;
+    index: number;
+    missing: string[];
+  }[];
+};
+export function assessHistory(
+  events: Event[],
+  beforeAppend?: (index: HistoryIndex, e: Event) => void,
+) {
   const seen = new Map<string | undefined, Event>(),
-    unavailable = new Set<string>(),
+    unavailable = new Set(),
     stale = new Set<Event>(),
     current = [],
     gaps = new Map<string, Event<"gap">>(),
-    obligations = [],
+    obligations: HistoryIndex["obligations"] = [],
     reports = [];
   let lastChange = -1,
     lastComparison = -1;
-  const blocked = (id: string | undefined) =>
-    id !== undefined && unavailable.has(id);
+  const index = { byId: seen, gaps, obligations };
+  const blocked = (id?: string) => id !== undefined && unavailable.has(id);
   for (const e of events) {
+    beforeAppend?.(index, e);
     const parent = seen.get(e.parent);
     seen.set(e.id, e);
 
@@ -107,8 +142,7 @@ export function assessHistory(events: Event[]) {
   return {
     current: current.filter((e) => !stale.has(e)),
     stale,
-    gaps,
-    obligations,
+    ...index,
     verdict,
   };
 }

@@ -13,3 +13,5 @@ Keep fixtures fictional. Never commit real investigations, personal notes, provi
 Pass the path to REVIEW.md to the independent reviewer. The reviewer opens that file and checks the proposed revision against it.
 
 Run the browser regression scenarios against a fresh local prototype with playwright-cli. Open the URL printed by npm run dev and pass the contents of checks/browser.js to playwright-cli run-code. Use a disposable browser profile because the scenarios write synthetic notes.
+
+For the local app browser scenarios, run `npm run build:local` and call `serve({ dir, env: {} })` from `local/http.ts` with a disposable directory. Open the printed address in a fresh named session with `playwright-cli -s=<session> open <address>`. Run `node web/browser/run.js` to list scenario names, then `node web/browser/run.js <scenario> <session>` for each scenario in its own disposable session. These scenarios mock the investigation API before submitting a case. Close each session after recording the result.

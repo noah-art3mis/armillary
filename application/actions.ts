@@ -1,4 +1,3 @@
-import { admitWork } from "./run.ts";
 import { operations, type Controls } from "./operations.ts";
 import type { Session } from "./session.ts";
 import type {
@@ -7,18 +6,16 @@ import type {
   Intent,
   InvestigationEvent,
 } from "../domain/events.ts";
+
+import { append } from "./events.ts";
+import { reviewReport } from "./review.ts";
+import { researchActions } from "./research.ts";
+
 import { capture, organize } from "../domain/observation.ts";
 import { PublicError } from "../domain/rejection.ts";
 import { dialogue } from "../domain/conversation.ts";
 import { validateReferences } from "../domain/premises.ts";
-import {
-  append,
-  node,
-  record,
-  inactive,
-  classify,
-} from "../domain/investigation.ts";
-import { registerSource } from "./sources.ts";
+import { record, inactive, classify } from "../domain/investigation.ts";
 
 export type Request<K = string> =
   | [
@@ -62,14 +59,12 @@ export function actions(
   session: Session,
   encode: (value: unknown, error: boolean) => Reply,
 ) {
-  const { state, research, save } = session;
-  let unavailable:
-    { error: string; retryable: false; action: string } | undefined;
+  const { state } = session;
+  const research = researchActions(session);
   return operations(session, encode, dispatch);
   async function dispatch(
     ...[name, args, { reserve, finish }]: Request<Controls>
   ) {
-    let pending: InvestigationEvent<"search" | "note"> | undefined;
     try {
       if (session.stopReason) throw new PublicError("Investigation paused.");
       const { turn } = dialogue(state.events);
@@ -91,174 +86,47 @@ export function actions(
           true,
         );
       const parent = validateReferences(state, args, inactive, name);
-      if (name === "record") return finish(record(state, args));
-      if (name === "quote") return finish(capture(session, parent, args));
-      if (name === "describe") {
-        const selected = [...new Set([args.parent, ...(args.links ?? [])])].map(
-          (id) => node(state, id),
-        );
-        const observations = selected.map((item) => {
-          if (item.type !== "observation" || inactive(state, item))
-            throw new PublicError(
-              item.id + " must be a current observation. Use quote first.",
-            );
-          return item;
-        });
-        return finish(organize(state, observations, args.assertions));
+      if (name === "record" && args.type === "report" && session.review)
+        return await reviewReport(session, args, { reserve, finish });
+      const at = new Date().toISOString();
+      if (name === "record") return finish(record(state, args, at));
+      if (name === "quote" || name === "describe") {
+        const { events, reply } =
+          name === "quote"
+            ? capture(state, parent, args, at)
+            : organize(state, args, at);
+        for (const event of events) state.events.push(event);
+        if (events.length) state.updatedAt = at;
+        return finish(reply);
       }
-      if (name === "prior") {
-        const cases = await session.recall(args);
-        const event = append(state, {
-          type: "note",
-          title: "Earlier investigations",
-          detail: args.purpose,
-          parent: parent.id,
-          query: args.query,
-          cases: cases.map((c) => c.id),
-        });
-        if (args.sourceId && args.caseId) {
-          const doc = await session.copy(args.caseId, args.sourceId);
-          const source = registerSource(
-            state,
-            event.id,
-            doc,
-            "e" + state.events.length,
-          );
-          if (event.status === "stopped") source.status = "stopped";
-          return finish({ ...source, regions: doc.regions });
-        }
-        return finish({ id: event.id, cases });
-      }
-      if (name === "search" && unavailable) return finish(unavailable, true);
-      const estimate = name === "search" ? research.prices.search : 0;
-      if (!admitWork(session, estimate)) {
-        throw new PublicError(
-          "Budget reached. Ask to resume with a revised budget.",
-        );
-      }
-      const request = {
-        title: args.purpose,
-        detail: args.query ?? args.url,
-        parent: args.parent,
-      };
-      pending = append(state, {
-        ...(name === "search"
-          ? { type: "search" as const, ...request, query: args.query }
-          : { type: "note" as const, ...request, url: args.url }),
-        status: "pending",
-        actor: "reader",
-        cost: estimate,
-      });
-      reserve(pending);
-      const signal = session.signal;
-      if (pending.type === "search") {
-        const { results, cost, excludedByDate } = await research.search(
-          pending.query,
-          {
-            signal,
-            endPublishedDate: state.endPublishedDate,
-          },
-        );
-        pending.cost = cost;
-        pending.results = results;
-        if (excludedByDate) pending.excludedByDate = excludedByDate;
-        pending.detail = results.length
-          ? results.map((r) => r.title || r.url).join("\n")
-          : "No results for this query.";
-        if (pending.status === "outdated")
-          return finish("The question changed during search.", true);
-        if (pending.status === "stopped")
-          return finish("This thread is stopped.", true);
-        pending.status = "complete";
-        return finish(pending);
-      }
-      const read = pending;
-      const doc = await research.read(read.url!, {
-        signal,
-        allowFallback: true,
-        endPublishedDate: state.endPublishedDate,
-        beforeFallback() {
-          signal.throwIfAborted();
-          if (
-            dialogue(state.events).turn.kind === "classify" ||
-            inactive(state, read)
-          )
-            throw new PublicError("The question changed before fallback.");
-          if (!admitWork(session, research.prices.read)) {
-            throw new PublicError("No budget for a fallback copy.");
-          }
-          read.cost = research.prices.read;
-          save();
-        },
-      });
-      pending.cost = 0;
-      const source = registerSource(
-        state,
-        pending.id,
-        doc,
-        "source-" + pending.id,
+
+      return await research(
+        ...([name, args, { reserve, finish }] as Parameters<typeof research>),
       );
-      if (["stopped", "outdated"].includes(pending.status ?? "")) {
-        source.status = pending.status;
-        return finish("This thread is stopped.", true);
-      }
-      pending.status = "complete";
-      const leads = (doc.links ?? [])
-        .filter((link) => !state.events.some((e) => e.url === link.url))
-        .map((link) =>
-          append(state, {
-            type: "lead",
-            parent: source.id,
-            status: "open",
-            actor: "reader",
-            url: link.url,
-            title: link.label || link.url,
-            detail: "Linked from " + source.title,
-          }),
-        );
-      return finish({ ...source, outgoing: leads });
-    } catch (cause) {
-      const error = cause as Error & { cost?: number; uncertain?: boolean };
+    } catch (error) {
       const reason =
         session.stopReason === "user"
           ? "Investigation paused."
           : session.diagnostics.safeMessage(name, error);
-      if (pending) {
-        pending.status = inactive(state, pending) ?? "failed";
-        if (error.uncertain) state.uncertain = true;
-        pending.cost = error.cost ?? (error.uncertain ? pending.cost : 0);
-        pending.detail =
-          reason + (error.uncertain ? " Charge unconfirmed." : "");
-      }
-      if (!pending) {
-        const parent = state.events.find(
-          (e) => e.id === args.parent && e.type !== "execution",
-        );
-        append(state, {
-          type: "execution",
-          actor: "reader",
-          title: "Rejected " + name,
-          detail: reason,
-          parent: parent?.id ?? "claim",
-        });
-        return finish(
-          {
-            error: reason,
-            invalid: error instanceof PublicError ? error.invalid : undefined,
-            retryable: true,
-          },
-          true,
-        );
-      }
-      if (error instanceof PublicError && error.searchUnavailable) {
-        unavailable = {
+
+      const parent = state.events.find(
+        (e) => e.id === args.parent && e.type !== "execution",
+      );
+      append(state, {
+        type: "execution",
+        actor: "reader",
+        title: "Rejected " + name,
+        detail: reason,
+        parent: parent?.id ?? "claim",
+      });
+      return finish(
+        {
           error: reason,
-          retryable: false,
-          action: error.searchUnavailable,
-        };
-        return finish(unavailable, true);
-      }
-      return finish(reason, true);
+          invalid: error instanceof PublicError ? error.invalid : undefined,
+          retryable: true,
+        },
+        true,
+      );
     }
   }
 }

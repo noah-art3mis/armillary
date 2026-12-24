@@ -1,0 +1,234 @@
+#detail {
+  z-index: 10;
+}
+.map .metadata b {
+  color: var(--a);
+}
+#detail blockquote {
+  font-size: 19px;
+}
+@media (max-width: 640px) {
+  .graph-controls button {
+    padding: 7px 6px;
+    font-size: 11px;
+  }
+  .graph-controls [data-layout] span {
+    display: none;
+  }
+  .point time {
+    font-size: 9px;
+    text-transform: none;
+    letter-spacing: normal;
+  }
+  .point small {
+    font-size: 9px;
+  }
+  .point[data-kind="Main claim"] .summary {
+    font-size: 13px;
+  }
+  .map[data-view="Pyramid"] .summary {
+    font-size: 12px;
+  }
+}
+
+.point time {
+  display: none;
+}
+#minimap {
+  width: 90px;
+  height: 52px;
+  padding: 2px;
+  cursor: crosshair;
+  background: var(--paper);
+}
+#minimap svg {
+  width: 100%;
+  height: 100%;
+}
+#minimap line {
+  stroke: var(--muted);
+}
+#minimap circle {
+  fill: var(--muted);
+}
+#minimap circle.selected {
+  fill: var(--a);
+}
+#minimap rect {
+  stroke: var(--a);
+  stroke-width: 1.5;
+  fill: color-mix(in srgb, var(--a) 8%, transparent);
+}
+#detail[data-above] {
+  pointer-events: none;
+}
+.graph-controls {
+  position: sticky;
+  top: var(--header-height);
+  z-index: 12;
+  background: transparent;
+  pointer-events: none;
+  padding-bottom: 8px;
+}
+#detail[inert] :is(button, a, #inspector + div) {
+  display: none;
+}
+
+/* CAPTA's quiet evidence trigger and detached reading panel. */
+button.quiet {
+  --pad: 0.5em;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  min-height: 28px;
+  padding: var(--pad) calc(var(--pad) + (1lh - 1cap) / 2);
+  font:
+    400 13px/1.4 Plex,
+    sans-serif;
+  color: var(--muted);
+  background: transparent;
+  border-color: transparent;
+}
+button.quiet svg {
+  width: 15px;
+  height: 15px;
+  margin-inline-start: calc((1cap - 1em) / 2);
+}
+button.quiet:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--muted) 12%, var(--paper));
+}
+.canvas {
+  --notes-width: min(310px, calc(100vw - 32px));
+}
+.notes-slot {
+  top: 0;
+  position: absolute;
+  inset: calc(10px - var(--tools-height)) 16px 16px auto;
+  width: var(--notes-width);
+  pointer-events: none;
+  z-index: 11;
+}
+#notes {
+  position: sticky;
+  top: 16px;
+  max-height: min(100%, calc(100dvh - 32px));
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 10px 32px #0005;
+  overflow: hidden;
+  color: var(--ink);
+}
+#notes:not([hidden]) {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+}
+#notes-title {
+  font-size: 18px;
+}
+:is(#conversation, #node-index) {
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+#conversation .entry {
+  margin-inline: 16px;
+}
+@media (min-width: 960px) {
+  .canvas:has(#notes:not([hidden])) .left {
+    margin-right: calc(var(--notes-width) + 24px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --feedback: 140ms;
+    --entry: 180ms;
+    --exit: 120ms;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  button,
+  .entry,
+  .attach {
+    transition:
+      color var(--feedback),
+      background-color var(--feedback),
+      border-color var(--feedback),
+      scale var(--feedback) var(--ease);
+  }
+  button:not(.point, :disabled):active {
+    scale: 0.98;
+  }
+  #minimap circle {
+    transition: fill var(--feedback);
+  }
+  #notes,
+  [popover],
+  dialog {
+    opacity: 0;
+    translate: 0 6px;
+    transition:
+      opacity var(--exit),
+      translate var(--exit) ease-in,
+      display var(--exit) allow-discrete,
+      overlay var(--exit) allow-discrete;
+  }
+  #notes {
+    translate: var(--slide, 18px) 0;
+  }
+  #notes:not([hidden]),
+  [popover]:popover-open,
+  dialog[open] {
+    opacity: 1;
+    translate: 0 0;
+    transition-duration: var(--entry);
+    transition-timing-function: var(--ease);
+  }
+  #notes:not([hidden]) {
+    transition-duration: var(--feedback);
+    transition-timing-function: ease-out;
+  }
+  @starting-style {
+    #notes:not([hidden]),
+    [popover]:popover-open,
+    dialog[open] {
+      opacity: 0;
+      translate: 0 6px;
+    }
+    #notes:not([hidden]) {
+      translate: var(--slide, 18px) 0;
+    }
+  }
+  #detail:not([hidden]) {
+    animation: reveal var(--entry) var(--ease);
+  }
+  dialog[open]::backdrop {
+    animation: fade-in var(--entry) linear;
+  }
+  details::details-content {
+    opacity: 0;
+    translate: 0 -4px;
+    transition:
+      opacity var(--feedback),
+      translate var(--feedback),
+      content-visibility var(--feedback) allow-discrete;
+  }
+  details[open]::details-content {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}

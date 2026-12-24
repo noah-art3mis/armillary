@@ -17,6 +17,12 @@ async (page) => {
           roles: { time: "12 May" },
           missing: ["location"],
         },
+        {
+          frame: "event",
+          title: "Passenger traffic",
+          roles: {},
+          missing: ["location"],
+        },
       ],
     },
     {
@@ -62,6 +68,13 @@ async (page) => {
       links: ["a"],
       checks: [
         {
+          target: "q",
+          scope: 1,
+          role: "location",
+          status: "immaterial",
+          reason: "One airport only.",
+        },
+        {
           target: "a",
           role: "participants",
           status: "immaterial",
@@ -87,6 +100,29 @@ async (page) => {
     },
   ].map((event) => ({ parent: "claim", ...event }));
   const state = { id: "airport-frames", title, status: "done", events };
+  state.sampleId = "averitec-1";
+  await page.route("**/api/cases/airport-frames/reference", (route) =>
+    route.fulfill({
+      json: {
+        actual: "Refuted",
+        label: "Refuted",
+        questions: [
+          {
+            question: "Flights?",
+            answers: [
+              {
+                answer: "Yes",
+                boolean_explanation: "Cargo departed.",
+                answer_type: "Boolean",
+                source_medium: "Report",
+                cached_source_url: "https://example.org/record",
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
   await page.route("**/api/cases/airport-frames", (route) =>
     route.fulfill({ json: state }),
   );
@@ -158,6 +194,10 @@ async (page) => {
     check(
       (await page.innerText("#inspector")).includes("Any operator counts."),
       "Missing interpretation of a qualifier",
+    );
+    check(
+      (await page.innerText("#inspector")).includes("Passenger traffic"),
+      "Missing scope of the location check",
     );
     const pinAction = page.locator("#detail [data-pin]");
     check(await pinAction.isVisible(), "Keyboard and touch need a pin action");
@@ -254,6 +294,17 @@ async (page) => {
   await page.click("#dismiss");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.click("#open-report");
+  await page.getByText("Compare with AVeriTeC").click();
+  await page.getByText("Flights?").waitFor();
+  const comparison = await page.innerText("#report");
+  check(
+    comparison.includes("Cargo departed.") &&
+      comparison.includes("Boolean · Report") &&
+      (await page
+        .locator('#report a[href="https://example.org/record"]')
+        .count()),
+    "Reference lost explanation, metadata or archive",
+  );
   check(
     await page.isVisible('#report .citation[data-node="a"]'),
     "Report lacks assertion",

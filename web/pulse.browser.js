@@ -57,4 +57,5 @@ async (page) => {
   await expectMotion(false);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await expectMotion(true);
+  return "Pulse passed";
 };

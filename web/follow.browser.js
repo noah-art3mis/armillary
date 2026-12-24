@@ -57,12 +57,19 @@ async (page) => {
     await latest();
   }
   async function checkLatest(label) {
-    const visible = await log.evaluate((el) => {
-      const last = el.lastElementChild.getBoundingClientRect();
-      const panel = el.getBoundingClientRect();
-      return last.top < panel.bottom && last.bottom > panel.top;
-    });
-    if (!visible) throw Error("Latest log entry out of view " + label);
+    // The drawer's ResizeObserver restores the reading position after layout.
+    await page
+      .waitForFunction(() => {
+        const el = document.querySelector("#conversation");
+        const last = el.lastElementChild.getBoundingClientRect();
+        const panel = el.getBoundingClientRect();
+        return (
+          panel.height > 0 && last.top < panel.bottom && last.bottom > panel.top
+        );
+      })
+      .catch((cause) => {
+        throw Error("Latest log entry out of view " + label, { cause });
+      });
   }
   await openCase();
   await checkLatest("on first open");

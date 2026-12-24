@@ -1,3 +1,4 @@
+import { premises, isObservation } from "../domain/premises.ts";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -55,22 +56,6 @@ export function replay(result) {
   return { saved: result };
 }
 
-function cited(events, report) {
-  const index = new Map(events.map((e) => [e.id, e])),
-    visited = new Set(),
-    passages = [];
-  function visit(id) {
-    if (visited.has(id)) return;
-    visited.add(id);
-    const event = index.get(id);
-    if (!event) throw Error("Missing investigation premise");
-    if (event.type === "finding") event.links.forEach(visit);
-    if (event.type === "passage") passages.push({ id, text: event.quote });
-  }
-  report.links.forEach(visit);
-  return passages;
-}
-
 function fraction(items, facts) {
   if (
     new Set(facts.map((f) => JSON.stringify([f.id, f.fact]))).size !==
@@ -106,7 +91,12 @@ export async function score(run, gold, judge) {
   if (claim !== gold?.claim) throw Error("Wrong reference claim");
   const { investigation, verdict } = partition(events);
   if (!verdict) throw Error("No active report");
-  const predicted = cited(investigation, verdict);
+  const predicted = premises(
+    new Map(investigation.map((e) => [e.id, e])),
+    verdict.links,
+  )
+    .filter(isObservation)
+    .map(({ id, quote }) => ({ id, text: quote }));
   const reference = gold.questions.map((q, i) => {
     const answers = q.answers
       .map((a) => [a.answer, a.boolean_explanation].filter(Boolean).join(" "))

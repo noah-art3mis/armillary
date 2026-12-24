@@ -10,7 +10,7 @@
     "test:bench": "vitest run bench/ replay/ adapters/research/documents.test.js adapters/research/pdf-env.test.js",
     "check:durable": "vitest run checks/durable-airport.test.js",
     "start": "npm run build:local && node --env-file-if-exists=.env local/start.ts",
-    "build:local": "npm run build && node build.js --live",
+    "build:local": "node build.js --live",
     "check": "tsc -p tsconfig.server.json && svelte-check --tsconfig ./tsconfig.json"
   },
   "dependencies": {

@@ -1,0 +1,228 @@
+blockquote {
+  font-size: clamp(19px, 1.5vw, 25px);
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+a,
+code {
+  color: var(--a);
+}
+a {
+  text-decoration: underline;
+}
+
+dialog {
+  max-width: min(90vw, 600px);
+  margin: auto;
+  color: #171d23;
+  background: #fffbef;
+  padding: 28px;
+}
+dialog::backdrop {
+  background: #000a;
+}
+
+#source-dialog,
+#benchmark-reference,
+#report,
+#menu {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+#report h3 {
+  margin-top: 0;
+}
+#copy-report {
+  flex: none;
+  background: var(--a);
+  color: var(--paper);
+}
+#menu {
+  position: fixed;
+  inset: 60px 16px auto auto;
+  padding: 6px;
+}
+#appearance label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+}
+#appearance label + label {
+  margin-top: 10px;
+}
+
+dialog h3 {
+  margin-top: 18px;
+}
+@media (max-width: 1100px) {
+  .map {
+    height: 780px;
+  }
+  .map[data-view="Pyramid"] .point {
+    padding: 8px;
+  }
+  .summary {
+    font-size: 14px;
+  }
+  .metadata {
+    font-size: 9px;
+  }
+}
+@media (max-width: 640px) {
+  h1 {
+    font-size: 20px;
+  }
+  h1 svg {
+    width: 26px;
+    height: 26px;
+  }
+  select {
+    padding: 7px 3px;
+    font-size: 11px;
+  }
+  button {
+    padding: 8px;
+    font-size: 14px;
+  }
+  [data-layout] {
+    padding: 9px 6px;
+    font-size: 11px;
+  }
+  header nav:where(:not(#menu)) > :is(a, button) {
+    font-size: 11px;
+  }
+  .map {
+    height: 630px;
+  }
+  .map[data-view="Pyramid"] {
+    height: 890px;
+  }
+  .map[data-view="Pyramid"] .point {
+    width: 30%;
+    padding: 7px 4px;
+  }
+  .map[data-view="Pyramid"]
+    .point:is([data-kind="Main claim"], [data-kind="Source"]) {
+    width: 58%;
+  }
+  .map[data-view="Pyramid"] .summary {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  .metadata {
+    font-size: 9px;
+    overflow-wrap: anywhere;
+  }
+  .map:not([data-view="Pyramid"]) .point {
+    max-width: 44px;
+    max-height: 44px;
+  }
+  .map:not([data-view="Pyramid"]) .point[data-kind="Source"] {
+    max-width: 52px;
+    max-height: 52px;
+  }
+  .point small {
+    font-size: 10px;
+  }
+  #detail {
+    font-size: 14px;
+    padding: 12px;
+  }
+  #detail blockquote {
+    font-size: 17px;
+  }
+}
+.map:not([data-view="Pyramid"]) .point:is(:hover, :focus-visible, .preview) {
+  z-index: 2;
+}
+.map:active {
+  cursor: grabbing;
+}
+.close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--ink);
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+}
+.close::before,
+.close::after {
+  content: "";
+  grid-area: 1 / 1;
+  width: 16px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: currentColor;
+  rotate: 45deg;
+}
+.close::after {
+  rotate: -45deg;
+}
+#report-title,
+#relations-title,
+#detail-title {
+  display: block;
+  padding-right: 36px;
+}
+.close:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+#relations {
+  background: var(--panel);
+  color: var(--ink);
+  width: min(92vw, 550px);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+#relations h3 {
+  margin: 6px 0 20px;
+}
+#relations h4 {
+  font: 12px Mono;
+  color: var(--a);
+  margin: 18px 0 6px;
+}
+#relations p {
+  margin-bottom: 8px;
+}
+#connections {
+  padding: 0;
+  border: 0;
+  color: var(--a);
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.graph-controls {
+  padding-inline: 8px;
+}
+.graph-controls button {
+  pointer-events: auto;
+  font: 12px Mono;
+  padding: 8px 10px;
+}
+#pan-mode {
+  display: none;
+}
+#pan-mode[aria-pressed="true"] {
+  border-color: var(--a);
+  color: var(--a);
+}
+@media (any-pointer: coarse) {
+  #pan-mode {
+    display: block;
+  }
+}
+.map.panning,
+.map.panning .point {
+  touch-action: none;
+}

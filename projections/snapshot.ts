@@ -1,4 +1,5 @@
 import type { Investigation } from "../domain/events.ts";
+import { isObservation } from "../domain/premises.ts";
 import { annualReportTitle } from "./document-title.ts";
 export type Snapshot = Omit<
   Investigation,
@@ -30,7 +31,7 @@ export function snapshot({
       if (doc?.regions) event.regions = doc.regions;
       if (doc?.pages) event.pages = doc.pages;
     }
-    if (event.type === "observation" || event.type === "passage") {
+    if (isObservation(event)) {
       const pages = documents[event.parent]?.pages;
       if (pages)
         event.pageText = pages.find((page) => page.includes(event.quote));

@@ -1,3 +1,4 @@
+import type { HistoryIndex } from "./dependencies.ts";
 import type {
   InvestigationEvent as Event,
   EventInput,
@@ -5,7 +6,7 @@ import type {
   Description,
   Classification,
 } from "./events.ts";
-import { partition } from "./history.ts";
+import { premises } from "./premises.ts";
 import { active, dependsOnMissing, validCheck } from "./dependencies.ts";
 import { PublicError } from "./rejection.ts";
 import { classifications } from "./classifications.ts";
@@ -174,23 +175,8 @@ export const checksSchema = {
   },
 };
 
-// Only use premises reachable from this decision. An unrelated finding
-// elsewhere in the history cannot settle a comparison or resolve a gap.
-function premises(byId: Map<string, Event>, links: string[]) {
-  const result = new Map<string, Event>();
-  const pending = [...links];
-  while (pending.length) {
-    const item = byId.get(pending.pop()!);
-    if (!item || !active(item) || result.has(item.id)) continue;
-    result.set(item.id, item);
-    if (item.type === "finding" || item.type === "assertion")
-      for (const link of item.links) pending.push(link);
-  }
-  return [...result.values()];
-}
-
 function checkComparison(
-  obligations: ReturnType<typeof partition>["obligations"],
+  obligations: HistoryIndex["obligations"],
   report: { classification?: Classification },
   evidence: Event[],
 ) {
@@ -227,7 +213,10 @@ function checkComparison(
   }
 }
 
-export function validateAssessment(history: Event[], event: EventInput) {
+export function validateAssessment(
+  { byId, gaps, obligations }: HistoryIndex,
+  event: EventInput,
+) {
   const { type, role, material, resolves, links = [] } = event;
   if (
     !["finding", "report", "gap"].includes(type) &&
@@ -237,15 +226,13 @@ export function validateAssessment(history: Event[], event: EventInput) {
     material === undefined
   )
     return;
-  const { investigation: events, gaps, obligations } = partition(history);
-  const byId = new Map(events.map((e) => [e.id, e]));
   if (event.checks !== undefined) {
     if (type !== "finding" || !Array.isArray(event.checks))
       throw new PublicError(
         "Only a finding can carry checks. Omit checks from " +
           type +
           ". For an unresolved comparison, record a gap with material true and link it in a Not Enough Evidence report. Available targets: " +
-          events
+          [...byId.values()]
             .filter((e) => active(e) && e.scopes?.length)
             .map(
               (e) =>
@@ -349,7 +336,7 @@ export function validateAssessment(history: Event[], event: EventInput) {
       );
   const evidence = premises(byId, links);
   const cited = new Set(evidence.map((e) => e.id));
-  for (const finding of events) {
+  for (const finding of byId.values()) {
     if (finding.type !== "finding" || !active(finding) || cited.has(finding.id))
       continue;
     const id = finding.resolves?.find((id) => byId.get(id)?.material);

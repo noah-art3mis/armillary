@@ -7,22 +7,31 @@ import type {
   Intent,
   Description,
 } from "./events.ts";
-import { reconcileHistory } from "./history.ts";
-import { dependsOnParent, checksOrResolves } from "./dependencies.ts";
+import { partition, reconcileHistory } from "./history.ts";
+import { dependsOnParent, reachable } from "./dependencies.ts";
 import { validateAssessment, scopeStatements } from "./frames.ts";
 import { PublicError } from "./rejection.ts";
-export function append<T extends EventInput>(
-  state: Investigation,
+export function eventAt<T extends EventInput>(
+  index: number,
   event: T,
+  at: string,
 ): Event<T["type"]>;
-export function append(state: Investigation, event: EventInput): Event {
-  const at = new Date().toISOString();
-  const entry = {
-    id: "e" + state.events.length,
+export function eventAt(index: number, event: EventInput, at: string): Event {
+  return {
+    id: "e" + index,
     actor: "investigator",
     ...event,
     at,
-  } as Event;
+  };
+}
+
+export function append<T extends EventInput>(
+  state: Investigation,
+  event: T,
+  at: string,
+): Event<T["type"]>;
+export function append(state: Investigation, event: EventInput, at: string) {
+  const entry = eventAt(state.events.length, event, at);
   state.events.push(entry);
   state.updatedAt = at;
   return entry;
@@ -37,24 +46,29 @@ export function register(
   parent: string,
   doc: Document,
   id: string,
+  at: string,
 ) {
-  const source = append(state, {
-    id,
-    type: "source",
-    title: doc.title || doc.url!,
-    detail: doc.text,
-    actor: "reader",
-    parent,
-    url: doc.url,
-    sha256: doc.sha256,
-    capturedAt: doc.at,
-    fromCase: doc.fromCase,
-    fromSource: doc.fromSource,
-    origin: doc.origin,
-    publishedDate: doc.publishedDate,
-    dateWarning: doc.dateWarning,
-    cost: doc.cost,
-  });
+  const source = append(
+    state,
+    {
+      id,
+      type: "source",
+      title: doc.title || doc.url!,
+      detail: doc.text,
+      actor: "reader",
+      parent,
+      url: doc.url,
+      sha256: doc.sha256,
+      capturedAt: doc.at,
+      fromCase: doc.fromCase,
+      fromSource: doc.fromSource,
+      origin: doc.origin,
+      publishedDate: doc.publishedDate,
+      dateWarning: doc.dateWarning,
+      cost: doc.cost,
+    },
+    at,
+  );
   state.documents[source.id] = doc;
   return source;
 }
@@ -98,24 +112,19 @@ export function classify(
 }
 
 export function affected(state: Investigation, id: string) {
-  const ids = new Set([id]);
-  for (const event of state.events) {
-    if (
-      (event.parent !== undefined && ids.has(event.parent)) ||
-      checksOrResolves(event, (id) => ids.has(id)) ||
-      event.links?.some((ref) => ids.has(ref))
-    )
-      ids.add(event.id);
-  }
-  return ids;
+  return reachable(state.events, [id], dependsOnParent);
 }
 export function revise(
   state: Investigation,
   target: string,
   status: "outdated" | "stopped",
 ) {
-  for (const id of affected(state, target)) {
-    const event = node(state, id);
+  const ids =
+    status === "stopped"
+      ? reachable(state.events, [target])
+      : affected(state, target);
+  for (const event of state.events) {
+    if (!ids.has(event.id)) continue;
     if (status === "outdated" && event.status === "pending")
       event.status = "outdated";
     if (
@@ -144,6 +153,7 @@ export function record(
   args:
     | EventInput<"lead" | "gap" | "correction" | "note" | "finding" | "report">
     | (Omit<EventInput<"question">, "scopes"> & { scopes?: Description[] }),
+  at: string,
 ) {
   if (args.scopes) {
     if (args.type !== "question")
@@ -153,9 +163,9 @@ export function record(
       scopes: scopeStatements(args.scopes, state.events[0].title),
     };
   }
-  validateAssessment(state.events, args as EventInput);
+  validateAssessment(partition(state.events), args as EventInput);
   if (args.type === "correction") revise(state, args.parent, "outdated");
-  const event = append(state, args as EventInput);
+  const event = append(state, args as EventInput, at);
   reconcileHistory(state.events);
   if (event.type === "lead") event.status = "open";
   return event;

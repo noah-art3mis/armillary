@@ -59,11 +59,18 @@ type Steering = {
   duringRun?: boolean;
   references?: { id: string; label: string }[];
 };
+export type Objection = { reason: string };
+export type Review = {
+  draft: EventInput<"report">;
+  objections: Objection[];
+  needsReview?: boolean;
+  blocked: boolean;
+};
 type Payloads = {
   claim: { time?: string; place?: string };
   question: { scopes?: Assertion[] };
   lead: { url?: string };
-  note: { query?: string; url?: string; cases?: string[] };
+  note: { review?: Review; query?: string; url?: string; cases?: string[] };
   search: { query: string; results?: SearchResult[]; excludedByDate?: number };
   source: Pick<
     Document,

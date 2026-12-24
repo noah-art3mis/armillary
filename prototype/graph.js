@@ -3,7 +3,7 @@ import { pan } from "./viewport.js";
 import { forceSimulation, forceX, forceY, forceCollide } from "d3-force";
 import { records as sample } from "./session.js";
 
-import { createLayout } from "./layout.js";
+import { createLayout } from "./layout/index.js";
 const dragTolerance = 6; // CSS pixels from pointer-down, independent of map zoom.
 const glyphs = {
   Action: "↗",

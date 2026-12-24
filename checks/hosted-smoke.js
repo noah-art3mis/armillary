@@ -1,8 +1,7 @@
-import { mkdtemp, rm, readFile } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { browserSession } from "./browser-session.js";
 import { start } from "../hosted/server.ts";
 import { defaultModel } from "../adapters/openrouter/catalog.ts";
 const dir = await mkdtemp(join(tmpdir(), "armillary-browser-"));
@@ -23,26 +22,12 @@ const server = await start({
     throw Error("Unexpected outbound request");
   },
 });
-const cli = async (...args) =>
-  (
-    await promisify(execFile)(
-      "playwright-cli",
-      ["-s=hosted-" + process.pid, ...args],
-      { cwd: dir },
-    )
-  ).stdout;
 try {
-  await cli("open", server.origin);
-  const code = await readFile(
-    new URL("../hosted/check.browser.js", import.meta.url),
-    "utf8",
-  );
-  const result = await cli("run-code", code.trim().replace(/;$/, ""));
-  if (!result.startsWith('### Result\n"Hosted passed"'))
-    throw Error(result.split("### Ran")[0]);
-  console.log("Hosted passed");
+  await browserSession(dir, server.origin, "hosted", {
+    file: "hosted/check.browser.js",
+    expected: "Hosted passed",
+  });
 } finally {
-  await cli("close").catch(() => {});
   await server.close();
   await rm(dir, { recursive: true, force: true });
 }

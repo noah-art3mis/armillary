@@ -1,4 +1,4 @@
-import { arrange } from "../prototype/layout.js";
+import { arrange } from "../prototype/layout/index.js";
 
 // The saved discovery tree in Constellation layout, with uniform dots
 // in place of measured cards. Only parent indexes, kinds and assessments leave the store.

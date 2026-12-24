@@ -1,4 +1,5 @@
 import type { Provider } from "@earendil-works/pi-ai";
+import { reviewer } from "./review.ts";
 import { PublicError } from "../../domain/rejection.ts";
 import { routerModel } from "./catalog.ts";
 import { imageReader } from "./image.ts";
@@ -85,6 +86,10 @@ export async function createProviders({
     return {
       models,
       model: { provider, modelId },
+      review:
+        !hostedStream && env.ARMILLARY_REVIEW === "1"
+          ? reviewer(models, models.getModel(provider, modelId)!)
+          : undefined,
       interpret: imageReader(models, models.getModel(provider, modelId)!),
     };
   }

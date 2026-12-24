@@ -74,3 +74,9 @@ At intake, a dedicated visual interpreter uses a multimodal model to transcribe 
 Keep the original alongside each interpretation. For a screenshot, distinguish text read from the image, visual observations and the investigator’s interpretation of the claim. Record which reader produced each observation and where to look in the original, such as a PDF page or a region of a screenshot. Identify uncertain readings explicitly. A correction to a date should flag the findings that depend on it while preserving the original and the previous reading.
 
 For example, a post says an airport closed overnight. Its photograph shows an empty terminal and its caption names an airport. The photograph alone establishes neither the location nor a closure. A reader should be able to select the proposed claim and see which details come from the caption, the image and the investigator.
+
+## Evidence and saved cases
+
+Corrections follow citations, role checks and gap resolutions. A follow-up can start from a superseded report without depending on its verdict, though stopping a thread still stops all its branches. Reports and benchmark scores trace findings through assertions to the original observations.
+
+Bump `projectionVersion` in `adapters/sqlite/investigations.js` whenever you change how a case is restored or how its summary, thumbnail or searchable evidence is projected. On first open after an upgrade, Armillary rebuilds stale index entries in a transaction and leaves the original investigations intact.

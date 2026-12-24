@@ -1,4 +1,4 @@
-import { sourceLink } from "../projections/graph.ts";
+import { renderReference } from "./reference.ts";
 
 const $ = (id) => document.getElementById(id);
 export function hostedControls(api, t, refresh) {
@@ -183,20 +183,7 @@ export function appendReference(container, state, api, t) {
       );
       status.textContent = "Armillary · " + t(reference.actual);
       append("p", "AVeriTeC · " + t(reference.label));
-      if (reference.justification) append("p", reference.justification);
-      for (const q of reference.questions ?? []) {
-        append("h5", q.question);
-        for (const answer of q.answers ?? []) {
-          const line = append("p", answer.answer);
-          const url = sourceLink(answer.source_url);
-          if (url) {
-            const a = append("a", " " + t("Source") + " ↗", line);
-            a.href = url;
-            a.target = "_blank";
-            a.rel = "noopener noreferrer";
-          }
-        }
-      }
+      renderReference(section, reference, t);
       const link = append(
         "a",
         "AVeriTeC · Schlichtkrull et al. · CC BY-NC 4.0 ↗",

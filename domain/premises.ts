@@ -91,3 +91,27 @@ export function validateReferences(
   }
   return parent!;
 }
+
+export const isObservation = (
+  event: Event,
+): event is Event<"observation" | "passage"> =>
+  ["observation", "passage"].includes(event?.type);
+// Only use premises reachable from this decision. An unrelated finding
+// elsewhere in the history cannot settle a comparison or resolve a gap.
+export function premises(
+  byId: Map<string | undefined, Event>,
+  links: string[],
+  { historical = false } = {},
+) {
+  const result = new Map<string, Event>();
+  const pending = [...links].reverse();
+  while (pending.length) {
+    const item = byId.get(pending.pop());
+    if (!item || (!historical && !active(item)) || result.has(item.id))
+      continue;
+    result.set(item.id, item);
+    if (item.type === "finding" || item.type === "assertion")
+      for (const link of item.links.toReversed()) pending.push(link);
+  }
+  return [...result.values()];
+}

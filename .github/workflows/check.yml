@@ -12,10 +12,12 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run build
       - run: npm run build:local
       - run: node checks/distribution.js
       - run: npm run check
       - run: npm test
       - run: npm install --global @playwright/cli@0.1.23
       - run: node checks/hosted-smoke.js
+      - run: node checks/local-smoke.js
       - run: bash checks/docker-smoke.sh

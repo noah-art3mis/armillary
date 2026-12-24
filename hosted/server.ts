@@ -1,6 +1,11 @@
 import type { IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Browser } from "./access.ts";
+import {
+  acceptsRequest,
+  browserHeaders,
+  sendJson,
+} from "../adapters/http/browser.ts";
 import { readJson, requestFailed } from "../adapters/http/errors.ts";
 import { networkId } from "./network.ts";
 import { existsSync, statfsSync } from "node:fs";
@@ -163,17 +168,10 @@ export async function start({
     let renew: (() => void) | undefined;
     const reply = (code: number, data?: unknown) => {
       if (code !== 403 && !res.hasHeader("Set-Cookie")) renew?.();
-      res.writeHead(code, { "Content-Type": "application/json" });
-      res.end(JSON.stringify(data));
+      sendJson(res, code, data);
     };
     const deny = () => reply(403, { error: "Access denied." });
-    res.setHeader("Cache-Control", "no-store");
-    res.setHeader("Referrer-Policy", "no-referrer");
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader(
-      "Content-Security-Policy",
-      "default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'",
-    );
+    browserHeaders(res, "form-action 'self'");
     try {
       const { method } = req;
       if (method === "GET" && req.url === "/healthz") {
@@ -189,20 +187,7 @@ export async function start({
           auth.visit(req.headers.cookie, (v) => res.setHeader("Set-Cookie", v));
         return await servePage(req, res, path, config.origin);
       }
-      if (
-        (req.headers.origin && req.headers.origin !== config.origin) ||
-        !["same-origin", "none", undefined].includes(
-          req.headers["sec-fetch-site"] as string | undefined,
-        )
-      )
-        return deny();
-      if (method !== "GET" && req.headers.origin !== config.origin)
-        return deny();
-      if (
-        method === "POST" &&
-        req.headers["content-type"]?.split(";")[0] !== "application/json"
-      )
-        return deny();
+      if (!acceptsRequest(req, config.origin)) return deny();
       if (!req.headers.cookie?.includes("__Host-armillary=")) return deny();
       let cookie: string;
       const session = auth.visit(

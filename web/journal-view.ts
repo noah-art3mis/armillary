@@ -1,19 +1,22 @@
 import { mount, unmount } from "svelte";
 import Report from "./Report.svelte";
 import {
-  assessment,
   journal,
   logText,
-  classification,
-  finalNote,
-  reportSummary,
-  coverageRows,
   type Entry,
   type Translate,
   type LogState,
   type ReportState,
 } from "./journal.ts";
-import { isObservation } from "./events.js";
+import { isObservation } from "../domain/premises.ts";
+import { investigatorUpdate } from "../domain/conversation.ts";
+import { assessment } from "../projections/assessment.ts";
+import {
+  classification,
+  finalNote,
+  reportModel,
+  coverageRows,
+} from "./report-content.ts";
 import type { InvestigationEvent as Event } from "../domain/events.ts";
 import type { costSummary } from "./costs.js";
 import { displayTime } from "./time.ts";
@@ -28,6 +31,7 @@ type LogOptions = {
   openReport: () => void;
   openActivity?: (id: string) => void;
   activity?: boolean;
+  view?: ReturnType<typeof assessment>;
   t?: Translate;
 };
 type Handlers = LogOptions & {
@@ -71,11 +75,7 @@ function logEntry(
   const reply =
     chat &&
     ((e.type === "note" && conversation.has(e.parent)) || e.type === "report");
-  const update =
-    e.type === "note" &&
-    e.actor === "investigator" &&
-    e.title === "Investigator" &&
-    e.detail;
+  const update = investigatorUpdate(e) && e.detail;
   const title = chip(e.id, update || text);
   if (update) article.classList.add("progress-note");
   const status =
@@ -249,10 +249,11 @@ export function renderLog(
     openReport,
     openActivity,
     activity = false,
+    view = assessment(state.events),
     t = english,
   }: LogOptions,
 ) {
-  const { verdict, conversation, investigation } = assessment(state.events);
+  const { verdict, conversation, investigation } = view;
   const handlers = {
     t,
     events: state.events,
@@ -271,7 +272,7 @@ export function renderLog(
       "details[open]:not([data-auto])",
     ))
       expanded.add(detail.closest("article")!.dataset.event);
-  const rows = journal(state.events, activity).map((entry) => {
+  const rows = journal(state.events, activity, view).map((entry) => {
     const row = logEntry(entry, handlers);
     const manual = expanded.has(entry.event.id);
     for (const detail of row.querySelectorAll("details")) {
@@ -312,24 +313,25 @@ export function renderReport(
     chip,
     t = english,
     billing,
+    view: result = assessment(state.events),
   }: {
     chip: LogOptions["citation"];
     t?: Translate;
+    view?: ReturnType<typeof assessment>;
     billing: ReturnType<typeof costSummary>;
   },
 ) {
-  const result = assessment(state.events);
   const { investigation, verdict } = result;
   const included = new Set(investigation);
   const later = coverageRows(
     state.events.filter((e) => !included.has(e)),
     t,
   );
-  const conclusion = verdict && reportSummary(verdict, state.title);
+  const model = reportModel(state, t, result);
   const dialog = container.closest("dialog")!;
   dialog.dataset.verdict = classification(verdict);
   dialog.querySelector("#report-title")!.textContent =
-    conclusion || state.title;
+    model.conclusion || state.title;
   const historyOpen = !!container.querySelector(".report-history[open]");
   const costsOpen = !!container.querySelector(".report-costs[open]");
   clearReport(container);
@@ -340,7 +342,7 @@ export function renderReport(
       props: {
         state: { ...state, events: investigation },
         result,
-        conclusion,
+        model,
         later,
         chip,
         t,

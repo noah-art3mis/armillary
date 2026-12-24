@@ -4,13 +4,15 @@ import {
   type Investigation,
   type ReplayFrame,
 } from "./workspace.ts";
-import { outcome } from "./journal.ts";
+import { outcome } from "./report-content.ts";
+import type { assessment } from "../projections/assessment.ts";
 import { failureText } from "./transport.ts";
 
 type View = Investigation | ReplayFrame;
 type Translate = (label: string) => string;
 
 class Workspace {
+  snapshot = $state.raw<ReturnType<typeof assessment>>();
   view = $state.raw<View>();
   t = $state.raw<Translate>((key) => key);
   playback = $state.raw<Playback>();
@@ -26,20 +28,25 @@ class Workspace {
         ? failureText(this.view.failure, this.t)
         : this.view.error),
   );
-  verdict = $derived(this.view?.status === "done" ? outcome(this.view) : "");
+  verdict = $derived(
+    this.view?.status === "done" ? outcome(this.view, this.snapshot) : "",
+  );
   label = $derived.by(() => {
     if (!this.view) return "";
     if (this.playback)
       return (
         this.t("Replay") + " " + (this.step + 1) + " / " + this.playback.length
       );
-    return this.t(this.interruption || this.verdict || outcome(this.view));
+    return this.t(
+      this.interruption || this.verdict || outcome(this.view, this.snapshot),
+    );
   });
 
   // The graph and journal consume the same snapshot as the toolbar.
   onFrame!: (frame: View) => void;
 
-  show(view: View, t: Translate) {
+  show(view: View, t: Translate, snapshot: ReturnType<typeof assessment>) {
+    this.snapshot = snapshot;
     this.view = view;
     this.t = t;
     this.lost = false;
@@ -48,6 +55,7 @@ class Workspace {
   clear() {
     this.pause();
     this.playback = undefined;
+    this.snapshot = undefined;
     this.view = undefined;
   }
 

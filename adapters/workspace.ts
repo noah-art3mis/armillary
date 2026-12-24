@@ -3,6 +3,7 @@ import type { Investigation } from "../domain/events.ts";
 import type { PiConnection } from "./pi/investigator.ts";
 import type { createProviders } from "./openrouter/index.ts";
 import type { fundingPolicy } from "../hosted/providers.ts";
+import { investigator } from "../application/investigator.ts";
 import * as publicationPolicy from "./research/publication.ts";
 import * as diagnostics from "../diagnostics.ts";
 
@@ -91,7 +92,9 @@ export function openCases({
         blocked: account?.blocked,
       };
     },
-    openInvestigator: (session, connection) =>
-      runtime(session, connection, path(session.state.id)),
+    openInvestigator(session, connection) {
+      session.review = connection.review;
+      return runtime(investigator(session), connection, path(session.state.id));
+    },
   });
 }

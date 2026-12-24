@@ -1,13 +1,12 @@
-import type { Session } from "../../application/session.ts";
+import type { Port } from "../../application/investigator.ts";
 import type { Reply } from "../../domain/events.ts";
 import { descriptions, checksSchema, roleNames } from "../../domain/frames.ts";
-import { actions } from "../../application/actions.ts";
 import { classifications } from "../../domain/classifications.ts";
 import { defineTool } from "@earendil-works/pi-durable";
 const text = { type: "string", minLength: 1 };
 const choice = (...values: string[]) => ({ type: "string", enum: values });
 const links = { type: "array", items: text };
-type Request = Parameters<ReturnType<typeof actions>>;
+type Request = Parameters<ReturnType<Port["tools"]>>;
 const operations: Record<Request[0], [string, object, object?]> = {
   classify: [
     "Classify a pending user message by its id before acting. A correction revises the original target.",
@@ -77,8 +76,8 @@ const operations: Record<Request[0], [string, object, object?]> = {
 function toolReply(value: unknown, isError = false): Reply {
   return { isError, output: [{ type: "text", text: JSON.stringify(value) }] };
 }
-export function tools(session: Session) {
-  const execute = actions(session, toolReply);
+export function tools(port: Port) {
+  const execute = port.tools(toolReply);
   return Object.entries(operations).map(
     ([name, [description, required, extra]]) =>
       defineTool({

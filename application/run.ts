@@ -9,7 +9,7 @@ type Ports<C extends Connection> = {
   reload(): Investigation;
 };
 import { dialogue } from "../domain/conversation.ts";
-import { append } from "../domain/investigation.ts";
+import { append } from "./events.ts";
 
 import { completion } from "../domain/history.ts";
 

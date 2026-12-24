@@ -2,25 +2,22 @@
   import type { InvestigationEvent as Event } from "../domain/events.ts";
   import { annotateAnswer } from "./answer-links.js";
   import { reportBody } from "./report-markdown.js";
-  import { eventTitle, isObservation } from "./events.js";
+  import { eventTitle } from "./events.js";
+  import { isObservation } from "../domain/premises.ts";
+  import { checkLabel } from "./check-target.js";
+  import type { assessment } from "../projections/assessment.ts";
   import type { costSummary } from "./costs.js";
   import {
-    type assessment,
     classification,
-    coverageRows,
-    finalNote,
     reportDetail,
     reportHeading,
-    reportSections,
-    type ReportState,
-    type Row,
-    type Translate,
-  } from "./journal.ts";
-
+    type reportModel,
+  } from "./report-content.ts";
+  import type { ReportState, Row, Translate } from "./journal.ts";
   let {
     state,
     result,
-    conclusion,
+    model,
     later,
     chip,
     t,
@@ -30,7 +27,7 @@
   }: {
     state: ReportState;
     result: ReturnType<typeof assessment>;
-    conclusion?: string;
+    model: ReturnType<typeof reportModel>;
     later: Row[][];
     chip: (id: string) => HTMLButtonElement;
     t: Translate;
@@ -40,9 +37,7 @@
   } = $props();
 
   const verdict = $derived(result.verdict);
-  const byId = $derived(new Map(state.events.map((e) => [e.id, e])));
-  const coverage = $derived(coverageRows(state.events, t));
-  const answer = $derived(finalNote(state));
+  const { byId, coverage, answer, conclusion } = $derived(model);
   const settings = $derived.by(() => {
     const rows = [...billing.config];
     if (billing.modelId) rows.splice(1, 0, [t("Model ID"), billing.modelId]);
@@ -71,14 +66,8 @@
     type Group = { source?: Event; quotes: Event[] };
     const groups = new Map<string, Group>();
     const lines: (Event | Group)[] = [];
-    const premises = new Set(event.links);
-    for (const id of premises) {
-      const item = byId.get(id);
-      if (!item) continue;
-      if (item.type === "assertion") {
-        for (const ref of item.links ?? [])
-          if (isObservation(byId.get(ref))) premises.add(ref);
-      }
+    for (const item of model.citations(event)) {
+      const id = item.id;
       if (!isObservation(item)) {
         lines.push(item);
         continue;
@@ -148,6 +137,12 @@
         event === verdict ? reportDetail(event) : event.detail,
       )}
     {/if}
+    {#each event.checks ?? [] as check}
+      <div class="frame-check">
+        <strong>{checkLabel(check, (id: string) => byId.get(id), t)}</strong>
+        <div>{check.reason}</div>
+      </div>
+    {/each}
     {#each evidence(event) as line}
       {#if "quotes" in line}
         <div class="evidence-source">
@@ -198,7 +193,7 @@
     <h4>{t("Investigator response")}</h4>
     <div class="report-body" {@attach prose(answer.detail, true)}></div>
   {/if}
-  {#each reportSections(result) as [title, entries]}
+  {#each model.sections as [title, entries]}
     {#if entries.length}
       <section>
         <h4>{t(title)}</h4>

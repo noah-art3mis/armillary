@@ -1,5 +1,3 @@
-import { caseRuns } from "./runs.ts";
-import { dialogue } from "../domain/conversation.ts";
 import type {
   CaseDependencies,
   Action,
@@ -7,82 +5,18 @@ import type {
   Session,
   Admission,
   Connection,
-  PublicationPolicy,
-  Summary,
 } from "./session.ts";
-
-import type {
-  Investigation,
-  InvestigationEvent as Event,
-} from "../domain/events.ts";
-import { priorMatches } from "../domain/knowledge.ts";
+import type { Investigation } from "../domain/events.ts";
+import { caseRuns } from "./runs.ts";
+import { dialogue } from "../domain/conversation.ts";
+import { caseRecall } from "./recall.ts";
 import { PublicError } from "../domain/rejection.ts";
 import { canSteer } from "./run.ts";
 import { resolveReferences } from "../domain/references.ts";
-import { append, node, revise } from "../domain/investigation.ts";
-import { registerSource } from "./sources.ts";
+import { node, revise } from "../domain/investigation.ts";
+import { append, registerSource } from "./events.ts";
 import { snapshot as project } from "../projections/snapshot.ts";
 import { totalCost, canSpend } from "../domain/spending.ts";
-
-function beforeCutoff(
-  events: Event[],
-  cutoff: string | undefined,
-  { tooLate }: PublicationPolicy,
-) {
-  if (!cutoff) return events;
-  const excluded = new Set<string | undefined>();
-  return events.filter((e) => {
-    if (
-      (e.type === "source" && tooLate(e, cutoff)) ||
-      excluded.has(e.parent) ||
-      e.links?.some((id) => excluded.has(id)) ||
-      e.resolves?.some((id) => excluded.has(id)) ||
-      e.checks?.some((check) => excluded.has(check.target))
-    ) {
-      excluded.add(e.id);
-      return false;
-    }
-    return true;
-  });
-}
-
-const recallFields = [
-  "id",
-  "title",
-  "type",
-  "status",
-  "quote",
-  "url",
-  "parent",
-  "links",
-  "frame",
-  "roles",
-  "missing",
-  "role",
-  "material",
-  "resolves",
-] as const;
-function priorIndex(
-  events: Event[],
-  cutoff: string | undefined,
-  policy: PublicationPolicy,
-) {
-  return beforeCutoff(events, cutoff, policy)
-    .filter((e) =>
-      [
-        "source",
-        "finding",
-        "gap",
-        "passage",
-        "observation",
-        "assertion",
-      ].includes(e.type),
-    )
-    .map((e) => ({
-      ...Object.fromEntries(recallFields.map((key) => [key, e[key]])),
-      ...(e.type === "source" && policy.publication(e.publishedDate, cutoff)),
-    }));
-}
 
 // Store reads and writes are synchronous. Assets own the original files.
 // Admission reserves resources until release, including failed intake.
@@ -120,9 +54,9 @@ export function createCases<C extends Connection>({
     if (readOnly(state)) data.readOnly = true;
     return data;
   }
-  function makeSession(state: Investigation, account: Admission<C>): Session {
-    const { id } = state;
+  function makeSession(state: Investigation, account: Admission<C>) {
     const controller = new AbortController();
+    const research = account.research();
     const session: Session = {
       diagnostics,
       watchers: new Set(),
@@ -130,77 +64,17 @@ export function createCases<C extends Connection>({
       signal: controller.signal,
       controller,
       metered: account.metered,
-      research: account.research(),
-      async copy(caseId, sourceId) {
-        const prior = current(caseId);
-        const doc = prior.documents[sourceId];
-        if (!doc?.key) throw new PublicError("Select an archived source.");
-        const dates = publicationPolicy.verifyPublication(
-          publicationPolicy.publication(
-            doc.publishedDate,
-            state.endPublishedDate,
-          ),
-          state.endPublishedDate,
-        );
-        const { bytes, mime } = await sources(prior.id).original(doc.key);
-        const saved = await session.research.upload(
-          {
-            name: doc.title,
-            type: mime,
-            data: bytes.toString("base64"),
-          },
-          session.signal,
-        );
-        return {
-          ...doc,
-          ...dates,
-          key: saved.key,
-          cost: 0,
-          fromCase: prior.id,
-          fromSource: sourceId,
-        };
-      },
-      recall({ query, caseId }) {
-        // Previous investigations are indexed only within this owner’s store.
-        const matches = priorMatches(state.events, query);
-        const eligible = (c: Summary) =>
-          c.id !== id &&
-          !settings(c.provider).exampleTitle &&
-          !settings(state.provider).exampleTitle;
-        if (caseId) {
-          if (
-            !store
-              .list()
-              .filter(eligible)
-              .some((c) => c.id === caseId)
-          )
-            throw new PublicError("Previous case not found");
-          const { title, events } = current(caseId);
-          return [
-            {
-              id: caseId,
-              title,
-              events: priorIndex(
-                events,
-                state.endPublishedDate,
-                publicationPolicy,
-              ),
-            },
-          ];
-        }
-        return store
-          .histories(id)
-          .filter(eligible)
-          .flatMap<Summary>(({ events, ...summary }) => {
-            const graph = matches(
-              beforeCutoff(events, state.endPublishedDate, publicationPolicy),
-            );
-            if (graph.assertionIds.length) return [{ ...summary, ...graph }];
-            return summary.title.toLowerCase().includes(query.toLowerCase())
-              ? [summary]
-              : [];
-          });
-      },
+      research,
+      ...caseRecall({
+        store,
+        current,
+        settings,
+        sources,
+        publicationPolicy,
+        state,
+        research,
+        signal: controller.signal,
+      }),
       save() {
         state.revision = (state.revision ?? 0) + 1;
         state.cost = totalCost(state);

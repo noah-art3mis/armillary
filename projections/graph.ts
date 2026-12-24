@@ -2,6 +2,7 @@ import type {
   InvestigationEvent as Event,
   EventKind,
 } from "../domain/events.ts";
+import { investigatorUpdate } from "../domain/conversation.ts";
 import { partition } from "../domain/history.ts";
 export const kinds: Partial<Record<EventKind, string>> = {
   claim: "Main claim",
@@ -16,10 +17,7 @@ export const kinds: Partial<Record<EventKind, string>> = {
 };
 const secondary = new Set(["note", "search", "lead", "instruction", "stop"]);
 export const emptyTurn = (e: Event) =>
-  e.type === "note" &&
-  e.actor === "investigator" &&
-  e.title === "Investigator" &&
-  !e.detail?.trim();
+  investigatorUpdate(e) && !e.detail?.trim();
 export const visible = (e: Event) =>
   e.type !== "execution" &&
   (!secondary.has(e.type) ||
@@ -38,8 +36,10 @@ function branches(events: Event[]) {
 export function thread(events: Event[], id: string) {
   return branches(events).get(id);
 }
-export const extractedLink = (e?: Event) =>
+export const extractedLink = (e: Event) =>
   e?.type === "lead" && e.actor === "reader";
+export const openLead = (e: Event) =>
+  e.type === "lead" && e.status === "open" && !extractedLink(e);
 export function sourceLink(value: unknown, local = false) {
   if (typeof value !== "string") return null;
   try {
@@ -58,20 +58,25 @@ export function sourceLink(value: unknown, local = false) {
     return null;
   }
 }
+export function cardSemantics(e: Event) {
+  return {
+    verdict: e.type === "report" ? e.classification : undefined,
+    stance: e.relation === "context" ? "contextualizes" : e.relation,
+    kind: kinds[e.type] ?? "Action",
+    inactive: ["outdated", "stopped"].includes(e.status ?? "")
+      ? e.status
+      : undefined,
+  };
+}
 export function projectGraph(
   events: Event[],
   expanded: ReadonlySet<string>,
   selected?: string,
+  view = partition(events),
 ) {
-  const { conversation, verdict } = partition(events);
+  const { conversation, current, verdict } = view;
   const nested = new Set(
-    events
-      .filter(
-        (e) =>
-          e.type === "assertion" &&
-          !["outdated", "stopped"].includes(e.status ?? ""),
-      )
-      .flatMap((e) => e.links ?? []),
+    current.filter((e) => e.type === "assertion").flatMap((e) => e.links ?? []),
   );
   const followed = new Set(events.map((e) => e.parent));
   const branch = branches(events),
@@ -116,12 +121,7 @@ export function projectGraph(
           ? events[0].id
           : (e.type === "finding" && e.links?.find((id) => records[id])) ||
             parent,
-      verdict: e.type === "report" ? e.classification : undefined,
-      stance: e.relation === "context" ? "contextualizes" : e.relation,
-      kind: kinds[e.type] ?? "Action",
-      inactive: ["outdated", "stopped"].includes(e.status ?? "")
-        ? e.status
-        : undefined,
+      ...cardSemantics(e),
     };
   }
   return { records, nearest };

@@ -1,3 +1,21 @@
+import type { Receipt } from "../domain/turn.ts";
+import type { Objection } from "../domain/events.ts";
+export type Decision = { confirmed: boolean; reason: string };
+export type Reviews = {
+  fidelity: { checks: Record<string, { faithful: boolean; reason: string }> };
+  challenge: { objections: Objection[] };
+  verify: { decisions: Decision[] };
+  repair: {
+    decisions: Decision[];
+    change: "editorial" | "interpretation" | "evidence";
+  };
+};
+export type Reviewer = <K extends keyof Reviews>(
+  stage: K,
+  data: object,
+  signal: AbortSignal,
+  account: (receipt: Receipt) => void,
+) => Promise<Reviews[K]>;
 import type { Snapshot } from "../projections/snapshot.ts";
 import type {
   Investigation,
@@ -80,6 +98,7 @@ export type Investigator = {
   steer(content: string): Promise<unknown>;
 };
 export type Connection = {
+  review?: Reviewer;
   interpret?(
     file: Pick<SubmissionFile, "data" | "type">,
     options: { signal: AbortSignal },
@@ -112,6 +131,9 @@ export type Diagnostics = {
 };
 export type Watcher = (data: Snapshot) => void;
 export type Session = {
+  review?: Reviewer;
+  reviewing?: boolean;
+  reviewUnavailable?: boolean;
   state: Investigation;
   research: Research;
   diagnostics: Diagnostics;
