@@ -31,7 +31,7 @@ import {
   impact,
 } from "./events.js";
 import "../prototype/chrome.js";
-import { reportDialog, investigationSheet } from "./panels.jsx";
+import { reportDialog, investigationSheet } from "./panels.ts";
 import { installDrawers } from "../prototype/drawers.js";
 
 import {
