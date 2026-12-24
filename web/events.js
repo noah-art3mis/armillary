@@ -2,7 +2,7 @@ import { checksOrResolves } from "../domain/dependencies.js";
 import { affected } from "../domain/investigation.js";
 import {
   projectGraph,
-  kinds,
+  cardSemantics,
   sourceLink,
   extractedLink,
   emptyTurn,
@@ -87,39 +87,36 @@ export function eventTitle(event, t = (s) => s) {
   return match[2].replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
 }
 
-export function eventCard(e, ordinal, t) {
+export function eventCard(e, ordinal, t, semantics = cardSemantics(e)) {
   const group = e.type === "lead" && !extractedLink(e) ? "Leads" : label(e);
   return {
-    verdict: e.type === "report" ? e.classification : undefined,
-    stance: e.relation === "context" ? "contextualizes" : e.relation,
-    kind: kinds[e.type] ?? "Action",
+    ...semantics,
     group,
     kindName: t(label(e)),
     groupName: t(group),
     indexStatus: group === "Leads" && !openLead(e) ? t(e.status) : undefined,
     label: t(label(e)),
-    assessment: t(
-      e.type === "report"
-        ? e.classification
-        : e.relation === "context"
-          ? "contextualizes"
-          : e.relation,
-    ),
+    assessment: t(semantics.verdict ?? semantics.stance),
     code: number(ordinal),
     icon: () => icon(e.type, e.relation),
     summary: eventTitle(e, t),
     place: e.place ?? "",
     date: t(e.status) ?? displayTime(e.time) ?? "",
-    inactive: ["outdated", "stopped"].includes(e.status) ? e.status : undefined,
   };
 }
 
-export function mapEvents(events, expanded, selected, t = (s) => s) {
-  const { records, nearest } = projectGraph(events, expanded, selected);
+export function mapEvents(
+  events,
+  expanded,
+  selected,
+  t = (s) => s,
+  view = partition(events),
+) {
+  const { records, nearest } = projectGraph(events, expanded, selected, view);
   for (const [i, e] of events.entries()) {
     const card = records[e.id];
     if (!card) continue;
-    Object.assign(card, eventCard(e, i + 1, t));
+    records[e.id] = eventCard(e, i + 1, t, card);
   }
   const index = new Map(events.map((e) => [e.id, e]));
   colourPaths(records, events[0]?.id, (_, id) => {
@@ -142,11 +139,11 @@ export function impact(events, id) {
     .filter((e) => ids.has(e.id) && ["finding", "report"].includes(e.type))
     .map((e) => e.id);
 }
-export function connections(events, id) {
+export function connections(events, id, view = partition(events)) {
   const event = events.find((e) => e.id === id);
   const related = [];
   // Only link the captures when an extracted reference led to the same URL.
-  const { conversation } = partition(events);
+  const { conversation } = view;
   const index = new Map(events.map((e) => [e.id, e]));
   const extracted = new Map();
   for (const link of events) {

@@ -53,8 +53,21 @@ export function sourceLink(value, local = false) {
     return null;
   }
 }
-export function projectGraph(events, expanded, selected) {
-  const { conversation, verdict } = partition(events);
+export function cardSemantics(e) {
+  return {
+    verdict: e.type === "report" ? e.classification : undefined,
+    stance: e.relation === "context" ? "contextualizes" : e.relation,
+    kind: kinds[e.type] ?? "Action",
+    inactive: ["outdated", "stopped"].includes(e.status) ? e.status : undefined,
+  };
+}
+export function projectGraph(
+  events,
+  expanded,
+  selected,
+  view = partition(events),
+) {
+  const { conversation, verdict } = view;
   const nested = new Set(
     events
       .filter(
@@ -97,12 +110,7 @@ export function projectGraph(events, expanded, selected) {
           ? events[0].id
           : (e.type === "finding" && e.links?.find((id) => records[id])) ||
             parent,
-      verdict: e.type === "report" ? e.classification : undefined,
-      stance: e.relation === "context" ? "contextualizes" : e.relation,
-      kind: kinds[e.type] ?? "Action",
-      inactive: ["outdated", "stopped"].includes(e.status)
-        ? e.status
-        : undefined,
+      ...cardSemantics(e),
     };
   }
   return { records, nearest };

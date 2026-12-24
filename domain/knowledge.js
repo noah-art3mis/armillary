@@ -17,10 +17,10 @@ const indexed = new Set([
   "category",
 ]);
 
-export function activeAssertions(events) {
+export function activeAssertions(events, view = partition(events)) {
   const observations = new Map(),
     assertions = [];
-  for (const e of partition(events).current) {
+  for (const e of view.current) {
     if (e.type === "observation") observations.set(e.id, e.parent);
     if (e.type !== "assertion" || !e.links.every((id) => observations.has(id)))
       continue;
@@ -86,8 +86,8 @@ function signature(a, scope) {
   ]);
 }
 
-export function knowledge({ events }) {
-  const assertions = activeAssertions(events);
+export function knowledge({ events }, view = partition(events)) {
+  const assertions = activeAssertions(events, view);
   const mentions = new Map(),
     exact = new Map(),
     scope = new Map(),

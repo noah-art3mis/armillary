@@ -10,10 +10,10 @@ import { reportBody } from "./report-markdown.js";
 import { emptyTurn, sourceLink } from "../projections/graph.js";
 import { openLead, housekeeping, eventTitle, label } from "./events.js";
 
-export function journal(events, activity = false) {
+export function journal(events, activity = false, view = partition(events)) {
   const entries = [],
     byId = new Map();
-  const { conversation, verdict } = partition(events);
+  const { conversation, verdict } = view;
   const errors = activity ? [] : events.filter((e) => e.type === "execution");
   for (const event of events) {
     if (
@@ -54,13 +54,8 @@ export function journal(events, activity = false) {
 }
 const inactive = (e) => ["stopped", "outdated"].includes(e.status);
 export function assessment(events) {
-  const {
-    investigation,
-    conversation,
-    verdict,
-    current: active,
-    gaps,
-  } = partition(events);
+  const history = partition(events);
+  const { investigation, verdict, current: active, gaps } = history;
   const findings = active.filter((e) => e.type === "finding");
 
   const answered = new Set(
@@ -70,12 +65,9 @@ export function assessment(events) {
   );
 
   return {
-    investigation,
-    current: active,
-    gaps,
-    conversation,
+    ...history,
+    index: new Map(events.map((e) => [e.id, e])),
     findings,
-    verdict,
     previous: investigation.filter((e) => e.type === "report" && e !== verdict),
     unresolved: active.filter(
       (e) =>
@@ -86,10 +78,10 @@ export function assessment(events) {
   };
 }
 
-export function outcome({ status, events }) {
+export function outcome({ status, events }, view = assessment(events)) {
   if (status === "incomplete") return "Incomplete investigation";
   if (status !== "done") return status;
-  const { verdict } = assessment(events);
+  const { verdict } = view;
   return verdict ? classification(verdict) : "Provisional assessment";
 }
 
@@ -316,9 +308,17 @@ export function installLog(container) {
 export function renderLog(
   container,
   state,
-  { chip, citation, openReport, openActivity, activity = false, t = english },
+  {
+    chip,
+    citation,
+    openReport,
+    openActivity,
+    activity = false,
+    t = english,
+    view = assessment(state.events),
+  },
 ) {
-  const { verdict, conversation, investigation } = assessment(state.events);
+  const { verdict, conversation, investigation } = view;
   const handlers = {
     t,
     events: state.events,
@@ -337,7 +337,7 @@ export function renderLog(
       "details[open]:not([data-auto])",
     ))
       expanded.add(detail.closest("article").dataset.event);
-  const rows = journal(state.events, activity).map((entry) => {
+  const rows = journal(state.events, activity, view).map((entry) => {
     const row = logEntry(entry, handlers);
     const manual = expanded.has(entry.event.id);
     for (const detail of row.querySelectorAll("details")) {
@@ -503,7 +503,7 @@ function reportCosts({ config, charges, notes, rates, modelId }, t) {
 
 function reportModel(state, t, view) {
   const { verdict, findings, unresolved, leads, investigation } = view;
-  const byId = new Map(investigation.map((e) => [e.id, e]));
+  const { byId } = view;
   const sections = [
     [
       "Corrections",
