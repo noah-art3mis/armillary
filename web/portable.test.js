@@ -4,7 +4,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openCases } from "../adapters/workspace.js";
-import { archive, openArchive, graphJSON } from "../projections/archive.js";
+import { archive, openArchive } from "../projections/archive.js";
+import { graphJSON } from "../projections/jsonld.js";
 
 async function airport(t) {
   const dir = await mkdtemp(join(tmpdir(), "portable-"));

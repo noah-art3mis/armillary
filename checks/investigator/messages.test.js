@@ -138,7 +138,7 @@ test("a follow-up question cannot run research or replace the report, even with 
     ],
   );
   assert.equal(result.events.at(-1).detail, "The dates were missing.");
-  const { graphJSON } = await import("../../projections/archive.js");
+  const { graphJSON } = await import("../../projections/jsonld.js");
   assert.equal(graphJSON(result), graphJSON(original));
   await app.act(id, { action: "message", text: "Revise the report." });
   assert.equal((await app.idle(id)).events.at(-1).title, "Revised");
