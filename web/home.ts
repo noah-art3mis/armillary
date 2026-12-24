@@ -49,11 +49,9 @@ export function installHome(session: HomeSession) {
   homeState.t = (key) => t(key);
   homeState.api = api;
   const account = hostedControls(api, home);
-  const dialog = $<HTMLDialogElement>("settings");
-  const saved = $<HTMLDialogElement>("saved");
   const intake = installIntake(session, account, home, caseHash, async () => {
     if (!homeState.localKeys) {
-      dialog.showModal();
+      $<HTMLDialogElement>("settings").showModal();
       return false;
     }
     if (!(await refreshSettings())) return false;
@@ -131,7 +129,7 @@ export function installHome(session: HomeSession) {
   async function showSettings(focusEmail = false) {
     $("menu").hidePopover();
     if (await refreshSettings()) {
-      dialog.showModal();
+      $<HTMLDialogElement>("settings").showModal();
       if (focusEmail && !account.signedIn) $("account-email").focus();
     }
   }
@@ -142,7 +140,7 @@ export function installHome(session: HomeSession) {
     flushSync(() => {
       void showCases();
     });
-    saved.showModal();
+    $<HTMLDialogElement>("saved").showModal();
   }
 
   function remove(button: HTMLButtonElement, id: string) {
@@ -155,7 +153,9 @@ export function installHome(session: HomeSession) {
   let listRequest = 0;
   async function showCases() {
     const request = ++listRequest;
-    const active = () => request === listRequest && saved.open;
+    const saved = $<HTMLDialogElement>("saved");
+    const active = () =>
+      request === listRequest && saved.isConnected && saved.open;
     const state = {
       hosted: account.enabled,
       guest: account.enabled && !account.signedIn,

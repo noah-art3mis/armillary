@@ -13,6 +13,8 @@ const edits: Record<string, string> = {
   "/web/CaseStatus.svelte": 'id="case-status"',
   "/web/Live.svelte": 'id="workbench"',
   "/web/Knowledge.svelte": 'id="knowledge-view"',
+  "/web/Settings.svelte": 'id="settings"',
+  "/web/Library.svelte": 'id="saved"',
   "/web/Home.svelte": 'id="home"',
   "/web/StarTargets.svelte": 'id="star-targets"',
   "/ui/GraphWorkspace.svelte": 'id="example"',
@@ -336,6 +338,18 @@ async function verifyUpdates(
               ?.style.transform,
         );
       });
+      const checkHomeDialogs = async (page: Page) => {
+        await page.click("#home-library");
+        await page.locator("#saved[open] #cases a").first().waitFor();
+        await page.click("#close-saved");
+        await page.click("#funding-button");
+        await page.locator("#settings[open] #settings-title").waitFor();
+        await page.click("#key-privacy");
+        await page.click("#close-privacy");
+        await page.click("#provider");
+        await page.click("#models[open] .close");
+        await page.click("#close-settings");
+      };
       await reload("/web/Live.svelte");
       await check(async (page) => {
         await page.locator("#workbench[data-edited]").waitFor();
@@ -348,6 +362,18 @@ async function verifyUpdates(
         if (await page.locator("#uploads button").count())
           throw Error("Cannot remove preserved attachment");
       });
+      await check(checkHomeDialogs);
+      await reload("/web/Settings.svelte");
+      await reload("/web/Library.svelte");
+      await check(async (page) => {
+        await page
+          .locator("#settings[data-edited]")
+          .waitFor({ state: "attached" });
+        await page
+          .locator("#saved[data-edited]")
+          .waitFor({ state: "attached" });
+      });
+      await check(checkHomeDialogs);
     }
     console.log(mode + " hot updates passed");
   } finally {
