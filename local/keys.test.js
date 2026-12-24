@@ -1,4 +1,4 @@
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, stat, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -165,4 +165,27 @@ test("starting and resuming live cases requires both services, examples and save
   await app.save("openrouter", null);
   assert.equal((await app.submit()).status, 400);
   assert.equal((await app.submit("openrouter", created.data.id)).status, 400);
+});
+test("a 30 second verification deadline cancels a pending replacement without retry or loss", async (t) => {
+  const app = await library(t);
+  await app.save("exa", "secret-original");
+  const timer = new AbortController();
+  const deadline = vi
+    .spyOn(AbortSignal, "timeout")
+    .mockReturnValue(timer.signal);
+  t.onTestFinished(() => deadline.mockRestore());
+  const result = app.save("exa", "delayed");
+  await app.started.promise;
+  timer.abort();
+  const cancelled = app.calls[1][1].signal.aborted;
+  app.pending.resolve();
+  const status = await result;
+  assert.equal(cancelled, true);
+  assert.equal(deadline.mock.calls[0][0], 30_000);
+  assert.equal(status, 400);
+  assert.equal(app.calls.length, 2);
+  assert.equal(
+    await readFile(join(app.dir, "keys", "exa"), "utf8"),
+    "secret-original",
+  );
 });
