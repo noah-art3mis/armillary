@@ -96,7 +96,9 @@
       onclick={() => choose(item)}
     >
       <small class="text-[13px] text-(--muted)">
-        {item.code} · {item.kind}{item.status ? " · " + item.status : ""}
+        {[item.code, nodes ? item.status : item.kind]
+          .filter(Boolean)
+          .join(" · ")}
       </small>
       <span class="excerpt">
         {#if item.update}<span class="text-(--muted)">
@@ -127,14 +129,14 @@
           </output>
         {/if}
         {#if results.sections.length}
-          {#each results.sections as { name, items } (name)}
-            <details class="flex-none" open={!!term || !collapsed.has(name)}>
+          {#each results.sections as { type, name, items } (type)}
+            <details class="flex-none" open={!!term || !collapsed.has(type)}>
               <summary
                 data-kind={name}
                 onclick={(event) => {
                   if (term) return;
                   event.preventDefault();
-                  if (!collapsed.delete(name)) collapsed.add(name);
+                  if (!collapsed.delete(type)) collapsed.add(type);
                 }}
               >
                 <strong>{name}</strong>

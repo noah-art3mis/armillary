@@ -88,7 +88,21 @@ export default async function (page) {
   };
   await checkPreview(page.locator(`#conversation [data-event="${ids.fact}"]`));
   await page.getByRole("tab", { name: "Nodes" }).click();
-  await checkPreview(page.locator(`.case-row:has([data-node=${ids.fact}])`));
+  const findingRow = page.locator(`.case-row:has([data-node=${ids.fact}])`);
+  check(
+    await findingRow.evaluate((row) => {
+      const heading = row.closest("details").querySelector("summary");
+      return (
+        heading.dataset.kind === "Finding" &&
+        row.querySelector("small").innerText === "#07 · Contradicts" &&
+        [row, heading].every(
+          (element) => getComputedStyle(element).borderBottomWidth === "0px",
+        )
+      );
+    }),
+    "Nodes should group findings without repeated types or rules",
+  );
+  await checkPreview(findingRow);
   if (
     (await page.locator('summary[data-kind="Leads"] span').innerText()) !==
       "2" ||
@@ -112,6 +126,18 @@ export default async function (page) {
   );
   await page.mouse.move(0, 0);
   await page.click(`[data-event="${ids.report}"] .report-link`);
+  const coverage = page.locator("#report .report-coverage");
+  if (
+    !(await coverage.isVisible()) ||
+    (await coverage.locator("table").isVisible()) ||
+    !(await page.locator("#report .report-coverage + .report-costs").count())
+  )
+    throw Error("Coverage should start collapsed directly above costs");
+  await coverage.locator("summary").click();
+  check(
+    await coverage.locator("table").isVisible(),
+    "Expand coverage independently",
+  );
   const reportCosts = page.locator("#report .report-costs");
   if (
     !(await reportCosts.isVisible()) ||
@@ -166,7 +192,7 @@ export default async function (page) {
   );
   check(
     (await page
-      .locator("#report .journal-report > table.coverage tbody:first-child tr")
+      .locator("#report .report-coverage > table.coverage tbody:first-child tr")
       .evaluateAll((rows) =>
         rows
           .map((row) =>

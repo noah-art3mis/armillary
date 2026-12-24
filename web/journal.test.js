@@ -318,7 +318,10 @@ test("claim prefixes move into metadata only in the log, including on questions"
       "Claim to check:",
     );
   }
-  assert.deepEqual(logText(read), { role: "Read source", text: read.title });
+  assert.deepEqual(logText(read), {
+    role: "Note · Read source",
+    text: read.title,
+  });
   assert.deepEqual(logText(question), {
     role: "Question",
     text: question.title,

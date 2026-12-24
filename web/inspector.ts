@@ -12,7 +12,7 @@ import type { reportDialog } from "./panels.ts";
 import type { InvestigationEvent } from "../domain/events.ts";
 import type { Translate } from "./panel-search.ts";
 import { element as $, button, node, externalLink } from "./elements.ts";
-import { eventTitle, label, connections, impact } from "./events.js";
+import { eventTitle, eventLabel, connections, impact } from "./events.js";
 import { reportDetail } from "./report-content.ts";
 import { caseHash } from "./home.ts";
 import { sourceLink } from "../projections/graph.ts";
@@ -62,9 +62,8 @@ export function createInspector({
   function description(e: InspectorItem, code: string) {
     return [
       "#" + code,
-      t(label(e)),
+      eventLabel(e, t),
       e.status === "complete" ? null : e.status && t(e.status),
-      label(e) !== "Context" && e.relation && t(e.relation),
       e.cost != null && money(e.cost),
     ]
       .filter(Boolean)

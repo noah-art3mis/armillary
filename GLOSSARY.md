@@ -36,6 +36,10 @@
 
 **Finding** – The investigator's interpretation of assertions or earlier findings in answer to a question, including any calculations. For example, a recorded cargo departure during a claimed closure contradicts the claim that all flights stopped.
 
+**Finding relation** – How a finding bears on the claim. It can support or contradict the claim, provide context or show that the evidence is insufficient.
+
+**Note** – A record of investigative work that carries no finding relation. An update describes progress, an analysis explains how the investigator interpreted evidence, and a source reading records what they consulted.
+
 **Verdict** – The investigator’s assessment of the claim. The fact-checker can accept, correct or reject it.
 
 **Report** – The explanation of the verdict, with supporting findings, sources and unresolved questions.

@@ -175,12 +175,12 @@ export default async function (page) {
   await page.locator("#dismiss").click();
   await page.locator(`#node-${ids.fact}`).press("Enter");
   check(
-    (await page.locator("#inspector").innerText()).includes("contradicts"),
+    (await page.locator("#inspector").innerText()).includes("Contradicts"),
     "Finding lacks relationship",
   );
   check(
     (await page.innerText("#inspector > small:first-child")).endsWith(
-      " · Finding · contradicts",
+      " · Finding · Contradicts",
     ),
     "Keep actor and assessment out of the finding header",
   );

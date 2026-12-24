@@ -2,7 +2,7 @@ import type { InvestigationEvent as Event, Failure } from "../domain/events.ts";
 import { partition } from "../domain/history.ts";
 import { emptyTurn } from "../projections/graph.ts";
 import { english } from "./language.js";
-import { housekeeping, eventTitle, label } from "./events.js";
+import { housekeeping, eventTitle, eventLabel } from "./events.js";
 export type Translate = (text: string) => string;
 export type LogState = {
   id: string;
@@ -59,7 +59,7 @@ export function logText(event: Event, t: Translate = english) {
   }
   const role =
     actor === "user" && type !== "claim"
-      ? t("You") + (intent ? " · " + t(label(event)) : "")
-      : t(label(event));
+      ? t("You") + (intent ? " · " + eventLabel(event, t) : "")
+      : eventLabel(event, t);
   return { role, text: eventTitle(event, t) };
 }

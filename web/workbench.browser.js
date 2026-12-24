@@ -586,6 +586,7 @@ async (page) => {
       }),
     "Report section and finding headings need distinct levels",
   );
+  await page.click("#report .report-coverage summary");
   const heights = await page
     .locator("#report[open] .coverage")
     .first()
