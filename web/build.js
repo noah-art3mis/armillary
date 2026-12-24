@@ -5,7 +5,11 @@ import { pageShell, sharedStyles } from "../shell/build.js";
 const read = (path) => readFileSync(path, "utf8");
 const html = pageShell("web/index.html", {
   head: `    <link rel="apple-touch-icon" href="/touch.png">
-    <meta property="og:image" content="/share.png">
+    <meta property="og:url" content="SHARE_ORIGIN/">
+    <meta property="og:image" content="SHARE_ORIGIN/share.png">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
     <meta name="twitter:card" content="summary_large_image">
     <link rel="stylesheet" href="./app.css">
     <script defer src="./app.js"></script>

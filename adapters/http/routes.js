@@ -100,9 +100,7 @@ export async function servePage(req, res, path, origin) {
   res.writeHead(200, { "Content-Type": mime });
   res.end(
     path === "/"
-      ? bytes
-          .toString()
-          .replace('content="/share.png"', 'content="' + origin + '/share.png"')
+      ? bytes.toString().replaceAll("SHARE_ORIGIN", origin)
       : bytes,
   );
 }
