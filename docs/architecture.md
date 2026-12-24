@@ -79,4 +79,4 @@ For example, a post says an airport closed overnight. Its photograph shows an em
 
 Corrections follow citations, role checks and gap resolutions. A follow-up can start from a superseded report without depending on its verdict, though stopping a thread still stops all its branches. Reports and benchmark scores trace findings through assertions to the original observations.
 
-Bump `projectionVersion` in `adapters/sqlite/investigations.js` whenever you change how a case is restored or how its summary, thumbnail or searchable evidence is projected. On first open after an upgrade, Armillary rebuilds stale index entries in a transaction and leaves the original investigations intact.
+Bump `projectionVersion` in `adapters/sqlite/investigations.ts` whenever you change how a case is restored or how its summary, thumbnail or searchable evidence is projected. On first open after an upgrade, Armillary rebuilds stale index entries in a transaction and leaves the original investigations intact.
