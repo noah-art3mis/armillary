@@ -1,4 +1,8 @@
-@media (min-width: 720px) { #usage-line { @apply mr-auto; } }
+@media (min-width: 720px) {
+  #usage-line {
+    @apply mr-auto;
+  }
+}
 #workbench:has(> #home:not([hidden])) {
   @apply flex flex-col min-h-dvh isolate relative;
 }
