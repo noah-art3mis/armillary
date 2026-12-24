@@ -49,3 +49,72 @@ input[type="checkbox"] {
 #backup button {
   flex: 1 0 auto;
 }
+
+/* Local connections share the model picker and budget with hosted settings. */
+#settings:not([data-local]) .local-only,
+#settings[data-local] > .hint,
+#settings[data-local] #settings-fields > section:has(> #search-provider),
+#settings[data-local]
+  #settings-fields
+  > section
+  > :is(strong, #model-info, #access),
+#settings[data-local]:has(#key-editor) :is(#settings-title, #settings-fields),
+body:has(#home[hidden]) #settings[data-local] #settings-fields {
+  display: none;
+}
+#settings[data-local] {
+  width: min(94vw, 520px);
+  padding: clamp(20px, 5vw, 32px);
+  font: 15px/1.5 var(--font-body);
+}
+#settings[data-local]:has(#key-editor) {
+  width: min(94vw, 484px);
+}
+#settings[data-local] h3 {
+  font: 500 clamp(25px, 5vw, 30px)/1.16 var(--font-display);
+  letter-spacing: -0.025em;
+}
+#settings[data-local] h4 {
+  font: 600 17px/1.4 var(--font-body);
+}
+#settings[data-local] #settings-fields {
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-5);
+  margin-top: var(--space-5);
+}
+#settings[data-local] #settings-fields > section {
+  margin-top: var(--space-3);
+  padding: 0;
+  border: none;
+}
+#settings[data-local] #settings-fields section:has(> #provider),
+#settings[data-local] #budget-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+#settings[data-local] #settings-fields label {
+  font-weight: 400;
+}
+#settings[data-local] #provider {
+  margin: 0;
+  width: auto;
+  max-width: 100%;
+}
+#settings[data-local] #budget {
+  width: 8em;
+}
+#settings[data-local] #budget-help {
+  margin-top: var(--space-3);
+}
+
+#local-cost {
+  margin-top: var(--space-4);
+  font: 14px/1.45 var(--font-body);
+  color: var(--muted);
+}
+#key-privacy {
+  text-underline-offset: 0.2em;
+}

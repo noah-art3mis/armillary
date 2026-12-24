@@ -1,3 +1,5 @@
+import { mount } from "svelte";
+import Connections from "./Connections.svelte";
 import { installIntake } from "./intake.ts";
 import { installBenchmarks } from "./benchmarks.ts";
 import { element as $, button, node } from "./elements.ts";
@@ -23,6 +25,7 @@ export type Configuration = {
   providers: Provider[];
   cases: Pick<Summary, "id" | "title">[];
   searchProviders: Provider[];
+  localKeys?: Record<string, "missing" | "external" | "saved">;
   hosted: Parameters<ReturnType<typeof hostedControls>["update"]>[0];
 };
 
@@ -38,30 +41,77 @@ export type HomeSession = {
 export function installHome(session: HomeSession) {
   const { api, operation, error, t } = session;
   const account = hostedControls(api, t, home);
-  const intake = installIntake(session, account, home, caseHash);
+  const dialog = $<HTMLDialogElement>("settings");
+  const connections = mount(Connections, {
+    target: $("local-connections"),
+    props: {
+      dialog,
+      api,
+      changed: () => {
+        $("begin").dataset.available = String(connections.ready());
+      },
+    },
+  });
+  const intake = installIntake(
+    session,
+    account,
+    home,
+    caseHash,
+    connections.setup,
+  );
+  let initial = true;
   let caseTitles = new Map<string, string>();
   function providerSettings(provider?: Provider) {
     $("access").textContent = provider?.reason ? t(provider.reason) : "";
   }
+  function updateSettings(
+    hosted: Configuration["hosted"],
+    localKeys: Configuration["localKeys"],
+  ) {
+    account.update(hosted);
+    $("local-privacy").hidden = !localKeys;
+    $("guest-privacy").hidden = !hosted;
+    if (localKeys) {
+      connections.update(localKeys, t);
+      $("allowance").textContent = $("cost-text").textContent;
+    }
+  }
   async function home() {
     const n = session.revision;
-    const { providers, cases, searchProviders, hosted }: Configuration =
-      await api("/api/config");
+    const {
+      providers,
+      cases,
+      searchProviders,
+      hosted,
+      localKeys,
+    }: Configuration = await api("/api/config");
     if (n !== session.revision) return;
-    account.update(hosted);
+    updateSettings(hosted, localKeys);
     caseTitles = new Map(cases.map((c) => [c.id, c.title]));
     const live = providers.filter((p) => p.id !== "airport");
     const select = $<HTMLButtonElement>("provider");
     installChoices(account.models(live), searchProviders, t);
+    if (localKeys) $<HTMLInputElement>("budget").placeholder = t("e.g. 1.00");
     const update = () => {
       const p = live.find((p) => p.id === select.value);
-      providerSettings(p);
+      providerSettings(localKeys ? undefined : p);
       $<HTMLButtonElement>("begin").disabled = intake.submitting;
-      $<HTMLButtonElement>("begin").dataset.available = String(!!p?.available);
+      $<HTMLButtonElement>("begin").dataset.available = String(
+        localKeys ? connections.ready() : !!p?.available,
+      );
     };
     select.onchange = update;
     update();
     $("home").hidden = !!session.current;
+    if (
+      initial &&
+      !session.current &&
+      !cases.length &&
+      (localKeys?.openrouter === "missing" || localKeys?.exa === "missing") &&
+      !location.hash
+    )
+      connections.setup();
+    initial = false;
   }
   installBenchmarks({
     hosted: () => account.enabled,
@@ -75,11 +125,14 @@ export function installHome(session: HomeSession) {
     if (session.current) {
       const owner = session.revision;
       try {
-        const { providers, hosted }: Configuration = await api("/api/config");
+        const { providers, hosted, localKeys }: Configuration =
+          await api("/api/config");
         if (owner !== session.revision) return;
-        account.update(hosted);
+        updateSettings(hosted, localKeys);
         providerSettings(
-          providers.find((p) => p.id === session.current?.provider),
+          localKeys
+            ? undefined
+            : providers.find((p) => p.id === session.current?.provider),
         );
       } catch (e) {
         error(e instanceof Error ? e.message : String(e));
@@ -88,7 +141,8 @@ export function installHome(session: HomeSession) {
     }
     $<HTMLDialogElement>("settings").showModal();
   };
-  $("open-privacy").onclick = () => $<HTMLDialogElement>("privacy").showModal();
+  $("open-privacy").onclick = $("key-privacy").onclick = () =>
+    $<HTMLDialogElement>("privacy").showModal();
   $("close-privacy").onclick = () => $<HTMLDialogElement>("privacy").close();
   $("close-settings").onclick = () => $<HTMLDialogElement>("settings").close();
   $("new-case").hidden = false;

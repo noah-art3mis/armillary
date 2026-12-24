@@ -178,7 +178,7 @@ export type CaseDependencies<C extends Connection> = {
   };
   prepare?(state: Investigation): Promise<C> | C | undefined;
   admit(state: Investigation): Admission<C>;
-  checkSession?(): void;
+  checkSession?(provider: string): void;
   onIdle?(): void;
   openInvestigator: Launcher<C>;
   diagnostics: Diagnostics;

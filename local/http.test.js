@@ -154,7 +154,10 @@ test("loopback browser can investigate, stream, download and delete, cross-site 
   const dir = await mkdtemp(join(tmpdir(), "browser-"));
   const { origin, close } = await serve({
     dir,
-    env: { ARMILLARY_OPENROUTER_API_KEY: "fictional" },
+    env: {
+      ARMILLARY_OPENROUTER_API_KEY: "fictional",
+      ARMILLARY_EXA_API_KEY: "fictional",
+    },
   });
   t.onTestFinished(async () => {
     await close();

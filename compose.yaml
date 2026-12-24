@@ -1,0 +1,15 @@
+services:
+  armillary:
+    image: ${ARMILLARY_IMAGE:-ghcr.io/noah-art3mis/armillary-local:latest}
+    build:
+      context: .
+      target: local
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - library:/home/node/.armillary
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/config').then(r => process.exit(r.ok ? 0 : 1))"]
+volumes:
+  library:
