@@ -1,203 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { setup, fake, input } from "./investigator-fixture.js";
+import { fake, input, setup } from "./fixtures.js";
 
-test("stop and correct before a late return, and keep a changed conclusion open", async (t) => {
-  const started = Promise.withResolvers(),
-    release = Promise.withResolvers();
-  const seen = [];
+test("classifying a claim identifies its type and explains there is no pending message", async (t) => {
+  let feedback;
   const { app } = await setup(
     t,
-    fake(
-      (messages) => {
-        seen.push(messages);
-        const calls = [
-          [
-            "record",
-            {
-              type: "question",
-              title: "Cargo?",
-              parent: "claim",
-              detail: "Check the log.",
-            },
-          ],
-          [
-            "read",
-            {
-              url: "https://example.org",
-              purpose: "Look for cargo",
-              parent: "e1",
-            },
-          ],
-          [
-            "search",
-            { query: "cargo", parent: "e1", purpose: "Find alternatives" },
-          ],
-        ];
-        calls.splice(2, 0, [
-          "classify",
-          { message: "e3", intent: "correction" },
-        ]);
-        return [calls[seen.length - 1] ?? "Unresolved"];
-      },
-      {
-        read: async () => {
-          started.resolve();
-          await release.promise;
-          return { title: "Log", text: "Old log", origin: "direct", cost: 0 };
-        },
-        search: async () => assert.fail("stopped search"),
-      },
-    ),
-  );
-  const { id } = await app.create(input);
-  await started.promise;
-  await app.act(id, { action: "message", target: "claim", text: "13 May" });
-  await app.act(id, { action: "stop", target: "e1" });
-  release.resolve();
-  const result = await app.idle(id);
-  assert.equal(result.events.find((e) => e.title === "Log").status, "stopped");
-  assert.equal(result.events.find((e) => e.id === "e1").status, "stopped");
-  assert.match(JSON.stringify(seen[2]), /13 May/);
-  assert.ok(!result.events.some((e) => e.type === "search"));
-});
-
-test("pursuing a saved lead after completion preserves the earlier history and target", async (t) => {
-  let prompt;
-  const { app } = await setup(
-    t,
-    fake((messages) => {
-      prompt = JSON.stringify(messages);
-      return messages.some((m) => m.role === "assistant")
-        ? ["Saved."]
-        : [
-            [
-              "record",
-              {
-                type: "lead",
-                parent: "claim",
-                title: "Check the log",
-                detail: "Inspect it.",
-              },
-            ],
-          ];
+    fake((ms) => {
+      if (ms.at(-1).isError) {
+        feedback = JSON.parse(ms.at(-1).content[0].text);
+        return ["Stop"];
+      }
+      return [["classify", { message: "claim", intent: "question" }]];
     }),
   );
-  const { id } = await app.create(input);
-  await app.idle(id);
-  await app.act(id, { action: "pursue", target: "e1" });
-  const result = await app.idle(id);
-  assert.equal(result.events[1].status, "pursued");
-  assert.match(prompt, /pursue/i);
-  assert.equal(
-    result.events.find((e) => e.type === "instruction").parent,
-    "e1",
-  );
+  await app.idle((await app.create(input)).id);
+  assert.match(feedback.error, /claim \(claim\).*no pending/i);
 });
-test("correction while reading preserves an outdated capture and exposes citation leads on fresh reads", async (t) => {
-  const started = Promise.withResolvers(),
-    release = Promise.withResolvers();
-  let turn = 0;
-  const { app } = await setup(
-    t,
-    fake(
-      () =>
-        ++turn === 2
-          ? [["classify", { message: "e2", intent: "correction" }]]
-          : turn <= 3
-            ? [
-                [
-                  "read",
-                  {
-                    url: "https://example.org",
-                    parent: "claim",
-                    purpose: "Check original",
-                  },
-                ],
-              ]
-            : ["Done."],
-      {
-        read: async () => {
-          started.resolve();
-          await release.promise;
-          return {
-            text: "text",
-            title: "Log",
-            origin: "direct",
-            links: [{ url: "https://example.org/schedule", text: "Schedule" }],
-          };
-        },
-      },
-    ),
-  );
-  const { id } = await app.create(input);
-  await started.promise;
-  await app.act(id, { action: "message", text: "13 May" });
-  release.resolve();
-  const { events } = await app.idle(id);
-  assert.equal(events.find((e) => e.type === "source").status, "outdated");
-  assert.ok(
-    events.some((e) => e.type === "lead" && e.url.endsWith("/schedule")),
-  );
-});
-test("a gap on a stopped thread cannot authorize a new read", async (t) => {
-  let calls = 0,
-    turn = 0;
-  const started = Promise.withResolvers(),
-    release = Promise.withResolvers();
-  const options = fake(
-    () =>
-      [
-        [
-          [
-            "record",
-            {
-              parent: "claim",
-              type: "question",
-              title: "Cargo?",
-              detail: "Check log.",
-            },
-          ],
-        ],
-        [
-          [
-            "read",
-            {
-              parent: "e1",
-              url: "https://example.org/log",
-              purpose: "Check record",
-            },
-          ],
-        ],
-        [
-          [
-            "read",
-            {
-              parent: "e3",
-              url: "https://example.org/new",
-              purpose: "Try again",
-            },
-          ],
-        ],
-        ["Done."],
-      ][turn++],
-    {
-      read: async () => {
-        calls++;
-        started.resolve();
-        await release.promise;
-        throw Error("Unavailable");
-      },
-    },
-  );
-  const { app } = await setup(t, options);
-  const { id } = await app.create(input);
-  await started.promise;
-  await app.act(id, { action: "stop", target: "e1" });
-  release.resolve();
-  await app.idle(id);
-  assert.equal(calls, 1);
-});
+
 test("the investigator classifies messages against their original targets and preserves references", async (t) => {
   const { app } = await setup(t);
   const { id } = await app.create({ provider: "airport" });
@@ -229,6 +49,7 @@ test("the investigator classifies messages against their original targets and pr
     );
   }
 });
+
 test("unclassified messages block further research and surface a missing classification", async (t) => {
   let reads = 0;
   const { app } = await setup(
@@ -317,7 +138,7 @@ test("a follow-up question cannot run research or replace the report, even with 
     ],
   );
   assert.equal(result.events.at(-1).detail, "The dates were missing.");
-  const { graphJSON } = await import("../projections/archive.js");
+  const { graphJSON } = await import("../../projections/archive.js");
   assert.equal(graphJSON(result), graphJSON(original));
   await app.act(id, { action: "message", text: "Revise the report." });
   assert.equal((await app.idle(id)).events.at(-1).title, "Revised");

@@ -1,7 +1,9 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { openCases } from "../adapters/workspace.js";
+import { openCases } from "../../adapters/workspace.js";
+import { recorded } from "../../fixtures/airport.js";
+import { createResearch } from "../../adapters/research/index.js";
 
 export async function setup(t, options = {}) {
   const dir = await mkdtemp(join(tmpdir(), "local-airport-"));
@@ -12,8 +14,7 @@ export async function setup(t, options = {}) {
   });
   return { dir, app };
 }
-import { recorded } from "../fixtures/airport.js";
-import { createResearch } from "../adapters/research/index.js";
+
 export function fake(turns, services = {}) {
   return {
     providers: { connect: async () => ({ ...recorded(turns), ...services }) },

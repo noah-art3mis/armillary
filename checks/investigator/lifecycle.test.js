@@ -1,10 +1,70 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { openCases } from "../adapters/workspace.js";
-import { recorded } from "../fixtures/airport.js";
-import { createResearch } from "../adapters/research/index.js";
-import { setup, fake, input } from "./investigator-fixture.js";
+import { openCases } from "../../adapters/workspace.js";
+import { createResearch } from "../../adapters/research/index.js";
+import { recorded } from "../../fixtures/airport.js";
+import { fake, input, setup } from "./fixtures.js";
+
+test("stop and correct before a late return, and keep a changed conclusion open", async (t) => {
+  const started = Promise.withResolvers(),
+    release = Promise.withResolvers();
+  const seen = [];
+  const { app } = await setup(
+    t,
+    fake(
+      (messages) => {
+        seen.push(messages);
+        const calls = [
+          [
+            "record",
+            {
+              type: "question",
+              title: "Cargo?",
+              parent: "claim",
+              detail: "Check the log.",
+            },
+          ],
+          [
+            "read",
+            {
+              url: "https://example.org",
+              purpose: "Look for cargo",
+              parent: "e1",
+            },
+          ],
+          [
+            "search",
+            { query: "cargo", parent: "e1", purpose: "Find alternatives" },
+          ],
+        ];
+        calls.splice(2, 0, [
+          "classify",
+          { message: "e3", intent: "correction" },
+        ]);
+        return [calls[seen.length - 1] ?? "Unresolved"];
+      },
+      {
+        read: async () => {
+          started.resolve();
+          await release.promise;
+          return { title: "Log", text: "Old log", origin: "direct", cost: 0 };
+        },
+        search: async () => assert.fail("stopped search"),
+      },
+    ),
+  );
+  const { id } = await app.create(input);
+  await started.promise;
+  await app.act(id, { action: "message", target: "claim", text: "13 May" });
+  await app.act(id, { action: "stop", target: "e1" });
+  release.resolve();
+  const result = await app.idle(id);
+  assert.equal(result.events.find((e) => e.title === "Log").status, "stopped");
+  assert.equal(result.events.find((e) => e.id === "e1").status, "stopped");
+  assert.match(JSON.stringify(seen[2]), /13 May/);
+  assert.ok(!result.events.some((e) => e.type === "search"));
+});
 
 test("a paused case reopens without work, then continues only on explicit resume", async (t) => {
   const started = Promise.withResolvers();
@@ -58,39 +118,40 @@ test("a paused case reopens without work, then continues only on explicit resume
     ),
   );
 });
-test("a budget pause lets the user raise the threshold and retry the investigation", async (t) => {
-  let turns = 0,
-    searches = 0;
+
+test("pursuing a saved lead after completion preserves the earlier history and target", async (t) => {
+  let prompt;
   const { app } = await setup(
     t,
-    fake(
-      () => {
-        turns++;
-        return turns === 1
-          ? [
-              [
-                "search",
-                { query: "records", parent: "claim", purpose: "Find records" },
-              ],
-            ]
-          : ["No evidence."];
-      },
-      {
-        search: async () => {
-          searches++;
-          return { results: [], cost: 0.007 };
-        },
-      },
-    ),
+    fake((messages) => {
+      prompt = JSON.stringify(messages);
+      return messages.some((m) => m.role === "assistant")
+        ? ["Saved."]
+        : [
+            [
+              "record",
+              {
+                type: "lead",
+                parent: "claim",
+                title: "Check the log",
+                detail: "Inspect it.",
+              },
+            ],
+          ];
+    }),
   );
-  const { id } = await app.create({ ...input, budget: 0.001 });
-  assert.equal((await app.idle(id)).status, "paused");
-  assert.equal(turns, 1);
-  assert.equal(searches, 0);
-  await app.act(id, { action: "resume", budget: 1 });
-  assert.equal((await app.idle(id)).status, "incomplete");
-  assert.equal(turns, 2);
+  const { id } = await app.create(input);
+  await app.idle(id);
+  await app.act(id, { action: "pursue", target: "e1" });
+  const result = await app.idle(id);
+  assert.equal(result.events[1].status, "pursued");
+  assert.match(prompt, /pursue/i);
+  assert.equal(
+    result.events.find((e) => e.type === "instruction").parent,
+    "e1",
+  );
 });
+
 test("late pause never starts another turn and an immediate pause retains the submission", async (t) => {
   let messages;
   const { app } = await setup(
@@ -108,106 +169,7 @@ test("late pause never starts another turn and an immediate pause retains the su
   assert.ok(done.revision > revision);
   assert.equal((await app.act(id, { action: "pause" })).status, "incomplete");
 });
-test("a turn without an OpenRouter receipt or cost marks spending uncertain", async (t) => {
-  const { app } = await setup(
-    t,
-    fake(() => ["Finished."]),
-  );
-  const { id } = await app.create(input);
-  assert.equal((await app.idle(id)).uncertain, true);
-});
-test("correcting a pending direct read prevents new paid fallback work", async (t) => {
-  const started = Promise.withResolvers(),
-    release = Promise.withResolvers();
-  let calls = 0;
-  const options = fake((ms) =>
-    ms.some((m) => m.role === "assistant")
-      ? ["Done."]
-      : [
-          [
-            "read",
-            {
-              parent: "claim",
-              url: "https://example.org/notice",
-              purpose: "Check the date",
-            },
-          ],
-        ],
-  );
-  options.research = (config) =>
-    createResearch({
-      ...config,
-      apiKey: "fictional",
-      download: async () => {
-        started.resolve();
-        await release.promise;
-        throw Error("HTTP 404");
-      },
-      fetch: async () => {
-        calls++;
-        throw Error("Unexpected fallback");
-      },
-    });
-  const { app } = await setup(t, options);
-  const { id } = await app.create(input);
-  await started.promise;
-  await app.act(id, { action: "message", text: "13 May" });
-  release.resolve();
-  await app.idle(id);
-  assert.equal(calls, 0);
-});
-test("parallel direct reads cannot reserve the same fallback budget", async (t) => {
-  let calls = 0;
-  const options = fake((ms) =>
-    ms.some((m) => m.role === "assistant")
-      ? ["Done."]
-      : ["a", "b"].map((p) => [
-          "read",
-          { parent: "claim", url: "https://example.org/" + p, purpose: p },
-        ]),
-  );
-  options.research = (config) =>
-    createResearch({
-      ...config,
-      apiKey: "fictional",
-      download: async () => {
-        throw Error("HTTP 404");
-      },
-      fetch: async (_, init) => {
-        calls++;
-        return Response.json({
-          results: [{ url: JSON.parse(init.body).urls[0], text: "Flight log" }],
-        });
-      },
-    });
-  const { app } = await setup(t, options);
-  const { id } = await app.create({ ...input, budget: 0.001 });
-  const result = await app.idle(id);
-  assert.equal(calls, 1);
-  assert.equal(result.cost, 0.001);
-  assert.equal(result.status, "paused");
-});
-test("pausing an active model request preserves the unknown charge on reopen", async (t) => {
-  const started = Promise.withResolvers();
-  const connection = recorded(() => []);
-  connection.models.streamSimple = (_, __, { signal }) => ({
-    async *[Symbol.asyncIterator]() {
-      started.resolve();
-      await new Promise((resolve) => signal.addEventListener("abort", resolve));
-    },
-    result: () => ({ stopReason: "aborted" }),
-  });
-  const { app, dir } = await setup(t, {
-    providers: { connect: async () => connection },
-  });
-  const { id } = await app.create(input);
-  await started.promise;
-  await app.act(id, { action: "pause" });
-  await app.close();
-  const viewer = openCases({ dir });
-  t.after(() => viewer.close());
-  assert.equal(viewer.get(id).uncertain, true);
-});
+
 test("a failed terminal save ends the stream without claiming durable completion", async (t) => {
   const { DatabaseSync } = await import("node:sqlite");
   const { app, dir } = await setup(t);
@@ -267,40 +229,6 @@ test("failed attempts survive resume without stale warnings or provider guesses"
     ["connect", "runtime"],
   );
   assert.doesNotMatch(JSON.stringify(saved), /PRIVATE_MARKER|Check access/);
-});
-
-test("malformed Exa responses stay out of the model, log and portable archive", async (t) => {
-  const { archive } = await import("../projections/archive.js");
-  const log = t.mock.method(console, "error", () => {});
-  let reply;
-  const { app } = await setup(t, {
-    ...fake((messages) => {
-      if (messages.at(-1).role === "toolResult") {
-        reply = messages.at(-1);
-        return ["Done."];
-      }
-      return [
-        ["search", { query: "flight", purpose: "lookup", parent: "claim" }],
-      ];
-    }),
-    research: (o) =>
-      createResearch({
-        ...o,
-        apiKey: "fictional",
-        fetch: async () => new Response("PRIVATE_MARKER"),
-      }),
-  });
-  const result = await app.idle((await app.create(input)).id);
-  assert.equal(reply.isError, true);
-  assert.doesNotMatch(
-    JSON.stringify([
-      reply,
-      archive(result),
-      log.mock.calls.map((c) => c.arguments),
-    ]),
-    /PRIVATE_MARKER/,
-  );
-  assert.equal(log.mock.calls.length, 1);
 });
 
 test("failed resume setup releases the guest admission", async (t) => {

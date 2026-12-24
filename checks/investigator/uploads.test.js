@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { setup, fake, input, document } from "./investigator-fixture.js";
+import { fake, input, setup } from "./fixtures.js";
 
 test("image observations reach the text model and the saved image stays local", async (t) => {
   let prompt, priorImage, reply;
@@ -87,27 +87,7 @@ test("image observations reach the text model and the saved image stays local", 
     "Flights cancelled",
   );
 });
-test("unreadable documents are explicit gaps", async (t) => {
-  const { app } = await setup(
-    t,
-    fake(() => ["No evidence."]),
-  );
-  const { id } = await app.create({
-    ...input,
-    files: [
-      {
-        name: "empty.pdf",
-        type: "application/pdf",
-        data: Buffer.from("%PDF-").toString("base64"),
-      },
-    ],
-  });
-  assert.ok(
-    (await app.idle(id)).events.some(
-      (e) => e.type === "gap" && e.parent === "e1",
-    ),
-  );
-});
+
 test("disconnect during interpretation stops later images and the investigator", async (t) => {
   const started = Promise.withResolvers();
   let reads = 0,
@@ -147,28 +127,4 @@ test("disconnect during interpretation stops later images and the investigator",
   assert.equal(state.uncertain, true);
   assert.equal(reads, 1);
   assert.equal(turns, 0);
-});
-test("PDF passage carries the exact cited page for inspection", async (t) => {
-  const { app } = await setup(
-    t,
-    fake(
-      (ms) =>
-        ms.some((m) => m.role === "assistant")
-          ? ["Done."]
-          : [["quote", { parent: "e1", title: "Departure", quote: "Flight" }]],
-      {
-        upload: async () => ({
-          origin: "upload",
-          mime: "application/pdf",
-          title: "Log",
-          pages: ["Introduction", "Flight confirmed"],
-          text: "Introduction Flight confirmed",
-        }),
-      },
-    ),
-  );
-  const { id } = await app.create({ ...input, files: [document] });
-  const { events } = await app.idle(id);
-  assert.deepEqual(events[1].pages, ["Introduction", "Flight confirmed"]);
-  assert.equal(events[2].pageText, "Flight confirmed");
 });

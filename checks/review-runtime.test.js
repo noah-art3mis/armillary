@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { setup } from "./investigator-fixture.js";
+import { setup } from "./investigator/fixtures.js";
 import { recorded } from "../fixtures/airport.js";
 import { reviewer } from "../adapters/openrouter/review.js";
 

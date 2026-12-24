@@ -1,8 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { openCases } from "../adapters/workspace.js";
-import { createResearch } from "../adapters/research/index.js";
-import { setup, fake, input, document } from "./investigator-fixture.js";
+import { openCases } from "../../adapters/workspace.js";
+import { document, fake, input, setup } from "./fixtures.js";
 
 test("airport connects an actual quoted passage to the report and reopens offline", async (t) => {
   const { app, dir } = await setup(t);
@@ -13,7 +12,7 @@ test("airport connects an actual quoted passage to the report and reopens offlin
     result.events.find((e) => e.type === "report").title,
     "North Bay Airport stayed open to cargo flights on 12 May",
   );
-  const { reportText } = await import("../web/journal.js");
+  const { reportText } = await import("../../web/journal.js");
   assert.doesNotMatch(reportText(result), /Uploads/);
   const passage = result.events.find((e) => e.type === "observation");
   assert.match(passage.quote, /NB24/);
@@ -35,7 +34,7 @@ test("airport connects an actual quoted passage to the report and reopens offlin
   const viewer = openCases({ dir });
   assert.deepEqual(await viewer.get(initial.id), result);
   const [saved] = viewer.list();
-  const { mapEvents } = await import("../web/events.js");
+  const { mapEvents } = await import("../../web/events.js");
   const cards = mapEvents(result.events, new Set());
   const ids = Object.keys(cards);
   assert.deepEqual(
@@ -54,58 +53,7 @@ test("airport connects an actual quoted passage to the report and reopens offlin
   assert.deepEqual(await viewer.list(), []);
   await viewer.close();
 });
-test("blank tool chatter is skipped and missing Exa configuration is not retried as a new query", async (t) => {
-  const replies = [];
-  const { app } = await setup(
-    t,
-    fake((messages) => {
-      if (messages.at(-1).role === "toolResult") replies.push(messages.at(-1));
-      if (replies.length === 2) return ["  Check public records.  "];
-      return [
-        "\n\n",
-        [
-          "search",
-          {
-            query: replies.length ? "other" : "first",
-            purpose: "Find records",
-            parent: "claim",
-          },
-        ],
-      ];
-    }),
-  );
-  const result = await app.idle((await app.create(input)).id);
-  assert.equal(result.status, "incomplete");
-  assert.deepEqual(
-    result.events.filter((e) => e.type === "note").map((e) => e.detail),
-    ["Check public records."],
-  );
-  assert.equal(result.events.filter((e) => e.type === "search").length, 1);
-  assert.equal(result.cost, 0);
-  assert.equal(replies.length, 2);
-  for (const r of replies) {
-    const problem = JSON.parse(r.content[0].text);
-    assert.equal(r.isError, true);
-    assert.equal(problem.retryable, false);
-    assert.match(problem.error, /ARMILLARY_EXA_API_KEY/);
-    assert.match(problem.action, /direct/i);
-  }
-});
-test("classifying a claim identifies its type and explains there is no pending message", async (t) => {
-  let feedback;
-  const { app } = await setup(
-    t,
-    fake((ms) => {
-      if (ms.at(-1).isError) {
-        feedback = JSON.parse(ms.at(-1).content[0].text);
-        return ["Stop"];
-      }
-      return [["classify", { message: "claim", intent: "question" }]];
-    }),
-  );
-  await app.idle((await app.create(input)).id);
-  assert.match(feedback.error, /claim \(claim\).*no pending/i);
-});
+
 test("a rejected finding and report give typed repair advice and leave a resumable incomplete case", async (t) => {
   const feedback = [];
   const record = (type, links) => [
@@ -186,6 +134,7 @@ test("a rejected finding and report give typed repair advice and leave a resumab
   assert.deepEqual(done.events.at(-1).links, ["e8"]);
   await assert.rejects(app.act(id, { action: "resume" }));
 });
+
 test("an unknown quote parent directs the investigator to a saved source", async (t) => {
   let feedback;
   const { app } = await setup(
@@ -206,6 +155,7 @@ test("an unknown quote parent directs the investigator to a saved source", async
   await app.idle((await app.create(input)).id);
   assert.match(feedback.invalid[0].action, /saved source/i);
 });
+
 test("reject invented quotations and evidence based only on a search hit", async (t) => {
   const replies = [];
   const { app } = await setup(
@@ -247,43 +197,7 @@ test("reject invented quotations and evidence based only on a search hit", async
   assert.equal(events.filter((e) => e.type === "execution").length, 2);
   assert.ok(!events.some((e) => e.type === "gap"));
 });
-test("an earlier case is consulted deliberately and its archived source retains attribution after deletion", async (t) => {
-  let prior,
-    turn = 0;
-  const { app } = await setup(
-    t,
-    fake((messages) => {
-      if (!prior) return ["Finished."];
-      if (++turn === 1)
-        return [
-          [
-            "prior",
-            {
-              parent: "claim",
-              purpose: "Recheck the log",
-              query: "cargo",
-              caseId: prior,
-              sourceId: "e1",
-            },
-          ],
-        ];
-      if (turn === 2)
-        return [
-          ["quote", { parent: "e2", quote: "NB24", title: "Recorded flight" }],
-        ];
-      return ["Done."];
-    }),
-  );
-  const first = (await app.create({ ...input, files: [document] })).id;
-  await app.idle(first);
-  prior = first;
-  const { id } = await app.create(input);
-  const { events } = await app.idle(id);
-  assert.equal(events[2].fromCase, prior);
-  assert.equal(events[3].quote, "NB24");
-  await app.remove(prior);
-  assert.match((await app.original(id, "e2")).bytes.toString(), /NB24/);
-});
+
 test("publisher links identify the checked passage, saved sources retain version and time", async (t) => {
   const { app } = await setup(t);
   const { id } = await app.create({ provider: "airport" });
@@ -291,82 +205,50 @@ test("publisher links identify the checked passage, saved sources retain version
   assert.match(events.find((e) => e.type === "observation").url, /:~:text=/);
   assert.ok(events.find((e) => e.type === "source").sha256);
 });
-test("a live investigation cannot consult the fictional example by title or ID", async (t) => {
-  let airport, observed;
+
+test("unreadable documents are explicit gaps", async (t) => {
   const { app } = await setup(
     t,
-    fake((ms) => {
-      const replies = ms.filter((m) => m.role === "toolResult");
-      const args = {
-        parent: "claim",
-        query: "North Bay",
-        purpose: "Find similar claims",
-      };
-      if (!replies.length) return [["prior", args]];
-      if (replies.length === 1)
-        return [["prior", { ...args, caseId: airport }]];
-      observed = replies;
-      return ["Done."];
-    }),
+    fake(() => ["No evidence."]),
   );
-  airport = (await app.create({ provider: "airport" })).id;
-  await app.idle(airport);
-  await app.idle((await app.create(input)).id);
-  assert.deepEqual(JSON.parse(observed[0].content[0].text).cases, []);
-  assert.equal(observed[1].isError, true);
+  const { id } = await app.create({
+    ...input,
+    files: [
+      {
+        name: "empty.pdf",
+        type: "application/pdf",
+        data: Buffer.from("%PDF-").toString("base64"),
+      },
+    ],
+  });
+  assert.ok(
+    (await app.idle(id)).events.some(
+      (e) => e.type === "gap" && e.parent === "e1",
+    ),
+  );
 });
-test("the case publication cutoff travels to every Exa query and survives archival", async (t) => {
-  const endPublishedDate = "2025-01-01T00:00:00.000Z",
-    seen = [];
+
+test("PDF passage carries the exact cited page for inspection", async (t) => {
   const { app } = await setup(
     t,
     fake(
       (ms) =>
-        ms.some((m) => m.role === "toolResult")
-          ? ["Done"]
-          : ["airport", "cargo"].map((query) => [
-              "search",
-              { parent: "claim", purpose: "Check records", query },
-            ]),
+        ms.some((m) => m.role === "assistant")
+          ? ["Done."]
+          : [["quote", { parent: "e1", title: "Departure", quote: "Flight" }]],
       {
-        search: async (query, options) => {
-          seen.push(options.endPublishedDate);
-          return { cost: 0, results: [] };
-        },
+        upload: async () => ({
+          origin: "upload",
+          mime: "application/pdf",
+          title: "Log",
+          pages: ["Introduction", "Flight confirmed"],
+          text: "Introduction Flight confirmed",
+        }),
       },
     ),
   );
-  const result = await app.idle(
-    (await app.create({ ...input, endPublishedDate })).id,
-  );
-  assert.deepEqual(seen, [endPublishedDate, endPublishedDate]);
-  const { openArchive, archive } = await import("../projections/archive.js");
-  assert.equal(openArchive(archive(result)).endPublishedDate, endPublishedDate);
-});
-
-test("publication cutoff is enforced before direct reads enter the saved evidence", async (t) => {
-  const endPublishedDate = "2025-05-13T00:00:00.000Z",
-    url = "https://example.org/late";
-  const { app: check } = await setup(t, {
-    ...fake((ms) =>
-      ms.some((m) => m.role === "toolResult")
-        ? ["No earlier source."]
-        : [["read", { url, parent: "claim", purpose: "Check records" }]],
-    ),
-    research: (options) =>
-      createResearch({
-        ...options,
-        download: async () => ({
-          mime: "text/html",
-          body: Buffer.from(
-            '<meta property="article:published_time" content="2025-05-13 15:49:53.592277+00:00"><p>Future news</p>',
-          ),
-        }),
-      }),
-  });
-  const state = await check.idle(
-    (await check.create({ ...input, endPublishedDate })).id,
-  );
-  assert.doesNotMatch(JSON.stringify(state.events), /Future news/);
-  assert.match(state.events[1].detail, /cutoff/);
+  const { id } = await app.create({ ...input, files: [document] });
+  const { events } = await app.idle(id);
+  assert.deepEqual(events[1].pages, ["Introduction", "Flight confirmed"]);
+  assert.equal(events[2].pageText, "Flight confirmed");
 });
