@@ -253,3 +253,15 @@ test("search charges distinguish denial, receipt and replay without another requ
   assert.equal(calls, 1);
   account.release();
 });
+
+test("failed guest admission leaves every identity's allowance intact", (t) => {
+  const { db, policy } = setup(t);
+  const p = policy();
+  db.exec(`CREATE TRIGGER reject_browser BEFORE INSERT ON admissions WHEN NEW.owner='browser'
+ BEGIN SELECT RAISE(ABORT,'write interrupted'); END;`);
+  assert.throws(
+    () => p.start("owner", { ...guest, id: "failed" }, "browser"),
+    /write interrupted/,
+  );
+  assert.equal(p.usage("owner").remaining, 3);
+});

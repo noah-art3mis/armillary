@@ -6,6 +6,12 @@ import { notice } from "./notice.js";
 const units = 1e9;
 const debit = (value) => Math.ceil(value * units);
 const denied = () => notice("Guest limit reached.", "guest_limit");
+function newAdmissions(rows, dailyCases) {
+  const fresh = rows.filter((row) => !row.existing);
+  if (fresh.some((row) => row.n >= dailyCases)) throw denied();
+  return fresh.map((row) => row.identity);
+}
+
 export function allowance(db, settings, now = () => new Date()) {
   const active = new Set();
   const day = () => now().toISOString().split("T")[0];
@@ -45,8 +51,16 @@ export function allowance(db, settings, now = () => new Date()) {
     if (funding.openrouter === "guest" && !settings.models.includes(modelId))
       throw notice("Choose a guest model or connect OpenRouter.");
   }
-  const admissions = db.prepare(
-    "SELECT count(*) AS n,count(*) FILTER(WHERE investigation=?) AS existing FROM admissions WHERE owner=? AND day=?",
+  const admissions = db.prepare(`
+    SELECT ids.value AS identity, count(a.owner) AS n,
+           count(*) FILTER (WHERE a.investigation=?) AS existing
+    FROM json_each(?) ids LEFT JOIN admissions a ON a.owner=ids.value AND a.day=?
+    GROUP BY ids.value`);
+  const admit = db.prepare(
+    "INSERT INTO admissions SELECT value,?,? FROM json_each(?)",
+  );
+  const cancel = db.prepare(
+    "DELETE FROM admissions WHERE day=? AND investigation=? AND owner IN (SELECT value FROM json_each(?))",
   );
   function ledgerIds(owner, browser, network, date) {
     const ids = new Set([owner, browser]);
@@ -57,9 +71,10 @@ export function allowance(db, settings, now = () => new Date()) {
     const date = day(),
       reset = new Date(date);
     reset.setUTCDate(reset.getUTCDate() + 1);
-    const counts = ledgerIds(owner, browser, network, date).map(
-      (id) => admissions.get(null, id, date).n,
-    );
+    const ids = ledgerIds(owner, browser, network, date);
+    const counts = admissions
+      .all(null, JSON.stringify(ids), date)
+      .map((row) => row.n);
     const remaining = Math.max(0, settings.dailyCases - Math.max(...counts));
     return {
       remaining,
@@ -77,31 +92,14 @@ export function allowance(db, settings, now = () => new Date()) {
       throw notice("Another guest investigation is running.");
     if (remaining(state.id) <= 0) throw denied();
     const date = day();
-    const pending = ledgerIds(owner, browser, network, date).filter(
-      (identity) => {
-        const row = admissions.get(state.id, identity, date);
-        if (!row.existing) {
-          if (row.n >= settings.dailyCases) throw denied();
-          return true;
-        }
-        return false;
-      },
-    );
-    for (const identity of pending) {
-      db.prepare("INSERT INTO admissions VALUES(?,?,?)").run(
-        identity,
-        date,
-        state.id,
-      );
-    }
+    const ids = ledgerIds(owner, browser, network, date);
+    const rows = admissions.all(state.id, JSON.stringify(ids), date);
+    const pending = JSON.stringify(newAdmissions(rows, settings.dailyCases));
+    admit.run(date, state.id, pending);
     for (const id of identities) active.add(id);
     return ({ cancelIntake = false } = {}) => {
       for (const id of identities) active.delete(id);
-      if (cancelIntake)
-        for (const identity of pending)
-          db.prepare(
-            "DELETE FROM admissions WHERE owner=? AND day=? AND investigation=?",
-          ).run(identity, date, state.id);
+      if (cancelIntake) cancel.run(date, state.id, pending);
     };
   }
   function model(id, modelId, payload) {
