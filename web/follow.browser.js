@@ -108,6 +108,7 @@ async (page) => {
   await checkLatest("after switching cases");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.click("#more");
+  await log.evaluate((el) => (el.scrollTop = el.clientHeight));
   await page.click("#replay");
   await page.locator("#position").press("End");
   await latest();

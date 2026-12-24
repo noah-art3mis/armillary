@@ -207,6 +207,8 @@ function logEntry(
 export function installLog(container: HTMLElement) {
   let offset: number | null = null;
   let restored: number | undefined;
+  const atEnd = (top: number) =>
+    Math.ceil(top + container.clientHeight) >= container.scrollHeight;
   function remember() {
     if (!container.clientHeight) return;
     const top = container.scrollTop;
@@ -214,15 +216,14 @@ export function installLog(container: HTMLElement) {
     // Only the reader moving away from the restored position cancels follow.
     if (top === restored) return;
     restored = undefined;
-    offset =
-      Math.ceil(top + container.clientHeight) >= container.scrollHeight
-        ? null
-        : top;
+    offset = atEnd(top) ? null : top;
   }
   function restore() {
     if (!container.clientHeight) return;
     container.scrollTop = offset ?? container.scrollHeight;
     restored = container.scrollTop;
+    // A shorter frame (e.g. the first replay step) can bring the end back into view.
+    if (atEnd(restored)) offset = null;
   }
   container.addEventListener("scroll", remember);
   new ResizeObserver(restore).observe(container);
