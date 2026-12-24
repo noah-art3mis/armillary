@@ -1,6 +1,3 @@
-#detail {
-  @apply z-10;
-}
 .map .metadata b {
   @apply text-accent;
 }
@@ -56,9 +53,6 @@
 #detail[data-above] {
   @apply pointer-events-none;
 }
-.graph-controls {
-  @apply sticky top-(--header-height) z-12 bg-transparent pointer-events-none pb-2;
-}
 #detail[inert] :is(button, a, #inspector + div) {
   @apply hidden;
 }
@@ -79,15 +73,6 @@ button.quiet:is(:hover, :focus-visible, [aria-expanded="true"]) {
 }
 .notes-slot {
   @apply top-0 absolute top-[calc(10px_-_var(--tools-height))] right-4 bottom-4 left-auto w-(--notes-width) pointer-events-none z-11;
-}
-#notes {
-  @apply sticky top-4 max-h-[min(100%,_calc(100dvh_-_32px))] border border-line rounded-xl shadow-[0_10px_32px_#0005] overflow-hidden text-ink;
-}
-#notes:not([hidden]) {
-  @apply pointer-events-auto flex flex-col;
-}
-#notes-title {
-  @apply text-[18px];
 }
 :is(#conversation, #node-index) {
   @apply overflow-auto overscroll-contain border-t border-t-line text-[14px];

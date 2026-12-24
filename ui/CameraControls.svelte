@@ -10,6 +10,7 @@
 {#snippet center()}
   <button
     id={method ? undefined : "center-map"}
+    class={!method ? "border-0 text-muted hover:text-accent" : undefined}
     data-camera="center-map"
     title={labels.t("Recenter (Home)")}
     onclick={() => controls.center?.()}
@@ -48,10 +49,13 @@
   {@render center()}
 {:else}
   {@render center()}
-  <div class="zoom-tools">{@render zoom()}</div>
+  <div class="zoom-tools flex items-center justify-center gap-[5px]">
+    {@render zoom()}
+  </div>
 {/if}
 <button
   id={method ? undefined : "minimap"}
+  class={!method ? "pointer-events-auto shadow-[0_4px_14px_#0004]" : undefined}
   data-camera="minimap"
   aria-label="Minimap"
   title="Click to navigate"

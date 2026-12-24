@@ -64,7 +64,12 @@
 <section id="example" hidden={!visible}>
   <div class="canvas">
     <div
-      class="graph-controls flex flex-wrap items-center justify-center gap-1 pt-3"
+      class={[
+        "graph-controls sticky top-(--header-height) z-12 bg-transparent pointer-events-none flex flex-wrap items-center justify-center gap-1 pt-3 pb-2",
+        live
+          ? "flex-row w-fit max-w-full mx-auto px-4 [@media(max-width:959px)]:px-2"
+          : "flex-col px-2",
+      ]}
       role="group"
       aria-label={labels.t("Graph layout")}
     >
@@ -73,7 +78,9 @@
         view={controls.layout}
         choose={(view) => controls.choose?.(view)}
       />
-      {#if live}<div class="control-row graph-pair">
+      {#if live}<div
+          class="control-row graph-pair flex flex-wrap items-center justify-center gap-0 bg-panel border border-line rounded-(--radius-control) [&>button]:rounded-none [&>button:first-child]:rounded-l-(--radius-control) [&>button:last-child]:rounded-r-(--radius-control)"
+        >
           <button
             id="open-investigation"
             class="quiet"
@@ -92,7 +99,12 @@
             {labels.t("Evidence")}
           </button>
         </div>{/if}
-      <div class="control-row">
+      <div
+        class={[
+          "control-row flex items-center justify-center gap-[5px]",
+          live && "flex-wrap",
+        ]}
+      >
         {#if live}<button
             id="view-knowledge"
             class="quiet"
@@ -182,7 +194,10 @@
             ]}
           >
             <div class="plane absolute inset-0">
-              <svg class="absolute inset-0 size-full" aria-hidden="true"></svg>
+              <svg
+                class="absolute inset-0 size-full overflow-visible"
+                aria-hidden="true"
+              ></svg>
             </div>
           </div>
           <section
@@ -228,7 +243,9 @@
         </div>
         <div class="minimap-slot">
           {#if !live && !replay}
-            <div class="trace-tools">
+            <div
+              class="trace-tools absolute right-[calc(100%_+_12px)] bottom-0 whitespace-nowrap"
+            >
               <button id="trace" hidden={trace?.tracing} onclick={trace?.start}>
                 Trace evidence
               </button><button
@@ -246,12 +263,21 @@
       <div class="notes-slot">
         <aside
           id="notes"
+          class={[
+            "sticky top-[calc(var(--header-height)_+_10px)] max-h-none border border-line rounded-xl shadow-[0_10px_32px_#0005] overflow-hidden text-ink pointer-events-auto flex-col [&:not([hidden])]:flex",
+            live ? "h-full" : "h-[calc(100dvh_-_var(--header-height)_-_26px)]",
+          ]}
           hidden={!notes?.open}
           inert={!notes?.open}
           aria-labelledby="notes-title"
         >
-          <div class="flex items-center justify-between pl-4 pr-14 py-4">
-            <h3 id="notes-title">
+          <div
+            class={[
+              "flex items-center justify-between pl-4 pr-14 py-4",
+              live && "gap-2 flex-wrap",
+            ]}
+          >
+            <h3 id="notes-title" class={["text-[18px]", live && "m-0"]}>
               {replay?.notesTitle ?? "Investigation log"}
             </h3>
             <button

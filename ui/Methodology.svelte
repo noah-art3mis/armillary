@@ -48,9 +48,9 @@
     class="method-body grid grid-cols-[minmax(0,_1fr)_clamp(280px,_24vw,_360px)] gap-5 [@media(max-width:850px)]:block"
   >
     {#if method.visible}
-      <div class="canvas left">
+      <div class="canvas left relative">
         <div
-          class="graph-controls relative top-auto flex items-center justify-center"
+          class="graph-controls relative top-auto z-12 pointer-events-none flex flex-col gap-1 p-2 items-center justify-center"
           role="group"
           aria-label={labels.t("Graph layout")}
         >
@@ -69,14 +69,17 @@
             ]}
           >
             <div class="plane absolute inset-0">
-              <svg class="absolute inset-0 size-full" aria-hidden="true"></svg>
+              <svg
+                class="absolute inset-0 size-full overflow-visible"
+                aria-hidden="true"
+              ></svg>
             </div>
           </div>
           <section
             id="detail"
             hidden={!method.item}
             aria-labelledby="detail-title"
-            class="z-10 rounded-lg p-4"
+            class="z-10 rounded-lg p-4 max-h-[min(53dvh,_480px)] overflow-auto"
           >
             <button
               id="dismiss"
@@ -85,7 +88,12 @@
               aria-label={labels.t("Close")}
               onclick={method.close}
             ></button>
-            <div id="inspector" tabindex="-1" aria-live="polite">
+            <div
+              id="inspector"
+              class="outline-none"
+              tabindex="-1"
+              aria-live="polite"
+            >
               {#if inspector}
                 {@render inspector()}
               {:else if method.item && method.links}

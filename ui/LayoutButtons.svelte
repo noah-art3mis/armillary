@@ -16,7 +16,10 @@
 <div
   class={[
     "control-row",
-    { "graph-pair": live && !method, "method-switch": method },
+    live && !method
+      ? "graph-pair flex flex-wrap items-center justify-center gap-0 bg-panel border border-line rounded-(--radius-control) [&>button]:rounded-none [&>button:first-child]:rounded-l-(--radius-control) [&>button:last-child]:rounded-r-(--radius-control)"
+      : "flex items-center justify-center gap-[5px]",
+    { "method-switch": method },
   ]}
 >
   {#each ["Pyramid", ...(!live && !method ? ["Radial"] : []), "Constellation"] as layout (layout)}

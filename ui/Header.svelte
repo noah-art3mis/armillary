@@ -84,7 +84,7 @@
     "flex flex-wrap items-center gap-2 py-3",
     live
       ? "relative z-20 has-[:popover-open]:z-auto justify-start pl-4 pr-(--header-end) md:pl-6"
-      : "justify-between px-4 md:px-6",
+      : "sticky top-0 z-15 justify-between px-4 md:px-6",
     replay &&
       "grid grid-cols-[1fr_minmax(0,1fr)_1fr] max-[959px]:grid-cols-[1fr_3fr_1fr]",
   ]}
@@ -149,7 +149,12 @@
   </nav>
   <nav
     id="menu"
-    class={live ? "w-max max-w-[calc(100vw-2*var(--space-4))]" : undefined}
+    class={[
+      "fixed top-15 bottom-auto left-auto p-1.5 shadow-[0_10px_30px_#0006] max-h-[calc(100dvh_-_80px)] overflow-auto",
+      live
+        ? "right-4 min-[960px]:right-(--header-end) w-max max-w-[calc(100vw-2*var(--space-4))]"
+        : "right-4 w-[min(244px,_calc(100vw_-_32px))]",
+    ]}
     popover
     bind:this={menu}
     ontoggle={(e) => {
@@ -311,7 +316,9 @@
           />
         </svg>{labels.t("Appearance")}
       </summary>
-      <label>
+      <label
+        class="flex justify-between items-center gap-5 py-1 pr-3 pl-10 text-[14px] text-muted mt-0"
+      >
         {labels.t("Theme")}
         <select
           aria-label={labels.t("Theme")}
@@ -322,7 +329,9 @@
           <option>Polaris</option>
           <option>Antares</option>
         </select>
-      </label><label>
+      </label><label
+        class="flex justify-between items-center gap-5 py-1 pr-3 pl-10 text-[14px] text-muted mt-0"
+      >
         {labels.t("Logo")}
         <select aria-label={labels.t("Logo")} id="logo" bind:value={logo}>
           <option>Original</option>
@@ -330,7 +339,9 @@
         </select>
       </label>
       {#if live}
-        <label>
+        <label
+          class="flex justify-between items-center gap-5 py-1 pr-3 pl-10 text-[14px] text-muted mt-0"
+        >
           {labels.t("Log view")}<select
             id="log-style"
             value={logStyle}
@@ -340,7 +351,9 @@
             <option value="timeline">{labels.t("Timeline")}</option>
           </select>
         </label>
-        <label>
+        <label
+          class="flex justify-between items-center gap-5 py-1 pr-3 pl-10 text-[14px] text-muted mt-0"
+        >
           {labels.t("Animate connections")}<input
             type="checkbox"
             id="animate-connections"

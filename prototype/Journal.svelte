@@ -67,6 +67,7 @@
 </div>
 <div
   id="node-index"
+  class="pt-0 pb-3 px-2.5"
   role="tabpanel"
   aria-labelledby="nodes-tab"
   hidden={state.tab !== "nodes"}

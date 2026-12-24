@@ -25,15 +25,6 @@ dialog::backdrop {
 #report h3 {
   @apply mt-0;
 }
-#menu {
-  @apply fixed top-15 right-4 bottom-auto left-auto p-1.5;
-}
-#appearance label {
-  @apply flex justify-between items-center gap-5;
-}
-#appearance label + label {
-  @apply mt-2.5;
-}
 
 dialog h3 {
   @apply mt-4.5;
@@ -150,9 +141,6 @@ button[data-pin]:hover {
 }
 #connections {
   @apply p-0 border-0 text-accent bg-none bg-transparent underline underline-offset-[3px];
-}
-.graph-controls {
-  @apply px-2;
 }
 .graph-controls button {
   @apply pointer-events-auto font-mono text-[12px] leading-[normal] font-normal py-2 px-2.5;

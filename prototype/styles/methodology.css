@@ -14,15 +14,6 @@
 #relationships .chip svg {
   @apply inline-block align-middle mr-1.5 w-4 h-4;
 }
-#methodology #detail {
-  @apply max-h-[min(53dvh,_480px)] overflow-auto;
-}
-#methodology #inspector {
-  @apply outline-none;
-}
-#methodology .canvas {
-  @apply relative;
-}
 #methodology .map[data-view="Pyramid"] .point .glyph svg {
   @apply w-4 h-4;
 }

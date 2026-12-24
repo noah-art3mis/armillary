@@ -1,6 +1,0 @@
-#notes > div:has(#notes-title) {
-  @apply gap-2 flex-wrap justify-start;
-}
-#notes-title {
-  @apply m-0;
-}

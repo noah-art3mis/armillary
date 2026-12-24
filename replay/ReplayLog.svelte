@@ -22,7 +22,7 @@
       >
         {entry.scope}
       </p>{/if}
-    <span class="my-2 gap-[5px]">
+    <span class="my-2 flex flex-wrap gap-[5px]">
       {#each entry.chips as chip (chip.id)}
         <button
           type="button"

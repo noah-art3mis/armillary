@@ -21,38 +21,14 @@
   @apply max-w-(--card-width);
 }
 
-.plane > svg {
-  @apply overflow-visible;
-}
-#node-index {
-  @apply pt-0 pb-3 px-2.5;
-}
-#node-index h4 {
-  @apply font-mono text-[11px] leading-[normal] font-normal uppercase tracking-[0.07em] text-muted mt-4.5 mb-[5px] mx-2;
-}
-#node-index .chip {
-  @apply flex gap-2.5 w-full m-0 text-left items-baseline bg-none bg-transparent border-0 text-ink font-body text-[14px] leading-[1.4] font-normal py-[7px] px-2;
-}
-#node-index code {
-  @apply flex-none font-mono text-[12px] leading-[normal] font-normal;
-}
 #node-index .chip:is(:hover, :focus-visible, [aria-pressed="true"]) {
   @apply bg-[color-mix(in_srgb,_var(--a)_9%,_var(--panel))];
-}
-.entry > span {
-  @apply flex flex-wrap gap-x-3 mt-1;
 }
 .entry .chip {
   @apply font-mono text-[12px] leading-[1.6] font-normal;
 }
 .entry .chip[aria-pressed="true"] {
   @apply underline;
-}
-#minimap {
-  @apply pointer-events-auto shadow-[0_4px_14px_#0004];
-}
-.relation {
-  @apply flex items-baseline gap-2.5 mt-[5px] text-muted text-[13px];
 }
 .relation .chip {
   @apply py-0.5 px-0 border-0 bg-none bg-transparent text-left text-accent;
@@ -67,16 +43,6 @@
   .graph-controls .quiet {
     @apply order-1;
   }
-}
-header {
-  @apply sticky top-0 z-15;
-}
-.graph-controls {
-  @apply flex-col gap-1 py-2;
-}
-.control-row,
-.zoom-tools {
-  @apply flex items-center justify-center gap-[5px];
 }
 #open-report {
   @apply bg-accent text-paper font-semibold;
@@ -95,16 +61,4 @@ header {
 }
 .minimap-slot #minimap {
   @apply w-[112px] h-19 p-[9px] mt-[5px];
-}
-#center-map {
-  @apply border-0 text-muted;
-}
-#center-map:hover {
-  @apply text-accent;
-}
-.trace-tools {
-  @apply absolute right-[calc(100%_+_12px)] bottom-0 whitespace-nowrap;
-}
-#notes {
-  @apply top-[calc(var(--header-height)_+_10px)] h-[calc(100dvh_-_var(--header-height)_-_26px)] max-h-none;
 }
