@@ -45,7 +45,8 @@ import { renderMedia } from "./media.js";
 import { archive, openArchive, graphJSON } from "../projections/archive.js";
 import { renderTokens } from "./tokens.js";
 import { icon, nodeTypes } from "./icons.js";
-const $ = (id) => document.getElementById(id);
+import { $, button, node, externalLink } from "./dom.js";
+import { renderReference } from "./reference.js";
 let t = english;
 const message = $("message");
 const compact = matchMedia("(max-width: 959px)");
@@ -82,18 +83,6 @@ new ResizeObserver(([entry]) => {
 
 let cards = {},
   imported;
-const node = (tag, text) => {
-  const el = document.createElement(tag);
-  el.textContent = text;
-  return el;
-};
-function button(title, run) {
-  const b = node("button", title);
-  b.type = "button";
-  b.className = "control compact";
-  b.onclick = run;
-  return b;
-}
 const money = (n) =>
   Number(n).toLocaleString("en-US", {
     style: "currency",
@@ -728,7 +717,10 @@ async function openReference(item, dataset) {
     const id = encodeURIComponent(item.id.slice(dataset.length + 1));
     const data = await api("/api/" + dataset + "/" + id);
     if (data.claim !== item.claim) throw Error();
-    renderReference(content, data);
+    content.replaceChildren(
+      node("strong", data.label ?? t("No reference verdict")),
+    );
+    renderReference(content, data, t);
   } catch {
     content.textContent = t(
       dataset === "averitec"
@@ -834,54 +826,6 @@ function caseRow(item, dataset, columns) {
     full.click();
   };
   return group;
-}
-
-function renderReference(root, data) {
-  function link(label, value) {
-    const href = sourceLink(value);
-    if (!href) return;
-    root.append(externalLink(t(label), href));
-  }
-  root.replaceChildren(node("strong", data.label ?? t("No reference verdict")));
-  for (const e of data.evidence ?? []) {
-    root.append(
-      node(
-        "h4",
-        [
-          e.id,
-          t(e.relevant ? "Relevant" : "Irrelevant"),
-          e.stance,
-          e.gold ? t("Fact-check") : "",
-          e.date,
-        ]
-          .filter(Boolean)
-          .join(" · "),
-      ),
-      node("p", e.text),
-    );
-    link("Source", e.url);
-  }
-  if (data.justification) root.append(node("p", data.justification));
-  link("Original claim", data.original_claim_url);
-  link("Archive", data.cached_original_claim_url);
-  link("Fact-check", data.fact_checking_article);
-  for (const q of data.questions ?? []) {
-    root.append(node("h4", q.question));
-    for (const answer of q.answers ?? []) {
-      root.append(
-        node(
-          "p",
-          [answer.answer, answer.boolean_explanation].filter(Boolean).join(" "),
-        ),
-      );
-      const metadata = [answer.answer_type, answer.source_medium].filter(
-        Boolean,
-      );
-      if (metadata.length) root.append(node("small", metadata.join(" · ")));
-      link("Source", answer.source_url);
-      link("Archive", answer.cached_source_url);
-    }
-  }
 }
 
 async function openSample(item) {
@@ -1400,13 +1344,6 @@ function syncTarget() {
       ? ids.map((id) => "#" + numbers.get(id)).join(" · ")
       : "#" + numbers.get(pinned.id) + " · " + eventTitle(pinned, t)
     : "";
-}
-function externalLink(title, url) {
-  const link = node("a", title);
-  link.href = url;
-  link.target = "_blank";
-  link.rel = "noopener noreferrer";
-  return link;
 }
 function detail() {
   syncTarget();
