@@ -116,6 +116,8 @@ body:has(#home[hidden]) #settings[data-local] #settings-fields {
 }
 
 #local-cost {
+  text-align: center;
+  text-wrap: balance;
   margin-top: var(--space-4);
   font: 14px/1.45 var(--font-body);
   color: var(--muted);
