@@ -356,18 +356,31 @@ async (page) => {
       route.fulfill({ json: state }),
     );
     let attempts = 0;
-    await page.route("https://huggingface.co/**", (route) =>
-      route.fulfill({
-        status: ++attempts === 1 ? 503 : 200,
+    const stalled = Promise.withResolvers();
+    await page.route("https://huggingface.co/**", (route) => {
+      if (++attempts === 1) {
+        stalled.resolve();
+        return;
+      }
+      return route.fulfill({
+        status: attempts === 2 ? 503 : 200,
         headers: { "access-control-allow-origin": "*" },
         json: [{ claim: state.title, label: "Reference label" }],
-      }),
-    );
+      });
+    });
     await page.reload();
     await page.click("#open-report");
     const compare = page
       .locator("#report details summary")
       .filter({ hasText: "Compare with AVeriTeC" });
+    await compare.click();
+    await stalled.promise;
+    await page.keyboard.press("Escape");
+    await page.click("#open-report");
+    check(
+      !(await compare.evaluate((node) => node.parentElement.open)),
+      "Closing the report retained a pending comparison",
+    );
     await compare.click();
     await page.getByText("Reference unavailable.", { exact: true }).waitFor();
     await compare.click();

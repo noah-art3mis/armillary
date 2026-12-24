@@ -192,6 +192,12 @@ export function appendReference(container, state, api, t, hosted) {
     if (ready) return;
     const controller = new AbortController();
     pending = controller;
+    const report = section.closest("dialog");
+    function dismiss() {
+      controller.abort();
+      section.open = false;
+    }
+    report?.addEventListener("close", dismiss);
     section.replaceChildren(summary);
     const status = append("p", t("Loading"));
     try {
@@ -214,6 +220,8 @@ export function appendReference(container, state, api, t, hosted) {
       ready = true;
     } catch {
       status.textContent = t("Reference unavailable.");
+    } finally {
+      report?.removeEventListener("close", dismiss);
     }
   };
   container.append(section);
