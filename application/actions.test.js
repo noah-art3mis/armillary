@@ -93,3 +93,28 @@ test("recovering a reserved operation preserves stopped and corrected threads", 
     );
   }
 });
+
+test("a budget stop prevents dispatch of later cheaper operations in the same run", async () => {
+  const state = { events: [{ id: "claim", type: "claim" }], operations: {} };
+  let reads = 0;
+  const execute = actions(
+    {
+      state,
+      save() {},
+      canSpend: (amount) => amount === 0,
+      diagnostics: { safeMessage: (_, e) => e.message },
+      research: {
+        prices: { search: 1 },
+        read: async () => {
+          reads++;
+          throw Error("unexpected");
+        },
+      },
+    },
+    (value, error) => ({ value, error }),
+  );
+  const args = { parent: "claim", purpose: "flight status" };
+  assert.equal((await execute("search", args, "one")).error, true);
+  assert.equal((await execute("read", args, "two")).error, true);
+  assert.equal(reads, 0);
+});

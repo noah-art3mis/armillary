@@ -1,3 +1,4 @@
+import { admitWork } from "./run.js";
 import { operations } from "./operations.js";
 import { capture, organize } from "../domain/observation.js";
 import { PublicError } from "../domain/rejection.js";
@@ -19,7 +20,7 @@ export function actions(session, encode) {
   async function dispatch(name, args, { reserve, finish }) {
     let pending;
     try {
-      if (session.pausing) throw new PublicError("Investigation paused.");
+      if (session.stopReason) throw new PublicError("Investigation paused.");
       const { turn } = dialogue(state.events);
       if (name === "classify") return finish(classify(state, args, turn));
       if (turn.kind === "classify")
@@ -77,8 +78,7 @@ export function actions(session, encode) {
       }
       if (name === "search" && unavailable) return finish(unavailable, true);
       const estimate = name === "search" ? research.prices.search : 0;
-      if (!session.canSpend(estimate)) {
-        session.exhausted = true;
+      if (!admitWork(session, estimate)) {
         throw new PublicError(
           "Budget reached. Ask to resume with a revised budget.",
         );
@@ -128,8 +128,7 @@ export function actions(session, encode) {
             inactive(state, pending)
           )
             throw new PublicError("The question changed before fallback.");
-          if (session.exhausted || !session.canSpend(research.prices.read)) {
-            session.exhausted = true;
+          if (!admitWork(session, research.prices.read)) {
             throw new PublicError("No budget for a fallback copy.");
           }
           pending.cost = research.prices.read;
@@ -163,9 +162,10 @@ export function actions(session, encode) {
         );
       return finish({ ...source, outgoing: leads });
     } catch (error) {
-      const reason = session.pausing
-        ? "Investigation paused."
-        : session.diagnostics.safeMessage(name, error);
+      const reason =
+        session.stopReason === "user"
+          ? "Investigation paused."
+          : session.diagnostics.safeMessage(name, error);
       if (pending) {
         pending.status = inactive(state, pending) ?? "failed";
         if (error.uncertain) state.uncertain = true;

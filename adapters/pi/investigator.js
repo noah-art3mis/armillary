@@ -1,3 +1,4 @@
+import { admitWork } from "../../application/run.js";
 import { dialogue } from "../../domain/conversation.js";
 import { join } from "node:path";
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/chord/context";
@@ -20,7 +21,7 @@ import { instructions } from "./prompt.js";
 // reports final model cost after a turn, so a turn can cross the threshold.
 function guarded(models, session) {
   const gate = (model, context, options) => {
-    if (!session.pausing && !session.exhausted && session.canSpend(0)) {
+    if (admitWork(session, 0)) {
       if (session.metered) {
         beginTurn(session.state);
         session.save();
@@ -41,7 +42,7 @@ function guarded(models, session) {
           : request,
       );
     }
-    if (!session.pausing) session.exhausted = true;
+
     const output = createAssistantMessageEventStream();
     const zero = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
     output.push({
