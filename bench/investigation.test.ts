@@ -1,8 +1,11 @@
+import type { InvestigationEvent as Event } from "../domain/events.ts";
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { evaluate } from "./investigation.js";
+import { evaluate } from "./investigation.ts";
 
-const claim = {
+const common = { at: "2025-01-01T00:00:00Z", title: "", parent: "claim" };
+const claim: Event<"claim"> = {
+  at: common.at,
   id: "claim",
   type: "claim",
   title: "Port receipts fell 60%.",
@@ -11,17 +14,47 @@ const claim = {
 const gold = {
   claim: claim.title,
   claim_date: "1-10-2020",
-  label: "Not Enough Evidence",
+  label: "Not Enough Evidence" as const,
   questions: [{ question: "Which port?" }, { question: "Which period?" }],
 };
-const first = [
+const first: Event[] = [
   claim,
-  { type: "source", id: "s", url: "https://example.org/ledger" },
-  { type: "observation", id: "p", parent: "s", quote: "North Bay" },
-  { type: "assertion", id: "a1", parent: "p", links: ["p"] },
-  { type: "finding", id: "f", links: ["a1"] },
-  { type: "gap", id: "g", title: "No comparison period" },
-  { type: "report", id: "r", links: ["f", "g"], classification: gold.label },
+  {
+    ...common,
+    type: "source",
+    id: "s",
+    origin: "example.org",
+    capturedAt: common.at,
+    url: "https://example.org/ledger",
+  },
+  {
+    ...common,
+    type: "observation",
+    id: "p",
+    parent: "s",
+    quote: "North Bay",
+    locator: "",
+    selector: { type: "TextQuoteSelector", exact: "North Bay" },
+  },
+  {
+    ...common,
+    type: "assertion",
+    id: "a1",
+    parent: "p",
+    links: ["p"],
+    frame: "other",
+    roles: {},
+    missing: [],
+  },
+  { ...common, type: "finding", id: "f", links: ["a1"], relation: "supports" },
+  { ...common, type: "gap", id: "g", title: "No comparison period" },
+  {
+    ...common,
+    type: "report",
+    id: "r",
+    links: ["f", "g"],
+    classification: gold.label,
+  },
 ];
 test("why this port? a correct label alone cannot establish scope or coverage", () => {
   const state = { events: first, status: "done" };
@@ -47,36 +80,57 @@ test("why this port? a correct label alone cannot establish scope or coverage", 
   );
 });
 test("pursuing an origin lead measures new citations separately from a changed verdict", () => {
-  const events = [
+  const events: Event[] = [
     ...first,
     {
+      ...common,
       id: "q",
       type: "message",
       intent: "question",
       actor: "user",
       title: "Why this port?",
     },
-    { id: "a", type: "note", parent: "q", actor: "investigator" },
+    { ...common, id: "a", type: "note", parent: "q", actor: "investigator" },
     {
+      ...common,
       id: "u",
       type: "instruction",
       actor: "user",
       title: "Trace the first mention",
     },
     {
+      ...common,
       type: "observation",
       id: "earlier",
       parent: "s",
       quote: "First mentioned in May",
+      locator: "",
+      selector: { type: "TextQuoteSelector", exact: "First mentioned in May" },
     },
     {
+      ...common,
       type: "assertion",
+      frame: "other",
+      roles: {},
+      missing: [],
       id: "origin-assertion",
       parent: "earlier",
       links: ["earlier"],
     },
-    { type: "finding", id: "origin", links: ["origin-assertion", "f"] },
-    { type: "report", id: "r2", links: ["origin"], classification: gold.label },
+    {
+      ...common,
+      type: "finding",
+      id: "origin",
+      links: ["origin-assertion", "f"],
+      relation: "supports",
+    },
+    {
+      ...common,
+      type: "report",
+      id: "r2",
+      links: ["origin"],
+      classification: gold.label,
+    },
   ];
   assert.deepEqual(evaluate({ events, status: "done" }, gold).followups, [
     {
@@ -91,20 +145,31 @@ test("pursuing an origin lead measures new citations separately from a changed v
 });
 
 test("an undated reference leaves the date comparison unrated and reports review outcomes", () => {
-  const state = {
-    status: "done",
-    events: [
-      ...first,
-      {
-        id: "e8",
-        parent: "claim",
-        actor: "reviewer",
-        type: "note",
-        review: { draft: { classification: "Supported" }, blocked: true },
+  const events: Event[] = [
+    ...first,
+    {
+      ...common,
+      id: "e8",
+      parent: "claim",
+      actor: "reviewer",
+      type: "note",
+      review: {
+        draft: {
+          parent: "claim",
+          type: "report",
+          title: "",
+          classification: "Supported",
+          links: [],
+        },
+        blocked: true,
+        objections: [],
       },
-    ],
-  };
-  const grade = evaluate(state, { ...gold, claim_date: null });
+    },
+  ];
+  const grade = evaluate(
+    { status: "done", events },
+    { ...gold, claim_date: null },
+  );
   assert.equal(grade.datePreserved, null);
   assert.deepEqual(grade.reviews, [{ draft: "Supported", blocked: true }]);
 });
@@ -113,9 +178,21 @@ test("replacing an outdated finding does not make its original citation new", ()
   const events = structuredClone(first);
   for (const e of events) if (["f", "r"].includes(e.id)) e.status = "outdated";
   events.push(
-    { id: "u", type: "correction", actor: "user", parent: "f" },
-    { type: "finding", id: "f2", links: ["a1"] },
-    { type: "report", id: "r2", links: ["f2"], classification: gold.label },
+    { ...common, id: "u", type: "correction", actor: "user", parent: "f" },
+    {
+      ...common,
+      type: "finding",
+      id: "f2",
+      links: ["a1"],
+      relation: "supports",
+    },
+    {
+      ...common,
+      type: "report",
+      id: "r2",
+      links: ["f2"],
+      classification: gold.label,
+    },
   );
   assert.deepEqual(
     evaluate({ events, status: "done" }, gold).followups[0].addedObservations,

@@ -5,7 +5,7 @@ import {
   datedCase,
   druid,
   multifc,
-} from "../bench/samples.js";
+} from "../bench/samples.ts";
 import type { Sample } from "./benchmarks.ts";
 import type { Reference } from "./reference.ts";
 

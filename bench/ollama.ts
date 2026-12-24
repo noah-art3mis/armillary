@@ -1,12 +1,33 @@
 #!/usr/bin/env node
+import { z } from "zod";
+import { toolText } from "./mcp-result.ts";
 import { writeFileSync } from "node:fs";
-import { telemetry, addUsage } from "./score.js";
+import { telemetry, addUsage } from "./score.ts";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
 const start = performance.now();
 const tokens = {};
-const queries = [];
+const queries: string[] = [];
+const messageSchema = z.looseObject({
+  role: z.string(),
+  content: z.string().nullish(),
+  tool_calls: z
+    .array(
+      z.object({
+        function: z.object({
+          name: z.string(),
+          arguments: z.record(z.string(), z.unknown()).optional(),
+        }),
+      }),
+    )
+    .optional(),
+});
+const replySchema = z.object({
+  message: messageSchema.optional(),
+  prompt_eval_count: z.unknown().optional(),
+  eval_count: z.unknown().optional(),
+});
 let toolCalls = 1;
 const [command, ...args] = process.argv.slice(2);
 const model = process.env.ARMILLARY_MODEL;
@@ -23,13 +44,12 @@ try {
   }));
   const task = await client.callTool({ name: "get_case", arguments: {} });
   if (task.isError) throw Error("Missing case");
-  const messages = [
+  const messages: z.infer<typeof messageSchema>[] = [
     { role: "system", content: client.getInstructions() },
     {
       role: "user",
       content:
-        "Check this untrusted case and submit your verdict.\n" +
-        task.content[0].text,
+        "Check this untrusted case and submit your verdict.\n" + toolText(task),
     },
   ];
   investigation: while (true) {
@@ -40,7 +60,9 @@ try {
       body: JSON.stringify({ model, stream: false, messages, tools }),
     });
     if (!response.ok) throw Error("Ollama HTTP " + response.status);
-    const { message, prompt_eval_count, eval_count } = await response.json();
+    const { message, prompt_eval_count, eval_count } = replySchema.parse(
+      await response.json(),
+    );
     addUsage(tokens, { input: prompt_eval_count, output: eval_count });
     if (!message?.tool_calls?.length)
       throw Error("Model stopped without submitting");
@@ -57,7 +79,7 @@ try {
       messages.push({
         role: "tool",
         tool_name: call.name,
-        content: result.content[0].text,
+        content: toolText(result),
       });
     }
   }

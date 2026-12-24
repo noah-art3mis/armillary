@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { install } from "./collections.js";
+import { install } from "./collections.ts";
+import { collectionReference } from "./samples.ts";
 import { serve } from "../local/http.ts";
 test("DRUID groups annotated passages, keeps labels off the draft and reveals native annotations only on demand", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "claims-"));
@@ -19,7 +20,7 @@ test("DRUID groups annotated passages, keeps labels off the draft and reveals na
     env: {},
   });
   t.onTestFinished(close);
-  const get = async (path) =>
+  const get = async (path: string) =>
     (await fetch(origin + "/api/druid" + path)).json();
   assert.deepEqual(await get(""), [
     {
@@ -36,7 +37,8 @@ test("DRUID groups annotated passages, keeps labels off the draft and reveals na
       endPublishedDate: "2024-03-01T00:00:00.000Z",
     },
   ]);
-  const ref = await get("/bay_1");
+  const ref = collectionReference.parse(await get("/bay_1"));
+  assert.ok(ref.evidence);
   assert.equal(ref.label, "Half True");
   assert.deepEqual(
     ref.evidence.map((e) => [e.id, e.relevant, e.stance, e.gold]),
@@ -49,7 +51,7 @@ test("DRUID groups annotated passages, keeps labels off the draft and reveals na
 });
 
 test("MultiFC preserves publisher labels and quoted CSV, withholds test answers and never uses fact-check publication as the cutoff", async (t) => {
-  const { benchmark } = await import("./collections.js");
+  const { benchmark } = await import("./collections.ts");
   const dir = await mkdtemp(join(tmpdir(), "split-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   for (const split of ["dev", "test", "train"]) {
@@ -74,11 +76,11 @@ test("MultiFC preserves publisher labels and quoted CSV, withholds test answers 
     assert.equal(blind[1].metadata.linkHost, undefined);
     assert.equal(blind[1].endPublishedDate, "2025-01-01T00:00:00.000Z");
     const ref = benchmark(dir, name, "bay-1");
+    assert.ok(ref);
     assert.equal(ref.label, split === "test" ? null : "mostly true");
     assert.equal(ref.justification, split === "test" ? undefined : "A\nB");
-    assert.equal(
-      benchmark(dir, name, "bay-2").label,
-      split === "test" ? null : "0",
-    );
+    const second = benchmark(dir, name, "bay-2");
+    assert.ok(second);
+    assert.equal(second.label, split === "test" ? null : "0");
   }
 });

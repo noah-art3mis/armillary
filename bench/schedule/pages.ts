@@ -42,9 +42,9 @@ const pages = new Map([
   ],
 ]);
 
-export function frozen(url) {
-  if (pages.has(url))
-    return { mime: "text/html", body: Buffer.from(pages.get(url)) };
+export async function frozen(url: string) {
+  const html = pages.get(url);
+  if (html !== undefined) return { mime: "text/html", body: Buffer.from(html) };
   const file = new Map([
     ["https://sites.example.org/notice.pdf", ["notice.pdf", "application/pdf"]],
     [

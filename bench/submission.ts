@@ -11,7 +11,7 @@ export const submission = {
   label: z.enum(classifications),
   evidence: z.array(citation),
 };
-const prediction = z.object({
+export const prediction = z.object({
   ...submission,
   searches: z.array(z.object({ query: text, ids: z.array(text) })),
   evidence: z.array(
@@ -22,9 +22,15 @@ const prediction = z.object({
     }),
   ),
 });
-export function validatePrediction(p) {
-  const { label, evidence, searches } = prediction.parse(p);
-  if (p.mode === "closed") {
+export type SearchTrace = z.infer<typeof prediction>["searches"];
+export function validatePrediction(p: unknown) {
+  const { mode, before, label, evidence, searches } = prediction
+    .extend({
+      mode: z.string().optional(),
+      before: z.string().optional(),
+    })
+    .parse(p);
+  if (mode === "closed") {
     if (evidence.length || searches.length)
       throw Error("Unexpected closed-book retrieval");
     return;
@@ -36,7 +42,7 @@ export function validatePrediction(p) {
     if (
       !retrieved.has(e.id) ||
       e.published > e.captured ||
-      e.captured >= p.before
+      (before !== undefined && e.captured >= before)
     )
       throw Error("Invalid retrieval trace");
   }

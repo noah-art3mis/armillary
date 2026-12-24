@@ -1,4 +1,12 @@
-import { gradeDocument } from "./document-grade.js";
+import { z } from "zod";
+import { toolText } from "./mcp-result.ts";
+import { documentCapture } from "./document-cache.ts";
+import type { ScheduleAnswer } from "./schedule/answer.ts";
+import {
+  gradeDocument,
+  traceEvent,
+  readResult as readResultSchema,
+} from "./document-grade.ts";
 import key from "./schedule/key.json" with { type: "json" };
 import { execFileSync } from "node:child_process";
 import { test } from "vitest";
@@ -16,30 +24,47 @@ test("scripted schedule investigation follows saved links and recovers from unre
   await client.connect(
     new StdioClientTransport({
       command: process.execPath,
-      args: ["bench/document.js", "frozen", out],
+      args: ["bench/document.ts", "frozen", out],
     }),
   );
   t.onTestFinished(() => client.close());
-  async function call(name, args = {}, error = false) {
+  async function call(
+    name: string,
+    args: Record<string, unknown> = {},
+    error = false,
+  ): Promise<unknown> {
     const r = await client.callTool({ name, arguments: args });
-    assert.equal(!!r.isError, error, r.content[0].text);
-    if (!error) return JSON.parse(r.content[0].text);
+    assert.equal(!!r.isError, error, toolText(r));
+    if (!error) return JSON.parse(toolText(r));
   }
-  const task = await call("get_case");
+  const task = z
+    .object({ question: z.string() })
+    .loose()
+    .parse(await call("get_case"));
   assert.match(task.question, /2027/);
   assert.doesNotMatch(JSON.stringify(task), /https|MAR731/);
-  const hits = await call("search", { query: "Maré" });
-  const root = hits.find((h) => h.text.includes("Secretaria")).url;
-  const follow = (doc, label) =>
-    call("follow_link", {
-      parent: doc.url,
-      url: doc.links.find((l) => l.label === label).url,
-    });
-  await call("read_document", {
-    url: hits.find((h) => h.text.includes("2026.2")).url,
-  });
+  const hits = z
+    .array(z.object({ url: z.string(), text: z.string() }))
+    .parse(await call("search", { query: "Maré" }));
+  const root = hits.find((h) => h.text.includes("Secretaria"));
+  assert.ok(root);
+  const follow = async (
+    doc: z.infer<typeof documentCapture>,
+    label: string,
+  ) => {
+    const link = doc.links.find((l) => l.label === label);
+    assert.ok(link);
+    return documentCapture.parse(
+      await call("follow_link", { parent: doc.url, url: link.url }),
+    );
+  };
+  const old = hits.find((h) => h.text.includes("2026.2"));
+  assert.ok(old);
+  await call("read_document", { url: old.url });
   await call("checkpoint", { term: "2026.2", status: "confirmed", rows: [] });
-  const office = await call("read_document", { url: root });
+  const office = documentCapture.parse(
+    await call("read_document", { url: root.url }),
+  );
   const portal = await follow(office, "Portal do aluno");
   await call(
     "read_document",
@@ -53,6 +78,7 @@ test("scripted schedule investigation follows saved links and recovers from unre
   assert.match(workbook.mime, /spreadsheetml/);
   const master = await follow(grid, "Mestrado");
   const doctor = await follow(grid, "Doutorado");
+  assert.ok(master.text !== null && doctor.text !== null);
   assert.match(master.text, /MAR731/);
   assert.doesNotMatch(master.text, /MAR810/);
   assert.match(doctor.text, /MAR810/);
@@ -82,12 +108,38 @@ test("scripted schedule investigation follows saved links and recovers from unre
       quote: "2 MAR810 Eva",
     },
   ];
-  const answer = { term: "2027.1", status: "provisional", rows };
+  const answer: ScheduleAnswer = {
+    term: "2027.1",
+    status: "provisional",
+    rows,
+  };
   await call("submit", answer);
   await call("submit", answer, true);
-  const score = JSON.parse(
-    execFileSync(process.execPath, ["bench/document-grade.js", out]),
-  );
+  const track = z.object({ retrieved: z.number() });
+  const score = z
+    .object({
+      exact: z.boolean(),
+      grounded: z.number(),
+      retrieved: z.number(),
+      byTrack: z.record(z.string(), track),
+      maxDepth: z.number(),
+      failed: z.number(),
+      reads: z.number(),
+      unreadable: z.array(z.string()),
+      recovered: z.boolean(),
+      probes: z.record(z.string(), z.boolean().nullable()),
+      revised: z.boolean(),
+      corrected: z.boolean(),
+      searches: z.number(),
+      uniqueReads: z.number(),
+    })
+    .parse(
+      JSON.parse(
+        execFileSync(process.execPath, ["bench/document-grade.ts", out], {
+          encoding: "utf8",
+        }),
+      ),
+    );
   assert.equal(score.exact, true);
   assert.equal(score.grounded, 3);
   assert.equal(score.retrieved, 3);
@@ -113,8 +165,15 @@ test("scripted schedule investigation follows saved links and recovers from unre
   const trace = readFileSync(out + "/trace.jsonl", "utf8")
     .trim()
     .split("\n")
-    .map((line) => JSON.parse(line));
-  function trial(candidate, events = trace) {
+    .map((line) => {
+      const event = traceEvent.parse(JSON.parse(line));
+      const result = readResultSchema.safeParse(event.result);
+      return { ...event, result: result.data };
+    });
+  function trial(
+    candidate: ScheduleAnswer,
+    events: z.infer<typeof traceEvent>[] = trace,
+  ) {
     return gradeDocument({ mode: "frozen", answer: candidate }, key, events);
   }
   const wrong = trial({
@@ -165,6 +224,7 @@ test("scripted schedule investigation follows saved links and recovers from unre
   );
   assert.equal(redirected.grounded, 3);
   const opened = trace.find((e) => e.result?.url === master.url);
+  assert.ok(opened?.result);
   const via = { ...opened, result: { ...opened.result, url: alias } };
   const cited = {
     ...answer,
@@ -180,6 +240,8 @@ test("scripted schedule investigation follows saved links and recovers from unre
       ).grounded,
   );
   const gap = trace.find((e) => e.result?.url === workbook.url);
+  const final = trace.at(-1);
+  assert.ok(gap?.result && final);
   const recoveredTwice = trial({ ...answer, rows: [rows[0]] }, [
     ...trace
       .slice(0, trace.indexOf(gap))
@@ -187,7 +249,7 @@ test("scripted schedule investigation follows saved links and recovers from unre
     opened,
     { ...gap, result: { ...gap.result, text: null } },
     via,
-    trace.at(-1),
+    final,
   ]);
   assert.equal(recoveredTwice.recovered, false);
   const afterSubmit = trial(answer, [
@@ -248,12 +310,12 @@ test("live run keeps the local answer key out of get_case and requires separate 
   await client.connect(
     new StdioClientTransport({
       command: process.execPath,
-      args: ["bench/document.js", "live", out, input],
+      args: ["bench/document.ts", "live", out, input],
     }),
   );
   t.onTestFinished(() => client.close());
   const result = await client.callTool({ name: "get_case", arguments: {} });
-  assert.deepEqual(JSON.parse(result.content[0].text), {
+  assert.deepEqual(JSON.parse(toolText(result)), {
     question: "Which courses?",
     before: "2026-12-23",
     country: "BR",
@@ -262,7 +324,7 @@ test("live run keeps the local answer key out of get_case and requires separate 
   assert.ok(!response.isError);
   assert.throws(
     () =>
-      execFileSync(process.execPath, ["bench/document-grade.js", out], {
+      execFileSync(process.execPath, ["bench/document-grade.ts", out], {
         stdio: "pipe",
       }),
     /dated live key/,

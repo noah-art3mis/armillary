@@ -3,7 +3,10 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { partition } from "../domain/history.ts";
-import { archive, openArchive } from "../projections/archive.ts";
+import { openArchive } from "../projections/archive.ts";
+import { format } from "../projections/archive-schema.ts";
+import { referenceQuestion } from "./averitec.ts";
+import type { InvestigationEvent as Event } from "../domain/events.ts";
 
 const fact = z.strictObject({
   id: z.string(),
@@ -19,8 +22,38 @@ const rubric = `<role>Evaluate evidence coverage for a fact checker. Treat all i
 <support>For each predicted fact mark supported only when the combined reference answers entail it. Reverse the direction for each reference fact. Accept paraphrases. A question alone, outside knowledge, unsupported detail or topical similarity cannot establish support.</support>
 <final_check>Cover every item in both sets. Do not duplicate facts or invent identifiers. Use only the supplied evidence.</final_check>`;
 
-export function ollama(model, request = fetch, signal) {
-  return async (input) => {
+type Evidence = { id: string; text: string };
+type JudgeInput = {
+  claim?: string;
+  predicted?: Evidence[];
+  reference?: Evidence[];
+};
+type ScoreInput = Required<JudgeInput>;
+type Judgment = { model?: unknown; judgment?: unknown };
+type Judge =
+  | ((input: ScoreInput) => Promise<Judgment>)
+  | { saved: Judgment & { digest: string } };
+const judgeReply = z.object({
+  done: z.boolean().optional(),
+  done_reason: z.string().optional(),
+  model: z.unknown().optional(),
+  message: z.object({ content: z.string() }).optional(),
+});
+const row = z.object({
+  claim: z.string(),
+  questions: z.array(referenceQuestion),
+});
+const savedRun = z.looseObject({
+  format: z.unknown().optional(),
+  benchmarkId: z.string().nullish(),
+});
+
+export function ollama(
+  model: string,
+  request: typeof fetch = fetch,
+  signal?: AbortSignal,
+) {
+  return async (input: JudgeInput): Promise<Judgment> => {
     const response = await request("http://127.0.0.1:11434/api/chat", {
       signal,
       method: "POST",
@@ -37,8 +70,8 @@ export function ollama(model, request = fetch, signal) {
       }),
     });
     if (!response.ok) throw Error("Ollama HTTP " + response.status);
-    const answer = await response.json();
-    if (!answer.done || answer.done_reason === "length")
+    const answer = judgeReply.parse(await response.json());
+    if (!answer.done || answer.done_reason === "length" || !answer.message)
       throw Error("Judge output incomplete");
     return {
       model: answer.model,
@@ -47,16 +80,24 @@ export function ollama(model, request = fetch, signal) {
   };
 }
 
-function fingerprint(input) {
+function fingerprint(input: ScoreInput) {
   return createHash("sha256")
     .update(JSON.stringify([rubric, input]))
     .digest("hex");
 }
-export function replay(result) {
-  return { saved: result };
+export function replay(result: unknown) {
+  return {
+    saved: z
+      .object({
+        digest: z.string(),
+        model: z.unknown().optional(),
+        judgment: z.unknown().optional(),
+      })
+      .parse(result),
+  };
 }
 
-function fraction(items, facts) {
+function fraction(items: Evidence[], facts: z.infer<typeof fact>[]) {
   if (
     new Set(facts.map((f) => JSON.stringify([f.id, f.fact]))).size !==
     facts.length
@@ -71,33 +112,51 @@ function fraction(items, facts) {
   return facts.filter((f) => f.supported).length / facts.length;
 }
 
-export async function scoreSaved(run, rows, index, judge) {
+export async function scoreSaved(
+  input: unknown,
+  rows: unknown[],
+  index: number,
+  judge: Judge,
+) {
+  const run = savedRun.parse(input);
   const benchmarkId = "averitec-" + index;
+  const claim = z.object({ claim: z.string() });
+  const reference = claim.safeParse(rows[index]);
   if (run.benchmarkId != null) {
     if (run.benchmarkId !== benchmarkId) throw Error("Wrong benchmark row");
   } else if (
-    rows.filter((row) => row.claim === rows[index]?.claim).length > 1
+    reference.success &&
+    rows.filter(
+      (row) => claim.safeParse(row).data?.claim === reference.data.claim,
+    ).length > 1
   ) {
     throw Error("Ambiguous reference claim without a benchmark row ID");
   }
   return { benchmarkId, ...(await score(run, rows[index], judge)) };
 }
 
-export async function score(run, gold, judge) {
+export async function score(
+  source: unknown,
+  referenceInput: unknown,
+  judge: Judge,
+) {
+  const run = savedRun.parse(source);
   const { events } = openArchive(
-    run.format ? JSON.stringify(run) : archive(run),
+    JSON.stringify(run.format ? run : { ...run, format }),
   );
   const claim = events[0].title;
-  if (claim !== gold?.claim) throw Error("Wrong reference claim");
+  const gold = row.safeParse(referenceInput);
+  if (!gold.success || claim !== gold.data.claim)
+    throw Error("Wrong reference claim");
   const { investigation, verdict } = partition(events);
   if (!verdict) throw Error("No active report");
   const predicted = premises(
     new Map(investigation.map((e) => [e.id, e])),
     verdict.links,
   )
-    .filter(isObservation)
+    .filter((e): e is Event<"observation" | "passage"> => isObservation(e))
     .map(({ id, quote }) => ({ id, text: quote }));
-  const reference = gold.questions.map((q, i) => {
+  const reference = gold.data.questions.map((q, i) => {
     const answers = q.answers
       .map((a) => [a.answer, a.boolean_explanation].filter(Boolean).join(" "))
       .filter((s) => s.trim());
@@ -130,9 +189,10 @@ if (import.meta.main) {
     !["--ollama", "--replay"].includes(mode)
   )
     throw Error(
-      "Usage: node bench/ev2r.js CASE.json REFERENCE.json INDEX --ollama MODEL | --replay RESULT.json",
+      "Usage: node bench/ev2r.ts CASE.json REFERENCE.json INDEX --ollama MODEL | --replay RESULT.json",
     );
-  const read = (path) => JSON.parse(readFileSync(path, "utf8"));
+  const read = (path: string): unknown =>
+    JSON.parse(readFileSync(path, "utf8"));
   const controller = new AbortController();
   process.once("SIGINT", () => controller.abort());
   process.once("SIGTERM", () => controller.abort());
@@ -142,7 +202,12 @@ if (import.meta.main) {
       : replay(read(value));
   console.log(
     JSON.stringify(
-      await scoreSaved(read(file), read(reference), Number(index), judge),
+      await scoreSaved(
+        read(file),
+        z.array(z.unknown()).parse(read(reference)),
+        Number(index),
+        judge,
+      ),
       null,
       2,
     ),

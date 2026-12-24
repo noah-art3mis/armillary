@@ -12,7 +12,7 @@ import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { findChecks } from "./sqlite/claim-checks.ts";
 import { openStore } from "./sqlite/investigations.ts";
-import { airportModel, airportResearch, claim } from "../fixtures/airport.js";
+import { airportModel, airportResearch, claim } from "../fixtures/airport.ts";
 import { createResearch } from "./research/index.ts";
 
 import { createCases } from "../application/cases.ts";

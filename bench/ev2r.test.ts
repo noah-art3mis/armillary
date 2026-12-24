@@ -1,6 +1,7 @@
+import { z } from "zod";
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { score, replay, ollama } from "./ev2r.js";
+import { score, replay, ollama } from "./ev2r.ts";
 const at = "2025-01-01T00:00:00Z";
 const claim = "Airport closed";
 const ref = {
@@ -94,7 +95,15 @@ test("Ev2R scores both directions on unique cited passages and binds the replay 
 test("structured local judge returns parsed facts and rejects incomplete generations", async () => {
   const judge = ollama("fixture", async (url, opts) => {
     assert.equal(url, "http://127.0.0.1:11434/api/chat");
-    const { format, stream, messages } = JSON.parse(opts.body);
+    const body = opts?.body;
+    assert.ok(typeof body === "string");
+    const { format, stream, messages } = z
+      .object({
+        format: z.object({ type: z.string() }),
+        stream: z.boolean(),
+        messages: z.array(z.object({ role: z.string(), content: z.string() })),
+      })
+      .parse(JSON.parse(body));
     assert.equal(stream, false);
     assert.equal(format.type, "object");
     assert.equal(messages[0].role, "system");
@@ -144,7 +153,7 @@ test("duplicate facts from the same passage must not inflate precision", async (
 });
 
 test("duplicate claims require the original row identity even when the dates match", async () => {
-  const { scoreSaved } = await import("./ev2r.js");
+  const { scoreSaved } = await import("./ev2r.ts");
   const rows = [
     ref,
     {
@@ -179,6 +188,7 @@ test("judge request is cancellable", async () => {
   const judge = ollama(
     "test",
     async (url, opts) => {
+      assert.ok(opts?.signal);
       opts.signal.throwIfAborted();
       assert.fail();
     },

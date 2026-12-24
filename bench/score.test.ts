@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { score } from "./score.js";
+import { score } from "./score.ts";
 const url = "https://example.org/log";
 const report = {
   claim: "Airport closed",

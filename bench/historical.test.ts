@@ -1,3 +1,4 @@
+import type { Submission } from "../application/session.ts";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -5,10 +6,10 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { investigateHistorical } from "./averitec.js";
+import { investigateHistorical } from "./averitec.ts";
 
 test("the historical runner submits both the original claim date and the exclusive next UTC midnight, without answers", async () => {
-  const app = { create: async (input) => input };
+  const app = { create: async (input: Submission) => input };
   const row = {
     claim: "Airport closed",
     claim_date: "31-12-2024",
@@ -24,22 +25,24 @@ test("the historical runner submits both the original claim date and the exclusi
       endPublishedDate: "2025-01-01T00:00:00.000Z",
     },
   );
-  await assert.rejects(investigateHistorical(app, { claim: row.claim }, {}));
+  await assert.rejects(
+    investigateHistorical(app, { claim: row.claim }, { provider: "example" }),
+  );
 });
 test("runner waits for the submitted case and returns the saved investigation", async () => {
-  const { runHistorical } = await import("./historical.js");
+  const { runHistorical } = await import("./historical.ts");
   const row = {
     claim: "Terminal closed",
     claim_date: "29-2-2024",
     label: "Refuted",
   };
   const app = {
-    async create(input) {
+    async create(input: Submission) {
       assert.equal(input.time, "2024-02-29");
       assert.equal(input.endPublishedDate, "2024-03-01T00:00:00.000Z");
       return { id: "terminal" };
     },
-    async idle(id) {
+    async idle(id: string) {
       return { id, status: "done" };
     },
   };
@@ -52,11 +55,11 @@ test("runner waits for the submitted case and returns the saved investigation", 
 test("the historical CLI requires dedicated Armillary credentials before opening data", (t) => {
   const home = mkdtempSync(join(tmpdir(), "historical-cli-"));
   t.onTestFinished(() => rmdirSync(home));
-  const run = (env) =>
+  const run = (env: NodeJS.ProcessEnv) =>
     spawnSync(
       process.execPath,
       [
-        fileURLToPath(new URL("./historical.js", import.meta.url)),
+        fileURLToPath(new URL("./historical.ts", import.meta.url)),
         join(home, "missing.json"),
         "0",
         join(home, "output"),

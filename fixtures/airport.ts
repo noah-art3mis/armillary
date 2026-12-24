@@ -2,7 +2,14 @@
 import {
   createModels,
   createAssistantMessageEventStream,
+  type AssistantMessage,
+  type Context,
+  type Message,
+  type Model,
+  type Models,
 } from "@earendil-works/pi-ai";
+import { z } from "zod";
+import type { Files, Research } from "../application/session.ts";
 import airport from "./airport.json" with { type: "json" };
 export const { claim } = airport;
 const { url, quote } = airport.log;
@@ -14,7 +21,7 @@ const records = new Map([
     "The passenger terminal closed on 12 May. Cargo flights were exempt.",
   ],
 ]);
-export function airportResearch(store) {
+export function airportResearch(store: Files): Research {
   return {
     ...store,
     prices: { search: 0, read: 0 },
@@ -28,40 +35,54 @@ export function airportResearch(store) {
       };
     },
     async read(link) {
-      if (!records.has(link)) throw Error("Unknown fictional record");
       const text = records.get(link);
-      const file = await store.upload({
-        type: "text/plain",
-        name: link === url ? "Airport departure log" : "Airport closure notice",
-        data: Buffer.from(text).toString("base64"),
-      });
+      if (text === undefined) throw Error("Unknown fictional record");
+      const file = await store.upload(
+        {
+          type: "text/plain",
+          name:
+            link === url ? "Airport departure log" : "Airport closure notice",
+          data: Buffer.from(text).toString("base64"),
+        },
+        new AbortController().signal,
+      );
       return { ...file, url: link };
     },
   };
 }
-export function recorded(turns) {
-  const model = {
+export type RecordedTurns = (
+  messages: Message[],
+) => (string | readonly [string, Record<string, unknown>])[];
+const toolArguments = z.record(z.string(), z.json());
+
+export function recorded(turns: RecordedTurns) {
+  const model: Model<"openai-completions"> = {
     id: "airport",
     provider: "fixture",
     name: "North Bay",
     api: "openai-completions",
     contextWindow: 0,
+    maxTokens: 0,
+    baseUrl: "",
     reasoning: false,
     input: ["text"],
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
   };
-  const models = Object.assign(createModels(), {
+  const models: Models = Object.assign(createModels(), {
     getModel: () => model,
-    streamSimple(_, { messages }) {
-      const content = turns(messages).map((part, i) =>
-        typeof part === "string"
-          ? { type: "text", text: part }
-          : {
-              type: "toolCall",
-              id: "airport-" + messages.length + "-" + i,
-              name: part[0],
-              arguments: part[1],
-            },
+    streamSimple(_: Model<string>, { messages }: Context) {
+      const content = turns(messages).map<AssistantMessage["content"][number]>(
+        (part, i) =>
+          typeof part === "string"
+            ? { type: "text", text: part }
+            : {
+                type: "toolCall",
+                id: "airport-" + messages.length + "-" + i,
+                name: part[0],
+                arguments: toolArguments.parse(
+                  JSON.parse(JSON.stringify(part[1])),
+                ),
+              },
       );
       const reason = content.some((p) => p.type === "toolCall")
         ? "toolUse"
@@ -90,31 +111,52 @@ export function recorded(turns) {
   });
   return { models, model: { provider: model.provider, modelId: model.id } };
 }
+const recordedOutput = z.object({
+  title: z.string().optional(),
+  id: z.string().optional(),
+  intent: z.string().optional(),
+  assertions: z
+    .array(z.object({ title: z.string(), id: z.string() }))
+    .optional(),
+});
+const recordedMessage = z.object({
+  type: z.literal("message"),
+  id: z.string(),
+  title: z.string(),
+});
+
 export function airportModel() {
   return recorded((messages) => {
     const prior = messages.filter((m) => m.role === "assistant");
     const outputs = messages
       .filter((m) => m.role === "toolResult" && !m.isError)
-      .map((m) => m.content[0].text);
-    const found = outputs.map((text) => {
+      .map((m) => m.content[0]);
+    const found = outputs.map((part) => {
+      if (!part || typeof part === "string" || part.type !== "text") return {};
       try {
-        return JSON.parse(text);
+        return recordedOutput.parse(JSON.parse(part.text));
       } catch {
         return {};
       }
     });
-    const id = (key) =>
+    const id = (key: string) =>
       found
         .flatMap((e) => [e, ...(e.assertions ?? [])])
         .find((e) => e.title === key)?.id;
     // The offline transcript only simulates follow-ups to the North Bay story.
     const users = messages.filter((m) => m.role === "user");
     for (const user of users.slice(1)) {
+      const first = user.content[0];
       const raw =
-        typeof user.content === "string" ? user.content : user.content[0]?.text;
+        typeof user.content === "string"
+          ? user.content
+          : typeof first !== "string" && first?.type === "text"
+            ? first.text
+            : undefined;
+      if (raw === undefined) continue;
       let entry;
       try {
-        entry = JSON.parse(raw);
+        entry = recordedMessage.parse(JSON.parse(raw));
       } catch {
         continue;
       }

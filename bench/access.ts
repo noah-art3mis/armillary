@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { z } from "zod";
-import { searchIndex } from "./search.js";
+import { searchIndex } from "./search.ts";
 
 export const taskSchema = z.object({
   id: z.string().regex(/^averitec-\d+$/),
@@ -10,8 +10,9 @@ export const taskSchema = z.object({
   country: z.string().regex(/^[A-Z]{2}$/),
 });
 export const modes = z.enum(["closed", "open"]);
-export function access(mode, task, path) {
-  modes.parse(mode);
+export type Task = z.infer<typeof taskSchema>;
+export function access(input: unknown, task: Task, path?: string) {
+  const mode = modes.parse(input);
   if (mode === "closed") {
     if (path !== undefined) throw Error("Closed book takes no collection");
     return { mode };
@@ -20,7 +21,10 @@ export function access(mode, task, path) {
   if (!path.endsWith(".sqlite"))
     return {
       mode,
-      search: searchIndex(task, JSON.parse(readFileSync(path, "utf8"))),
+      search: searchIndex(
+        task,
+        z.array(z.unknown()).parse(JSON.parse(readFileSync(path, "utf8"))),
+      ),
     };
   const db = new DatabaseSync(path, { readOnly: true });
   try {

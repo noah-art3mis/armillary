@@ -1,12 +1,35 @@
-import { druid, multifc } from "./samples.js";
+import { z } from "zod";
 import { parse } from "csv-parse/sync";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { readFileSync, mkdirSync } from "node:fs";
-import { datedCase } from "./averitec.js";
+import {
+  datedCase,
+  druid,
+  multifc,
+  collectionReference,
+  type CsvRow,
+  type DatasetCase,
+} from "./samples.ts";
+type Reference = z.infer<typeof collectionReference>;
 
-const collections = {
+const storedCase = z.object({
+  id: z.string(),
+  claim: z.string(),
+  date: z.string().optional(),
+  endPublishedDate: z.string().optional(),
+  metadata: z.record(z.string(), z.union([z.string(), z.number()])),
+});
+
+const collections: Record<
+  string,
+  {
+    file: string;
+    delimiter: string;
+    read(rows: CsvRow[]): Map<string, DatasetCase>;
+  }
+> = {
   druid: { file: "druid.tsv", delimiter: "\t", read: druid },
 };
 for (const split of ["dev", "train", "test"]) {
@@ -16,13 +39,13 @@ for (const split of ["dev", "train", "test"]) {
     read: (rows) => multifc(rows, split === "test"),
   };
 }
-function database(dir, readOnly) {
+function database(dir: string, readOnly: boolean) {
   return new DatabaseSync(join(dir, "benchmarks.sqlite"), { readOnly });
 }
-export function install(from, to, name) {
+export function install(from: string, to: string, name: string) {
   const spec = collections[name];
   if (!Object.hasOwn(collections, name)) throw Error("Unknown dataset");
-  const rows = parse(readFileSync(join(from, spec.file)), {
+  const rows = parse<CsvRow>(readFileSync(join(from, spec.file)), {
     columns: true,
     delimiter: spec.delimiter,
     bom: true,
@@ -54,20 +77,37 @@ export function install(from, to, name) {
     db.close();
   }
 }
-export function benchmark(dir, name, id) {
+type BlindCase = z.infer<typeof storedCase>;
+export function benchmark(
+  dir: string,
+  name: string,
+  id: string,
+): Reference | null;
+export function benchmark(dir: string, name: string): BlindCase[];
+export function benchmark(
+  dir: string,
+  name: string,
+  id?: string,
+): Reference | BlindCase[] | null;
+export function benchmark(dir: string, name: string, id?: string) {
   const db = database(dir, true);
   try {
     if (id) {
       const row = db
         .prepare("SELECT reference FROM cases WHERE dataset=? AND id=?")
         .get(name, id);
-      return row ? JSON.parse(row.reference) : null;
+      if (!row) return null;
+      if (typeof row.reference !== "string") throw Error("Invalid reference");
+      return collectionReference.parse(JSON.parse(row.reference));
     }
     const rows = db
       .prepare("SELECT blind FROM cases WHERE dataset=?")
       .all(name);
     if (!rows.length) throw Error("Missing collection");
-    return rows.map((row) => JSON.parse(row.blind));
+    return rows.map((row) => {
+      if (typeof row.blind !== "string") throw Error("Invalid case");
+      return storedCase.parse(JSON.parse(row.blind));
+    });
   } finally {
     db.close();
   }

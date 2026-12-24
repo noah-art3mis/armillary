@@ -1,13 +1,26 @@
 import { z } from "zod";
 import { PublicError } from "../domain/rejection.ts";
-export function claimDate(value) {
+
+export const datedRow = z.object({
+  claim: z.unknown(),
+  claim_date: z.string().nullish(),
+});
+export type DatedCase = {
+  id: string;
+  claim: string;
+  date?: string;
+  endPublishedDate?: string;
+};
+
+export function claimDate(value: string) {
   const [d, m, y] = value.split("-");
   return z.iso
     .date()
     .parse([y, m.padStart(2, "0"), d.padStart(2, "0")].join("-"));
 }
 
-export function datedItem(row, index) {
+export function datedItem(input: unknown, index: number) {
+  const row = datedRow.parse(input);
   return datedCase(
     "averitec-" + index,
     row.claim,
@@ -15,10 +28,10 @@ export function datedItem(row, index) {
   );
 }
 
-export function datedCase(id, claim, date) {
+export function datedCase(id: string, claim: unknown, date?: string | null) {
   if (typeof claim !== "string" || !claim.trim())
     throw new PublicError("Invalid claim");
-  const item = { id, claim };
+  const item: DatedCase = { id, claim };
   if (date) {
     item.date = z.iso.date().parse(date);
     const end = new Date(item.date);
@@ -28,13 +41,37 @@ export function datedCase(id, claim, date) {
   return item;
 }
 
-export function comparison(row) {
+const metadataValue = z
+  .union([z.string(), z.number(), z.boolean(), z.array(z.string())])
+  .nullish();
+export type SampleMetadata = Record<string, z.infer<typeof metadataValue>>;
+const comparisonRow = z.object({
+  speaker: metadataValue,
+  reporting_source: metadataValue,
+  location_ISO_code: metadataValue,
+  claim_types: metadataValue,
+  fact_checking_strategies: metadataValue,
+  required_reannotation: metadataValue,
+  questions: z.unknown().optional(),
+});
+const metadataAnswer = z.object({
+  answer_type: z.string().nullish(),
+  source_medium: z.string().nullish(),
+});
+export function comparison(input: unknown): SampleMetadata | undefined {
+  const row = comparisonRow.parse(input);
   const questions = Array.isArray(row.questions) ? row.questions : [];
-  const answers = questions.flatMap((q) =>
-    Array.isArray(q?.answers) ? q.answers : [],
+  const question = z.object({ answers: z.array(z.unknown()) });
+  const answers = questions.flatMap(
+    (q: unknown) => question.safeParse(q).data?.answers ?? [],
   );
-  const distinct = (key) => [
-    ...new Set(answers.map((a) => a?.[key]).filter(Boolean)),
+  const distinct = (key: "answer_type" | "source_medium") => [
+    ...new Set(
+      answers.flatMap((value) => {
+        const a = metadataAnswer.safeParse(value);
+        return a.success && a.data[key] ? [a.data[key]] : [];
+      }),
+    ),
   ];
   const metadata = {
     speaker: row.speaker,
@@ -53,13 +90,35 @@ export function comparison(row) {
     : undefined;
 }
 
-function optional(value) {
+const evidence = z.object({
+  id: z.string().optional(),
+  text: z.string().optional(),
+  url: z.string().optional(),
+  date: z.string().optional(),
+  relevant: z.boolean(),
+  gold: z.boolean(),
+  stance: z.string().optional(),
+});
+export const collectionReference = z.looseObject({
+  claim: z.string(),
+  date: z.string().optional(),
+  label: z.string().nullable().optional(),
+  fact_checking_article: z.string().optional(),
+  justification: z.string().optional(),
+  evidence: z.array(evidence).optional(),
+});
+type Reference = z.infer<typeof collectionReference>;
+
+export type DatasetCase = Reference & { metadata: SampleMetadata };
+type DruidCase = DatasetCase & { evidence: z.infer<typeof evidence>[] };
+export type CsvRow = Record<string, string>;
+function optional(value?: string) {
   const text = value?.trim();
   return text && text !== "-" && text !== "None" ? text : undefined;
 }
 
-export function druid(rows) {
-  const claims = new Map();
+export function druid(rows: CsvRow[]) {
+  const claims = new Map<string, DruidCase>();
   for (const row of rows) {
     const id = row.claim_id;
     const item = claims.get(id) ?? {
@@ -76,7 +135,7 @@ export function druid(rows) {
       item.label !== row.factcheck_verdict
     )
       throw Error("Inconsistent claim " + id);
-    const flag = (value) => {
+    const flag = (value: string) => {
       if (value !== "True" && value !== "False")
         throw Error("Missing DRUID annotation");
       return value === "True";
@@ -110,8 +169,8 @@ export function druid(rows) {
   return claims;
 }
 
-export function multifc(rows, test) {
-  const claims = new Map();
+export function multifc(rows: CsvRow[], test: boolean) {
+  const claims = new Map<string, DatasetCase>();
   for (const row of rows) {
     if (!row.claim?.trim()) continue;
     if (claims.has(row.claimID)) throw Error("Duplicate claim");

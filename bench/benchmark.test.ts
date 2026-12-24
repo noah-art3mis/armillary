@@ -1,7 +1,10 @@
+import { z } from "zod";
+import { toolText } from "./mcp-result.ts";
+import { prediction as predictionSchema } from "./submission.ts";
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { prepare, compare } from "./grade.js";
-import { searchIndex } from "./search.js";
+import { prepare, compare } from "./grade.ts";
+import { searchIndex } from "./search.ts";
 const row = {
   claim: "Airport closed",
   label: "Refuted",
@@ -77,6 +80,7 @@ test("match answers to their own sources, distinct from label accuracy", () => {
     ],
   });
   assert.equal(result.correct, false);
+  assert.ok("matches" in result && result.matches);
   assert.equal(result.matches[0].answer, true);
   assert.equal(result.matches[0].url, true);
   assert.equal(result.matches[0].question, true);
@@ -98,8 +102,15 @@ test("FEVER requires a complete alternative sentence group", () => {
     },
     0,
   );
-  const score = (evidence) =>
-    compare(gold, { id: "fever-23", label: "SUPPORTS", evidence }).complete;
+  const score = (evidence: [string, number][]) => {
+    const result = compare(gold, {
+      id: "fever-23",
+      label: "SUPPORTS",
+      evidence,
+    });
+    assert.ok("complete" in result);
+    return result.complete;
+  };
   assert.equal(score([["A", 3]]), false);
   assert.equal(score([["C", 0]]), true);
 });
@@ -124,7 +135,7 @@ test("isolated benchmark MCP cannot widen scope or cite unseen material", async 
     new StdioClientTransport({
       command: process.execPath,
       args: [
-        "bench/server.js",
+        "bench/server.ts",
         "open",
         root + "/case",
         root + "/prediction",
@@ -133,10 +144,14 @@ test("isolated benchmark MCP cannot widen scope or cite unseen material", async 
     }),
   );
   t.onTestFinished(() => c.close());
-  const run = async (name, args = {}, error = false) => {
+  const run = async (
+    name: string,
+    args: Record<string, unknown> = {},
+    error = false,
+  ): Promise<unknown> => {
     const r = await c.callTool({ name, arguments: args });
-    assert.equal(!!r.isError, error, r.content[0].text);
-    if (!error) return JSON.parse(r.content[0].text);
+    assert.equal(!!r.isError, error, toolText(r));
+    if (!error) return JSON.parse(toolText(r));
   };
   await run("submit", { label: "Not Enough Evidence", evidence: [] }, true);
   assert.deepEqual(await run("get_case"), task);
@@ -164,7 +179,9 @@ test("isolated benchmark MCP cannot widen scope or cite unseen material", async 
     true,
   );
   await run("submit", prediction);
-  const [saved] = JSON.parse(readFileSync(root + "/prediction", "utf8"));
+  const [saved] = z
+    .array(predictionSchema)
+    .parse(JSON.parse(readFileSync(root + "/prediction", "utf8")));
   assert.equal(saved.evidence[0].url, doc.url);
   assert.deepEqual(saved.searches, [{ query: "airport", ids: ["log"] }]);
 });
@@ -234,15 +251,26 @@ test("same driver checks matched cases with and without a scoped SQLite collecti
       .map((t) => JSON.stringify(t))
       .join("\n"),
   );
-  const prompts = [];
+  const modelMessage = z.object({
+    role: z.string(),
+    content: z.string(),
+    tool_name: z.string().optional(),
+  });
+  const prompts: z.infer<typeof modelMessage>[][] = [];
   const model = createServer(async (req, res) => {
     let raw = "";
     for await (const chunk of req) raw += chunk;
-    const { tools, messages } = JSON.parse(raw);
+    const { tools, messages } = z
+      .object({
+        tools: z.array(z.object({ function: z.object({ name: z.string() }) })),
+        messages: z.array(modelMessage),
+      })
+      .parse(JSON.parse(raw));
     const open = tools.some((tool) => tool.function.name === "search");
     const last = messages.at(-1);
+    assert.ok(last);
     let name = "submit",
-      args = { label: "Supported", evidence: [] };
+      args: Record<string, unknown> = { label: "Supported", evidence: [] };
     if (last.role === "user") {
       prompts.push(messages);
       name = "get_case";
@@ -251,7 +279,9 @@ test("same driver checks matched cases with and without a scoped SQLite collecti
       name = "search";
       args = { query: "airport" };
     } else if (last.tool_name === "search") {
-      const hits = JSON.parse(last.content);
+      const hits = z
+        .array(z.object({ id: z.string() }))
+        .parse(JSON.parse(last.content));
       assert.deepEqual(
         hits.map((d) => d.id),
         ["log"],
@@ -279,22 +309,26 @@ test("same driver checks matched cases with and without a scoped SQLite collecti
       }),
     );
   });
-  await new Promise((ok) => model.listen(0, "127.0.0.1", ok));
-  t.onTestFinished(() => model.close());
+  await new Promise<void>((ok) => model.listen(0, "127.0.0.1", ok));
+  t.onTestFinished(() => {
+    model.close();
+  });
+  const address = model.address();
+  assert.ok(address && typeof address !== "string");
   await promisify(execFile)(
     process.execPath,
     [
-      "bench/pair.js",
+      "bench/pair.ts",
       root + "/tasks",
       root + "/corpus.sqlite",
       root + "/run",
-      "bench/ollama.js",
+      "bench/ollama.ts",
     ],
     {
       env: {
         ...process.env,
         ARMILLARY_MODEL: "fixture",
-        ARMILLARY_PORT: String(model.address().port),
+        ARMILLARY_PORT: String(address.port),
       },
     },
   );
@@ -304,20 +338,39 @@ test("same driver checks matched cases with and without a scoped SQLite collecti
     prompts[0][0].content,
     /With search|Without search|frozen corpus/,
   );
-  assert.match(prompts[0].at(-1).content, /Airport closed/);
-  const read = (n) =>
+  const lastPrompt = prompts[0].at(-1);
+  assert.ok(lastPrompt);
+  assert.match(lastPrompt.content, /Airport closed/);
+  const read = (n: string): unknown =>
     JSON.parse(readFileSync(root + "/run/" + n + ".json", "utf8"));
   assert.deepEqual(read("skipped"), ["averitec-1"]);
-  const predictions = read("predictions");
+  const predictions = z
+    .array(
+      predictionSchema
+        .extend({
+          mode: z.string(),
+          metrics: z.object({
+            elapsedMs: z.number(),
+            tokens: z.object({ input: z.number().nullable() }),
+            toolCalls: z.number(),
+          }),
+        })
+        .loose(),
+    )
+    .parse(read("predictions"));
   assert.equal(predictions.length, 2);
   const closed = predictions.find((p) => p.mode === "closed");
+  assert.ok(closed);
   assert.deepEqual(closed.searches, []);
   assert.ok(closed.metrics.elapsedMs >= 0);
   assert.equal(closed.metrics.tokens.input, null);
   assert.equal(closed.metrics.toolCalls, 3);
-  assert.equal(compare(gold, closed).matches, null);
+  const closedGrade = compare(gold, closed);
+  assert.ok("matches" in closedGrade);
+  assert.equal(closedGrade.matches, null);
   assert.throws(() => compare(gold, { ...closed, label: "bogus" }));
   const opened = predictions.find((p) => p.mode === "open");
+  assert.ok(opened);
   assert.throws(() => compare(gold, { ...opened, searches: [] }));
   assert.throws(() => compare(gold, { ...opened, evidence: [] }));
   assert.throws(() => compare(gold, { ...closed, evidence: [doc] }));
@@ -325,7 +378,7 @@ test("same driver checks matched cases with and without a scoped SQLite collecti
   const results = execFileSync(
     process.execPath,
     [
-      "bench/grade.js",
+      "bench/grade.ts",
       "averitec",
       root + "/gold",
       root + "/run/predictions.json",
@@ -334,7 +387,11 @@ test("same driver checks matched cases with and without a scoped SQLite collecti
   )
     .trim()
     .split("\n")
-    .map((line) => JSON.parse(line));
+    .map((line) =>
+      z
+        .object({ mode: z.string(), correct: z.boolean() })
+        .parse(JSON.parse(line)),
+    );
   assert.deepEqual(results.map((r) => [r.mode, r.correct]).sort(), [
     ["closed", false],
     ["open", true],
@@ -350,7 +407,7 @@ test("driver failures are recorded separately and fail the run", () => {
     execFileSync(
       process.execPath,
       [
-        "bench/pair.js",
+        "bench/pair.ts",
         root + "/tasks",
         root + "/docs",
         root + "/run",

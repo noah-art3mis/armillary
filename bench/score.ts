@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { z } from "zod";
-import { submission } from "./submission.js";
+import { submission } from "./submission.ts";
 import { reportSchema, url, needsRevision } from "../replay/report.ts";
 const indices = z.array(z.number().int().nonnegative());
 const annotation = z
@@ -16,7 +16,7 @@ const annotation = z
   })
   .partial();
 
-export function score(input, reference = {}) {
+export function score(input: unknown, reference: Record<string, unknown> = {}) {
   const r = reportSchema.parse(input);
   const a = annotation.parse(
     Object.fromEntries(Object.entries(reference).filter(([, v]) => v !== null)),
@@ -59,15 +59,23 @@ export function score(input, reference = {}) {
       correct === false,
   };
 }
-export function addUsage(totals, usage) {
+type Usage = Record<string, number | null>;
+export function addUsage(totals: Usage, usage: Record<string, unknown>) {
   for (const [field, value] of Object.entries(usage)) {
     totals[field] =
-      totals[field] === null || !Number.isFinite(value)
+      totals[field] === null ||
+      typeof value !== "number" ||
+      !Number.isFinite(value)
         ? null
         : (totals[field] ?? 0) + value;
   }
 }
-export function telemetry(elapsedMs, toolCalls, queries, tokens) {
+export function telemetry(
+  elapsedMs: number,
+  toolCalls: number,
+  queries: string[],
+  tokens: Usage,
+) {
   const normalized = queries
     .map((s) => s.trim().toLowerCase().replace(/\s+/g, " "))
     .filter(Boolean);
@@ -81,9 +89,14 @@ export function telemetry(elapsedMs, toolCalls, queries, tokens) {
 }
 if (import.meta.main) {
   const [root, file] = process.argv.slice(2);
-  const read = (f) => JSON.parse(readFileSync(f, "utf8"));
-  const grades = score(read(root + "/report.json"), read(file));
+  const read = (f: string): unknown => JSON.parse(readFileSync(f, "utf8"));
+  const record = z.record(z.string(), z.unknown());
+  const grades = score(read(root + "/report.json"), record.parse(read(file)));
   console.log(
-    JSON.stringify({ ...read(root + "/metrics.json"), ...grades }, null, 2),
+    JSON.stringify(
+      { ...record.parse(read(root + "/metrics.json")), ...grades },
+      null,
+      2,
+    ),
   );
 }

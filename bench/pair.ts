@@ -2,17 +2,21 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { taskSchema } from "./access.js";
+import { z } from "zod";
+import { taskSchema } from "./access.ts";
 
 const [tasks, collection, output, driver] = process.argv.slice(2);
-const server = fileURLToPath(new URL("./server.js", import.meta.url));
-const save = (path, data) =>
+const server = fileURLToPath(new URL("./server.ts", import.meta.url));
+const save = (path: string, data: unknown) =>
   writeFileSync(path, JSON.stringify(data), { mode: 0o600, flag: "wx" });
 const ids = new Set();
 const skipped = [];
 const cases = [];
 for (const line of readFileSync(tasks, "utf8").trim().split("\n")) {
-  const raw = JSON.parse(line);
+  const raw = z
+    .object({ id: z.string(), country: z.string().nullable() })
+    .loose()
+    .parse(JSON.parse(line));
   if (ids.has(raw.id)) throw Error("Duplicate task");
   ids.add(raw.id);
   if (raw.country === null && /^averitec-\d+$/.test(raw.id)) {
@@ -40,11 +44,16 @@ for (const [i, task] of cases.entries()) {
         stdio: "inherit",
         env: { ...process.env, ARMILLARY_METRICS: metrics },
       });
-      const rows = JSON.parse(readFileSync(result, "utf8"));
+      const rows = z
+        .array(taskSchema.extend({ mode: z.string() }).loose())
+        .parse(JSON.parse(readFileSync(result, "utf8")));
       if (
         rows.length !== 1 ||
         rows[0].mode !== mode ||
-        Object.entries(task).some(([key, value]) => rows[0][key] !== value)
+        rows[0].id !== task.id ||
+        rows[0].claim !== task.claim ||
+        rows[0].before !== task.before ||
+        rows[0].country !== task.country
       )
         throw Error("Unexpected prediction");
       predictions.push({
@@ -54,8 +63,18 @@ for (const [i, task] of cases.entries()) {
           : { elapsedMs: performance.now() - start },
       });
     } catch (error) {
-      if (error.signal === "SIGINT" || error.signal === "SIGTERM") throw error;
-      failures.push({ id: task.id, mode, message: error.message });
+      if (
+        error &&
+        typeof error === "object" &&
+        "signal" in error &&
+        (error.signal === "SIGINT" || error.signal === "SIGTERM")
+      )
+        throw error;
+      failures.push({
+        id: task.id,
+        mode,
+        message: error instanceof Error ? error.message : String(error),
+      });
       process.exitCode = 1;
     }
   }

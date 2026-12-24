@@ -2,13 +2,13 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { documents } from "./document-cache.js";
+import { documents } from "./document-cache.ts";
 test("read a page, follow only its saved links and check the actual text offline", async () => {
   const dir = mkdtempSync(tmpdir() + "/armillary-doc-");
   const root = "https://example.org/check",
     article = "https://example.org/snapshot/check",
     url = "https://example.org/snapshot/letter";
-  const requests = [];
+  const requests: string[] = [];
   const docs = documents(dir, async (address) => {
     requests.push(address);
     if (address === root) return { redirect: article };
@@ -26,6 +26,7 @@ test("read a page, follow only its saved links and check the actual text offline
   assert.equal(check.finalUrl, article);
   assert.equal(check.links[0].url, url);
   assert.equal(check.links[0].label, "Original");
+  assert.ok(check.text !== null);
   assert.ok(!check.text.includes("Hidden"));
   await assert.rejects(docs.follow(root, "https://example.org/other"));
   const letter = await docs.follow(root, url);

@@ -12,9 +12,10 @@ const document = z.object({
   url: z.url({ protocol: /^https?$/ }),
   text: z.string(),
 });
-export function searchIndex(task, records) {
+export type IndexedDocument = z.infer<typeof document>;
+export function searchIndex(task: unknown, records: unknown[]) {
   const { before, country } = scope.parse(task);
-  const eligible = [];
+  const eligible: IndexedDocument[] = [];
   const ids = new Set();
   for (const record of records) {
     const parsed = document.safeParse(record);
@@ -37,7 +38,7 @@ export function searchIndex(task, records) {
     ids.add(d.id);
     eligible.push(d);
   }
-  return (query) =>
+  return (query: string) =>
     eligible.filter((d) =>
       d.text.toLowerCase().includes(query.trim().toLowerCase()),
     );
