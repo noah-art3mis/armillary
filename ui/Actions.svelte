@@ -69,8 +69,8 @@
 {/snippet}
 
 {#snippet branchButton(expanded: boolean, attrs: HTMLButtonAttributes = {})}
-  {const label = labels.t(
-    expanded ? "Collapse all branches" : "Expand all branches",
+  {const label = $derived(
+    labels.t(expanded ? "Collapse all branches" : "Expand all branches"),
   )}
   <button
     type="button"
