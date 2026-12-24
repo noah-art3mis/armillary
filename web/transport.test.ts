@@ -46,3 +46,27 @@ test("guest failures and HTTP incidents do not ask for personal credentials or c
   );
   await assert.rejects(api("/api/config"), /Server issue.*abc/);
 });
+
+test("a delayed settings response cannot drop or replace the session guarding writes", async () => {
+  for (const response of [
+    new Response("Unavailable", { status: 503 }),
+    Response.json({}, { headers: { "X-Armillary-Session": "older" } }),
+  ]) {
+    const delayed = Promise.withResolvers<Response>();
+    const calls: Headers[] = [];
+    const { api } = transport(translate("en"), async (_url, init) => {
+      calls.push(new Headers(init?.headers));
+      if (calls.length === 1) return delayed.promise;
+      return Response.json(
+        {},
+        { headers: { "X-Armillary-Session": "current" } },
+      );
+    });
+    const obsolete = api("/api/config");
+    await api("/api/config");
+    delayed.resolve(response);
+    await Promise.allSettled([obsolete]);
+    await api("/api/keys", { provider: "exa", key: "fixture" }, "POST");
+    assert.equal(calls.at(-1)?.get("X-Armillary-Session"), "current");
+  }
+});

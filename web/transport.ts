@@ -84,8 +84,6 @@ export function transport(t: Translate, request = globalThis.fetch) {
       location.replace("/");
       throw Error("Access denied.");
     }
-    if (url === "/api/config")
-      sessionMarker = response.headers.get("X-Armillary-Session");
     if (response.ok && url === "/api/cases/export") return response.blob();
     let data;
     try {
@@ -108,6 +106,10 @@ export function transport(t: Translate, request = globalThis.fetch) {
           status: response.status,
         },
       );
+    // Sign-in precedes configuration and sign-out reloads the document.
+    // Once bound, a tab must keep its original session across late responses.
+    if (url === "/api/config")
+      sessionMarker ??= response.headers.get("X-Armillary-Session");
     return data;
   }
 
