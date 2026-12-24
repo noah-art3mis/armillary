@@ -71,6 +71,11 @@ export function caseGraph({
       : mapEvents(current.events, expanded, selected, t, view.snapshot);
 
     const toggle = $<HTMLButtonElement>("branches-toggle");
+    camera.singleBranch =
+      !camera.projection &&
+      current.status === "running" &&
+      Object.values(cards).filter((card) => card.kind === "Question").length ===
+        1;
     toggle.disabled = Boolean(camera.projection);
     toggle.title = expanded.size
       ? t("Collapse all branches")

@@ -2,19 +2,21 @@ import type { Page } from "playwright-core";
 
 export default async (page: Page) => {
   const errors: string[] = [];
-  await page.locator("#node-claim").waitFor();
   await page.setViewportSize({ width: 1360, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(new URL("/#springfield", page.url()).href);
+  await page.locator("#node-main").waitFor();
   const check = (condition: unknown, msg: string) => {
     if (!condition) errors.push(msg);
   };
   check(
     await page.evaluate(() => {
       const q = (s: string) => document.querySelector<HTMLElement>(s),
-        status = q(".case")!.getBoundingClientRect();
+        status = q("#open-report")!.getBoundingClientRect();
       return (
         Math.abs(status.x + status.width / 2 - innerWidth / 2) < 1 &&
-        q("#report .claim-text")?.textContent.length! > 0 &&
+        q("#report-title")?.textContent.includes("Springfield") &&
+        q("#node-main .assessment")?.textContent === "Refuted" &&
         !q(".graph-controls .claim-text") &&
         !q("header h2") &&
         [...document.querySelectorAll("#menu :is(button,a,summary)")].every(
@@ -22,7 +24,7 @@ export default async (page: Page) => {
         )
       );
     }),
-    "center verdict, visible claim and menu icons",
+    "centered report entry, claim and verdict, and menu icons",
   );
   check(
     await page.evaluate(() => {
@@ -76,11 +78,12 @@ export default async (page: Page) => {
   );
   await page.click("#open-report");
   check(
-    (await page.locator("#verification p:visible").count()) > 1,
+    (await page.locator("#report p:visible").count()) > 1 &&
+      (await page.locator("#verification [data-node]:visible").count()) > 1,
     "full findings",
   );
   await page.click("#dismiss-report");
-  const node = page.locator("#node-claim");
+  const node = page.locator("#node-main");
   const before = (await node.boundingBox())!;
   await page.mouse.move(before.x + 8, before.y + 8);
   await page.mouse.down();
@@ -94,8 +97,8 @@ export default async (page: Page) => {
     "reduced motion drag settles",
   );
   await page.mouse.move(0, 0);
-  await page.locator("#node-claim").hover();
-  await page.waitForTimeout(700);
+  await page.locator("#node-main").hover();
+  await page.locator("#detail[inert]").waitFor();
   check(await page.isVisible("#detail[inert]"), "node hover shows preview");
   await page.mouse.move(0, 0);
   check(
@@ -110,7 +113,7 @@ export default async (page: Page) => {
     }),
     "top right assessment",
   );
-  await page.locator("#node-claim").click();
+  await page.locator("#node-main").click();
   await page.locator("#connections").click();
   check(
     await page
@@ -118,6 +121,7 @@ export default async (page: Page) => {
       .evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
     "card grows to fit connections",
   );
+  await page.locator("#close-relations").click();
   await page.locator("#dismiss").click();
   if (!(await page.isVisible("#notes"))) await page.click("#notes-toggle");
   await page.click("#nodes-tab");

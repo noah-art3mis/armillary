@@ -37,6 +37,7 @@ try {
       expected,
     );
   }
+  await browserSession(dir, origin, "camera", "checks/camera.ts");
   for (const name of scenarios) {
     await browserSession(dir, origin, name, scenarioFile(name));
   }

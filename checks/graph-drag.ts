@@ -7,8 +7,8 @@ export default async (page: Page) => {
   ]) {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.reload();
-    await page.waitForSelector("#node-claim");
+    await page.goto(new URL("/#springfield", page.url()).href);
+    await page.waitForSelector("#node-main");
     for (const view of ["Radial", "Constellation"]) {
       await page.click("[data-layout=" + view + "]");
       const [x, y, tx, ty, dx, dy] = await page.evaluate(() => {
@@ -17,12 +17,13 @@ export default async (page: Page) => {
           return [b.x + b.width / 2, b.y + b.height / 2];
         };
         const node = document.querySelector(".point[data-kind=Question]")!;
-        const root = document.querySelector<HTMLElement>("#node-claim")!;
+        const root = document.querySelector<HTMLElement>("#node-main")!;
         if (document.querySelector(".orbits")) throw Error("unexpected guides");
         const [cx, cy] = center(root),
           [x, y] = center(node);
-        const tx = x + (x - cx) * 0.2,
-          ty = y + (y - cy) * 0.2;
+        const distance = Math.hypot(x - cx, y - cy);
+        const tx = x,
+          ty = y + distance * 0.2;
         const scale = root.getBoundingClientRect().width / root.offsetWidth;
         return [x, y, tx, ty, (tx - cx) / scale, (ty - cy) / scale];
       });
@@ -60,7 +61,7 @@ export default async (page: Page) => {
       if (crossings.length)
         throw Error(view + " drag crossed " + JSON.stringify(crossings));
       const [mx, my] = await page.evaluate(() => {
-        const root = document.querySelector<HTMLElement>("#node-claim")!;
+        const root = document.querySelector<HTMLElement>("#node-main")!;
         const a = root.getBoundingClientRect(),
           b = document
             .querySelector(".point[data-kind=Question]")!

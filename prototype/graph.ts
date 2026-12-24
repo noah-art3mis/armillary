@@ -45,6 +45,7 @@ type GraphLink = {
 };
 export type Camera = {
   held?: boolean;
+  singleBranch?: boolean;
   hold: () => void;
   arrange?: ReturnType<typeof createLayout>;
   positions?: Map<string, Pins>;
@@ -428,19 +429,14 @@ export function graph(
     const latest = nodes.at(-1)!;
     const threads = new Set(
       Object.values(records)
-        .map((r) => r.thread)
+        .map((card) => card.thread)
         .filter(Boolean),
     );
+    const singleBranch = camera?.singleBranch ?? threads.size === 1;
     if (camera?.held && source?.has(nodes[0].id) && !animate) {
       const prior = source.get(nodes[0].id)!;
       viewport.anchor(nodes[0], prior.x, prior.y, prior.width / nodes[0].width);
-    } else if (
-      camera &&
-      !camera.held &&
-      cards &&
-      threads.size === 1 &&
-      scale < 1
-    ) {
+    } else if (camera && !camera.held && cards && singleBranch && scale < 1) {
       viewport.anchor(
         latest,
         width / 2,
