@@ -1,3 +1,4 @@
+import { investigatorUpdate } from "../domain/conversation.js";
 import { node, disclosure } from "./dom.js";
 import { classification, finalNote } from "./report-content.js";
 import { logText, journal } from "./journal.js";
@@ -32,11 +33,7 @@ function logEntry(
   const reply =
     chat &&
     ((e.type === "note" && conversation.has(e.parent)) || e.type === "report");
-  const update =
-    e.type === "note" &&
-    e.actor === "investigator" &&
-    e.title === "Investigator" &&
-    e.detail;
+  const update = investigatorUpdate(e) && e.detail;
   const title = chip(e.id, update || text);
   if (update) article.classList.add("progress-note");
   const status =

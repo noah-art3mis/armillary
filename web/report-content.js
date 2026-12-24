@@ -1,3 +1,4 @@
+import { investigatorUpdate } from "../domain/conversation.js";
 import { assessment } from "../projections/assessment.js";
 import { emptyTurn, sourceLink } from "../projections/graph.js";
 import { classifications } from "../domain/classifications.js";
@@ -16,13 +17,7 @@ export function outcome({ status, events }, view = assessment(events)) {
 export function finalNote(state) {
   if (!["done", "incomplete"].includes(state.status)) return;
   const last = state.events.findLast((e) => !emptyTurn(e));
-  if (
-    last?.type !== "note" ||
-    last.actor !== "investigator" ||
-    last.title !== "Investigator" ||
-    inactive(last)
-  )
-    return;
+  if (!investigatorUpdate(last) || inactive(last)) return;
   if (state.events.findLast((e) => e.actor === "user")?.intent === "question")
     return;
   return last;

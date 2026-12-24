@@ -1,3 +1,8 @@
+const investigatorNote = (e) =>
+  e?.type === "note" && e.actor === "investigator";
+export const investigatorUpdate = (e) =>
+  investigatorNote(e) && e.title === "Investigator";
+
 // Reconstruct the same turn for the tool gate, the model and saved history.
 // Classification is FIFO. Overlapping questions share the latest answer target.
 export function dialogue(events) {
@@ -21,7 +26,7 @@ export function dialogue(events) {
       }
       turn = { kind: "investigate" };
     }
-    const note = e.type === "note" && e.actor === "investigator";
+    const note = investigatorNote(e);
     if (note && conversation.has(e.parent)) {
       if (e.id) conversation.add(e.id);
       if (turn.kind === "answer" && e.parent === turn.message.id)
@@ -30,7 +35,7 @@ export function dialogue(events) {
     }
     // Historical sessions could write an entire second investigation in chat.
     if (turn.kind === "answer") {
-      const chatNote = note && e.title === "Investigator";
+      const chatNote = investigatorUpdate(e);
       if (chatNote || (reported && ["question", "report"].includes(e.type)))
         if (e.id) conversation.add(e.id);
       if (chatNote || reported) continue;

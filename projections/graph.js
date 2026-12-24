@@ -1,3 +1,4 @@
+import { investigatorUpdate } from "../domain/conversation.js";
 import { partition } from "../domain/history.js";
 export const kinds = {
   claim: "Main claim",
@@ -11,11 +12,7 @@ export const kinds = {
   report: "Verdict",
 };
 const secondary = new Set(["note", "search", "lead", "instruction", "stop"]);
-export const emptyTurn = (e) =>
-  e.type === "note" &&
-  e.actor === "investigator" &&
-  e.title === "Investigator" &&
-  !e.detail?.trim();
+export const emptyTurn = (e) => investigatorUpdate(e) && !e.detail?.trim();
 export const visible = (e) =>
   e.type !== "execution" &&
   (!secondary.has(e.type) ||
@@ -71,9 +68,7 @@ export function projectGraph(
 ) {
   const { conversation, current, verdict } = view;
   const nested = new Set(
-    current
-      .filter((e) => e.type === "assertion")
-      .flatMap((e) => e.links ?? []),
+    current.filter((e) => e.type === "assertion").flatMap((e) => e.links ?? []),
   );
   const followed = new Set(events.map((e) => e.parent));
   const branch = branches(events),

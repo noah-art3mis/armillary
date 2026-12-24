@@ -1,3 +1,4 @@
+import { investigatorUpdate } from "../domain/conversation.js";
 import { assessment } from "../projections/assessment.js";
 import { checksOrResolves } from "../domain/dependencies.js";
 import { affected } from "../domain/investigation.js";
@@ -25,12 +26,7 @@ export const label = (event) =>
   })[event.type] ?? event.type[0].toUpperCase() + event.type.slice(1);
 // Match only whole administrative updates. Mixed or unfamiliar prose stays visible.
 export function housekeeping(e) {
-  if (
-    e.type !== "note" ||
-    e.actor !== "investigator" ||
-    e.title !== "Investigator"
-  )
-    return false;
+  if (!investigatorUpdate(e)) return false;
   const task =
     /^(?:(?:let me|i(?:'|’)ll|i will|now i can) )?(?:record (?:the |my )?findings|(?:fix|correct) (?:the )?citations(?: by quoting (?:the )?exact passages from (?:the )?saved sources)?|now filing the (?:advisory )?report(?: linked to the findings)?|i have the core record)$/i;
   return (
