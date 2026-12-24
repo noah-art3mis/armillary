@@ -9,7 +9,7 @@ export function installIntake(
   account: ReturnType<typeof hostedControls>,
   home: () => Promise<void>,
   caseHash: (id: string) => string,
-  setup: () => void,
+  ensureReady: () => Promise<boolean>,
 ) {
   const { api, t, navigate, error } = session;
   let submitting = false;
@@ -164,10 +164,19 @@ export function installIntake(
       $<HTMLButtonElement>("begin").disabled = false;
     }
   }
-  $("submit-case").onsubmit = (e) => {
+  $("submit-case").onsubmit = async (e) => {
     e.preventDefault();
-    if ($<HTMLButtonElement>("begin").dataset.available === "false") setup();
-    else create();
+    const begin = $<HTMLButtonElement>("begin");
+    if (begin.disabled) return;
+    if (begin.dataset.available === "false") {
+      begin.disabled = true;
+      try {
+        if (!(await ensureReady())) return;
+      } finally {
+        begin.disabled = false;
+      }
+    }
+    await create();
   };
   $<HTMLTextAreaElement>("claim").oninput = () =>
     ($("sample-id").hidden = true);

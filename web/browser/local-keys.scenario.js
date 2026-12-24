@@ -135,6 +135,13 @@ export default async function (page) {
     throw Error("Removal left focus on another service");
   await page.click("#close-settings");
 
+  // Begin also opens setup and must skip a key saved in another tab.
+  localKeys.openrouter = "saved";
+  await page.click("#begin");
+  await page.waitForSelector("#local-openrouter-key, #local-exa-key");
+  if (!(await page.isVisible("#local-exa-key")))
+    throw Error("Begin prompted for a key saved in another tab");
+  await page.click("#skip-key");
   // Another tab connected both services while Settings was closed.
   localKeys.openrouter = localKeys.exa = "saved";
   await page.click("#funding-button");

@@ -61,13 +61,12 @@ export function installHome(session: HomeSession) {
       },
     },
   });
-  const intake = installIntake(
-    session,
-    account,
-    home,
-    caseHash,
-    connections.setup,
-  );
+  const intake = installIntake(session, account, home, caseHash, async () => {
+    if (!(await refreshSettings())) return false;
+    if (connections.ready()) return true;
+    connections.setup();
+    return false;
+  });
   let initial = true;
   let caseTitles = new Map<string, string>();
   function providerSettings(provider?: Provider) {
@@ -156,14 +155,13 @@ export function installHome(session: HomeSession) {
     openSample: intake.openSample,
     busy: () => intake.submitting,
   });
-  $("settings-toggle").onclick = async () => {
-    $("menu").hidePopover();
+  async function refreshSettings() {
     if (session.current || dialog.hasAttribute("data-local")) {
       const owner = session.revision;
       try {
         const { providers, hosted, localKeys }: Configuration =
           await api("/api/config");
-        if (owner !== session.revision) return;
+        if (owner !== session.revision) return false;
         updateSettings(hosted, localKeys);
         providerSettings(
           localKeys
@@ -172,10 +170,14 @@ export function installHome(session: HomeSession) {
         );
       } catch (e) {
         error(e instanceof Error ? e.message : String(e));
-        return;
+        return false;
       }
     }
-    dialog.showModal();
+    return true;
+  }
+  $("settings-toggle").onclick = async () => {
+    $("menu").hidePopover();
+    if (await refreshSettings()) dialog.showModal();
   };
   $("open-privacy").onclick = $("key-privacy").onclick = () =>
     $<HTMLDialogElement>("privacy").showModal();
