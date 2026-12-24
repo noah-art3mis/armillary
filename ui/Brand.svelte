@@ -19,8 +19,8 @@
   <a
     href="#start"
     class={[
-      "flex items-center gap-2",
-      home && "flex-col text-inherit no-underline hover:text-accent",
+      "flex items-center gap-2 text-inherit no-underline hover:text-accent",
+      home && "flex-col",
     ]}
   >
     <span id="symbol" class={[replay && "max-[760px]:[&_svg]:w-[23px]"]}>

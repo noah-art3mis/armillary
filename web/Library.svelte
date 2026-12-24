@@ -195,6 +195,7 @@
   </p>
   <div
     id="delete-case"
+    class="floating-card"
     bind:this={deletion}
     onbeforetoggle={(event) => {
       if (event.newState === "closed") pending = undefined;

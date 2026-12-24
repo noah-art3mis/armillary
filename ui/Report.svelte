@@ -97,7 +97,7 @@
   aria-labelledby="report-title"
   lang={replay?.language}
   class={[
-    "max-h-[85dvh] p-0 overflow-hidden w-[min(94vw,_600px)] max-w-none shadow-[0_12px_60px_#0006] backdrop:bg-transparent",
+    "bg-panel text-ink border border-line rounded-lg max-h-[85dvh] p-0 overflow-hidden w-[min(94vw,_600px)] max-w-none shadow-[0_12px_60px_#0006] backdrop:bg-transparent",
     replay && "wrap-anywhere",
   ]}
 >
@@ -112,13 +112,13 @@
       onclick={replay?.close ?? close}
     ></button>
     {#if replay}{@render replay.content()}{:else if live}<h3
-        class="py-0 px-6 text-[clamp(21px,3vw,28px)] text-center wrap-anywhere"
+        class="mt-0 py-0 px-6 text-[clamp(21px,3vw,28px)] text-center wrap-anywhere"
         id="report-title"
       >
         {title}
       </h3>
       <div id="report-content">{@render content?.()}</div>{:else}
-      <h3 id="report-title">The Springfield pet rumour</h3>
+      <h3 class="mt-0 pr-9" id="report-title">The Springfield pet rumour</h3>
       <small>September 2024</small>
       <p>
         <b>Baseless.</b> Springfield officials received no credible reports supporting

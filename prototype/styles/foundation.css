@@ -15,26 +15,11 @@ body.antares {
   --ink: #faf4db;
   --a: #eed197;
 }
-header,
-.case,
-aside,
-#detail {
-  @apply bg-panel border-b border-b-line;
-}
-header {
-  @apply border-t-2 border-t-accent;
-}
 h1,
 h2,
 h3,
 blockquote {
   @apply font-display text-[24px] leading-[1.12] font-semibold tracking-[-0.035em];
-}
-header h1 a {
-  @apply text-inherit no-underline;
-}
-header h1 a:hover {
-  @apply text-accent;
 }
 h1 svg {
   @apply w-8.5 h-8.5;
@@ -70,10 +55,6 @@ select:hover {
 :focus-visible {
   outline: var(--focus-ring);
   @apply outline-offset-[var(--focus-gap)];
-}
-#trace,
-#add-source {
-  @apply bg-accent text-paper font-semibold;
 }
 small,
 select {

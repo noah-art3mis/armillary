@@ -33,7 +33,7 @@
 >
   {@html icon("pin")}
   <span
-    class="pin-tip pointer-events-none w-fit max-w-[min(32ch,90vw)] p-3"
+    class="floating-card pin-tip pointer-events-none w-fit max-w-[min(32ch,90vw)] p-3"
     popover="manual"
     role="tooltip"
     bind:this={tip}

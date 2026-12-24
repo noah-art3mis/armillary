@@ -29,7 +29,7 @@
       aria-pressed={view === layout}
       onclick={() => choose(layout)}
     >
-      <span aria-hidden="true">
+      <span class="max-[641px]:hidden" aria-hidden="true">
         {layout === "Pyramid" ? "△" : layout === "Radial" ? "◎" : "✺"}
       </span>
       {labels.t(layout)}

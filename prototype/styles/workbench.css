@@ -16,16 +16,6 @@ dialog::backdrop {
   @apply bg-[#000a];
 }
 
-#source-dialog,
-#benchmark-reference,
-#report,
-#menu {
-  @apply bg-panel text-ink border border-line rounded-lg;
-}
-#report h3 {
-  @apply mt-0;
-}
-
 dialog h3 {
   @apply mt-4.5;
 }
@@ -87,15 +77,6 @@ dialog h3 {
   .map:not([data-view="Pyramid"]) .point[data-kind="Source"] {
     @apply max-w-13 max-h-13;
   }
-  .point small {
-    @apply text-[10px];
-  }
-  #detail {
-    @apply text-[14px] p-3;
-  }
-  #detail blockquote {
-    @apply text-[17px];
-  }
 }
 .map:not([data-view="Pyramid"]) .point:is(:hover, :focus-visible, .preview) {
   @apply z-2;
@@ -118,43 +99,12 @@ button[data-pin] {
 .close::after {
   rotate: -45deg;
 }
-#report-title,
-#relations-title,
-#detail-title {
-  @apply block pr-9;
-}
 .close:hover,
 button[data-pin]:hover {
   @apply bg-[color-mix(in_srgb,_currentColor_10%,_transparent)];
 }
-#relations {
-  @apply bg-panel text-ink w-[min(92vw,_550px)] border border-line rounded-lg;
-}
-#relations h3 {
-  @apply mt-1.5 mb-5 mx-0;
-}
-#relations h4 {
-  @apply font-mono text-[12px] leading-[normal] font-normal text-accent mt-4.5 mb-1.5 mx-0;
-}
-#relations p {
-  @apply mb-2;
-}
-#connections {
-  @apply p-0 border-0 text-accent bg-none bg-transparent underline underline-offset-[3px];
-}
 .graph-controls button {
   @apply pointer-events-auto font-mono text-[12px] leading-[normal] font-normal py-2 px-2.5;
-}
-#pan-mode {
-  @apply hidden;
-}
-#pan-mode[aria-pressed="true"] {
-  @apply border-accent text-accent;
-}
-@media (any-pointer: coarse) {
-  #pan-mode {
-    @apply block;
-  }
 }
 .map.panning,
 .map.panning .point {

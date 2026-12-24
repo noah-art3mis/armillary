@@ -97,7 +97,10 @@
     id={methodState.visible ? undefined : "detail"}
     aria-labelledby="detail-title"
     class={[
-      "z-10 rounded-lg p-4",
+      "z-10 bg-panel rounded-lg p-4 row-start-1 col-start-1 max-[641px]:text-[14px] [&:not(:popover-open)]:w-[min(460px,94%)] [&:not(:popover-open)]:border [&:not(:popover-open)]:shadow-[0_10px_30px_#0007]",
+      live
+        ? "border-line overflow-auto overscroll-contain [&:not(:popover-open)]:max-h-[min(53dvh,480px)] max-[960px]:[&:not(:popover-open)]:max-h-[47dvh]"
+        : "border-muted",
       !live && "max-[760px]:[margin-block-end:var(--camera-space)]",
     ]}
   >
@@ -119,7 +122,9 @@
     </div>
     <div class="mt-3 flex items-center gap-4">
       <button
-        class={{ control: live, compact: live }}
+        class={live
+          ? "control compact underline underline-offset-[3px]"
+          : "p-0 border-0 text-accent hover:text-ink bg-none bg-transparent underline underline-offset-[3px]"}
         id={methodState.visible ? undefined : "connections"}
         aria-controls={replay ? "related" : undefined}
         aria-expanded={replay?.expanded}
@@ -136,7 +141,7 @@
   <div class="canvas">
     <div
       class={[
-        "graph-controls sticky top-(--header-height) z-12 bg-transparent pointer-events-none flex flex-wrap items-center justify-center gap-1 pt-3 pb-2",
+        "graph-controls max-[761px]:gap-y-1.5 sticky top-(--header-height) z-12 bg-transparent pointer-events-none flex flex-wrap items-center justify-center gap-1 pt-3 pb-2",
         live
           ? "flex-row w-fit max-w-full mx-auto px-4 [@media(max-width:959px)]:px-2"
           : "flex-col px-2",
@@ -204,6 +209,7 @@
       {#if replay}{@render replay.trigger()}{:else if !live}<button
           hidden={!visible}
           id="open-report"
+          class="bg-accent text-paper font-semibold"
           onclick={() => dialog?.open()}
         >
           {labels.t("Open report")}
@@ -212,7 +218,7 @@
     {#if live}<div
         id="case-summary"
         bind:this={summaryHost}
-        class="relative z-5 pointer-events-none flex flex-col items-start gap-1 pt-1 px-4 pb-2"
+        class="relative z-5 pointer-events-none [&>*]:pointer-events-auto flex flex-col items-start gap-1 pt-1 px-4 pb-2"
       >
         {@render summary?.()}
       </div>{/if}
@@ -221,10 +227,10 @@
         inert={notes?.covered}
         class="left relative min-w-0 [--camera-space:150px]"
       >
-        <div class="relative">
+        <div class="relative grid grid-cols-1">
           <div
             class={[
-              "map relative",
+              "map relative row-start-1 col-start-1",
               { panning: controls.panning, tracing: controls.tracing },
             ]}
           >
@@ -237,12 +243,25 @@
           </div>
           {#if !inReport}{@render detailView()}{/if}
         </div>
-        <div class="minimap-slot">
+        <div
+          class={[
+            "minimap-slot items-center bottom-3 w-max z-4 pointer-events-none",
+            live
+              ? "absolute grid grid-cols-[auto_auto] gap-1 ms-3 me-auto my-0"
+              : "flex flex-col sticky mt-[calc(-1*var(--camera-space))] mb-0 mr-3 ml-auto",
+            replay && "max-[960px]:mt-[35px]",
+          ]}
+        >
           {#if !live && !replay}
             <div
               class="trace-tools absolute right-[calc(100%_+_12px)] bottom-0 whitespace-nowrap"
             >
-              <button id="trace" hidden={trace?.tracing} onclick={trace?.start}>
+              <button
+                id="trace"
+                class="bg-accent text-paper"
+                hidden={trace?.tracing}
+                onclick={trace?.start}
+              >
                 Trace evidence
               </button><button
                 id="skip"
@@ -253,14 +272,14 @@
               </button>
             </div>
           {/if}
-          <CameraControls {controls} />
+          <CameraControls {controls} {live} />
         </div>
       </div>
       <div class="notes-slot">
         <aside
           id="notes"
           class={[
-            "sticky top-[calc(var(--header-height)_+_10px)] max-h-none border border-line rounded-xl shadow-[0_10px_32px_#0005] overflow-hidden text-ink pointer-events-auto flex-col [&:not([hidden])]:flex",
+            "sticky bg-panel top-[calc(var(--header-height)_+_10px)] max-h-none border border-line rounded-xl shadow-[0_10px_32px_#0005] overflow-hidden text-ink pointer-events-auto flex-col [&:not([hidden])]:flex",
             live ? "h-full" : "h-[calc(100dvh_-_var(--header-height)_-_26px)]",
           ]}
           hidden={!notes?.open}

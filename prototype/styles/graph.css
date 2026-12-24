@@ -34,12 +34,11 @@
 .map[data-view="Pyramid"] .point {
   @apply w-[min(29%,_266px)] text-left cursor-grab touch-pan-y py-[11px] px-[13px];
 }
-.metadata,
-time {
+.metadata {
   @apply block text-muted text-[10px] tracking-[0.055em] uppercase;
 }
 .summary {
-  @apply block my-[5px] mx-0 font-display text-[15px] leading-[1.25] font-medium;
+  @apply block font-display text-[15px] leading-[1.25] font-medium;
 }
 .point[data-kind="Main claim"] .summary {
   @apply font-body text-[16px] leading-[normal] font-semibold;
@@ -86,9 +85,6 @@ time {
 }
 .map:not([data-view="Pyramid"]) .point.preview {
   outline: var(--focus-ring);
-}
-.glyph {
-  @apply font-display text-[25px] leading-[normal] font-semibold;
 }
 .point small {
   @apply absolute top-[calc(100%_+_5px)] bg-paper whitespace-nowrap py-[1px] px-[3px] text-ink;

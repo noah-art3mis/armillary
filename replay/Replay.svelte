@@ -420,6 +420,7 @@
   <button
     type="button"
     id="open-report"
+    class="bg-accent text-paper font-semibold"
     hidden={!reportContent}
     onclick={openReport}
   >

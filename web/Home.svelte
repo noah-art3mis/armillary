@@ -323,11 +323,23 @@
     id="home-footer"
     class="relative z-1 mt-auto py-5 flex flex-wrap items-center justify-center gap-3 text-[13px]/[1.45] text-muted"
   >
-    <p id="usage-line" class="m-0 text-center">
+    <p
+      id="usage-line"
+      class={[
+        "m-0 text-center",
+        homeState.localKeys !== undefined
+          ? "basis-full text-balance"
+          : "min-[720px]:mr-auto",
+      ]}
+      hidden={!account && homeState.localKeys === undefined}
+    >
       <span id="allowance">{allowance}</span>
     </p>
     <nav
-      class="flex flex-wrap w-full min-[720px]:w-auto items-center gap-4 text-[15px]"
+      class={[
+        "flex flex-wrap w-full min-[720px]:w-auto items-center gap-4 text-[15px] justify-between *:text-accent *:no-underline *:bg-transparent *:[font:inherit] [&>*:is(:hover,:focus-visible)]:underline [&>*:is(:hover,:focus-visible)]:underline-offset-[0.2em]",
+        !account && "max-[720px]:justify-center",
+      ]}
     >
       <Byline /><a
         href="https://github.com/noah-art3mis/armillary"
@@ -339,6 +351,7 @@
       <button
         class="text-action"
         id="open-privacy"
+        hidden={!account && homeState.localKeys === undefined}
         onclick={() =>
           (
             document.getElementById("privacy") as HTMLDialogElement | null

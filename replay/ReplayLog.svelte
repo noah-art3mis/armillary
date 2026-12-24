@@ -13,7 +13,7 @@
 </script>
 
 {#each entries as entry}
-  <article class="entry wrap-anywhere">
+  <article class="entry mx-4 wrap-anywhere">
     {#if entry.heading !== undefined}<strong class="block font-medium text-ink">
         {entry.heading}
       </strong>{/if}

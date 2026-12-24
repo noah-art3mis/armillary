@@ -1,6 +1,3 @@
-#node-index h4:is(:hover, :focus-visible) {
-  @apply text-accent;
-}
 .canvas:has(#node-index h4:is(:hover, :focus-visible)) .point:not(.preview) {
   @apply opacity-25;
 }

@@ -165,7 +165,7 @@
     {#if visible}
       <div class="canvas left relative">
         <div
-          class="graph-controls relative top-auto z-12 pointer-events-none flex flex-col gap-1 p-2 items-center justify-center"
+          class="graph-controls max-[761px]:gap-y-1.5 relative top-auto z-12 pointer-events-none flex flex-col gap-1 p-2 items-center justify-center"
           role="group"
           aria-label={labels.t("Graph layout")}
         >
@@ -176,11 +176,11 @@
             choose={(view) => controls.choose?.(view)}
           />
         </div>
-        <div class="relative">
+        <div class="relative grid grid-cols-1">
           <div
             {@attach bindGraph}
             class={[
-              "map relative h-[calc(100dvh_-_248px)] min-h-[450px] [@media(max-width:850px)]:min-h-[360px]",
+              "map row-start-1 col-start-1 relative h-[calc(100dvh_-_248px)] min-h-[450px] [@media(max-width:850px)]:min-h-[360px]",
               { panning: controls.panning, tracing: controls.tracing },
             ]}
           >
@@ -195,7 +195,7 @@
             id="detail"
             hidden={!method.item}
             aria-labelledby="detail-title"
-            class="z-10 rounded-lg p-4 max-h-[min(53dvh,_480px)] overflow-auto"
+            class="z-10 bg-panel rounded-lg p-4 max-h-[min(53dvh,_480px)] overflow-auto row-start-1 col-start-1 w-[min(460px,94%)] border border-muted shadow-[0_10px_30px_#0007] max-[641px]:text-[14px]"
           >
             <button
               id="dismiss"
@@ -219,7 +219,9 @@
             </div>
             <div class="mt-3 flex items-center gap-4">
               <button
-                class={{ control: live, compact: live }}
+                class={live
+                  ? "control compact underline underline-offset-[3px]"
+                  : "p-0 border-0 text-accent hover:text-ink bg-none bg-transparent underline underline-offset-[3px]"}
                 id="connections"
                 onclick={() =>
                   element<HTMLDialogElement>("relations").showModal()}

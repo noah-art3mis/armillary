@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { reportLink } from "./sheet-controls.ts";
   import EventChip from "./EventChip.svelte";
   const quoted = /^(?:“[^]*”|"[^]*"|«[^]*»|‘[^]*’)$/;
   import { journal, logText, type LogState, type Entry } from "./journal.ts";
@@ -12,6 +13,8 @@
   import { displayTime } from "./time.ts";
   import { failureText } from "./transport.ts";
   import Prose from "./Prose.svelte";
+  const entryStyle =
+    "entry journal-item grid grid-cols-1 relative my-0 font-body font-normal *:col-span-full *:min-w-0 *:my-0";
   import Excerpt from "./Excerpt.svelte";
 
   let {
@@ -75,7 +78,7 @@
   )}
   {const refs = $derived(references(entry))}
   <article
-    class="entry journal-item"
+    class={entryStyle}
     aria-current={replaying && i === entries.length - 1 ? "step" : undefined}
     data-event={errors ? undefined : e.id}
     data-verdict={e === verdict ? classification(e) : undefined}
@@ -135,7 +138,7 @@
         </Excerpt>
       {:else if e === answer || e === verdict}
         <button
-          class="report-link control compact primary justify-self-start"
+          class={[reportLink, "justify-self-start w-full"]}
           type="button"
           onclick={openReport}
         >
@@ -194,7 +197,7 @@
   </article>
 {/each}
 {#each state.failures ?? [] as failure}
-  <article class="journal-item entry" data-event={failure.incidentId}>
+  <article class={entryStyle} data-event={failure.incidentId}>
     <small>{displayTime(failure.at)}</small>
     <Excerpt {t} {reading} id={failure.incidentId + "-detail"}>
       <p class={{ excerpt: !!reading }}>{failureText(failure, t)}</p>

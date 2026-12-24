@@ -88,16 +88,29 @@
     }
   }}
 >
-  <span class="glyph" aria-hidden="true">
+  <span
+    class="glyph font-display text-[25px]/[normal] font-semibold"
+    aria-hidden="true"
+  >
     {@html item.icon?.() ?? glyphs[item.kind]}
   </span>
-  <span class="metadata"><b>{item.code}</b> {kind}</span>
-  <span class="summary">{summary}</span>
+  <span class="metadata"><b class="text-accent">{item.code}</b> {kind}</span>
+  <span
+    class="summary my-[5px] mx-0 [.investigation_&]:line-clamp-3 [.investigation_&]:wrap-anywhere"
+  >
+    {summary}
+  </span>
   <small>{caption}</small>
-  <time>{[item.date, item.place].filter(Boolean).join(" · ")}</time>
+  <time class="hidden">
+    {[item.date, item.place].filter(Boolean).join(" · ")}
+  </time>
   {#if assessment}<span class="assessment">
       {item.assessment ?? assessment}
     </span>{/if}
-  {#if skills}<span class="skill-tag">{skills}</span>{/if}
+  {#if skills}<span
+      class="skill-tag block wrap-anywhere text-accent font-mono text-[12px]/[normal] font-normal my-[5px] mx-0"
+    >
+      {skills}
+    </span>{/if}
 </button>
 {#if item.inactive}<span hidden id={description}>{item.inactive}</span>{/if}

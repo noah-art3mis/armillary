@@ -14,13 +14,6 @@
 #example .canvas .left .map {
   @apply h-full min-h-0;
 }
-#example .left .minimap-slot {
-  @apply absolute bottom-3 grid grid-cols-[auto_auto] my-0 gap-1;
-}
-#example .left #minimap {
-  @apply col-span-full w-full m-0;
-}
-
 #example
   .edge:is([data-assessment="Refuted"], [data-assessment="contradicts"]) {
   --glow-radius: 3px;

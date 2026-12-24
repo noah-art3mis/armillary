@@ -5,7 +5,8 @@
   let {
     controls,
     method = false,
-  }: { controls: GraphControls; method?: boolean } = $props();
+    live = false,
+  }: { controls: GraphControls; method?: boolean; live?: boolean } = $props();
 </script>
 
 {#snippet center()}
@@ -27,6 +28,9 @@
   })}
   <button
     id={method ? undefined : "pan-mode"}
+    class={method
+      ? undefined
+      : "hidden [@media(any-pointer:coarse)]:block aria-pressed:border-accent aria-pressed:text-accent"}
     data-camera="pan-mode"
     aria-pressed={controls.panning}
     onclick={() => (controls.panning = !controls.panning)}
@@ -50,14 +54,27 @@
 {/if}
 <button
   id={method ? undefined : "minimap"}
-  class={!method ? "pointer-events-auto shadow-[0_4px_14px_#0004]" : undefined}
+  class={[
+    method
+      ? "w-20 h-12 p-px max-[851px]:w-14 max-[851px]:h-9"
+      : "pointer-events-auto shadow-[0_4px_14px_#0004] h-19 p-[9px] cursor-crosshair bg-paper",
+    !method && (live ? "col-span-full w-full m-0" : "w-[112px] mt-[5px]"),
+  ]}
   data-camera="minimap"
   aria-label="Minimap"
   title="Click to navigate"
   onclick={(event) => controls.navigate?.(event)}
 >
-  <svg viewBox="0 0 100 60" aria-hidden="true">
+  <svg
+    class="size-full [&_line]:stroke-muted [&_circle]:fill-muted [&_circle.selected]:fill-accent"
+    viewBox="0 0 100 60"
+    aria-hidden="true"
+  >
     <g></g>
-    <rect />
+    <rect
+      class={method
+        ? "stroke-accent fill-none"
+        : "stroke-accent stroke-[1.5] fill-[color-mix(in_srgb,var(--a)_8%,transparent)]"}
+    />
   </svg>
 </button>

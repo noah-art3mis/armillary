@@ -45,10 +45,10 @@
       id="status"
       role="status"
       class={[
-        "case flex flex-wrap items-center border-0 min-w-0 max-w-full wrap-anywhere gap-x-2 gap-y-0.5 font-mono text-[13px]/[normal] font-normal",
+        "case group/status flex flex-wrap items-center border-0 min-w-0 max-w-full wrap-anywhere gap-x-2 gap-y-0.5 font-mono text-[13px]/[normal] font-normal",
         done
           ? "flex-none bg-transparent"
-          : "flex-1 justify-center max-[761px]:flex-auto",
+          : "flex-1 justify-center max-[761px]:flex-auto bg-panel [&:is([data-running],[data-paused])]:bg-[color-mix(in_srgb,currentColor_9%,var(--panel))]",
         replaying &&
           !done &&
           "max-[960px]:whitespace-nowrap max-[960px]:flex-none!",
@@ -65,7 +65,11 @@
           {workspace.label}
         </strong>
       {:else}
-        <span>{workspace.label}</span>
+        <span
+          class="font-body text-[14px]/[1.3] font-medium max-[960px]:text-[12px] group-[:is([data-running],[data-paused])]/status:text-[15px]/[1.5] group-[:is([data-running],[data-paused])]/status:font-semibold group-[:is([data-running],[data-paused])]/status:first-letter:uppercase"
+        >
+          {workspace.label}
+        </span>
       {/if}
       {#if workspace.view?.readOnly && !replaying}
         <small class="font-mono text-[12px]/[1.3] font-normal text-muted">
@@ -74,7 +78,7 @@
       {/if}
     </div>
   </div>
-  <div popover="manual" id="cost-details" role="tooltip">
+  <div popover="manual" id="cost-details" class="floating-card" role="tooltip">
     {#if workspace.billing}
       {#each [workspace.billing.config, workspace.billing.charges] as rows}
         <dl

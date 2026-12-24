@@ -1,4 +1,12 @@
 <script lang="ts">
+  import {
+    caseTab,
+    caseQuery,
+    datasetTab,
+    reportLink,
+    costControl,
+    readMore,
+  } from "./sheet-controls.ts";
   import { labels } from "../ui/labels.svelte.ts";
   import { onMount } from "svelte";
   import type { auditControls } from "./tokens.ts";
@@ -11,10 +19,7 @@
     zoomButton,
     reportButton,
   } from "../ui/Actions.svelte";
-  let closedExample = $state(false);
-  let openExample = $state(true);
   import TokenExamples from "./TokenExamples.svelte";
-  import { caseTab, caseQuery } from "./sheet-controls.ts";
   import { icon, nodeTypes } from "./icons.ts";
   import { label, number } from "./events.ts";
 
@@ -55,6 +60,8 @@
   const fonts = $state<HTMLElement[]>([]);
   const samples = $state<Record<string, HTMLElement>>({});
   let active = $state(true);
+  let closedExample = $state(false);
+  let openExample = $state(true);
   let audit = $state.raw<ReturnType<typeof auditControls>>();
   let values = $state.raw<Record<string, string>>({});
   let paint = $state.raw<string[]>([]);
@@ -91,7 +98,9 @@
 {/snippet}
 
 <h2 class="col-span-full">{labels.t("Design tokens")}</h2>
-<section class="token-audit col-span-full grid-cols-[1fr_auto] items-center">
+<section
+  class="grid token-audit col-span-full grid-cols-[1fr_auto] items-center"
+>
   <h3>Style check</h3>
   <button type="button" class="control compact" onclick={checkControls}>
     Check again
@@ -131,7 +140,7 @@
 </section>
 
 <section
-  class="token-controls col-span-full min-[960px]:grid-cols-2 min-[960px]:gap-y-5 min-[960px]:gap-x-6"
+  class="grid token-controls col-span-full [&>div]:flex [&>div]:items-center [&>div]:gap-2 [&>div]:flex-wrap min-[960px]:[&>div]:content-start [&_code]:flex-[0_0_15rem] max-[761px]:[&_code]:basis-full min-[960px]:[&_code]:basis-full min-[960px]:grid-cols-2 min-[960px]:gap-y-5 min-[960px]:gap-x-6"
 >
   <h3 class="min-[960px]:col-span-full">Controls</h3>
   <div>
@@ -174,7 +183,7 @@
   </div>
   <div>
     <code>{token("--control-height")}</code>
-    <button type="button" class="dataset-tab" bind:this={samples.datasetTab}>
+    <button type="button" class={datasetTab} bind:this={samples.datasetTab}>
       AVeriTeC
     </button>
   </div>
@@ -189,7 +198,7 @@
       aria-label={labels.t("Search this case")}
       bind:this={samples.caseQuery}
     />
-    <button type="button" class="read-more" bind:this={samples.readMore}>
+    <button type="button" class={readMore} bind:this={samples.readMore}>
       {labels.t("Read more")}
     </button>
   </div>
@@ -198,7 +207,7 @@
     <button type="button" class="control compact" bind:this={samples.compact}>
       {labels.t("Replay")}
     </button>
-    <button type="button" class="control compact cost" bind:this={samples.cost}>
+    <button type="button" class={costControl} bind:this={samples.cost}>
       $0.00
     </button>
 
@@ -245,7 +254,7 @@
     </button>
     <button
       type="button"
-      class="control compact primary report-link"
+      class={[reportLink, "w-full"]}
       bind:this={samples.report}
     >
       {labels.t("Open report")}
@@ -326,7 +335,7 @@
 <TokenExamples {describe} />
 
 <section
-  class="token-colors col-span-full grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))]"
+  class="grid token-colors col-span-full grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))]"
 >
   <h3 class="col-span-full">Palette</h3>
   {#each colors as [name, title], i (name)}
@@ -340,7 +349,7 @@
     </div>
   {/each}
 </section>
-<section class="token-type">
+<section class="grid token-type">
   <h3>Typography</h3>
   {#each typography as [name, tag, text], i (name)}
     <div>
@@ -349,7 +358,7 @@
     </div>
   {/each}
 </section>
-<section class="token-space">
+<section class="grid token-space">
   <h3>Spacing and corners</h3>
   {#each spacing as name (name)}
     <div

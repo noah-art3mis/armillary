@@ -20,9 +20,6 @@
 #report p {
   @apply mt-3 mb-1.5 mx-0;
 }
-#detail {
-  @apply w-[min(460px,_94%)] border border-muted shadow-[0_10px_30px_#0007];
-}
 .left:has(.point.preview[data-below="false"]) #detail,
 .left:not(:has(.point.preview)):has(.point:focus[data-below="false"]) #detail,
 .left:not(:has(.point:is(:focus, .preview))):has(

@@ -50,7 +50,7 @@
 {#if pin && preview}<PinButton {pin} label={t("Pin")} />{/if}
 {#if !pinned}<small>{description}</small>{/if}
 <h3
-  class="font-body text-[length:inherit] leading-[inherit] font-semibold tracking-[normal] p-0"
+  class="font-body text-[length:inherit] leading-[inherit] font-semibold tracking-[normal] p-0 [&[id=sample-title]]:pr-6"
   id={titleId ?? (pin && !preview ? "detail-title" : undefined)}
 >
   {title}
@@ -88,7 +88,7 @@
     ></div>{:else if context}<p>
       {context.before}<mark>{e.quote}</mark>{context.after}
     </p>
-  {:else}<blockquote>{e.quote}</blockquote>{/if}
+  {:else}<blockquote class="[#detail_&]:text-[19px]">{e.quote}</blockquote>{/if}
 {/if}
 {#each results as { result, url }}
   {#if url}<a href={url} target="_blank" rel="noopener noreferrer">

@@ -48,7 +48,7 @@
   }
 </script>
 
-<section class="token-examples col-span-full min-w-0">
+<section class="grid token-examples col-span-full min-w-0">
   <h3>Investigation cards</h3>
   <div
     class="graph-controls static flex flex-row flex-wrap gap-2 p-0 justify-start z-auto"
@@ -85,7 +85,7 @@
     </div>
   </dialog>
 </section>
-<section class="token-timeline min-w-0">
+<section class="grid token-timeline min-w-0">
   <h3>{labels.t("Investigation log")}</h3>
   <div class="token-log flex-1 min-h-0 max-w-[350px]" data-case={logState.id}>
     <Journal

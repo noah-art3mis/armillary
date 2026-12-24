@@ -63,11 +63,16 @@
   hidden={state.tab !== "log"}
   class="[&:not([hidden])]:flex flex-auto flex-col min-h-0"
 >
-  <div id="conversation">{@render children()}</div>
+  <div
+    id="conversation"
+    class="overflow-auto overscroll-contain border-t border-line text-[14px]"
+  >
+    {@render children()}
+  </div>
 </div>
 <div
   id="node-index"
-  class="pt-0 pb-3 px-2.5"
+  class="overflow-auto overscroll-contain border-t border-line text-[14px] pt-0 pb-3 px-2.5"
   role="tabpanel"
   aria-labelledby="nodes-tab"
   hidden={state.tab !== "nodes"}

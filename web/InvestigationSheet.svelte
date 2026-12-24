@@ -212,7 +212,7 @@
   <Tabs.Content value="log" class="flex min-h-0 flex-1 flex-col">
     <div
       id="conversation"
-      class="min-w-0 overflow-x-hidden wrap-anywhere flex-1 min-h-0"
+      class="min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain border-t border-line text-[14px] wrap-anywhere flex-1 min-h-0"
       bind:this={conversation}
       data-view={workspace.logStyle}
       data-case={workspace.view?.id}

@@ -1,12 +1,9 @@
 :is(#conversation, .token-log) .journal-item.entry {
-  @apply grid grid-cols-1 gap-y-1 gap-x-2 relative my-0 mr-3.5 ml-5 py-[9px] pr-1 pl-[15px] font-body text-[13px] leading-[1.4] font-normal;
+  @apply gap-y-1 gap-x-2 mr-3.5 ml-5 py-[9px] pr-1 pl-[15px] text-[13px] leading-[1.4];
 }
 :is(#conversation, .token-log) .journal-item.entry:not(:last-child)::before {
   content: "";
   @apply absolute left-0 top-4.5 bottom-[-18px] w-[1px] bg-[color-mix(in_srgb,_var(--a)_18%,_var(--line))] pointer-events-none;
-}
-:is(#conversation, .token-log) .journal-item.entry > * {
-  @apply col-span-full min-w-0 my-0;
 }
 :is(#conversation, .token-log) .journal-item.entry > small {
   @apply flex self-start min-h-4.5 font-body text-[13px] leading-[1.35] font-normal text-muted;

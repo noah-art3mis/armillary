@@ -2,18 +2,12 @@
   @apply text-accent;
 }
 
-#detail {
-  @apply max-h-[min(53dvh,_480px)] overflow-auto overscroll-contain;
-}
 @media (max-width: 959px) {
   header:has(.toolbar:not([hidden])) nav:first-of-type {
     @apply ml-auto;
   }
   #case-status :is(button, strong, span) {
     @apply text-[12px];
-  }
-  #detail {
-    @apply max-h-[47dvh];
   }
 }
 .map[data-view="Pyramid"] .point[data-assessment] .assessment {

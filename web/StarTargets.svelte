@@ -115,7 +115,7 @@
   role="dialog"
   aria-labelledby="star-name"
   tabindex="-1"
-  class="font-body text-[13px] leading-[1.4] w-[min(316px,calc(100vw_-_2_*_var(--space-2)))] overflow-auto overscroll-contain"
+  class="floating-card text-[13px] w-[min(316px,calc(100vw_-_2_*_var(--space-2)))] overflow-auto overscroll-contain"
   ontoggle={(e) => {
     if (e.newState === "closed") active = undefined;
   }}

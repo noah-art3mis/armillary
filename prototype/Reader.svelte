@@ -6,7 +6,10 @@
 </script>
 
 {#if item}
-  <code id={methodState.visible ? undefined : "detail-title"}>
+  <code
+    class="block pr-9"
+    id={methodState.visible ? undefined : "detail-title"}
+  >
     {[item.code, item.label, item.date, item.place].join(" · ")}
   </code>
   <blockquote class="text-[19px]">{item.detail}</blockquote>

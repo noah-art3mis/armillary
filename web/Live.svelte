@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { reportLink } from "./sheet-controls.ts";
   import { labels } from "../ui/labels.svelte.ts";
   import { transfers } from "./transfers.svelte.ts";
   import { homeState } from "./home-state.svelte.ts";
@@ -104,7 +105,10 @@
 {/snippet}
 <main
   id="workbench"
-  class="[--notes-width:min(350px,calc(100vw-32px))]"
+  class={[
+    "[--notes-width:min(350px,calc(100vw-32px))]",
+    homeState.visible && "flex flex-col min-h-dvh isolate relative",
+  ]}
   hidden={workspace.route === "methodology"}
   inert={workspace.returning || workspace.route === "tokens"}
 >
@@ -179,7 +183,7 @@
         hidden={!workspace.view}
         id="open-report"
         onclick={() => reportDialog.open()}
-        class="control compact primary report-link"
+        class={[reportLink, "mt-1 w-auto"]}
       >
         {workspace.t(
           workspace.snapshot?.verdict ? "Open report" : "Provisional report",
@@ -229,7 +233,7 @@
   </div>
   <section
     id="tokens"
-    class="grid grid-cols-2 gap-6 w-[min(100%-2*var(--space-4),1040px)] my-6 mx-auto pb-6 wrap-anywhere max-[761px]:grid-cols-1 max-[761px]:gap-4"
+    class="grid grid-cols-2 gap-6 [&>section]:content-start [&>section]:gap-4 [&>section]:p-5 max-[761px]:[&>section]:p-4 [&>section]:border [&>section]:border-line [&>section]:rounded-(--radius-control) [&>section]:bg-panel [&_code]:block [&_code:not(.text-accent)]:text-muted w-[min(100%-2*var(--space-4),1040px)] my-6 mx-auto pb-6 wrap-anywhere max-[761px]:grid-cols-1 max-[761px]:gap-4"
     bind:this={tokens}
   >
     {#if workspace.route === "tokens" && workspace.describe && tokens}{#key tokenTheme}<DesignTokens

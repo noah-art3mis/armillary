@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { datasetTab } from "./sheet-controls.ts";
   import { labels } from "../ui/labels.svelte.ts";
   import { publicCollection } from "./public-benchmarks.ts";
   import Credits from "./Credits.svelte";
@@ -175,7 +176,7 @@
     role="tooltip"
     popover="manual"
     bind:this={tip}
-    class="pointer-events-none w-fit max-w-[min(32ch,90vw)] p-(--space-3)"
+    class="floating-card pointer-events-none w-fit max-w-[min(32ch,90vw)] p-(--space-3)"
   >
     <strong class="block mb-(--space-1)">{title}</strong>
     <div>{description}</div>
@@ -188,7 +189,7 @@
   >
     {#each datasets as item, index (item.id)}
       <button
-        class="dataset-tab"
+        class={datasetTab}
         id={"tab-" + item.id}
         bind:this={tabs[index]}
         role="tab"

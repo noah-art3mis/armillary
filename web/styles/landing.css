@@ -1,11 +1,3 @@
-@media (min-width: 720px) {
-  #usage-line {
-    @apply mr-auto;
-  }
-}
-#workbench:has(> #home:not([hidden])) {
-  @apply flex flex-col min-h-dvh isolate relative;
-}
 #home {
   --sky-cool: #0c343f;
   --sky-warm: #30251d;
@@ -37,31 +29,6 @@
     }
   }
 }
-#home-footer nav {
-  @apply justify-between;
-}
-#home-footer nav > :is(a, button) {
-  @apply text-accent no-underline bg-transparent;
-  font: inherit;
-}
-#home-footer nav > :is(a, button):is(:hover, :focus-visible) {
-  @apply underline underline-offset-[0.2em];
-}
-body:not(:has(#settings[data-local]))
-  #beta[hidden]
-  ~ #home-footer
-  :is(#usage-line, #open-privacy) {
-  @apply hidden;
-}
-body:has(#settings[data-local]) #usage-line {
-  @apply basis-full m-0 text-balance;
-}
-
-@media (max-width: 719px) {
-  #beta[hidden] ~ #home-footer nav {
-    @apply justify-center;
-  }
-}
 #submit-case:has(textarea:focus),
 #compose:has(textarea:focus) {
   outline: var(--focus-ring);
@@ -83,12 +50,10 @@ body:has(#settings[data-local]) #usage-line {
 [hidden] {
   display: none !important;
 }
-#home a,
 :is(#inspector, .token-inspector) a {
   @apply text-accent;
 }
 #notes,
-:is(#inspector, .token-inspector),
-#relationships {
+:is(#inspector, .token-inspector) {
   @apply wrap-anywhere;
 }

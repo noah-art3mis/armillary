@@ -56,10 +56,10 @@
   <p>{t(label)} {@render chip(key, sourceLabel(key))}</p>
 {/snippet}
 
-<code id={methodState.visible ? undefined : "detail-title"}>
+<code class="block pr-9" id={methodState.visible ? undefined : "detail-title"}>
   {item.code} · {item.kindName}
 </code>
-{#if item.detail !== source?.hostname}<blockquote>
+{#if item.detail !== source?.hostname}<blockquote class="text-[19px]">
     {item.detail}
   </blockquote>{/if}
 {#if item.stance || item.verdict}
@@ -81,7 +81,7 @@
   </a>{/if}
 {#if id === "claim" && view.archive.plan.submittedText}
   <h4>{t("Source")}</h4>
-  <blockquote>{view.archive.plan.submittedText}</blockquote>
+  <blockquote class="text-[19px]">{view.archive.plan.submittedText}</blockquote>
 {/if}
 
 {#each card?.sources ?? [] as key}
@@ -94,7 +94,9 @@
   {@render step(hop.type === "cites" ? "Cites" : "Led to", hop.id)}
 {/each}
 {#each card?.quotes ?? [] as key}
-  {#if key !== id}<blockquote>{view.records[key].detail}</blockquote>
+  {#if key !== id}<blockquote class="text-[19px]">
+      {view.records[key].detail}
+    </blockquote>
     {@render chip(key)}{/if}
 {/each}
 <div id="related" hidden={!expanded}>

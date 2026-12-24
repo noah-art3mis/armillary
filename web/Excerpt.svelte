@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { readMore } from "./sheet-controls.ts";
   import type { Snippet } from "svelte";
   import type { Translate } from "./panel-search.ts";
   let {
@@ -49,7 +50,7 @@
       bind:borderBoxSize={size}
       type="button"
       class={[
-        "read-more",
+        readMore,
         open
           ? "static block ml-auto"
           : row

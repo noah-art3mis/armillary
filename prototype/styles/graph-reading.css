@@ -21,9 +21,6 @@
   @apply max-w-(--card-width);
 }
 
-#node-index .chip:is(:hover, :focus-visible, [aria-pressed="true"]) {
-  @apply bg-[color-mix(in_srgb,_var(--a)_9%,_var(--panel))];
-}
 .entry .chip {
   @apply font-mono text-[12px] leading-[1.6] font-normal;
 }
@@ -37,15 +34,9 @@
   @apply inline;
 }
 @media (max-width: 760px) {
-  .graph-controls {
-    @apply gap-y-1.5;
-  }
   .graph-controls .quiet {
     @apply order-1;
   }
-}
-#open-report {
-  @apply bg-accent text-paper font-semibold;
 }
 .plane {
   transform-origin: 0 0;
@@ -53,12 +44,6 @@
 .canvas .map {
   @apply h-[calc(100dvh_-_var(--header-height)_-_var(--tools-height))] min-h-[430px];
 }
-.minimap-slot {
-  @apply flex items-center flex-col sticky bottom-3 w-max mt-[calc(-1_*_var(--camera-space))] mb-0 mr-3 ml-auto z-4 pointer-events-none;
-}
 :is(.minimap-slot, .token-zoom) button {
   @apply pointer-events-auto font-mono text-[12px] leading-[normal] font-normal py-[5px] px-2 bg-paper;
-}
-.minimap-slot #minimap {
-  @apply w-[112px] h-19 p-[9px] mt-[5px];
 }

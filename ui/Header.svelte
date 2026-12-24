@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { costControl } from "../web/sheet-controls.ts";
   import { moreButton, menuAction } from "./Actions.svelte";
   import { labels } from "./labels.svelte.ts";
 
@@ -82,7 +83,7 @@
 
 <header
   class={[
-    "flex flex-wrap items-center gap-2 py-3",
+    "bg-panel border-b border-b-line border-t-2 border-t-accent flex flex-wrap items-center gap-2 py-3",
     live
       ? "relative z-20 has-[:popover-open]:z-auto justify-start pl-4 pr-(--header-end) md:pl-6"
       : "sticky top-0 z-15 justify-between px-4 md:px-6",
@@ -105,7 +106,7 @@
       <button
         hidden={!spending}
         id="spent"
-        class="control compact cost cursor-help max-[960px]:max-w-[30vw]"
+        class={[costControl, "cursor-help max-[960px]:max-w-[30vw]"]}
         aria-describedby="cost-details"
       >
         {spending}
@@ -138,7 +139,7 @@
   <nav
     id="menu"
     class={[
-      "fixed top-15 bottom-auto left-auto p-1.5 shadow-[0_10px_30px_#0006] max-h-[calc(100dvh_-_80px)] overflow-auto",
+      "bg-panel text-ink border border-line rounded-lg fixed top-15 bottom-auto left-auto p-1.5 shadow-[0_10px_30px_#0006] max-h-[calc(100dvh_-_80px)] overflow-auto",
       live
         ? "right-4 min-[960px]:right-(--header-end) w-max max-w-[calc(100vw-2*var(--space-4))]"
         : "right-4 w-[min(244px,_calc(100vw_-_32px))]",
@@ -293,7 +294,7 @@
       </label>
     {/if}
     <details id="appearance">
-      <summary>
+      <summary class="after:ms-auto">
         <svg aria-hidden="true" viewBox="0 0 24 24">
           <path
             d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 3v18M15 6v12M18 8v8"

@@ -26,9 +26,6 @@ details[open] > summary::after {
   rotate: 225deg;
   @apply mb-0;
 }
-#appearance summary::after {
-  @apply ms-auto;
-}
 #more:is(:hover, :focus-visible),
 header:has(#menu:popover-open) #more,
 :is(#menu, .token-menu) :is(button, a, summary):is(:hover, :focus-visible),
@@ -43,8 +40,7 @@ select:hover {
   ):not(:disabled) {
   @apply bg-[color-mix(in_srgb,_var(--a)_82%,_white)];
 }
-.entry .chip:hover,
-#connections:hover {
+.entry .chip:hover {
   @apply text-ink;
 }
 @media (prefers-reduced-motion: no-preference) {
