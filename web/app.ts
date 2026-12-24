@@ -20,7 +20,7 @@ import { transport } from "./transport.ts";
 import { comparison } from "./reference.ts";
 import { bindLabels, english, languageFor, translate } from "./language.ts";
 import { costPopover, costSummary } from "./costs.ts";
-import { label, impact } from "./events.ts";
+import { impact } from "./events.ts";
 import "../prototype/chrome.ts";
 import { reportDialog, investigationSheet } from "./panels.ts";
 import { installDrawers } from "../prototype/drawers.ts";
@@ -30,8 +30,7 @@ import { installLog, renderReport } from "./journal-view.ts";
 
 import { installTransfers } from "./transfers.ts";
 import { renderTokens } from "./tokens.ts";
-import { icon, nodeTypes } from "./icons.ts";
-import { element as $, node } from "./elements.ts";
+import { element as $ } from "./elements.ts";
 
 type MethodNode = {
   code: string;
@@ -103,17 +102,6 @@ document
   .prepend(header.querySelector(".byline")!);
 function tokens() {
   renderTokens($("tokens"), renderInspector);
-  const list = node("section", "");
-  list.className = "type-icons";
-  list.append(node("h3", "Node icons"));
-  for (const type of [...nodeTypes, "supports", "contradicts"]) {
-    const item = node("span", "");
-    const finding = type === "supports" || type === "contradicts";
-    item.innerHTML = finding ? icon("finding", type) : icon(type);
-    item.append(finding ? "Finding · " + type : label({ type }));
-    list.append(item);
-  }
-  $("tokens").append(list);
 }
 $("token-theme").onclick = () => {
   $<HTMLSelectElement>("theme").value =
