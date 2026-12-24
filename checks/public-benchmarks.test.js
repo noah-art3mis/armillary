@@ -50,3 +50,27 @@ test("failed loads can retry without leaking searches or case data", async () =>
   fails = false;
   assert.equal((await load("averitec")).samples.length, 1);
 });
+test("leaving a tab aborts the stalled response body and reopening starts a fresh load", async () => {
+  let started = Promise.withResolvers(),
+    attempts = 0;
+  const load = publicBenchmarks(async (_, options) => {
+    if (++attempts > 1) return new Response(sources["dev.json"]);
+    return {
+      ok: true,
+      json: () =>
+        new Promise((_, reject) => {
+          started.resolve(options.signal);
+          options.signal?.addEventListener("abort", () =>
+            reject(options.signal.reason),
+          );
+        }),
+    };
+  });
+  const controller = new AbortController();
+  const stalled = load("averitec", controller.signal);
+  const signal = await started.promise;
+  controller.abort();
+  assert.equal(signal?.aborted, true);
+  await assert.rejects(stalled);
+  assert.equal((await load("averitec")).samples.length, 1);
+});

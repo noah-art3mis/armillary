@@ -1,4 +1,5 @@
-import { datasets } from "./benchmarks.ts";
+import { publicCollection } from "./public-benchmarks.ts";
+import { datasets, credits } from "./benchmarks.ts";
 import { compareSample, sampleKey } from "./compare-sample.ts";
 import { renderReference } from "./reference.ts";
 
@@ -17,7 +18,7 @@ export function hostedControls(api, t, refresh) {
     );
   function update(details) {
     $("browse-averitec").hidden = false;
-    if (details) $("browse-averitec").title = t("Downloads from Hugging Face");
+    $("benchmark-provider").hidden = !details;
     if (!details) return;
     const changed = config?.email !== details.email;
     $("hosted-settings").hidden = false;
@@ -178,15 +179,28 @@ export function appendReference(container, state, api, t, hosted) {
     parent.append(node);
     return node;
   };
-  append("summary", t("Compare with " + dataset.name));
+  const summary = append("summary", t("Compare with " + dataset.name));
+  if (hosted)
+    append("small", " · " + t("Downloads from Hugging Face"), summary);
+  let pending;
+  let ready = false;
   section.ontoggle = async () => {
-    if (!section.open || section.childElementCount > 1) return;
+    if (!section.open) {
+      pending?.abort();
+      return;
+    }
+    if (ready) return;
+    const controller = new AbortController();
+    pending = controller;
+    section.replaceChildren(summary);
     const status = append("p", t("Loading"));
     try {
-      const reference = await compareSample(
-        state,
-        hosted ? undefined : (name, id) => api("/api/" + name + "/" + id),
+      const reference = await compareSample(state, async (name, id) =>
+        hosted
+          ? (await publicCollection(name, controller.signal)).references.get(id)
+          : api("/api/" + name + "/" + id),
       );
+      if (controller.signal.aborted) return;
       if (!reference) throw Error();
       status.textContent = "Armillary · " + t(reference.actual);
       append(
@@ -196,10 +210,8 @@ export function appendReference(container, state, api, t, hosted) {
           (reference.label ? t(reference.label) : t("No reference verdict")),
       );
       renderReference(section, reference, t);
-      const link = append("a", dataset.credit + " ↗");
-      link.href = dataset.url;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
+      section.append(...credits(dataset));
+      ready = true;
     } catch {
       status.textContent = t("Reference unavailable.");
     }

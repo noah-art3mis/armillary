@@ -16,6 +16,7 @@
     Live checks can send your text, files and evidence to OpenRouter and its
     model providers, and searches and URLs to Exa. Avoid sensitive material.
   </p>
+  <p>When you browse benchmark cases or compare a report, your browser downloads the dataset from Hugging Face. Hugging Face sees your IP address. Your browser filters the cases locally.</p>
 </dialog>
 <dialog id="settings" aria-labelledby="settings-title">
   <h3 id="settings-title">Settings</h3>

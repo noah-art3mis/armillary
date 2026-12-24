@@ -1,6 +1,6 @@
 import { publicCollection } from "./public-benchmarks.ts";
 import type { transport } from "./transport.ts";
-import { element as $, node, button } from "./elements.ts";
+import { element as $, node, button, externalLink } from "./elements.ts";
 import { icon } from "./icons.ts";
 import { showTooltip } from "./costs.js";
 import { renderReference, type Reference } from "./reference.ts";
@@ -27,6 +27,10 @@ export const datasets = [
   {
     id: "averitec",
     name: "AVeriTeC",
+    licence: [
+      "CC BY-NC 4.0",
+      "https://creativecommons.org/licenses/by-nc/4.0/",
+    ],
     credit: "AVeriTeC · Schlichtkrull et al.",
     columns: comparisonColumns,
     url: "https://fever.ai/dataset/averitec.html",
@@ -36,6 +40,7 @@ export const datasets = [
   {
     id: "druid",
     name: "DRUID",
+    licence: ["MIT", "https://opensource.org/license/mit"],
     credit: "DRUID · Hagström et al.",
     columns: [
       ["claimant", "Claimant or subject"],
@@ -64,6 +69,12 @@ export const datasets = [
       "Claims from multiple fact-checking publishers, each with its own rating system (dev set only).",
   },
 ];
+export function credits(dataset: (typeof datasets)[number]) {
+  const links = [externalLink(dataset.credit + " ↗", dataset.url)];
+  if (dataset.licence)
+    links.push(externalLink(dataset.licence[0], dataset.licence[1]));
+  return links;
+}
 export function installBenchmarks({
   hosted,
   api,
@@ -111,7 +122,11 @@ export function installBenchmarks({
   const resizeCases = new ResizeObserver(() => {
     if (benchmark.open) refresh?.();
   });
-  benchmark.onclose = () => resizeCases.disconnect();
+  let loading: AbortController | undefined;
+  benchmark.onclose = () => {
+    loading?.abort();
+    resizeCases.disconnect();
+  };
   $("close-benchmark").onclick = () => benchmark.close();
   $("browse-averitec").onclick = () => {
     $("menu").hidePopover();
@@ -120,6 +135,8 @@ export function installBenchmarks({
     loadCases();
   };
   async function loadCases() {
+    loading?.abort();
+    loading = new AbortController();
     const { id: dataset, description, url, columns } = selectedDataset;
     datasetTabs.forEach((tab, index) => {
       const selected = datasets[index] === selectedDataset;
@@ -130,19 +147,12 @@ export function installBenchmarks({
     });
     $("benchmark-description").querySelector("span")!.textContent =
       t(description);
-    const source = $("benchmark-description").querySelector("a")!;
-    source.href = url;
-    if (hosted()) {
-      source.textContent = selectedDataset.credit + " ↗";
-      const licence = $("benchmark-licence") as HTMLAnchorElement;
-      licence.hidden = dataset === "multifc-dev";
-      licence.href =
-        dataset === "averitec"
-          ? "https://creativecommons.org/licenses/by-nc/4.0/"
-          : "https://opensource.org/license/mit";
-      licence.textContent = dataset === "averitec" ? "CC BY-NC 4.0" : "MIT";
-    }
-
+    const links = $("benchmark-links");
+    links.replaceChildren(
+      ...(hosted()
+        ? credits(selectedDataset)
+        : [externalLink(t("Original benchmark"), url)]),
+    );
     const list = $("benchmark-list"),
       search = $<HTMLInputElement>("benchmark-search"),
       shuffle = $<HTMLButtonElement>("benchmark-shuffle"),
@@ -219,7 +229,7 @@ export function installBenchmarks({
     search.disabled = true;
     try {
       cases = hosted()
-        ? [...(await publicCollection(dataset)).samples]
+        ? [...(await publicCollection(dataset, loading.signal)).samples]
         : await api<Sample[]>("/api/" + dataset);
       if (!active()) return;
       search.disabled = false;

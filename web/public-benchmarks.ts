@@ -27,10 +27,12 @@ type Collection = { samples: Sample[]; references: Map<string, Reference> };
 async function download(
   name: string,
   request: typeof fetch,
+  signal?: AbortSignal,
 ): Promise<Collection> {
   const path = releases.get(name);
   if (!path) throw Error("Dataset unavailable");
   const response = await request("https://huggingface.co/" + path, {
+    signal,
     credentials: "omit",
     referrerPolicy: "no-referrer",
   });
@@ -63,16 +65,21 @@ async function download(
   return { samples, references };
 }
 export function publicBenchmarks(request = fetch) {
-  const pending = new Map<string, Promise<Collection>>();
-  return (name: string) => {
-    let load = pending.get(name);
-    if (!load) {
-      load = download(name, request).catch(() => {
-        pending.delete(name);
+  const cache = new Map<string, Promise<Collection>>();
+  return (name: string, signal?: AbortSignal) => {
+    const existing = cache.get(name);
+    if (existing) return existing;
+    const load = download(name, request, signal)
+      .then((collection) => {
+        cache.set(name, Promise.resolve(collection));
+        return collection;
+      })
+      .catch(() => {
+        if (cache.get(name) === load) cache.delete(name);
         throw Error("Dataset unavailable");
       });
-      pending.set(name, load);
-    }
+    // A view can cancel its own in-flight request without interrupting other views.
+    if (!signal) cache.set(name, load);
     return load;
   };
 }

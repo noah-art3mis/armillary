@@ -307,6 +307,7 @@
   "per day": "por dia",
   "One at a time": "Uma por vez",
   "Check your email. Open the link in this browser within 15 minutes.": "Confira seu e-mail. Abra o link neste navegador em até 15 minutos.",
+  "When you browse benchmark cases or compare a report, your browser downloads the dataset from Hugging Face. Hugging Face sees your IP address. Your browser filters the cases locally.": "Ao consultar casos de referência ou comparar um relatório, seu navegador baixa os dados do Hugging Face. O Hugging Face vê seu endereço IP. O navegador filtra os casos localmente.",
   "Downloads from Hugging Face": "Baixa dados do Hugging Face",
   "Compare with DRUID": "Comparar com DRUID",
   "Compare with MultiFC": "Comparar com MultiFC",

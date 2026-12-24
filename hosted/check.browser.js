@@ -178,6 +178,7 @@ async (page) => {
   await page.click("#close-saved");
   await page.click("#more");
   await page.click("#advanced summary");
+  await page.locator("#benchmark-provider").waitFor();
   await page.click("#browse-averitec");
   await page
     .getByRole("button", { name: "Use as example", exact: true })
@@ -188,6 +189,23 @@ async (page) => {
     (await page.inputValue("#claim")) === "North Bay Airport closed." &&
       (await page.getAttribute("#sample-id", "data-id")) === "averitec-0",
     "Lost hosted sample identity",
+  );
+  let sample;
+  await page.route(
+    "**/api/cases",
+    async (route) => {
+      sample = route.request().postDataJSON();
+      await route.fulfill({ status: 400, json: { error: "Fixture" } });
+    },
+    { times: 1 },
+  );
+  await page.click("#begin");
+  await page.locator("#error").waitFor();
+  check(
+    sample.sampleId === "averitec-0" &&
+      sample.endPublishedDate === "2025-05-13T00:00:00.000Z" &&
+      !JSON.stringify(sample).includes("Refuted"),
+    "Sample identity, cutoff or answer separation failed",
   );
   await page.unroute("**/api/config");
   await page.unroute("https://huggingface.co/**");
@@ -330,6 +348,38 @@ async (page) => {
     );
     await page.goto(origin + "/#case=" + id);
     await page.waitForSelector("#status strong");
+    const state = await (
+      await page.request.get(origin + "/api/cases/" + id)
+    ).json();
+    state.sampleId = "averitec-0";
+    await page.route("**/api/cases/" + id, (route) =>
+      route.fulfill({ json: state }),
+    );
+    let attempts = 0;
+    await page.route("https://huggingface.co/**", (route) =>
+      route.fulfill({
+        status: ++attempts === 1 ? 503 : 200,
+        headers: { "access-control-allow-origin": "*" },
+        json: [{ claim: state.title, label: "Reference label" }],
+      }),
+    );
+    await page.reload();
+    await page.click("#open-report");
+    const compare = page
+      .locator("#report details summary")
+      .filter({ hasText: "Compare with AVeriTeC" });
+    await compare.click();
+    await page.getByText("Reference unavailable.", { exact: true }).waitFor();
+    await compare.click();
+    await compare.click();
+    await page
+      .getByText("AVeriTeC · Reference label", { exact: true })
+      .waitFor();
+    check(
+      await page.isVisible('#report a[href*="creativecommons.org"]'),
+      "Missing licence",
+    );
+    await page.keyboard.press("Escape");
     await page.locator("#node-claim").hover();
     await page.click("#citation-preview [data-pin]");
     await page.waitForSelector(".pinned-card");
@@ -340,10 +390,10 @@ async (page) => {
     "Airport fixture failed",
   );
   await page.click("#more");
-  check(
-    (await page.innerText("#copy-link")).includes("private case link"),
-    "Wrong hosted case link label",
-  );
+  await page
+    .locator("#copy-link")
+    .filter({ hasText: "private case link" })
+    .waitFor();
 
   await page.click("#advanced summary");
   await page.waitForSelector("#advanced[open] #download");
