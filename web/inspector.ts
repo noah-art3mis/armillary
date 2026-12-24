@@ -233,7 +233,10 @@ export function createInspector({
           preview: true,
           pin: pinAction(id, $("citation-preview")),
         });
-        return report.open ? report : $("workbench");
+        return (
+          b.closest<HTMLDialogElement>("dialog[open]") ??
+          (report.open ? report : $("workbench"))
+        );
       },
       result,
     );

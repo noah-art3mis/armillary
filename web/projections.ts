@@ -104,24 +104,27 @@ export function categories(state: View, t: Translate, view: Assessment) {
     ids: [e.id],
     fields: [e.url, ...Object.values(e.roles ?? {})],
   });
-  const names = new Set([
-    "subject",
-    "object",
-    "speaker",
-    "participants",
-    "location",
-  ]);
+  const group = (role: string) => {
+    if (role === "subject") return "Subjects";
+    if (role === "object") return "Objects";
+    return ["speaker", "participants", "location"].includes(role)
+      ? "Entities"
+      : "Mentions";
+  };
+  const mentions = (key: string): [string, Row[]] => [
+    key,
+    entities
+      .filter((e) => group(e.role) === key)
+      .map((e) => ({
+        label: term(e.role, t),
+        text: e.label,
+        ids: e.assertions,
+      })),
+  ];
   const groups: [string, Row[]][] = [
-    [
-      "Entities",
-      entities
-        .filter((e) => names.has(e.role))
-        .map((e) => ({
-          label: term(e.role, t),
-          text: e.label,
-          ids: e.assertions,
-        })),
-    ],
+    mentions("Subjects"),
+    mentions("Objects"),
+    mentions("Entities"),
     ["Events", assertions.filter((e) => e.frame === "event").map(item)],
     ["Documents", documents.map(item)],
     ["Assertions", assertions.filter((e) => e.frame !== "event").map(item)],
@@ -132,16 +135,7 @@ export function categories(state: View, t: Translate, view: Assessment) {
         .filter((e) => e.type === "gap")
         .map((e) => ({ ...item(e), label: t("Gap") })),
     ],
-    [
-      "Mentions",
-      entities
-        .filter((e) => !names.has(e.role))
-        .map((e) => ({
-          label: term(e.role, t),
-          text: e.label,
-          ids: e.assertions,
-        })),
-    ],
+    mentions("Mentions"),
     [
       "Compare assertions",
       matches.map((m) => ({
