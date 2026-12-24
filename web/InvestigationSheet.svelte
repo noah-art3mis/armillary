@@ -137,59 +137,61 @@
   loop
   class="flex min-h-0 flex-1 flex-col"
 >
-  <Tabs.List
-    aria-label={t("Investigation log")}
-    class="mx-3.5 flex rounded-lg bg-(--paper) p-[3px]"
-  >
-    {#each ["Log", "Nodes"] as name}
-      <Tabs.Trigger
-        value={name.toLowerCase()}
-        class="flex-1 rounded-md p-1.5 text-[14px] text-(--muted) aria-selected:bg-[color-mix(in_srgb,var(--a)_14%,var(--paper))] aria-selected:text-(--a)"
-      >
-        {t(name)}
-      </Tabs.Trigger>
-    {/each}
-  </Tabs.List>
-  <label class="case-search relative mx-3.5 my-2.5 grid min-w-0">
-    <span
-      class="pointer-events-none absolute start-2 flex self-center text-(--muted)"
+  {#if open}
+    <Tabs.List
+      aria-label={t("Investigation log")}
+      class="mx-3.5 flex rounded-lg bg-(--paper) p-[3px]"
     >
-      {@html icon("search", undefined)}
-    </span>
-    <input
-      type="search"
-      class="h-full min-h-(--compact-height) w-full min-w-0 rounded-(--radius-control) p-1 ps-7 [font:14px/1.3_var(--font-body)] text-ellipsis text-(--ink)"
-      aria-label={t("Search this case")}
-      placeholder={t("Search this case")}
-      bind:value={query}
-      oninput={() => (cursor = -1)}
-      onkeydown={(event) => {
-        if (event.key === "Escape") event.preventDefault();
-        if (event.key === "Enter" && term && results?.matches.length) {
-          event.preventDefault();
-          choose(results.matches[(cursor + 1) % results.matches.length]);
-          if (open) event.currentTarget.focus();
-        }
-      }}
-    />
-  </label>
-  {#if nodes}
-    <div class="node-order flex gap-1.5 px-3.5 pb-3">
-      {#each ["type", "path"] as key}
-        <button
-          type="button"
-          class="flex-1 px-[3px] py-[5px] [font:13px/1.3_var(--font-body)] aria-pressed:border-(--a) aria-pressed:text-(--a)"
-          id={"order-" + key}
-          aria-pressed={order === key}
-          onclick={() => {
-            order = key === "type" ? "type" : "path";
-            cursor = -1;
-          }}
+      {#each ["Log", "Nodes"] as name}
+        <Tabs.Trigger
+          value={name.toLowerCase()}
+          class="flex-1 rounded-md p-1.5 text-[14px] text-(--muted) aria-selected:bg-[color-mix(in_srgb,var(--a)_14%,var(--paper))] aria-selected:text-(--a)"
         >
-          {t(key === "type" ? "By type" : "In order")}
-        </button>
+          {t(name)}
+        </Tabs.Trigger>
       {/each}
-    </div>
+    </Tabs.List>
+    <label class="case-search relative mx-3.5 my-2.5 grid min-w-0">
+      <span
+        class="pointer-events-none absolute start-2 flex self-center text-(--muted)"
+      >
+        {@html icon("search", undefined)}
+      </span>
+      <input
+        type="search"
+        class="h-full min-h-(--compact-height) w-full min-w-0 rounded-(--radius-control) p-1 ps-7 [font:14px/1.3_var(--font-body)] text-ellipsis text-(--ink)"
+        aria-label={t("Search this case")}
+        placeholder={t("Search this case")}
+        bind:value={query}
+        oninput={() => (cursor = -1)}
+        onkeydown={(event) => {
+          if (event.key === "Escape") event.preventDefault();
+          if (event.key === "Enter" && term && results?.matches.length) {
+            event.preventDefault();
+            choose(results.matches[(cursor + 1) % results.matches.length]);
+            if (open) event.currentTarget.focus();
+          }
+        }}
+      />
+    </label>
+    {#if nodes}
+      <div class="node-order flex gap-1.5 px-3.5 pb-3">
+        {#each ["type", "path"] as key}
+          <button
+            type="button"
+            class="flex-1 px-[3px] py-[5px] [font:13px/1.3_var(--font-body)] aria-pressed:border-(--a) aria-pressed:text-(--a)"
+            id={"order-" + key}
+            aria-pressed={order === key}
+            onclick={() => {
+              order = key === "type" ? "type" : "path";
+              cursor = -1;
+            }}
+          >
+            {t(key === "type" ? "By type" : "In order")}
+          </button>
+        {/each}
+      </div>
+    {/if}
   {/if}
   <Tabs.Content value="log" class="flex min-h-0 flex-1 flex-col">
     <!-- The journal renderer owns these children. Keep its scroll and selection across tabs. -->

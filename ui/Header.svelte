@@ -5,7 +5,10 @@
 </script>
 
 <header
-  class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 md:px-6"
+  class={[
+    "flex flex-wrap items-center gap-2 py-3",
+    live ? "pl-4 pr-(--header-end) md:pl-6" : "justify-between px-4 md:px-6",
+  ]}
 >
   <h1>
     <a href="#start" class="flex items-center gap-2">
