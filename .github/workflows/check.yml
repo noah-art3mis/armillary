@@ -14,6 +14,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run build:local
+      - run: node checks/development.ts
       - run: node checks/distribution.ts
       - run: npm run check
       - run: npm test
