@@ -1,210 +1,148 @@
 #methodology {
-  padding: 20px clamp(14px, 3vw, 52px);
-  max-width: 1800px;
-  @apply m-auto;
+  @apply py-5 px-[clamp(14px,_3vw,_52px)] max-w-[1800px] m-auto;
 }
 #methodology > a {
-  font-size: 14px;
+  @apply text-[14px];
 }
 .method-heading,
 .method-camera {
-  @apply flex items-center flex-wrap;
-  gap: 8px;
+  @apply flex items-center flex-wrap gap-2;
 }
 .method-heading {
-  margin: 12px 0 18px;
+  @apply mt-3 mb-4.5 mx-0;
 }
 .method-heading h1 {
-  @apply mr-auto;
-  font-size: clamp(26px, 3vw, 44px);
-  @apply text-balance;
+  @apply mr-auto text-[clamp(26px,_3vw,_44px)] text-balance;
 }
 .method-body {
-  @apply grid;
-  grid-template-columns: minmax(0, 1fr) clamp(280px, 24vw, 360px);
-  gap: 20px;
+  @apply grid grid-cols-[minmax(0,_1fr)_clamp(280px,_24vw,_360px)] gap-5;
 }
 #method-toggle {
   @apply hidden;
 }
 #method-outline {
-  @apply overflow-auto overscroll-contain;
-  border-left: 1px solid var(--line);
-  padding-inline: 14px 4px;
-  height: max(550px, calc(100dvh - 148px));
+  @apply overflow-auto overscroll-contain border-l border-l-line ps-3.5 pe-1 h-[max(550px,_calc(100dvh_-_148px))];
 }
 #method-outline section {
-  margin-top: 12px;
+  @apply mt-3;
 }
 #method-outline .chip {
-  @apply block w-full whitespace-normal text-left;
-  font: 600 15px/1.35 Plex;
-  @apply text-ink;
-  padding: 6px 10px;
-  @apply m-0;
-  border: none;
-  background: none;
+  @apply block w-full whitespace-normal text-left font-body text-[15px] leading-[1.35] font-semibold text-ink py-1.5 px-2.5 m-0 border-0 bg-none bg-transparent;
 }
 #method-outline ul {
-  margin: 2px 0 0 12px;
-  border-left: 1px solid var(--line);
-  padding-left: 6px;
+  @apply mt-0.5 mb-0 mr-0 ml-3 border-l border-l-line pl-1.5;
 }
 #method-outline li .chip {
-  font: 14px/1.4 Plex;
-  @apply text-muted;
-  padding-block: 5px;
+  @apply font-body text-[14px] leading-[1.4] font-normal text-muted py-[5px];
 }
 #method-outline .chip:is(:hover, :focus-visible, [aria-current="true"]) {
-  background: color-mix(in srgb, var(--a) 9%, var(--panel));
-  @apply text-accent;
+  @apply bg-[color-mix(in_srgb,_var(--a)_9%,_var(--panel))] text-accent;
 }
 #methodology .graph-controls {
   @apply relative top-auto;
 }
 #citation-preview, .pinned-card {
-  @apply fixed m-0 inset-auto;
-  width: min(460px, 94vw);
-  max-height: min(53dvh, 480px);
-  @apply overflow-auto;
-  padding: var(--space-3, 16px);
-  @apply text-ink;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control, 6px);
-  font: 14px/1.5 var(--font-body, Plex);
-  @apply wrap-anywhere overscroll-contain;
+  @apply fixed m-0 inset-auto w-[min(460px,_94vw)] max-h-[min(53dvh,_480px)] overflow-auto p-[var(--space-3,_16px)] text-ink bg-panel border border-line rounded-[var(--radius-control,_6px)] font-body text-[14px] leading-[1.5] font-normal wrap-anywhere overscroll-contain;
   translate: none;
   transition: none;
-  box-shadow: 0 10px 30px #0007;
+  @apply shadow-[0_10px_30px_#0007];
 }
 #methodology .map {
-  height: calc(100dvh - 248px);
-  min-height: 450px;
+  @apply h-[calc(100dvh_-_248px)] min-h-[450px];
 }
 #methodology .map .point small {
-  @apply whitespace-normal;
-  width: max-content;
-  max-width: 154px;
-  @apply text-center;
+  @apply whitespace-normal w-max max-w-[154px] text-center;
 }
 #methodology .glyph svg {
-  width: 24px;
-  height: 24px;
+  @apply w-6 h-6;
 }
 #methodology .chip svg,
 #relationships .chip svg {
-  @apply inline-block;
-  vertical-align: middle;
-  margin-right: 6px;
-  width: 16px;
-  height: 16px;
+  @apply inline-block align-middle mr-1.5 w-4 h-4;
 }
 #methodology #detail {
-  max-height: min(53dvh, 480px);
-  @apply overflow-auto;
+  @apply max-h-[min(53dvh,_480px)] overflow-auto;
 }
 #methodology #inspector {
-  outline: none;
+  @apply outline-none;
 }
 #methodology .canvas {
   @apply relative;
 }
 #methodology .map[data-view="Pyramid"] .point .glyph svg {
-  width: 16px;
-  height: 16px;
+  @apply w-4 h-4;
 }
 #methodology .map[data-view="Pyramid"] .point {
-  width: min(226px, 65%);
+  @apply w-[min(226px,_65%)];
 }
 #methodology .map .point[aria-pressed="true"] {
   @apply border-accent;
 }
 #methodology .token-inspector :is(p, h3),
 #methodology #inspector :is(p, h3) {
-  margin-block: 6px;
+  @apply my-1.5;
 }
 .method-camera {
-  @apply justify-center;
-  padding: 10px;
+  @apply justify-center p-2.5;
 }
 .method-camera button {
-  font: 13px Mono;
+  @apply font-mono text-[13px] leading-[normal] font-normal;
 }
 .method-camera [data-camera="minimap"] {
-  width: 80px;
-  height: 48px;
-  padding: 1px;
+  @apply w-20 h-12 p-[1px];
 }
 .method-camera svg {
   @apply w-full h-full;
 }
 .method-camera line {
-  stroke: var(--muted);
+  @apply stroke-muted;
 }
 .method-camera circle {
-  fill: var(--muted);
+  @apply fill-muted;
 }
 .method-camera circle.selected {
-  fill: var(--a);
+  @apply fill-accent;
 }
 .method-camera rect {
-  stroke: var(--a);
-  fill: none;
+  @apply stroke-accent fill-none;
 }
 #methodology .map .point[data-kind="Idea"] .metadata {
   @apply text-accent;
 }
 #methodology .map .edge {
-  stroke: var(--muted);
-  @apply opacity-65;
+  @apply stroke-muted opacity-65;
 }
 #methodology .map .edge.on-path {
-  stroke: var(--a);
-  @apply opacity-100;
+  @apply stroke-accent opacity-100;
 }
 @media (max-width: 850px) {
   #method-toggle {
-    @apply block;
-    float: right;
-    padding: 4px 8px;
-    font: 12px Mono;
+    @apply block float-right py-1 px-2 font-mono text-[12px] leading-[normal] font-normal;
   }
   #method-outline {
-    @apply fixed;
-    inset: 0 0 0 auto;
-    @apply m-0;
-    background: var(--panel);
-    width: min(340px, 90vw);
-    height: 100dvh;
-    padding: 16px;
-    border: 0;
-    border-left: 1px solid var(--line);
+    @apply fixed top-0 right-0 bottom-0 left-auto m-0 bg-panel w-[min(340px,_90vw)] h-[100dvh] p-4 border-0 border-l border-l-line;
   }
   #method-outline::backdrop {
-    background: #0006;
+    @apply bg-[#0006];
   }
   .method-body {
     @apply block;
   }
   #methodology .map {
-    height: calc(100dvh - 248px);
-    min-height: 360px;
+    @apply h-[calc(100dvh_-_248px)] min-h-[360px];
   }
   .method-camera {
-    gap: 4px;
-    padding: 6px 0;
+    @apply gap-1 py-1.5 px-0;
   }
   .method-camera button {
-    padding: 6px;
+    @apply p-1.5;
   }
   .method-camera [data-camera="minimap"] {
-    width: 56px;
-    height: 36px;
+    @apply w-14 h-9;
   }
   .method-heading {
     clear: both;
-    margin: 12px 0;
+    @apply my-3 mx-0;
   }
   .method-heading h1 {
     @apply w-full;

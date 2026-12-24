@@ -1,136 +1,112 @@
 blockquote {
-  font-size: clamp(19px, 1.5vw, 25px);
-  margin: 6px 0;
-  @apply wrap-anywhere;
+  @apply text-[clamp(19px,_1.5vw,_25px)] my-1.5 mx-0 wrap-anywhere;
 }
 a,
 code {
   @apply text-accent;
 }
 a {
-  text-decoration: underline;
+  @apply underline;
 }
 
 dialog {
-  max-width: min(90vw, 600px);
-  @apply m-auto;
-  color: #171d23;
-  background: #fffbef;
-  padding: 28px;
+  @apply max-w-[min(90vw,_600px)] m-auto text-[#171d23] bg-[#fffbef] p-7;
 }
 dialog::backdrop {
-  background: #000a;
+  @apply bg-[#000a];
 }
 
 #source-dialog,
 #benchmark-reference,
 #report,
 #menu {
-  background: var(--panel);
-  @apply text-ink;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  @apply bg-panel text-ink border border-line rounded-lg;
 }
 #report h3 {
   @apply mt-0;
 }
 #copy-report {
-  @apply flex-none;
-  background: var(--a);
-  @apply text-paper;
+  @apply flex-none bg-accent text-paper;
 }
 #menu {
-  @apply fixed;
-  inset: 60px 16px auto auto;
-  padding: 6px;
+  @apply fixed top-15 right-4 bottom-auto left-auto p-1.5;
 }
 #appearance label {
-  @apply flex justify-between items-center;
-  gap: 20px;
+  @apply flex justify-between items-center gap-5;
 }
 #appearance label + label {
-  margin-top: 10px;
+  @apply mt-2.5;
 }
 
 dialog h3 {
-  margin-top: 18px;
+  @apply mt-4.5;
 }
 @media (max-width: 1100px) {
   .map {
-    height: 780px;
+    @apply h-[780px];
   }
   .map[data-view="Pyramid"] .point {
-    padding: 8px;
+    @apply p-2;
   }
   .summary {
-    font-size: 14px;
+    @apply text-[14px];
   }
   .metadata {
-    font-size: 9px;
+    @apply text-[9px];
   }
 }
 @media (max-width: 640px) {
   h1 {
-    font-size: 20px;
+    @apply text-[20px];
   }
   h1 svg {
-    width: 26px;
-    height: 26px;
+    @apply w-6.5 h-6.5;
   }
   select {
-    padding: 7px 3px;
-    font-size: 11px;
+    @apply py-[7px] px-[3px] text-[11px];
   }
   button {
-    padding: 8px;
-    font-size: 14px;
+    @apply p-2 text-[14px];
   }
   [data-layout] {
-    padding: 9px 6px;
-    font-size: 11px;
+    @apply py-[9px] px-1.5 text-[11px];
   }
   header nav:where(:not(#menu)) > :is(a, button) {
-    font-size: 11px;
+    @apply text-[11px];
   }
   .map {
-    height: 630px;
+    @apply h-[630px];
   }
   .map[data-view="Pyramid"] {
-    height: 890px;
+    @apply h-[890px];
   }
   .map[data-view="Pyramid"] .point {
-    width: 30%;
-    padding: 7px 4px;
+    @apply w-[30%] py-[7px] px-1;
   }
   .map[data-view="Pyramid"]
     .point:is([data-kind="Main claim"], [data-kind="Source"]) {
-    width: 58%;
+    @apply w-[58%];
   }
   .map[data-view="Pyramid"] .summary {
-    font-size: 12px;
-    @apply wrap-anywhere;
+    @apply text-[12px] wrap-anywhere;
   }
   .metadata {
-    font-size: 9px;
-    @apply wrap-anywhere;
+    @apply text-[9px] wrap-anywhere;
   }
   .map:not([data-view="Pyramid"]) .point {
-    max-width: 44px;
-    max-height: 44px;
+    @apply max-w-11 max-h-11;
   }
   .map:not([data-view="Pyramid"]) .point[data-kind="Source"] {
-    max-width: 52px;
-    max-height: 52px;
+    @apply max-w-13 max-h-13;
   }
   .point small {
-    font-size: 10px;
+    @apply text-[10px];
   }
   #detail {
-    font-size: 14px;
-    padding: 12px;
+    @apply text-[14px] p-3;
   }
   #detail blockquote {
-    font-size: 17px;
+    @apply text-[17px];
   }
 }
 .map:not([data-view="Pyramid"]) .point:is(:hover, :focus-visible, .preview) {
@@ -142,25 +118,13 @@ dialog h3 {
 .close,
 button[data-pin] {
   --icon-target: 44px;
-  @apply absolute;
-  top: 4px;
-  right: 4px;
-  @apply grid place-items-center;
-  background: transparent;
-  @apply text-ink;
-  width: var(--icon-target);
-  height: var(--icon-target);
-  @apply p-0;
-  border: 0;
+  @apply absolute top-1 right-1 grid place-items-center bg-transparent text-ink w-(--icon-target) h-(--icon-target) p-0 border-0;
 }
 .close::before,
 .close::after {
   content: "";
   grid-area: 1 / 1;
-  width: 16px;
-  height: 1.5px;
-  border-radius: 1px;
-  background: currentColor;
+  @apply w-4 h-[1.5px] rounded-[1px] bg-current;
   rotate: 45deg;
 }
 .close::after {
@@ -169,46 +133,32 @@ button[data-pin] {
 #report-title,
 #relations-title,
 #detail-title {
-  @apply block;
-  padding-right: 36px;
+  @apply block pr-9;
 }
 .close:hover,
 button[data-pin]:hover {
-  background: color-mix(in srgb, currentColor 10%, transparent);
+  @apply bg-[color-mix(in_srgb,_currentColor_10%,_transparent)];
 }
 #relations {
-  background: var(--panel);
-  @apply text-ink;
-  width: min(92vw, 550px);
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  @apply bg-panel text-ink w-[min(92vw,_550px)] border border-line rounded-lg;
 }
 #relations h3 {
-  margin: 6px 0 20px;
+  @apply mt-1.5 mb-5 mx-0;
 }
 #relations h4 {
-  font: 12px Mono;
-  @apply text-accent;
-  margin: 18px 0 6px;
+  @apply font-mono text-[12px] leading-[normal] font-normal text-accent mt-4.5 mb-1.5 mx-0;
 }
 #relations p {
-  margin-bottom: 8px;
+  @apply mb-2;
 }
 #connections {
-  @apply p-0;
-  border: 0;
-  @apply text-accent;
-  background: none;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  @apply p-0 border-0 text-accent bg-none bg-transparent underline underline-offset-[3px];
 }
 .graph-controls {
-  padding-inline: 8px;
+  @apply px-2;
 }
 .graph-controls button {
-  @apply pointer-events-auto;
-  font: 12px Mono;
-  padding: 8px 10px;
+  @apply pointer-events-auto font-mono text-[12px] leading-[normal] font-normal py-2 px-2.5;
 }
 #pan-mode {
   @apply hidden;
@@ -223,5 +173,5 @@ button[data-pin]:hover {
 }
 .map.panning,
 .map.panning .point {
-  touch-action: none;
+  @apply touch-none;
 }

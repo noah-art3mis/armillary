@@ -12,26 +12,18 @@
   ) {
   @apply opacity-100;
   outline: var(--focus-ring);
-  outline-offset: var(--focus-gap);
-  @apply z-5 overflow-visible;
+  @apply outline-offset-[var(--focus-gap)] z-5 overflow-visible;
 }
 #example .map .point[data-agent] {
   @apply overflow-visible z-4;
 }
 #example .map .point[data-agent]::before {
   content: "";
-  @apply absolute;
-  right: -10px;
-  top: -10px;
-  @apply rounded-full;
-  width: 23px;
-  height: 23px;
-  border: 2px solid var(--panel);
+  @apply absolute right-[-10px] top-[-10px] rounded-full w-[23px] h-[23px] border-2 border-panel;
   background: var(--a)
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23091215' stroke-width='2.2'%3E%3Cpath d='M2 12Q12 -4 22 12Q12 28 2 12Z'/%3E%3Ccircle cx='12' cy='12' r='3' fill='%23091215'/%3E%3C/svg%3E")
     center/17px no-repeat;
-  box-shadow: 0 0 12px #3ad6e646;
-  @apply z-5;
+  @apply shadow-[0_0_12px_#3ad6e646] z-5;
 }
 
 .canvas:has(.case-results summary:is(:hover, :focus-visible))
@@ -48,57 +40,42 @@
   @apply basis-full min-w-0;
 }
 .frame-fields {
-  @apply grid;
-  gap: var(--space-1) var(--space-3);
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  @apply my-3;
-  font: 14px/1.45 var(--font-body);
-  @apply wrap-anywhere;
+  @apply grid gap-y-(--space-1) gap-x-(--space-3) grid-cols-[minmax(0,_1fr)_minmax(0,_2fr)] my-3 font-body text-[14px] leading-[1.45] font-normal wrap-anywhere;
 }
 .frame-fields dt {
   @apply text-muted;
 }
 
 .frame-check {
-  padding-inline-start: var(--space-3);
+  @apply ps-(--space-3);
   border-inline-start: 1px solid var(--line);
-  @apply my-2;
-  font: 14px/1.4 var(--font-body);
+  @apply my-2 font-body text-[14px] leading-[1.4] font-normal;
 }
 .frame-check strong {
   @apply text-muted font-medium;
 }
 
 #notes .case-results .case-match {
-  @apply grid;
-  gap: 3px;
-  @apply text-left whitespace-normal wrap-anywhere flex-none h-auto w-full p-0 m-0;
-  border: 0;
-  font: 14px/1.45 var(--font-body);
+  @apply grid gap-[3px] text-left whitespace-normal wrap-anywhere flex-none h-auto w-full p-0 m-0 border-0 font-body text-[14px] leading-[1.45] font-normal;
 }
 #notes .case-results .case-match:hover strong {
   @apply text-accent;
 }
 
 .case-results summary {
-  @apply flex items-center gap-2 cursor-pointer;
-  font: 500 11px/1.4 var(--font-body);
-  @apply text-muted uppercase;
-  letter-spacing: 0.08em;
-  padding: 9px 4px 0;
+  @apply flex items-center gap-2 cursor-pointer font-body text-[11px] leading-[1.4] font-medium text-muted uppercase tracking-[0.08em] pt-[9px] pb-0 px-1;
 }
 .case-results summary strong,
 .case-results summary span {
   font: inherit;
-  color: inherit;
+  @apply text-inherit;
 }
 .case-results summary:hover,
 .case-results summary:focus-visible {
   @apply text-accent;
 }
 .case-results summary span {
-  margin-inline-end: auto;
-  font-family: var(--font-mono);
+  @apply me-auto font-mono;
 }
 
 .case-row,
@@ -107,29 +84,25 @@
 }
 .case-row {
   --row-inset: var(--space-2);
-  padding: var(--row-inset) 4px;
+  @apply py-(--row-inset) px-1;
 }
 .case-results:not([data-nodes]) .case-row {
-  border-bottom: 1px solid var(--line);
+  @apply border-b border-b-line;
 }
 #notes .case-row .excerpt,
 #notes .excerpt-wrap .excerpt {
-  display: flow-root;
-  @apply w-full;
-  max-height: var(--preview-height, 3lh);
-  @apply overflow-hidden m-0 text-left wrap-anywhere;
+  @apply flow-root w-full max-h-[var(--preview-height,_3lh)] overflow-hidden m-0 text-left wrap-anywhere;
 }
 #notes .case-row .excerpt {
   font: inherit;
   @apply text-ink;
 }
 #notes .case-row .excerpt > * {
-  font-size: inherit;
-  @apply block;
+  @apply text-[inherit] block;
 }
 #notes .reading .excerpt,
 #notes .excerpt:focus-within:not(button) {
-  max-height: none;
+  @apply max-h-none;
 }
 #notes .excerpt-wrap > button.excerpt {
   --preview-height: 5lh;
@@ -137,9 +110,7 @@
 /* Reserve space for the action only on the last visible line. */
 #notes .excerpt.has-overflow::before {
   content: "";
-  float: right;
-  width: var(--link-space, 0);
-  height: var(--preview-height, 3lh);
+  @apply float-right w-[var(--link-space,_0)] h-[var(--preview-height,_3lh)];
   shape-outside: inset(calc(var(--preview-height, 3lh) - 1lh) 0 0);
 }
 #notes .reading .excerpt::before {
@@ -149,17 +120,10 @@
   @apply absolute right-0 bottom-0;
 }
 :is(#notes, #tokens) button.read-more {
-  @apply text-accent;
-  font: 13px/1.4 var(--font-body);
-  padding: 0 0 0 var(--space-1);
-  border: 0;
-  background: none;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  @apply text-accent font-body text-[13px] leading-[1.4] font-normal py-0 pr-0 pl-(--space-1) border-0 bg-none bg-transparent underline underline-offset-[2px];
 }
 #notes .case-row button.read-more {
-  right: 4px;
-  bottom: var(--row-inset);
+  @apply right-1 bottom-(--row-inset);
 }
 #notes .reading button.read-more {
   @apply static block ml-auto;
@@ -168,19 +132,13 @@
   @apply m-0;
 }
 #conversation[data-view="list"] .journal-item.entry {
-  margin: 0 14px;
-  padding: 8px 4px;
-  border-bottom: 1px solid var(--line);
-  gap: 3px;
-  font: 14px/1.45 var(--font-body);
-  @apply text-muted;
+  @apply my-0 mx-3.5 py-2 px-1 border-b border-b-line gap-[3px] font-body text-[14px] leading-[1.45] font-normal text-muted;
 }
 #conversation[data-view="list"] .journal-item.entry::before {
   content: none;
 }
 #conversation[data-view="list"] .journal-item.entry .excerpt-wrap > .chip {
-  font: 600 14px/1.35 var(--font-body);
-  @apply text-accent;
+  @apply font-body text-[14px] leading-[1.35] font-semibold text-accent;
 }
 #notes .case-row strong {
   @apply text-accent;

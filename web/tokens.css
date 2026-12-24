@@ -1,36 +1,26 @@
 #tokens:not([hidden]) {
-  @apply grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  @apply gap-6;
-  width: min(100% - 2 * var(--space-4), 1040px);
-  margin: var(--space-6) auto;
-  @apply pb-6 wrap-anywhere;
+  @apply grid grid-cols-[repeat(2,_minmax(0,_1fr))] gap-6 w-[min(100%_-_2_*_var(--space-4),_1040px)] my-(--space-6) mx-auto pb-6 wrap-anywhere;
 }
 #tokens > section {
   @apply grid;
   align-content: start;
-  @apply gap-4 p-5;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background: var(--panel);
+  @apply gap-4 p-5 border border-line rounded-[var(--radius-control)] bg-panel;
 }
 #tokens > :is(h2, .token-audit, .token-controls, .token-colors),
 #tokens > .token-colors h3 {
-  grid-column: 1/-1;
+  @apply col-span-full;
 }
 #tokens code {
   @apply block text-muted;
 }
 #tokens .token-audit {
-  grid-template-columns: 1fr auto;
-  @apply items-center;
+  @apply grid-cols-[1fr_auto] items-center;
 }
 #tokens .token-audit [role="status"] {
-  grid-column: 1/-1;
+  @apply col-span-full;
 }
 #tokens :is(.token-audit li, .token-audit details) {
-  @apply py-2 mt-2;
-  border-top: 1px solid var(--line);
+  @apply py-2 mt-2 border-t border-t-line;
 }
 #tokens .token-audit li code {
   @apply text-accent;
@@ -39,37 +29,29 @@
   @apply flex items-center gap-2 flex-wrap;
 }
 #tokens .token-controls code {
-  flex: 0 0 15rem;
+  @apply flex-[0_0_15rem];
 }
 #tokens .token-controls :is(input, select) {
   @apply max-w-full;
 }
 #tokens .token-colors {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  @apply grid-cols-[repeat(auto-fit,_minmax(min(100%,_11rem),_1fr))];
 }
 #tokens .token-colors span {
-  @apply block;
-  height: var(--control-height);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  @apply mb-2;
+  @apply block h-(--control-height) border border-line rounded-[var(--radius-control)] mb-2;
 }
 #tokens .token-type code {
   @apply mt-1;
 }
 #tokens .token-space > div {
-  @apply grid;
-  grid-template-columns: minmax(0, 1fr) var(--space-6) 4em;
-  @apply gap-4 items-center;
+  @apply grid grid-cols-[minmax(0,_1fr)_var(--space-6)_4em] gap-4 items-center;
 }
 #tokens .token-space span {
-  @apply h-4;
-  background: var(--a);
+  @apply h-4 bg-accent;
 }
 @media (max-width: 760px) {
   #tokens:not([hidden]) {
-    grid-template-columns: minmax(0, 1fr);
-    @apply gap-4;
+    @apply grid-cols-1 gap-4;
   }
   #tokens .token-controls code {
     @apply basis-full;
@@ -80,8 +62,7 @@
 }
 #tokens .token-examples,
 #tokens .token-timeline {
-  grid-column: 1/-1;
-  @apply min-w-0;
+  @apply col-span-full min-w-0;
 }
 #tokens .token-examples .graph-controls {
   @apply static flex;
@@ -90,10 +71,7 @@
   z-index: auto;
 }
 #tokens .token-examples .map {
-  @apply grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-  @apply gap-3 items-start cursor-auto overflow-visible h-auto min-h-0;
-  touch-action: auto;
+  @apply grid grid-cols-[repeat(auto-fit,_minmax(min(100%,_15rem),_1fr))] gap-3 items-start cursor-auto overflow-visible h-auto min-h-0 touch-auto;
 }
 #tokens .map .point {
   @apply relative inset-auto;
@@ -101,17 +79,13 @@
   @apply cursor-pointer justify-self-center;
 }
 #tokens .map[data-view="Pyramid"] .point {
-  @apply w-full;
-  max-width: 266px;
+  @apply w-full max-w-[266px];
 }
 #tokens .map:not([data-view="Pyramid"]) {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
-  @apply gap-y-6 items-center;
-  padding: var(--space-2) 0 var(--space-6);
+  @apply grid-cols-[repeat(auto-fit,_minmax(min(100%,_10rem),_1fr))] gap-y-6 items-center pt-(--space-2) pb-(--space-6) px-0;
 }
 #tokens .map .point small {
-  max-width: 10rem;
-  @apply whitespace-normal;
+  @apply max-w-[10rem] whitespace-normal;
 }
 #tokens .token-controls :is(.close, [data-pin]) {
   @apply relative inset-auto;
@@ -120,25 +94,23 @@
   @apply cursor-pointer text-accent;
 }
 #tokens .token-examples dialog {
-  width: min(100% - 2 * var(--space-4), 28rem);
-  @apply p-4;
+  @apply w-[min(100%_-_2_*_var(--space-4),_28rem)] p-4;
 }
 #sample-title {
   @apply pr-6;
 }
 #tokens .token-log {
-  max-width: 350px;
+  @apply max-w-[350px];
 }
 #tokens .token-timeline {
-  grid-column: auto;
+  @apply col-[auto];
 }
 @media (min-width: 960px) {
   #tokens .token-controls {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-5) var(--space-6);
+    @apply grid-cols-[repeat(2,_minmax(0,_1fr))] gap-y-(--space-5) gap-x-(--space-6);
   }
   #tokens .token-controls h3 {
-    grid-column: 1/-1;
+    @apply col-span-full;
   }
   #tokens .token-controls > div {
     align-content: start;

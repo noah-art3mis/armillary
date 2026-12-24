@@ -17,48 +17,35 @@
   --assessment: #66cbe9;
 }
 .map .point[data-kind][data-assessment] {
-  border-color: var(--assessment);
-  background: color-mix(in srgb, var(--assessment) 9%, var(--panel));
+  @apply border-[var(--assessment)] bg-[color-mix(in_srgb,_var(--assessment)_9%,_var(--panel))];
 }
 .assessment {
-  @apply inline-block;
-  color: var(--assessment);
-  font: 600 11px/1.4 Mono;
-  border: 1px solid currentColor;
-  padding: 2px 6px;
-  border-radius: 4px;
+  @apply inline-block text-[var(--assessment)] font-mono text-[11px] leading-[1.4] font-semibold border border-current py-0.5 px-1.5 rounded-sm;
 }
 .map:not([data-view="Pyramid"]) .assessment {
   @apply hidden;
 }
 .map .point[data-assessment] :is(.glyph, small) {
-  color: var(--assessment);
+  @apply text-[var(--assessment)];
 }
 .map .plane .edge[data-assessment] {
-  stroke: var(--assessment);
-  stroke-width: 2px;
+  @apply stroke-[var(--assessment)] stroke-[2px];
 }
 #minimap circle[data-assessment] {
-  fill: var(--assessment);
+  @apply fill-[var(--assessment)];
 }
 .map[data-view="Pyramid"] .point[data-assessment] {
-  @apply grid;
-  grid-template-columns: 1fr auto;
-  @apply items-start;
-  column-gap: 6px;
+  @apply grid grid-cols-[1fr_auto] items-start gap-x-1.5;
 }
 .map[data-view="Pyramid"] .point[data-assessment] .metadata {
   grid-area: 1/1;
 }
 .map[data-view="Pyramid"] .point[data-assessment] .assessment {
   grid-area: 1/2;
-  @apply justify-self-end;
-  font-size: 10px;
-  max-width: 13ch;
-  @apply wrap-anywhere;
+  @apply justify-self-end text-[10px] max-w-[13ch] wrap-anywhere;
 }
 .map[data-view="Pyramid"]
   .point[data-assessment]
   :is(.summary, .skill-tag, time) {
-  grid-column: 1/-1;
+  @apply col-span-full;
 }

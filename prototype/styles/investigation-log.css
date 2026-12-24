@@ -1,40 +1,27 @@
 .entry {
-  margin: 0 20px 1.15em;
-  @apply wrap-anywhere text-muted;
-  line-height: 1.6;
+  @apply mt-0 mb-[1.15em] mx-5 wrap-anywhere text-muted leading-[1.6];
 }
 .entry:first-child {
-  margin-top: 18px;
+  @apply mt-4.5;
 }
 .entry:is(:has([aria-pressed="true"]), :hover, :focus-within) {
   @apply text-ink;
 }
 .entry .chip {
-  @apply inline;
-  background: none;
-  @apply p-0 m-0;
-  border: 0;
-  font:
-    600 1em Plex,
-    sans-serif;
+  @apply inline bg-none bg-transparent p-0 m-0 border-0 font-body text-[1em] leading-[normal] font-semibold;
 }
 .entry:is(:has([aria-pressed="true"]), :hover, :focus-within) .chip {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  @apply underline underline-offset-[3px];
 }
 .chip {
-  @apply text-accent;
-  padding: 4px 7px;
-  margin: 2px 6px 2px 0;
+  @apply text-accent py-1 px-[7px] my-0.5 mr-1.5 ml-0;
 }
 
 #report p {
-  margin: 12px 0 6px;
+  @apply mt-3 mb-1.5 mx-0;
 }
 #detail {
-  width: min(460px, 94%);
-  border: 1px solid var(--muted);
-  box-shadow: 0 10px 30px #0007;
+  @apply w-[min(460px,_94%)] border border-muted shadow-[0_10px_30px_#0007];
 }
 .left:has(.point.preview[data-below="false"]) #detail,
 .left:not(:has(.point.preview)):has(.point:focus[data-below="false"]) #detail,
@@ -45,16 +32,8 @@
   @apply self-start;
 }
 header nav:where(:not(#menu)) > :is(a, button) {
-  border: 0;
-  padding: 5px 0;
-  background: none;
-  font:
-    12px Mono,
-    monospace;
-  text-decoration: none;
-  @apply text-muted;
+  @apply border-0 py-[5px] px-0 bg-none bg-transparent font-mono text-[12px] leading-[normal] font-normal no-underline text-muted;
 }
 header nav:where(:not(#menu)) > :is(a, button):hover {
-  @apply text-accent;
-  text-decoration: underline;
+  @apply text-accent underline;
 }

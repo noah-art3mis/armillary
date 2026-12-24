@@ -1,30 +1,22 @@
 .media-inspector {
-  @apply wrap-anywhere;
-  margin-block: 1rem;
+  @apply wrap-anywhere my-[1rem];
 }
 .media-inspector img {
-  @apply max-w-full;
-  max-height: 50dvh;
-  @apply object-contain m-auto;
+  @apply max-w-full max-h-[50dvh] object-contain m-auto;
 }
 .media-inspector details {
-  border-top: 1px solid var(--line);
-  padding-block: 0.65rem;
+  @apply border-t border-t-line py-[0.65rem];
 }
 .media-inspector summary {
   @apply cursor-pointer text-accent;
 }
 .media-inspector dt {
-  font: 0.8125rem var(--font-mono);
-  @apply text-muted;
-  margin-top: 0.7rem;
+  @apply font-mono text-[0.8125rem] leading-[normal] font-normal text-muted mt-[0.7rem];
 }
 .media-inspector dd,
 .media-inspector p {
-  @apply whitespace-pre-wrap;
-  margin: 0.25rem 0 0.75rem;
+  @apply whitespace-pre-wrap mt-[0.25rem] mb-[0.75rem] mx-0;
 }
 .media-inspector mark {
-  background: var(--a);
-  @apply text-paper;
+  @apply bg-accent text-paper;
 }

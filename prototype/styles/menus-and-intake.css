@@ -1,43 +1,26 @@
 #start:not([hidden]) {
-  min-height: calc(100dvh - 68px);
-  @apply grid place-items-center;
+  @apply min-h-[calc(100dvh_-_68px)] grid place-items-center;
 }
 #source-toggle {
-  @apply flex items-center;
-  gap: 8px;
-  padding: 12px 18px;
-  @apply text-paper;
-  background: var(--a);
-  @apply font-semibold;
+  @apply flex items-center gap-2 py-3 px-4.5 text-paper bg-accent font-semibold;
 }
 #source-toggle svg {
-  margin-inline-start: calc((1cap - 1em) / 2);
+  @apply ms-[calc((1cap_-_1em)_/_2)];
 }
 #show-example {
-  @apply text-muted;
-  font-size: 14px;
-  text-underline-offset: 4px;
+  @apply text-muted text-[14px] underline-offset-[4px];
 }
 #show-example:hover {
   @apply text-ink;
 }
 :is(#more, .token-more) {
-  padding: 9px;
-  @apply grid place-items-center;
+  @apply p-[9px] grid place-items-center;
 }
 #menu {
-  width: min(244px, calc(100vw - 32px));
-  box-shadow: 0 10px 30px #0006;
-  max-height: calc(100dvh - 80px);
-  @apply overflow-auto;
+  @apply w-[min(244px,_calc(100vw_-_32px))] shadow-[0_10px_30px_#0006] max-h-[calc(100dvh_-_80px)] overflow-auto;
 }
 :is(#menu, .token-menu) svg {
-  width: 17px;
-  height: 17px;
-  @apply flex-none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
+  @apply w-[17px] h-[17px] flex-none fill-none stroke-current stroke-[1.7];
   stroke-linecap: round;
   stroke-linejoin: round;
   @apply text-muted;
@@ -46,90 +29,55 @@
   @apply text-accent;
 }
 :is(#menu, .token-menu) :is(button, a, summary):not([hidden]) {
-  @apply flex items-center;
-  gap: 11px;
-  @apply w-full;
-  padding: 10px 12px;
-  @apply cursor-pointer text-ink;
-  font:
-    14px/1.4 Plex,
-    sans-serif;
-  border: none;
-  @apply text-left;
-  text-decoration: none;
-  border-radius: 5px;
-  background: transparent;
+  @apply flex items-center gap-[11px] w-full py-2.5 px-3 cursor-pointer text-ink font-body text-[14px] leading-[1.4] font-normal border-0 text-left no-underline rounded-[5px] bg-transparent;
 }
 #appearance label {
-  padding: 4px 12px 4px 40px;
-  font-size: 14px;
-  @apply text-muted;
+  @apply py-1 pr-3 pl-10 text-[14px] text-muted;
 }
 #appearance label + label {
   @apply mt-0;
 }
 summary {
-  list-style: none;
+  @apply list-none;
 }
 summary::-webkit-details-marker {
   @apply hidden;
 }
 summary::after {
   content: "";
-  @apply inline-block;
-  width: 7px;
-  height: 7px;
-  border-right: 1.5px solid;
-  border-bottom: 1.5px solid;
+  @apply inline-block w-[7px] h-[7px] border-r-[1.5px] border-b-[1.5px];
   rotate: 45deg;
-  margin: 0 3px 3px 10px;
+  @apply mt-0 mb-[3px] mr-[3px] ml-2.5;
 }
 details[open] > summary::after {
   rotate: 225deg;
   @apply mb-0;
 }
 #appearance summary::after {
-  margin-inline-start: auto;
+  @apply ms-auto;
 }
 #source-dialog {
-  width: min(570px, calc(100vw - 32px));
-  max-width: none;
-  padding: 24px;
-  max-height: calc(100dvh - 32px);
+  @apply w-[min(570px,_calc(100vw_-_32px))] max-w-none p-6 max-h-[calc(100dvh_-_32px)];
 }
 #source-title {
-  margin: 0 32px 18px 0;
+  @apply mt-0 mb-4.5 mr-8 ml-0;
 }
 #source-text,
 .context-fields input {
-  @apply block w-full min-w-0;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  @apply text-ink;
-  background: var(--paper);
-  font:
-    16px/1.5 Plex,
-    sans-serif;
+  @apply block w-full min-w-0 border border-line rounded-[7px] text-ink bg-paper font-body text-[16px] leading-[1.5] font-normal;
   color-scheme: dark;
 }
 #source-text {
-  resize: vertical;
-  min-height: 132px;
-  padding: 14px;
+  @apply resize-y min-h-[132px] p-3.5;
 }
 #source-text::placeholder {
   @apply text-muted;
 }
 #source-form :is(textarea, input:not([type="file"])):focus {
-  outline: none;
-  @apply border-accent;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--a) 12%, transparent);
+  @apply outline-none border-accent shadow-[0_0_0_3px_color-mix(in_srgb,_var(--a)_12%,_transparent)];
 }
 .source-actions {
-  @apply flex items-center justify-end;
-  gap: 10px;
-  @apply flex-wrap;
-  margin-top: 16px;
+  @apply flex items-center justify-end gap-2.5 flex-wrap mt-4;
 }
 .source-actions details {
   @apply mr-auto;
@@ -138,50 +86,36 @@ details[open] > summary::after {
   @apply basis-full min-w-0;
 }
 #source-form summary {
-  font:
-    14px/1.5 Plex,
-    sans-serif;
-  @apply m-0;
-  padding: 8px 0;
+  @apply font-body text-[14px] leading-[1.5] font-normal m-0 py-2 px-0;
 }
 #source-form summary:is(:hover, :focus-visible),
 #source-form details[open] summary {
   @apply text-ink;
 }
 .context-fields {
-  @apply grid;
-  gap: 12px;
-  grid-template-columns: 1.2fr 1fr;
-  padding: 4px 0 12px;
+  @apply grid gap-3 grid-cols-[1.2fr_1fr] pt-1 pb-3 px-0;
 }
 .context-fields label {
-  @apply grid;
-  gap: 6px;
-  @apply min-w-0 text-muted;
-  font-size: 13px;
+  @apply grid gap-1.5 min-w-0 text-muted text-[13px];
 }
 .context-fields input {
-  padding: 9px 10px;
-  height: 44px;
+  @apply py-[9px] px-2.5 h-11;
 }
 .source-actions :is(.attach, button) {
-  font:
-    14px/1.4 Plex,
-    sans-serif;
-  padding: 9px 13px;
+  @apply font-body text-[14px] leading-[1.4] font-normal py-[9px] px-[13px];
 }
 @media (max-width: 540px) {
   .context-fields {
-    grid-template-columns: 1fr;
+    @apply grid-cols-[1fr];
   }
   #source-dialog {
-    padding: 16px;
+    @apply p-4;
   }
   .source-actions details {
     @apply basis-full;
   }
   .source-actions {
-    margin-top: 6px;
+    @apply mt-1.5;
   }
 }
 #more:is(:hover, :focus-visible),
@@ -190,13 +124,13 @@ header:has(#menu:popover-open) #more,
 button:is(:hover, :focus-visible):not(.point, :disabled),
 .attach:hover,
 select:hover {
-  background-color: color-mix(in srgb, var(--ink) 10%, var(--panel));
+  @apply bg-[color-mix(in_srgb,_var(--ink)_10%,_var(--panel))];
 }
 :is(#copy-report, #trace, #add-source, #source-toggle):is(
     :hover,
     :focus-visible
   ):not(:disabled) {
-  background-color: color-mix(in srgb, var(--a) 82%, white);
+  @apply bg-[color-mix(in_srgb,_var(--a)_82%,_white)];
 }
 .entry .chip:hover,
 #connections:hover {

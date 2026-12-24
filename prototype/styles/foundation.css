@@ -8,11 +8,7 @@ body {
   --panel: color-mix(in srgb, var(--paper) 96%, var(--ink));
   --line: color-mix(in srgb, var(--ink) 17%, var(--paper));
   --grid: color-mix(in srgb, var(--ink) 9%, var(--paper));
-  background: var(--paper);
-  @apply text-ink;
-  font:
-    15px/1.45 Plex,
-    sans-serif;
+  @apply bg-paper text-ink font-body text-[15px] leading-[1.45] font-normal;
 }
 body.antares {
   --paper: #261c26;
@@ -23,37 +19,31 @@ header,
 .case,
 aside,
 #detail {
-  background: var(--panel);
-  border-bottom: 1px solid var(--line);
+  @apply bg-panel border-b border-b-line;
 }
 header {
-  border-top: 2px solid var(--a);
+  @apply border-t-2 border-t-accent;
 }
 h1,
 h2,
 h3,
 blockquote {
-  font:
-    600 24px/1.12 Fraunces,
-    serif;
-  letter-spacing: -0.035em;
+  @apply font-display text-[24px] leading-[1.12] font-semibold tracking-[-0.035em];
 }
 header h1 a {
-  color: inherit;
-  text-decoration: none;
+  @apply text-inherit no-underline;
 }
 header h1 a:hover {
   @apply text-accent;
 }
 h1 svg {
-  width: 34px;
-  height: 34px;
+  @apply w-8.5 h-8.5;
 }
 h2 {
-  font-size: clamp(26px, 2.35vw, 38px);
+  @apply text-[clamp(26px,_2.35vw,_38px)];
 }
 h3 {
-  font-size: 21px;
+  @apply text-[21px];
 }
 code,
 small,
@@ -62,17 +52,12 @@ time,
 .chip,
 [data-layout],
 select {
-  font:
-    12px/1.4 Mono,
-    monospace;
+  @apply font-mono text-[12px] leading-[1.4] font-normal;
 }
 button,
 select,
 input {
-  background: var(--paper);
-  border: 1px solid var(--line);
-  padding: 8px 12px;
-  border-radius: 6px;
+  @apply bg-paper border border-line py-2 px-3 rounded-md;
 }
 button,
 select {
@@ -84,22 +69,19 @@ select:hover {
 }
 :focus-visible {
   outline: var(--focus-ring);
-  outline-offset: var(--focus-gap);
+  @apply outline-offset-[var(--focus-gap)];
 }
 #trace,
 #add-source {
-  background: var(--a);
-  @apply text-paper font-semibold;
+  @apply bg-accent text-paper font-semibold;
 }
 small,
 select {
   @apply text-muted;
 }
 [data-layout] {
-  @apply text-muted;
-  background: var(--panel);
+  @apply text-muted bg-panel;
 }
 [data-layout][aria-pressed="true"] {
-  @apply text-accent border-accent;
-  background: color-mix(in srgb, var(--a) 9%, var(--panel));
+  @apply text-accent border-accent bg-[color-mix(in_srgb,_var(--a)_9%,_var(--panel))];
 }

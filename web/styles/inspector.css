@@ -1,8 +1,5 @@
 :is(#inspector, .token-inspector) {
-  @apply flex flex-wrap;
-  gap: 10px;
-  @apply items-baseline;
-  outline: none;
+  @apply flex flex-wrap gap-2.5 items-baseline outline-none;
 }
 :is(#inspector, .token-inspector) :is(h3, p, small, code, blockquote),
 :is(#inspector, .token-inspector) > .media-inspector {
@@ -20,8 +17,7 @@
   @apply text-muted;
 }
 #relationships small {
-  @apply block;
-  margin-top: 14px;
+  @apply block mt-3.5;
 }
 .connection-group {
   @apply grid basis-full min-w-0 justify-items-start gap-1;
@@ -30,21 +26,18 @@
   @apply wrap-anywhere;
 }
 mark {
-  background: var(--a);
-  @apply text-paper;
+  @apply bg-accent text-paper;
 }
 #workbench #detail,
 #workbench #citation-preview {
   @apply border-line;
 }
 #detail #inspector > small:first-child {
-  padding-right: var(--control-height);
+  @apply pr-(--control-height);
 }
 :is(#inspector, .token-inspector) > h3 {
   font: inherit;
-  @apply font-semibold;
-  letter-spacing: normal;
-  @apply p-0;
+  @apply font-semibold tracking-[normal] p-0;
 }
 .card-assessment {
   @apply text-muted;
@@ -54,7 +47,7 @@ mark {
 }
 .report-body.passage-table table {
   overflow-wrap: normal;
-  font-size: 13px;
+  @apply text-[13px];
 }
 .report-body.passage-table :is(th, td) {
   overflow-wrap: normal;

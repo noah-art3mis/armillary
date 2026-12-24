@@ -1,40 +1,21 @@
 #journal-tabs {
-  @apply flex flex-none;
-  margin: 0 16px 12px;
-  padding: 4px;
-  gap: 4px;
-  background: var(--paper);
-  border-radius: 8px;
+  @apply flex flex-none mt-0 mb-3 mx-4 p-1 gap-1 bg-paper rounded-lg;
 }
 #journal-tabs button {
-  @apply flex-1;
-  min-height: 34px;
-  padding: 7px 10px;
-  font:
-    500 14px Plex,
-    sans-serif;
-  @apply text-muted;
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-  border-radius: 6px;
+  @apply flex-1 min-h-8.5 py-[7px] px-2.5 font-body text-[14px] leading-[normal] font-medium text-muted bg-transparent border-0 shadow-none rounded-md;
 }
 #journal-tabs button[aria-selected="false"]:hover {
-  background: var(--panel);
-  @apply text-ink;
+  @apply bg-panel text-ink;
 }
 #journal-tabs [aria-selected="true"] {
-  background: color-mix(in srgb, var(--a) 13%, var(--paper));
-  @apply text-accent;
+  @apply bg-[color-mix(in_srgb,_var(--a)_13%,_var(--paper))] text-accent;
 }
 #journal-tabs button:focus-visible {
   outline: var(--focus-ring);
-  outline-offset: 1px;
+  @apply outline-offset-[1px];
 }
 #log-panel:not([hidden]) {
-  @apply flex;
-  flex: 1 1 auto;
-  @apply flex-col min-h-0;
+  @apply flex flex-[1_1_auto] flex-col min-h-0;
 }
 #node-index h4:is(:hover, :focus-visible) {
   @apply text-accent;

@@ -1,8 +1,5 @@
 .attach {
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 10px 14px;
+  @apply bg-paper border border-line rounded-md py-2.5 px-3.5;
 }
 
 .attach {
@@ -24,15 +21,11 @@
   @apply wrap-anywhere;
 }
 #attachments figure {
-  @apply relative;
-  margin-top: 8px;
+  @apply relative mt-2;
 }
 #attachments img {
-  height: 80px;
-  @apply max-w-full;
+  @apply h-20 max-w-full;
 }
 #attachments .close {
-  width: 28px;
-  height: 28px;
-  background: var(--paper);
+  @apply w-7 h-7 bg-paper;
 }

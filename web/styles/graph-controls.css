@@ -1,23 +1,18 @@
 .graph-controls .graph-pair {
-  @apply gap-0;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
+  @apply gap-0 bg-panel border border-line rounded-[var(--radius-control)];
 }
 .graph-pair button.quiet {
   @apply rounded-none;
 }
 .graph-pair button:first-child {
-  border-radius: var(--radius-control) 0 0 var(--radius-control);
+  @apply rounded-[var(--radius-control)_0_0_var(--radius-control)];
 }
 .graph-pair button:last-child {
-  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  @apply rounded-[0_var(--radius-control)_var(--radius-control)_0];
 }
 @media (min-width: 960px) {
   #example[data-side-verdict] #case-summary #status {
-    @apply absolute;
-    bottom: 100%;
-    @apply mb-1;
+    @apply absolute bottom-full mb-1;
   }
   #example .graph-controls {
     translate: var(--shift, 0px) 0;
@@ -29,6 +24,6 @@
     --header-end: calc(var(--notes-width) + var(--space-6));
   }
   #workbench header #menu {
-    right: var(--header-end);
+    @apply right-(--header-end);
   }
 }
