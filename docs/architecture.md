@@ -73,7 +73,7 @@ At intake, a dedicated visual interpreter uses a multimodal model to transcribe 
 
 Keep the original alongside each interpretation. For a screenshot, distinguish text read from the image, visual observations and the investigator’s interpretation of the claim. Record which reader produced each observation and where to look in the original, such as a PDF page or a region of a screenshot. Identify uncertain readings explicitly. A correction to a date should flag the findings that depend on it while preserving the original and the previous reading.
 
-For example, a post says an airport closed overnight. Its photograph shows an empty terminal and its caption names an airport. The photograph alone establishes neither the location nor a closure. A reader should be able to select the proposed claim and see which details come from the caption, the image and the investigator.
+In the Springfield case, a caption links an arrest video to a rumour about pets. Readers can inspect the images, the caption and the reporting that places the footage in Canton. Each claim should point to the part of the record that supports it.
 
 ## Evidence and saved cases
 

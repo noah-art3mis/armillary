@@ -1,3 +1,4 @@
+import type { Tool } from "@earendil-works/pi-ai";
 import type { Port } from "../../application/investigator.ts";
 import type { Reply } from "../../domain/events.ts";
 import { descriptions, checksSchema, roleNames } from "../../domain/frames.ts";
@@ -13,7 +14,7 @@ const operations: Record<Request[0], [string, object, object?]> = {
     { message: text, intent: choice("instruction", "question", "correction") },
   ],
   record: [
-    "Root: claim. Question: scopes for submitted claims. Finding: relation, links to assertions or findings, optional checks or resolves. Gap: link question or assertion, role and material. Report: classification and links to findings or open gaps. Omit all fields for other types.",
+    "Root: claim. Question: scopes for submitted claims. Finding: relation, links to assertions or findings, optional checks or resolves. Gap: link question or assertion, role and material. Report: supply classification and a nonempty links array of finding or open gap IDs, even when detail includes citations. Omit all fields for other types.",
     {
       parent: text,
       type: choice(
@@ -94,4 +95,21 @@ export function tools(port: Port) {
           execute(...([name, args, String(api.taskId)] as Request)),
       }) satisfies ToolRegistration,
   );
+}
+
+// Constrain generation while letting malformed calls reach the domain validator.
+// Pi's generic schema error would bypass the saved diagnostic and repair IDs.
+export function generationTool(tool: Tool): Tool {
+  if (tool.name !== "record") return tool;
+  return {
+    ...tool,
+    parameters: {
+      ...tool.parameters,
+      if: { properties: { type: { const: "report" } } },
+      then: {
+        required: ["links", "classification"],
+        properties: { links: { type: "array", minItems: 1, items: text } },
+      },
+    },
+  };
 }

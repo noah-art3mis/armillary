@@ -126,8 +126,8 @@ export function transitions(
     cancel();
     const finish = () => {
       cancel();
-      nodes.forEach(({ x, y, route, width, height }, i) => {
-        Object.assign(points[i], { x, y, route, width, height });
+      nodes.forEach(({ x, y, route, otherRoutes, width, height }, i) => {
+        Object.assign(points[i], { x, y, route, otherRoutes, width, height });
         points[i].el.style.removeProperty("transform");
       });
       draw();

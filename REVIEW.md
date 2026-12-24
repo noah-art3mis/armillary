@@ -1,6 +1,6 @@
 # Review guide
 
-Follow the airport example end to end. Verify that the article and its quoted message count as one account and that an empty archive is never treated as proof of closure. Check that the report distinguishes a missing origin from an unresolved claim.
+Follow a real case end to end in a local, read-only preview. Use the public Springfield example if no local export is available. Check that an article and the statement it quotes count as one account. An empty search cannot establish that an event never happened. Distinguish an unknown origin from an unresolved claim.
 
 Change the selected node while entering an instruction, and verify that the saved text stays attached to its intended target and renders as plain text. Check replay, interruption, keyboard navigation, reduced motion, mobile layout and reloading a source link. Flag any claim of live capabilities that the prototype cannot demonstrate.
 

@@ -43,9 +43,9 @@
     ["--grid", "Graph grid"],
   ];
   const typography = [
-    ["--font-display", "h3", "Did the airport close?"],
-    ["--font-body", "p", "One cargo flight departed at noon."],
-    ["--font-mono", "small", "Flight NB24 · 12 May"],
+    ["--font-display", "h3", "Where was the video filmed?"],
+    ["--font-body", "p", "PolitiFact traced the video to Canton, Ohio."],
+    ["--font-mono", "small", "PolitiFact · 12 Sep 2024"],
   ] as const;
   const spacing = [
     "--space-1",
@@ -240,7 +240,7 @@
     <button type="button" class="citation" bind:this={samples.citation}>
       1
     </button>
-    <span>Flight log</span>
+    <span>Debate transcript</span>
   </div>
   <div>
     <code>Primary</code>

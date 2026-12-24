@@ -30,6 +30,7 @@
   let dialogs: CaseDialogs;
   import Knowledge from "./Knowledge.svelte";
   let knowledge: Knowledge;
+  let knowledgeOpen = $state(false);
   import { onDestroy } from "svelte";
   import { graphTools } from "./controls.ts";
   onDestroy(() => homeState.actions?.releaseDraft());
@@ -152,6 +153,8 @@
     bind:this={benchmarks}
   /><CaseDialogs bind:this={dialogs} /><Knowledge
     bind:this={knowledge}
+    bind:open={knowledgeOpen}
+    preview={citationPreview}
   /><GraphWorkspace
     bind:toolbar
     onWorkspaceMount={mountGraph}
@@ -212,10 +215,7 @@
       </div>
       <MessageComposer />{/snippet}
   </GraphWorkspace>
-  {#if !panels.reportOpen && !methodState.visible}<CitationPreview
-      live
-      {preview}
-    />{/if}
+  {#if !panels.reportOpen && !methodState.visible && !knowledgeOpen}{@render citationPreview()}{/if}
   {#each panels.pins as pin (pin.key)}{#if !pin.report}<PinnedCard
         {pin}
       />{/if}{/each}
@@ -272,6 +272,7 @@
   {/snippet}
 </Methodology>
 
+{#snippet citationPreview()}<CitationPreview live {preview} />{/snippet}
 {#snippet preview()}
   {#if methodState.visible && methodState.preview}
     {const details = $derived(describeMethod(methodState.preview))}

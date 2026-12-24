@@ -6,7 +6,13 @@
 </script>
 
 <div id="citation-preview" popover="manual" role={live ? "group" : "tooltip"}>
-  <div class="token-inspector">
+  <div
+    class="token-inspector"
+    onfocusout={(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+        event.currentTarget.parentElement?.hidePopover();
+    }}
+  >
     {#if preview}{@render preview()}{:else if methodState.preview}<MethodReader
         item={methodState.preview}
         preview

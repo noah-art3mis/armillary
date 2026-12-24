@@ -30,9 +30,9 @@ const typeOrder: EventKind[] = [
   "finding",
   "gap",
   "assertion",
-  "source",
   "observation",
   "passage",
+  "source",
   "lead",
   "note",
 ];

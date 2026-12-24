@@ -161,7 +161,7 @@ export async function openLocal({
             },
           ],
           providers: [
-            { id: "airport", label: "Airport example", available: true },
+            { id: "airport", label: "Test fixture", available: true },
             ...(await providers.options()),
           ],
         });

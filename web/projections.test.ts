@@ -1,3 +1,4 @@
+import { arrange } from "../prototype/layout/index.ts";
 import type { InvestigationEvent as Event } from "../domain/events.ts";
 import { sample } from "./test-data.ts";
 import { test } from "vitest";
@@ -52,6 +53,7 @@ test("evidence tracks active premises in reverse order, even before a verdict an
     { ...verdict, links: ["other"] },
   ]);
   assert.equal(one.p.parent, "other");
+  assert.deepEqual(one.p.otherParents, ["f", "gap"]);
   assert.equal(one.f.detached, true);
   const final = evidenceCards(events);
   assert.equal(final.f.parent, "v");
@@ -84,4 +86,49 @@ test("an inactive assertion stays in the investigation without hiding its active
     "passage",
     "source",
   ]);
+});
+
+test("each observation connects to the same single source card", () => {
+  const cards = evidenceCards([
+    sample.claim,
+    sample.source,
+    { ...sample.observation, parent: "source" },
+    { ...sample.observation, id: "second", parent: "source" },
+  ]);
+  assert.equal(cards.source.parent, "observation");
+  assert.deepEqual(cards.source.otherParents, ["second"]);
+});
+
+test("Evidence Constellation centers the verdict and keeps shared premises on distinct rings", () => {
+  const cards = evidenceCards([
+    { ...sample.claim, id: "claim" },
+    { ...sample.source, id: "s", parent: "claim" },
+    { ...sample.passage, id: "p", parent: "s" },
+    {
+      ...sample.finding,
+      id: "f",
+      links: ["p"],
+      parent: "claim",
+      relation: "supports",
+    },
+    {
+      ...sample.finding,
+      id: "g",
+      links: ["p"],
+      parent: "claim",
+      relation: "supports",
+    },
+    { ...sample.report, id: "r", links: ["f", "g"], parent: "claim" },
+  ]);
+  const sizes = Object.keys(cards).map((id) => ({ id, width: 80, height: 90 }));
+  const { nodes, scale } = arrange(cards, "Constellation", sizes, 800, 600);
+  const [root, f, g, p, s] = nodes;
+  const radius = (n: typeof root) => Math.hypot(n.x - root.x, n.y - root.y);
+  assert.equal(root.id, "r");
+  assert.ok(
+    Math.abs(root.x * scale - 400) < 1e-6 &&
+      Math.abs(root.y * scale - 300) < 1e-6,
+  );
+  assert.ok(Math.abs(radius(f) - radius(g)) < 1e-6);
+  assert.ok(radius(s) > radius(p) && radius(p) > radius(g));
 });

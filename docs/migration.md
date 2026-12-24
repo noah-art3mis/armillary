@@ -4,7 +4,7 @@ This plan covers implementation and acceptance for PR #98, starting from revisio
 
 ## What the first pass left behind
 
-Although production browser modules moved to TypeScript, `7e74d49` still held 115 JavaScript files (66 Vitest files, 30 browser scenarios and check helpers, 17 benchmark modules, the airport fixture and the build script). The server accepted JavaScript without type-checking, exposing product code to unchecked values where the local app imported benchmark collections and AVeriTeC readers, the hosted app used the blind AVeriTeC picker and the workspace loaded the airport fixture at runtime.
+Although production browser modules moved to TypeScript, `7e74d49` still held 115 JavaScript files (66 Vitest files, 30 browser scenarios and check helpers, 17 benchmark modules, the test fixture and the build script). The server accepted JavaScript without type-checking, exposing product code to unchecked values where the local app imported benchmark collections and AVeriTeC readers, the hosted app used the blind AVeriTeC picker and the workspace loaded the test fixture at runtime.
 
 The clients used 43 Svelte components, yet several controllers still built HTML directly, wrote to hidden fields and attached listeners to elements owned by those components. The live journal mounted a fresh component on every update and read the previous DOM to restore disclosure state. Replay split ownership too, rendering the report and log in Svelte while updating the inspector and playback controls directly in the DOM.
 
@@ -16,7 +16,7 @@ The build already used Vite plugins, but development served a frozen build from 
 
 ### 1. Type the runtime, benchmarks and fixtures
 
-Convert all benchmark readers, CLI entry points and modules for grading, scheduling, caching and research to TypeScript. Type external data at the application boundary and distinguish missing data from empty collections, while preserving the blind benchmark path, sample dates, provider choices and scoring. Convert the fictional airport model and research adapter, including recorded tool turns, without altering raw SQL, bindings or database formats. Update imports, scripts, container copies and command examples together, and confirm that the benchmark and airport checks pass without external credentials.
+Convert all benchmark readers, CLI entry points and modules for grading, scheduling, caching and research to TypeScript. Type external data at the application boundary and distinguish missing data from empty collections, while preserving the blind benchmark path, sample dates, provider choices and scoring. Convert the recorded test model and research adapter, including recorded tool turns, without altering raw SQL, bindings or database formats. Update imports, scripts, container copies and command examples together, and confirm that the benchmark and investigator checks pass without external credentials.
 
 ### 2. Type every test and check
 
@@ -42,7 +42,7 @@ Move layout, spacing, sizing, typography, borders, colors and interaction varian
 
 ## Verification and delivery
 
-Capture the same fictional airport investigation after reload at 1440 × 900 and 390 × 844, comparing the graph, log, source links, report, settings and replay, and use Springfield for the standalone prototype. Exercise a live stream while reading earlier entries, then switch cases and confirm that no state carries over. Verify delayed configuration and uploads, credential cancellation, stale responses and benchmark isolation.
+Capture the same local read-only investigation after reload at 1440 × 900 and 390 × 844, comparing the graph, log, source links, report, settings and replay, and use Springfield for the standalone prototype. Exercise a live stream while reading earlier entries, then switch cases and confirm that no state carries over. Verify delayed configuration and uploads, credential cancellation, stale responses and benchmark isolation.
 
 Audit tracked source extensions, the files covered by the TypeScript projects, stale imports and any remaining direct DOM rendering or custom CSS. Run `npm ci` on Node 24, `npm run check`, `npm test`, `npm run build`, `npm run build:local`, distribution checks, hosted and local browser checks and `git diff --check`. Run the container smoke tests in CI, and record any failures and resolutions in the PR. Reconcile concurrent changes, get an independent review and leave the combined PR open for the owner, since deployment requires separate authorization.
 
@@ -67,11 +67,11 @@ The server project uses `NodeNext` module resolution and the browser project use
 
 Tailwind utilities live on components and in shared rules using `@apply`. The remaining stylesheets cover theme variables, fonts, shared controls, selectors for generated content, graph layout, animation, responsive states and browser-specific rules.
 
-For a manual visual check, reload North Bay Airport at 1440 × 900 and 390 × 844, inspect the graph and log, then open the report and a source. Switch themes, enable reduced motion and confirm that a selected node stays readable.
+For a manual visual check, reload a real case from the local fixtures at 1440 × 900 and 390 × 844, inspect the graph and log, then open the report and a source. Switch themes, enable reduced motion and confirm that a selected node stays readable.
 
 Run `npm ci` on Node 24, then start the prototype with `npm run dev`, the viewer with `npm run dev:replay` or the investigator with `npm run dev:live`. Each command serves its own entry at the printed URL. Live development uses the local API with an empty environment and a temporary directory, accepts same-origin requests and removes that directory on a normal shutdown. Run `node checks/development.ts` to verify all three entries, origin checks and the fictional airport stream. To check hot updates, open a populated route, edit a visible component and confirm the change appears without a page reload. Build the portable pages with `npm run build` and the investigator with `npm run build:local` before checking the distributions.
 
-1. Run `npm run check`, `npm test` and `git diff --check`. The test suite covers the source inventory, imports, persistence, airport fixtures and benchmark readers.
+1. Run `npm run check`, `npm test` and `git diff --check`. The test suite covers the source inventory, imports, persistence, test fixtures and benchmark readers.
 2. After both builds, run `node checks/distribution.ts`. Install the Playwright CLI version pinned in the workflow, then run `node checks/standalone-smoke.ts` to verify Springfield, offline replay, navigation and graph dragging. The runner stages the fictional archive in a disposable directory.
 3. Run `node checks/hosted-smoke.ts` and `node checks/local-smoke.ts` for the hosted and local workflows, covering credential cancellation, stale requests, benchmark selection, the camera and stream updates. The browser checks use fixtures and simulated providers, and CI also boots both containers.
 

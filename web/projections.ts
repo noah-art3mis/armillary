@@ -18,7 +18,7 @@ type Row = {
 };
 
 // The canvas needs a tree. Place shared premises once, beneath the first
-// conclusion that cites them. Connections retains every other citation.
+// conclusion that cites them. Keep every other citation as an additional graph edge.
 export function evidenceCards(
   events: InvestigationEvent[],
   t: Translate = (s) => s,
@@ -43,7 +43,7 @@ export function evidenceCards(
   ];
   const ordinal = new Map(events.map((e, i) => [e.id, i + 1]));
   const cards: Record<string, Card> = Object.create(null);
-  const parents = new Map<string, string>();
+  const parents = new Map<string, Set<string>>();
   for (const e of rows) cards[e.id] = eventCard(e, ordinal.get(e.id)!, t);
   // Allocate shared premises to the verdict's branch before detached findings.
   const ordered = new Set([root]);
@@ -55,7 +55,11 @@ export function evidenceCards(
   for (const e of ordered) {
     if (e.type === "source") continue;
     const premises = isObservation(e) ? [e.parent] : (e.links ?? []);
-    for (const id of premises) if (!parents.has(id)) parents.set(id, e.id);
+    for (const id of premises) {
+      if (!cards[id]) continue;
+      if (!parents.has(id)) parents.set(id, new Set());
+      parents.get(id)!.add(e.id);
+    }
   }
   // Collect stances along *every* evidence path before choosing layout
   // parents. Two findings may disagree about a single observation.
@@ -73,8 +77,20 @@ export function evidenceCards(
     return cited;
   });
   for (const [id, card] of Object.entries(cards)) {
+    const event = index.get(id)!;
+    card.tier =
+      id === root.id
+        ? 0
+        : event.type === "source"
+          ? 4
+          : isObservation(event)
+            ? 3
+            : event.type === "assertion"
+              ? 2
+              : 1;
     if (id === root.id) continue;
-    const parent = parents.get(id);
+    const [parent, ...otherParents] = parents.get(id) ?? [];
+    if (otherParents.length) card.otherParents = otherParents;
     card.parent = parent ?? root.id;
     card.detached = Boolean(verdict && !parent);
     card.edgeLabel =
@@ -99,24 +115,27 @@ export function categories(state: View, t: Translate, view: Assessment) {
     ids: [e.id],
     fields: [e.url, ...Object.values(e.roles ?? {})],
   });
-  const names = new Set([
-    "subject",
-    "object",
-    "speaker",
-    "participants",
-    "location",
-  ]);
+  const group = (role: string) => {
+    if (role === "subject") return "Subjects";
+    if (role === "object") return "Objects";
+    return ["speaker", "participants", "location"].includes(role)
+      ? "Entities"
+      : "Mentions";
+  };
+  const mentions = (key: string): [string, Row[]] => [
+    key,
+    entities
+      .filter((e) => group(e.role) === key)
+      .map((e) => ({
+        label: term(e.role, t),
+        text: e.label,
+        ids: e.assertions,
+      })),
+  ];
   const groups: [string, Row[]][] = [
-    [
-      "Entities",
-      entities
-        .filter((e) => names.has(e.role))
-        .map((e) => ({
-          label: term(e.role, t),
-          text: e.label,
-          ids: e.assertions,
-        })),
-    ],
+    mentions("Subjects"),
+    mentions("Objects"),
+    mentions("Entities"),
     ["Events", assertions.filter((e) => e.frame === "event").map(item)],
     ["Documents", documents.map(item)],
     ["Assertions", assertions.filter((e) => e.frame !== "event").map(item)],
@@ -127,16 +146,7 @@ export function categories(state: View, t: Translate, view: Assessment) {
         .filter((e) => e.type === "gap")
         .map((e) => ({ ...item(e), label: t("Gap") })),
     ],
-    [
-      "Mentions",
-      entities
-        .filter((e) => !names.has(e.role))
-        .map((e) => ({
-          label: term(e.role, t),
-          text: e.label,
-          ids: e.assertions,
-        })),
-    ],
+    mentions("Mentions"),
     [
       "Compare assertions",
       matches.map((m) => ({

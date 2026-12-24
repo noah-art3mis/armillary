@@ -464,11 +464,11 @@ export default async (page: Page) => {
   }
   await page
     .locator("#tokens .point")
-    .filter({ hasText: "Passenger notice" })
+    .filter({ hasText: "Debate excerpt" })
     .first()
     .click();
   if (!(await page.isVisible("#tokens dialog[open] .media-inspector summary")))
-    throw Error("Missing notice transcription");
+    throw Error("Missing debate transcription");
   await page.keyboard.press("Escape");
   const chipHeight = (await page
     .locator("#tokens .token-log .citation")

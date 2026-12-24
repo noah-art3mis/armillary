@@ -38,3 +38,11 @@ test("hidden and disabled controls can reveal typography drift without geometry 
   );
   assert.deepEqual(controlDifferences(reference, reference, true), []);
 });
+
+test("circulation gives context without corroborating where the video was filmed", async () => {
+  const { examples } = await import("./token-examples.ts");
+  const finding = examples.find(
+    (e) => e.type === "finding" && e.title.includes("circulated"),
+  );
+  assert.equal(finding?.relation, "context");
+});

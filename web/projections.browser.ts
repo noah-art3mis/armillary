@@ -48,7 +48,12 @@ export default async (page: Page) => {
       type: "assertion",
       title: "A cargo flight left at noon",
       frame: "event",
-      roles: { time: "noon", location: "North Bay" },
+      roles: {
+        subject: "NB24",
+        object: "Cargo",
+        time: "noon",
+        location: "North Bay",
+      },
       missing: ["participants"],
       links: ["o"],
     },
@@ -146,6 +151,15 @@ export default async (page: Page) => {
   );
   check(await trigger.isVisible(), "No evidence view");
   await trigger.click();
+  await page.locator("#node-s").press("Enter");
+  for (const id of ["f", "g"])
+    check(
+      (await page
+        .locator('.edge.on-path[data-target="' + id + '"]')
+        .count()) === 1,
+      "Shared evidence path lost " + id,
+    );
+  await page.click("#dismiss");
   await page.locator("#node-s").hover();
   await page.click("#citation-preview [data-pin]");
   const pinned = page.locator(".pinned-card");
@@ -228,6 +242,38 @@ export default async (page: Page) => {
       "Missing role values",
     );
     check(await page.isVisible("#browse-query"), "Browse needs search");
+    const subject = page.locator('[data-category="Subjects"]');
+    check(await subject.isVisible(), "Missing Subjects tab");
+    await subject.click();
+    check(
+      (await page.innerText("#projection")).includes("NB24"),
+      "Missing subject",
+    );
+    await page.click('[data-category="Objects"]');
+    check(
+      (await page.innerText("#projection")).includes("Cargo") &&
+        !(await page.innerText("#projection")).includes("NB24"),
+      "Object tab mixed roles",
+    );
+    const chip = page.locator("#projection [data-premise]").first();
+    await chip.hover();
+    check(
+      await page.isVisible("#knowledge-view #citation-preview:popover-open"),
+      "Missing Browse preview",
+    );
+    await chip.focus();
+    await chip.press("Tab");
+    check(
+      await page
+        .locator("#citation-preview [data-pin]")
+        .evaluate((b) => b === document.activeElement),
+      "Lost preview keyboard access",
+    );
+    await page.locator("#browse-query").focus();
+    check(
+      !(await page.isVisible("#citation-preview")),
+      "Preview remained after blur",
+    );
     await page.click('[data-category="Documents"]');
     check(
       (await page.innerText("#projection")).includes("Airport log") &&
