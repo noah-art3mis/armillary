@@ -2,12 +2,12 @@
 set -euo pipefail
 image="armillary-check-$$"
 docker build -t "$image" .
-container=$(docker run --rm -d -p 127.0.0.1::8080 \
+container=$(docker run -d -p 127.0.0.1::8080 \
  -e PORT=8080 -e ARMILLARY_SECRET=fictional -e ARMILLARY_ORIGIN=https://example.test \
  -e ARMILLARY_OPENROUTER_API_KEY=fixture -e ARMILLARY_EXA_API_KEY=fixture \
  -e GUEST_ALLOWED_MODELS=deepseek/deepseek-v4.1-flash-1214 \
  -e GUEST_CASE_BUDGET_USD=0.20 -e GUEST_DAILY_CASES=3 -e GLOBAL_DAILY_BUDGET_USD=2 "$image")
-trap 'docker stop "$container" >/dev/null || true; docker image rm "$image" >/dev/null' EXIT
+trap 'docker rm -f "$container" >/dev/null; docker image rm "$image" >/dev/null' EXIT
 address=$(docker port "$container" 8080/tcp)
 while ! docker logs "$container" 2>&1 | grep -q 'Armillary listening'; do
   docker inspect "$container" >/dev/null
