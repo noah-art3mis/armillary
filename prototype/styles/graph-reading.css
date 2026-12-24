@@ -125,7 +125,7 @@ header {
   @apply flex items-center flex-col sticky;
   bottom: 12px;
   width: max-content;
-  margin: -150px 12px 0 auto;
+  margin: calc(-1 * var(--camera-space)) 12px 0 auto;
   @apply z-4 pointer-events-none;
 }
 :is(.minimap-slot, .token-zoom) button {

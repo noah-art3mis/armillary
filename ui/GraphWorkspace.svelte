@@ -98,7 +98,7 @@
         {@render summary?.()}
       </div>{/if}
     <div class="relative">
-      <div class="left relative min-w-0">
+      <div class="left relative min-w-0 [--camera-space:150px]">
         <div class="relative">
           <div class="map relative">
             <div class="plane absolute inset-0">
@@ -109,7 +109,10 @@
             hidden
             id="detail"
             aria-labelledby="detail-title"
-            class="z-10 rounded-lg p-4"
+            class={[
+              "z-10 rounded-lg p-4",
+              !live && "max-[760px]:[margin-block-end:var(--camera-space)]",
+            ]}
           >
             <button class="close" type="button" id="dismiss" aria-label="Close"
             ></button>

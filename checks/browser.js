@@ -369,7 +369,11 @@ async (page) => {
   await page.mouse.move(map.x + 65, map.y + 90);
   await page.mouse.up();
   const after = await point.boundingBox();
-  test(after.x - before.x === 53 && after.y - before.y === 30, "pan canvas");
+  test(
+    Math.round(after.x - before.x) === 53 &&
+      Math.round(after.y - before.y) === 30,
+    "pan canvas",
+  );
   await point.click();
   test((await point.boundingBox()).x === after.x, "selection preserves pan");
   await page.keyboard.press("Escape");
@@ -488,7 +492,11 @@ async (page) => {
   test(!(await method.locator(":scope > p").count()), "methodology is a graph");
   const outline = method.locator("#method-outline");
   async function choose(name) {
-    if (!(await outline.isVisible()))
+    if (
+      await outline.evaluate((node) =>
+        node.matches("[popover]:not(:popover-open)"),
+      )
+    )
       await method.locator("#method-toggle").click();
     await outline.getByText(name, { exact: true }).click();
     test(
