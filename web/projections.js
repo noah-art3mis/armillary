@@ -74,12 +74,10 @@ function references(items, link) {
 // The canvas needs a tree. Place shared premises once, beneath the first
 // conclusion that cites them. Connections retains every other citation.
 export function evidenceCards(events, t = (s) => s) {
-  const { verdict, findings, unresolved, investigation } = assessment(events);
+  const { verdict, findings, unresolved, current } = assessment(events);
   const root = verdict ?? events[0];
   const index = new Map(events.map((e) => [e.id, e]));
-  const observations = investigation.filter(
-    (e) => isObservation(e) && !["outdated", "stopped"].includes(e.status),
-  );
+  const observations = current.filter(isObservation);
   const sources = new Set(
     observations
       .map((e) => index.get(e.parent))
@@ -136,14 +134,8 @@ export function evidenceCards(events, t = (s) => s) {
 
 function categories(state, t) {
   const { assertions, entities, matches } = knowledge(state);
-  const { investigation, findings, unresolved } = assessment(state.events);
-  const documents = investigation.filter(
-    (e) =>
-      e.type === "source" &&
-      !["failed", "stopped", "outdated", "pending", "interrupted"].includes(
-        e.status,
-      ),
-  );
+  const { current, findings, unresolved } = assessment(state.events);
+  const documents = current.filter((e) => e.type === "source");
   const comparisons = {
     candidate: "Possible match",
     duplicate: "Possible repetition",

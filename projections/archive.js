@@ -103,6 +103,7 @@ const event = z.object({
     .array(
       z.object({
         target: id,
+        scope: z.number().int().optional(),
         role: z.enum(roleNames),
         status: z.enum(checkStates),
         reason: z.string(),
@@ -341,7 +342,10 @@ export function graphJSON(state) {
           return add(e.id, ["schema:Question", "prov:Entity"], {
             "schema:text": e.title,
             "schema:about": ref(parent),
-            "arm:proposedAssertion": e.scopes?.map(semanticFields),
+            "arm:proposedAssertion": e.scopes?.map((scope, index) => ({
+              ...semanticFields(scope),
+              "arm:scopeIndex": index,
+            })),
           });
         case "source":
           return add(e.id, ["schema:CreativeWork", "prov:Entity"], {
@@ -432,6 +436,7 @@ export function graphJSON(state) {
       record["arm:checks"] = e.checks.map((check) => ({
         "@type": "arm:RoleAssessment",
         "arm:target": ref(records.get(check.target)),
+        "arm:scopeIndex": check.scope,
         "arm:role": check.role,
         "arm:state": check.status,
         "schema:value": check.value,

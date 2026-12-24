@@ -1,3 +1,4 @@
+import { assessHistory, reconcileHistory, active } from "./dependencies.js";
 // Keep the original event stream and numbering for replay. Older sessions
 // sometimes recorded a second report underneath a conversational question.
 export function partition(events) {
@@ -26,13 +27,9 @@ export function partition(events) {
     if (linkedAnswer) answering = false;
     if (chat || separate) continue;
     investigation.push(e);
-    if (e.type === "report" && !["stopped", "outdated"].includes(e.status))
-      reported = true;
+    if (e.type === "report" && active(e)) reported = true;
   }
-  const verdict = investigation.findLast(
-    (e) => e.type === "report" && !["stopped", "outdated"].includes(e.status),
-  );
-  return { conversation, investigation, verdict };
+  return { conversation, investigation, ...assessHistory(investigation) };
 }
 
 export function followUp(events) {
@@ -48,18 +45,12 @@ export function followUp(events) {
 }
 
 export function completion(events) {
-  return partition(events).investigation.some(
-    (e) =>
-      e.type === "report" && e.status !== "stopped" && e.status !== "outdated",
-  )
-    ? "done"
-    : "incomplete";
+  return partition(events).verdict ? "done" : "incomplete";
 }
 
 // Project pre-existing rejected calls without changing saved IDs or original files.
 export function restoreHistory(state) {
-  const rejected = new Set(),
-    inactive = new Set();
+  const rejected = new Set();
   for (const e of state.events) {
     if (
       e.type === "gap" &&
@@ -76,27 +67,8 @@ export function restoreHistory(state) {
       e.title = "Report cited a rejected action";
       rejected.add(e.id);
     }
-    if (
-      ["stopped", "outdated", "pending", "failed", "interrupted"].includes(
-        e.status,
-      )
-    ) {
-      inactive.add(e.id);
-    } else if (
-      inactive.has(e.parent) ||
-      e.checks?.some((c) => inactive.has(c.target)) ||
-      e.resolves?.some((id) => inactive.has(id)) ||
-      e.links?.some((id) => inactive.has(id))
-    ) {
-      inactive.add(e.id);
-      if (
-        ["observation", "assertion", "gap", "finding", "report"].includes(
-          e.type,
-        )
-      )
-        e.status = "outdated";
-    }
   }
+  reconcileHistory(state.events);
   if (state.status === "done") state.status = completion(state.events);
   return state;
 }

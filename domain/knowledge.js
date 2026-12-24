@@ -20,11 +20,8 @@ const indexed = new Set([
 export function activeAssertions(events) {
   const active = new Map(),
     assertions = [];
-  for (const e of partition(events).investigation) {
+  for (const e of partition(events).current) {
     if (
-      ["failed", "interrupted", "stopped", "outdated", "pending"].includes(
-        e.status,
-      ) ||
       (e.parent && !active.has(e.parent)) ||
       e.links?.some((id) => !active.has(id))
     )

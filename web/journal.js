@@ -1,4 +1,4 @@
-import { openGaps } from "../domain/frames.js";
+import { assessHistory } from "../domain/dependencies.js";
 import { displayTime } from "./time.js";
 import { failureText } from "./transport.js";
 import { english } from "./language.js";
@@ -59,10 +59,15 @@ export function journal(events, activity = false) {
 }
 const inactive = (e) => ["stopped", "outdated"].includes(e.status);
 export function assessment(events) {
-  const { investigation, conversation, verdict } = partition(events);
-  const active = investigation.filter((e) => !inactive(e));
+  const {
+    investigation,
+    conversation,
+    verdict,
+    current: active,
+    gaps,
+  } = partition(events);
   const findings = active.filter((e) => e.type === "finding");
-  const gaps = openGaps(investigation);
+
   const answered = new Set(
     findings
       .filter((e) => e.relation !== "insufficient" && e.relation !== "context")
@@ -71,6 +76,7 @@ export function assessment(events) {
 
   return {
     investigation,
+    current: active,
     conversation,
     findings,
     verdict,
@@ -413,7 +419,7 @@ function coverageRows(events, t) {
   const docs = events.filter((e) => e.type === "source");
   const priorCase = (e) => e.fromCase ?? e.sourceGroup;
   const cases = new Set(docs.map(priorCase).filter(Boolean));
-  const active = events.filter((e) => !inactive(e));
+  const { current: active, gaps } = assessHistory(events);
   const findings = active.filter((e) => e.type === "finding");
   const context = findings.filter((e) => e.relation === "context").length;
   const row = (items) => items.filter(([, count]) => count);
@@ -445,7 +451,7 @@ function coverageRows(events, t) {
       ["Passages", active.filter((e) => e.type === "passage").length],
       ["Context findings", context],
       [context ? "Other findings" : "Findings", findings.length - context],
-      ["Gaps", openGaps(events).size],
+      ["Gaps", gaps.size],
     ]),
   ]
     .filter((group) => group.length)

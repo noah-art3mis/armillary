@@ -1,4 +1,5 @@
-import { affected, checksOrResolves } from "../domain/investigation.js";
+import { checksOrResolves } from "../domain/dependencies.js";
+import { affected } from "../domain/investigation.js";
 import {
   projectGraph,
   kinds,

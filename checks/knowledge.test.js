@@ -439,3 +439,51 @@ test("a definitive archived verdict needs an active finding", () => {
   state.status = "done";
   assert.throws(() => openArchive(archive(state)), /finding/);
 });
+test("archives and JSON-LD retain the scope addressed by each check", () => {
+  const { state, append, report } = caseFile();
+  const scope = {
+    title: "Departures",
+    frame: "comparison",
+    roles: { measure: "departures" },
+    missing: ["change", "unit", "baseline", "comparisonPeriod", "coverage"],
+  };
+  const target = append({
+    type: "question",
+    parent: "claim",
+    title: "Compare",
+    scopes: [scope, { ...scope, title: "Other departures" }],
+  });
+  const a = report("3 cargo departures on 12 May.");
+  const checks = [0, 1].flatMap((scopeIndex) =>
+    scope.missing.map((role) => ({
+      target,
+      scope: scopeIndex,
+      role,
+      status: "immaterial",
+      reason: "The full series covers all periods.",
+    })),
+  );
+  const f = append({
+    type: "finding",
+    title: "Series",
+    parent: target,
+    links: [a],
+    relation: "supports",
+    checks,
+  });
+  append({
+    type: "report",
+    title: "Supported",
+    parent: "claim",
+    classification: "Supported",
+    links: [f],
+  });
+  const saved = openArchive(archive(state));
+  assert.deepEqual(saved.events.find((e) => e.id === f).checks, checks);
+  saved.events.find((e) => e.id === f).checks[0].scope = 2;
+  assert.throws(() => openArchive(JSON.stringify(saved)), /scope/i);
+  const row = JSON.parse(graphJSON(state))["@graph"].find(
+    (e) => e["arm:checks"],
+  );
+  assert.equal(row["arm:checks"].at(-1)["arm:scopeIndex"], 1);
+});

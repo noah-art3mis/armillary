@@ -1,3 +1,8 @@
+import {
+  dependsOnParent,
+  checksOrResolves,
+  reconcileHistory,
+} from "./dependencies.js";
 import { validateAssessment, scopeStatements } from "./frames.js";
 import { PublicError } from "./rejection.js";
 export function append(state, event) {
@@ -77,9 +82,7 @@ export function classify(state, args) {
   }
   return event;
 }
-export function checksOrResolves(event, has) {
-  return event.checks?.some((c) => has(c.target)) || event.resolves?.some(has);
-}
+
 export function affected(state, id) {
   const ids = new Set([id]);
   for (const event of state.events) {
@@ -109,8 +112,11 @@ export function revise(state, target, status) {
   }
 }
 export function inactive(state, item) {
-  for (let e = item; e; e = e.parent && node(state, e.parent)) {
+  for (let e = item; e;) {
     if (["stopped", "outdated"].includes(e.status)) return e.status;
+    const parent = e.parent && node(state, e.parent);
+    if (!dependsOnParent(e, parent)) return;
+    e = parent;
   }
 }
 export function record(state, args) {
@@ -124,11 +130,8 @@ export function record(state, args) {
   }
   validateAssessment(state.events, args);
   if (args.type === "correction") revise(state, args.parent, "outdated");
-  if (args.material || args.resolves?.length)
-    for (const item of state.events)
-      if (item.type === "report" && !inactive(state, item))
-        item.status = "outdated";
   const event = append(state, args);
+  reconcileHistory(state.events);
   if (event.type === "lead") event.status = "open";
   return event;
 }

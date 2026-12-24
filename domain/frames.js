@@ -1,3 +1,9 @@
+import {
+  active,
+  assessHistory,
+  dependsOnMissing,
+  validCheck,
+} from "./dependencies.js";
 import { PublicError } from "./rejection.js";
 import { classifications } from "./classifications.js";
 
@@ -131,17 +137,6 @@ export function scopeStatements(values, claim) {
   });
 }
 
-export function openGaps(events) {
-  const gaps = new Map();
-  for (const event of events) {
-    if (["stopped", "outdated"].includes(event.status)) continue;
-    if (event.type === "gap") gaps.set(event.id, event);
-    if (event.type === "finding")
-      for (const id of event.resolves ?? []) gaps.delete(id);
-  }
-  return gaps;
-}
-
 export const checkStates = [
   "contextualized",
   "ambiguous",
@@ -156,6 +151,11 @@ export const checksSchema = {
     type: "object",
     properties: {
       target: text,
+      scope: {
+        type: "integer",
+        description:
+          "Zero-based index in the target question’s scopes. Required for multiple scopes. Omit for assertions.",
+      },
       role: { type: "string", enum: roleNames },
       status: { type: "string", enum: checkStates },
       reason: text,
@@ -165,24 +165,6 @@ export const checksSchema = {
     additionalProperties: false,
   },
 };
-
-function active(e) {
-  return (
-    e &&
-    !["failed", "outdated", "stopped", "interrupted", "pending"].includes(
-      e.status,
-    )
-  );
-}
-
-function dependsOnMissing(target, role) {
-  return (
-    active(target) &&
-    ((target.type === "assertion" && target.missing.includes(role)) ||
-      (target.type === "question" &&
-        target.scopes?.some((s) => s.missing.includes(role))))
-  );
-}
 
 // Only use premises reachable from this decision. An unrelated finding
 // elsewhere in the history cannot settle a comparison or resolve a gap.
@@ -199,19 +181,18 @@ function premises(byId, links) {
   return [...result.values()];
 }
 
-function checkComparison(events, report, evidence) {
+function checkComparison(obligations, report, evidence) {
   if (report.classification === "Not Enough Evidence") return;
   const checks = evidence.flatMap((e) => e.checks ?? []);
-  for (const question of events) {
-    if (question.type !== "question" || !active(question)) continue;
-    const missing = new Set(
-      (question.scopes ?? [])
-        .filter((s) => s.frame === "comparison")
-        .flatMap((s) => s.missing),
-    );
+  for (const scope of obligations) {
+    const { question } = scope;
+    const missing = new Set(scope.missing);
     for (const role of missing) {
       const decisions = checks.filter(
-        (c) => c.target === question.id && c.role === role,
+        (c) =>
+          c.target === question.id &&
+          (c.scope ?? 0) === scope.index &&
+          c.role === role,
       );
       if (
         decisions.length &&
@@ -225,6 +206,8 @@ function checkComparison(events, report, evidence) {
       throw new PublicError(
         "Unreviewed comparison roles on " +
           question.id +
+          " scope " +
+          scope.index +
           ": " +
           [...missing].join(", ") +
           ". Link findings with checks explaining their values or irrelevance, or link a material gap and use Not Enough Evidence.",
@@ -264,10 +247,10 @@ export function validateAssessment(events, event) {
       if (
         !checkStates.includes(check.status) ||
         !nonempty(check.reason) ||
-        !dependsOnMissing(byId.get(check.target), check.role)
+        !validCheck(byId.get(check.target), check)
       )
         throw new PublicError(
-          "Check a missing role on a current assertion or scoped question, with status and reason.",
+          "Check a missing role on a current assertion or scoped question, with status and reason. For multiple scopes include the zero-based scope index.",
         );
       if (check.status === "contextualized" && !nonempty(check.value))
         throw new PublicError(
@@ -298,7 +281,7 @@ export function validateAssessment(events, event) {
   if (resolves !== undefined) {
     if (type !== "finding" || !Array.isArray(resolves) || !resolves.length)
       throw new PublicError("Only a finding can resolve open gaps.");
-    const open = openGaps(events);
+    const { gaps: open } = assessHistory(events);
     for (const id of resolves) {
       const gap = open.get(id);
       if (!gap || (gap.role && gap.role !== role))
@@ -335,7 +318,7 @@ export function validateAssessment(events, event) {
     !links.some((id) => active(byId.get(id)) && byId.get(id).type === "finding")
   )
     throw new PublicError("A definitive verdict requires a sourced finding.");
-  const gaps = openGaps(events);
+  const { gaps, obligations } = assessHistory(events);
   for (const gap of gaps.values())
     if (
       gap.material &&
@@ -364,7 +347,7 @@ export function validateAssessment(events, event) {
           " directly or through another cited finding.",
       );
   }
-  checkComparison(events, event, evidence);
+  checkComparison(obligations, event, evidence);
   const closed = links.find(
     (id) => byId.get(id)?.type === "gap" && !gaps.has(id),
   );
