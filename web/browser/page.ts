@@ -40,3 +40,7 @@ export function installStream() {
 export function deliverSnapshot(state: unknown) {
   window.stream.onmessage({ data: JSON.stringify(state) });
 }
+
+export function check(ok: unknown, message: string) {
+  if (!ok) throw Error(message);
+}
