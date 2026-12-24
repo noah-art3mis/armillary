@@ -313,5 +313,11 @@ export default async function (page) {
     "Example ignored filter, inherited draft context or submitted",
   );
   await page.click("#context-toggle");
+  await page.click("#begin");
+  await page.waitForSelector("#activity");
+  check(
+    requests[0]?.benchmark === true && !requests[0].sampleId,
+    "Local benchmark lost its blind flag",
+  );
   return finish();
 }

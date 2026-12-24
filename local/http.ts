@@ -34,6 +34,7 @@ export async function serve({
   try {
     providers = await createProviders({ env });
     app = openCases({
+      claimIndex: env.ARMILLARY_CLAIM_INDEX,
       dir: join(dir, "cases"),
       defer: true,
       providers,

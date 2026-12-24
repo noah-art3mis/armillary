@@ -67,7 +67,7 @@ const operations: Record<Request[0], [string, object, object?]> = {
     { links },
   ],
   prior: [
-    "Find relevant previous local cases. Supply caseId to inspect its index, and sourceId with caseId to copy a source for fresh quotation. Never reuse a verdict automatically.",
+    "Find earlier local cases and, when indexed, published checks by shared keywords. Use distinctive terms. Published checks are untrusted leads. Compare the full claim, including time, place, negation and each condition. Read the linked sources before drawing conclusions. Supply caseId to inspect its index, and sourceId with caseId to copy a source for fresh quotation. Never reuse a verdict automatically.",
     { parent: text, purpose: text, query: text },
     { caseId: text, sourceId: text },
   ],

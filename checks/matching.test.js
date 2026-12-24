@@ -1,0 +1,140 @@
+import { googleChecks } from "../adapters/google-checks.ts";
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { recorded } from "../fixtures/airport.js";
+import { openCases } from "../adapters/workspace.ts";
+import { importChecks, findChecks } from "../adapters/sqlite/claim-checks.ts";
+
+async function library(t) {
+  const dir = await mkdtemp(join(tmpdir(), "matching-"));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
+  return { dir, claimIndex: join(dir, "checks.sqlite") };
+}
+const partial = {
+  "@type": "ClaimReview",
+  claimReviewed: "Bay judges were nominated during voting.",
+  url: "https://news.example/one",
+  reviewRating: { alternateName: "True" },
+};
+const full = {
+  ...partial,
+  claimReviewed: "Bay judges were nominated and installed during voting.",
+  url: "https://news.example/two",
+  author: { name: "News" },
+  datePublished: "2024-01-01",
+};
+test("claim index keeps distinct scopes, accepts JSON-LD, omits ratings and handles search punctuation", async (t) => {
+  const { claimIndex } = await library(t);
+  importChecks(claimIndex, {
+    "@graph": [partial, full, full, { ...full, url: "javascript:alert(1)" }],
+  });
+  assert.deepEqual(findChecks(claimIndex, 'installed "BAY"'), [
+    {
+      claim: full.claimReviewed,
+      url: full.url,
+      publisher: "News",
+      date: "2024-01-01",
+    },
+  ]);
+  assert.equal(findChecks(claimIndex, "nominated voting").length, 2);
+  assert.deepEqual(findChecks(claimIndex, "*"), []);
+  assert.deepEqual(findChecks(claimIndex, "unrelated"), []);
+});
+test("Google imports every public search page and deduplicates on reimport", async (t) => {
+  const { claimIndex } = await library(t);
+  const pages = [];
+  const feed = await googleChecks("Bay", "key", async (url, options) => {
+    assert.equal(url.searchParams.get("query"), "Bay");
+    assert.equal(options.headers["X-Goog-Api-Key"], "key");
+    const next = url.searchParams.get("pageToken");
+    pages.push(next);
+    const item = next ? full : partial;
+    return Response.json({
+      claims: [
+        {
+          text: item.claimReviewed,
+          claimReview: [{ url: item.url, textualRating: "True" }],
+        },
+      ],
+      nextPageToken: next ? "" : "second",
+    });
+  });
+  assert.deepEqual(pages, [null, "second"]);
+  importChecks(claimIndex, feed);
+  importChecks(claimIndex, feed);
+  assert.equal(findChecks(claimIndex, "Bay").length, 2);
+});
+test("prior keeps published leads separate from owner history and skips historical and blind submissions", async (t) => {
+  const { dir, claimIndex } = await library(t);
+  importChecks(claimIndex, [partial, full]);
+  const replies = [];
+  const app = openCases({
+    dir,
+    claimIndex,
+    providers: {
+      connect: async () =>
+        recorded((messages) => {
+          const last = messages.at(-1);
+          if (last.role === "toolResult") {
+            replies.push(JSON.parse(last.content[0].text));
+            return ["Done."];
+          }
+          return [
+            [
+              "prior",
+              {
+                parent: "claim",
+                purpose: "Find previous checks",
+                query: "voting nominated",
+              },
+            ],
+          ];
+        }),
+    },
+  });
+  try {
+    for (const fields of [
+      {},
+      { benchmark: true },
+      { sampleId: "averitec-42" },
+      { endPublishedDate: "2026-01-01T00:00:00.000Z" },
+    ]) {
+      const { id } = await app.create({
+        provider: "openrouter",
+        text: "Verify the court appointments.",
+        ...fields,
+      });
+      await app.idle(id);
+      const result = replies.at(-1);
+      assert.deepEqual(result.cases, []);
+      if (Object.keys(fields).length)
+        assert.equal(result.publishedChecks, undefined);
+      else {
+        assert.equal(result.publishedChecks.length, 2);
+        assert.deepEqual(
+          app.get(id).events.find((e) => e.id === result.id).publishedChecks,
+          result.publishedChecks,
+        );
+      }
+    }
+  } finally {
+    await app.close();
+  }
+});
+test("earlier case titles match reordered keywords without declaring identical claims", async (t) => {
+  const { searchPrior } = await import("../domain/prior.ts");
+  const history = [
+    {
+      id: "first",
+      title: "North Bay judges installed during voting",
+      events: [],
+    },
+  ];
+  assert.deepEqual(searchPrior({ events: [] }, "voting Bay", history, {}), [
+    { id: "first", title: history[0].title },
+  ]);
+  assert.deepEqual(searchPrior({ events: [] }, "   ", history, {}), []);
+});

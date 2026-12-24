@@ -23,6 +23,7 @@ import { totalCost, canSpend } from "../domain/spending.ts";
 // An investigator runs saved input, accepts steering and closes on pause.
 export function createCases<C extends Connection>({
   publicationPolicy,
+  matchClaims,
   store,
   assets,
   settings,
@@ -65,6 +66,13 @@ export function createCases<C extends Connection>({
       controller,
       metered: account.metered,
       research,
+      matchClaims:
+        state.benchmark ||
+        state.sampleId ||
+        state.endPublishedDate ||
+        settings(state.provider).exampleTitle
+          ? undefined
+          : matchClaims,
       ...caseRecall({
         store,
         current,
@@ -104,6 +112,7 @@ export function createCases<C extends Connection>({
         provider,
         modelId = settings(provider).modelId,
         funding,
+        benchmark,
         sampleId,
         searchProvider = settings(provider).searchProvider,
         text = "",
@@ -125,6 +134,7 @@ export function createCases<C extends Connection>({
         title,
         provider,
         ...(funding && { funding }),
+        ...(!example && benchmark && { benchmark }),
         ...(!example && sampleId && { sampleId }),
         ...(!example && { modelId, searchProvider, endPublishedDate }),
         budget,

@@ -123,6 +123,8 @@ export function installIntake(
         text,
         files: encoded,
         funding: account.funding(),
+        benchmark:
+          !account.enabled && !$("sample-id").hidden ? true : undefined,
         sampleId:
           account.enabled && !$("sample-id").hidden
             ? $("sample-id").dataset.id

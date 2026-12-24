@@ -35,8 +35,19 @@ export function researchActions(session: Session) {
         throw new PublicError(
           "Budget reached. Ask to resume with a revised budget.",
         );
+      const publishedChecks =
+        name === "prior" && !args.caseId
+          ? session.matchClaims?.(args.query)
+          : undefined;
+      if (publishedChecks && plan.event.type === "note")
+        plan.event.publishedChecks = publishedChecks;
       const event = append(state, plan.event);
-      if (!plan.work) return finish({ id: event.id, cases });
+      if (!plan.work)
+        return finish({
+          id: event.id,
+          cases,
+          ...(publishedChecks && { publishedChecks }),
+        });
       pending = event.id;
       reserve(event);
       const result = await perform(session, plan.work, pending);
