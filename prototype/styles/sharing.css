@@ -1,0 +1,68 @@
+#share:not([hidden]),
+#sharing form > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#sharing {
+  margin: auto;
+  color: inherit;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  width: min(92vw, 460px);
+  padding: 22px;
+}
+#sharing::backdrop {
+  background: #03061066;
+}
+#sharing h3 {
+  font: 22px Fraunces;
+}
+#sharing p,
+#sharing output {
+  font-size: 14px;
+  margin-top: 12px;
+}
+#sharing textarea,
+#import-code {
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  width: 100%;
+  padding: 10px;
+  font: 13px/1.5 Mono;
+  margin-block: 16px;
+  resize: vertical;
+}
+#sharing button,
+#read-code,
+#paste-code {
+  color: var(--a);
+  cursor: pointer;
+}
+#sharing form > div {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+#code-import,
+#import-error {
+  max-width: min(88vw, 430px);
+  text-align: center;
+}
+#code-import[open] {
+  width: min(88vw, 430px);
+}
+@media (max-width: 760px) {
+  header:has(#share:not([hidden])) .byline {
+    display: none;
+  }
+  #share span {
+    position: absolute;
+    clip-path: inset(100%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+}

@@ -1,0 +1,123 @@
+#star-targets {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#star-targets button {
+  position: absolute;
+  top: -9px;
+  left: -9px;
+  width: 18px;
+  height: 18px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  pointer-events: auto;
+  cursor: pointer;
+  border-radius: 50%;
+}
+#star-tip {
+  font: 13px/1.4 var(--font-body);
+  width: min(316px, calc(100vw - 2 * var(--space-2)));
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.star-heading,
+#star-tip dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: var(--space-2);
+}
+#star-tip strong {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: 600 20px/1.2 var(--font-display);
+}
+#star-tip strong::before {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--starlight);
+  box-shadow: 0 0 9px var(--starlight);
+}
+.star-heading span,
+#star-tip dt,
+#star-tip small {
+  color: var(--muted);
+}
+#star-tip small,
+.star-bayer,
+#star-tip dd {
+  text-align: right;
+  font: 12px/1.4 var(--font-mono);
+}
+#star-tip .star-fact {
+  margin: var(--space-3) 0;
+}
+#star-tip dl {
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-2);
+  row-gap: var(--space-1);
+}
+#star-tip sup {
+  font: 10px/0 var(--font-mono);
+  vertical-align: baseline;
+  top: -0.3em;
+  margin-left: 3px;
+  color: var(--a);
+}
+#star-tip .spectrum {
+  position: relative;
+  height: 5px;
+  background: linear-gradient(
+    to right,
+    #9bbcff,
+    #bfd3ff,
+    #dce5ff,
+    #ebeeff,
+    #fef9ff,
+    #fff0e9,
+    #ffe8d5,
+    #ffdbba,
+    #ffd1a3,
+    #ffc489,
+    #ffb872
+  );
+  margin: var(--space-3) 0;
+  border-radius: var(--radius-control);
+}
+#star-tip .spectrum::after {
+  content: "";
+  position: absolute;
+  left: var(--location);
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 11px;
+  height: 11px;
+  background: var(--starlight);
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--starlight);
+}
+#star-tip nav {
+  margin-block: calc(-1 * var(--space-1));
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-3);
+  font-size: 12px;
+}
+#star-tip a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding-block: var(--space-1);
+}
+#submit-case,
+#home-actions,
+#home-footer {
+  position: relative;
+  z-index: 1;
+}

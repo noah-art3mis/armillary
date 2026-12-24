@@ -1,0 +1,231 @@
+#start:not([hidden]) {
+  min-height: calc(100dvh - 68px);
+  display: grid;
+  place-items: center;
+}
+#source-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px;
+  color: var(--paper);
+  background: var(--a);
+  font-weight: 600;
+}
+#source-toggle svg {
+  margin-inline-start: calc((1cap - 1em) / 2);
+}
+#show-example {
+  color: var(--muted);
+  font-size: 14px;
+  text-underline-offset: 4px;
+}
+#show-example:hover {
+  color: var(--ink);
+}
+:is(#more, .token-more) {
+  padding: 9px;
+  display: grid;
+  place-items: center;
+}
+#menu {
+  width: min(244px, calc(100vw - 32px));
+  box-shadow: 0 10px 30px #0006;
+  max-height: calc(100dvh - 80px);
+  overflow: auto;
+}
+:is(#menu, .token-menu) svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--muted);
+}
+:is(#menu, .token-menu) :is(a, button, summary):is(:hover, :focus-visible) svg {
+  color: var(--a);
+}
+:is(#menu, .token-menu) :is(button, a, summary):not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 10px 12px;
+  cursor: pointer;
+  color: var(--ink);
+  font:
+    14px/1.4 Plex,
+    sans-serif;
+  border: none;
+  text-align: left;
+  text-decoration: none;
+  border-radius: 5px;
+  background: transparent;
+}
+#appearance label {
+  padding: 4px 12px 4px 40px;
+  font-size: 14px;
+  color: var(--muted);
+}
+#appearance label + label {
+  margin-top: 0;
+}
+summary {
+  list-style: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid;
+  border-bottom: 1.5px solid;
+  rotate: 45deg;
+  margin: 0 3px 3px 10px;
+}
+details[open] > summary::after {
+  rotate: 225deg;
+  margin-bottom: 0;
+}
+#appearance summary::after {
+  margin-inline-start: auto;
+}
+#source-dialog {
+  width: min(570px, calc(100vw - 32px));
+  max-width: none;
+  padding: 24px;
+  max-height: calc(100dvh - 32px);
+}
+#source-title {
+  margin: 0 32px 18px 0;
+}
+#source-text,
+.context-fields input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--ink);
+  background: var(--paper);
+  font:
+    16px/1.5 Plex,
+    sans-serif;
+  color-scheme: dark;
+}
+#source-text {
+  resize: vertical;
+  min-height: 132px;
+  padding: 14px;
+}
+#source-text::placeholder {
+  color: var(--muted);
+}
+#source-form :is(textarea, input:not([type="file"])):focus {
+  outline: none;
+  border-color: var(--a);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--a) 12%, transparent);
+}
+.source-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.source-actions details {
+  margin-right: auto;
+}
+.source-actions details[open] {
+  flex-basis: 100%;
+  min-width: 0;
+}
+#source-form summary {
+  font:
+    14px/1.5 Plex,
+    sans-serif;
+  margin: 0;
+  padding: 8px 0;
+}
+#source-form summary:is(:hover, :focus-visible),
+#source-form details[open] summary {
+  color: var(--ink);
+}
+.context-fields {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 1.2fr 1fr;
+  padding: 4px 0 12px;
+}
+.context-fields label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.context-fields input {
+  padding: 9px 10px;
+  height: 44px;
+}
+.source-actions :is(.attach, button) {
+  font:
+    14px/1.4 Plex,
+    sans-serif;
+  padding: 9px 13px;
+}
+@media (max-width: 540px) {
+  .context-fields {
+    grid-template-columns: 1fr;
+  }
+  #source-dialog {
+    padding: 16px;
+  }
+  .source-actions details {
+    flex-basis: 100%;
+  }
+  .source-actions {
+    margin-top: 6px;
+  }
+}
+#more:is(:hover, :focus-visible),
+header:has(#menu:popover-open) #more,
+:is(#menu, .token-menu) :is(button, a, summary):is(:hover, :focus-visible),
+button:is(:hover, :focus-visible):not(.point, :disabled),
+.attach:hover,
+select:hover {
+  background-color: color-mix(in srgb, var(--ink) 10%, var(--panel));
+}
+:is(#copy-report, #trace, #add-source, #source-toggle):is(
+    :hover,
+    :focus-visible
+  ):not(:disabled) {
+  background-color: color-mix(in srgb, var(--a) 82%, white);
+}
+.entry .chip:hover,
+#connections:hover {
+  color: var(--ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  summary::after {
+    transition: rotate var(--feedback) var(--ease);
+  }
+  a,
+  summary,
+  select,
+  textarea,
+  input {
+    transition:
+      color var(--feedback),
+      background-color var(--feedback),
+      border-color var(--feedback),
+      box-shadow var(--feedback);
+  }
+}
