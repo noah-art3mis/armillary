@@ -3,6 +3,7 @@
   import { icon } from "../web/icons.ts";
   import type { Snippet } from "svelte";
   import Report from "./Report.svelte";
+  let dialog = $state<Report>();
   let {
     report,
     journal,
@@ -118,6 +119,7 @@
       {#if replay}{@render replay.trigger()}{:else if !live}<button
           hidden
           id="open-report"
+          onclick={() => dialog?.open()}
         >
           {labels.t("Open report")}
         </button>{/if}
@@ -274,6 +276,7 @@
       </div>
     </div>
     {#if report}{@render report()}{:else if replay}{@render replay.report()}{:else}<Report
+        bind:this={dialog}
         {live}
       />{/if}
   </div>

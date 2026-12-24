@@ -123,6 +123,17 @@
   <div class="flex items-end p-[5px] gap-1">
     <textarea
       id="message"
+      onkeydown={(event) => {
+        if (
+          event.key !== "Enter" ||
+          event.shiftKey ||
+          event.isComposing ||
+          event.defaultPrevented
+        )
+          return;
+        event.preventDefault();
+        if (!event.repeat && !send.disabled) send.click();
+      }}
       bind:this={message}
       value={workspace.message}
       oninput={input}

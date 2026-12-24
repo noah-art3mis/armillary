@@ -1,20 +1,5 @@
 import { element as $ } from "./elements.ts";
 
-export function installControls() {
-  const send = $<HTMLButtonElement>("send");
-  $("message").addEventListener("keydown", (event) => {
-    if (
-      event.key !== "Enter" ||
-      event.shiftKey ||
-      event.isComposing ||
-      event.defaultPrevented
-    )
-      return;
-    event.preventDefault();
-    if (!event.repeat && !send.disabled) send.click();
-  });
-}
-
 export function graphTools() {
   const toolbar = document.querySelector<HTMLElement>(
     "#example .graph-controls",

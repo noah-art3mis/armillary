@@ -4,7 +4,6 @@ import { flushSync, untrack } from "svelte";
 import { caseGraph } from "./case-graph.ts";
 import { composer } from "./composer.ts";
 import type { View, Selection, Workbench } from "./workbench.ts";
-import { installControls } from "./controls.ts";
 import { navigation } from "./navigation.ts";
 import { createInspector } from "./inspector.ts";
 import { installHome } from "./home.ts";
@@ -19,18 +18,14 @@ import { labels } from "../ui/labels.svelte.ts";
 import { english, languageFor, translate } from "./language.ts";
 import { costPopover, costSummary } from "./costs.ts";
 import { impact } from "./events.ts";
-import { mountChrome } from "../prototype/chrome.ts";
 import { reportDialog, investigationSheet } from "./panels.ts";
 import { installDrawers } from "../prototype/drawers.ts";
-
-import { reportText } from "./report-text.ts";
 
 import { transfers } from "./transfers.svelte.ts";
 import { renderTokens } from "./tokens.ts";
 import { element as $ } from "./elements.ts";
 
 const { showMethodology, useMethodInspector } = mountMethodology();
-mountChrome();
 
 type MethodNode = {
   code: string;
@@ -93,24 +88,12 @@ async function operation(
   }
 }
 
-installControls();
 const header = document.querySelector("#workbench header")!;
 const brand = header.querySelector("h1")!;
-brand.append(document.querySelector(".beta-label")!);
-document
-  .querySelector("#home-footer nav")!
-  .prepend(header.querySelector(".byline")!);
 function tokens() {
   renderTokens($("tokens"), renderInspector);
 }
-$("token-theme").onclick = () => {
-  $<HTMLSelectElement>("theme").value =
-    $<HTMLSelectElement>("theme").value === "Antares" ? "Polaris" : "Antares";
-  $<HTMLSelectElement>("theme").dispatchEvent(new Event("change"));
-  tokens();
-};
-$("show-tokens").onclick = () =>
-  ($<HTMLAnchorElement>("tokens-back").hash = location.hash || "#start");
+workspace.refreshTokens = tokens;
 function render(data: View) {
   const replaying = workspace.playback?.original;
   setLanguage(replaying ?? data);
@@ -205,10 +188,6 @@ document.addEventListener("keydown", (event) => {
   if (!drawers.escape($("detail").hidden) && workspace.selected)
     $("dismiss").click();
 });
-document.querySelector<HTMLAnchorElement>(".method-link")!.onclick = () => {
-  document.querySelector<HTMLAnchorElement>("#methodology > a")!.hash =
-    location.hash || "#start";
-};
 transfers.session = {
   api,
   error,
@@ -314,8 +293,6 @@ workspace.clearSelection = () => select(null);
 const dialog = reportDialog(report, {
   select,
   clearPins: (host) => pinned.clear(host),
-  copyText: () => reportText(active(), t, view.snapshot),
-  t: translateKey,
 });
 const {
   pinned,

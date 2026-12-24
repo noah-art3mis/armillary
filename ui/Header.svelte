@@ -3,7 +3,14 @@
   import LibraryIcon from "../web/LibraryIcon.svelte";
   import { icon } from "../web/icons.ts";
   import type { Snippet } from "svelte";
+  import Byline from "./Byline.svelte";
+  import original from "../prototype/assets/original.svg?raw";
+  import horizon from "../prototype/assets/horizon.svg?raw";
+  import { observeChrome, type Logo } from "../prototype/chrome.ts";
+  import { onMount, untrack } from "svelte";
   let {
+    initialLogo,
+    rememberRoute,
     status,
     transfer,
     t = (key) => key,
@@ -23,6 +30,8 @@
     configured = false,
     hosted = false,
   }: {
+    initialLogo?: Logo;
+    rememberRoute?: () => void;
     status?: Snippet;
     transfer?: typeof import("../web/transfers.svelte.ts").transfers;
     t?: (key: string) => string;
@@ -50,6 +59,19 @@
   let advanced = $state<HTMLDetailsElement>();
   const live = $derived(!!status && !replay);
   let menu: HTMLElement;
+  let logo = $state<Logo>(untrack(() => initialLogo ?? "Original"));
+  let dark = $state(
+    typeof document !== "undefined" &&
+      document.body.classList.contains("antares"),
+  );
+  export function changeTheme(value: boolean) {
+    dark = value;
+    document.body.classList.toggle("antares", value);
+  }
+  export function toggleTheme() {
+    changeTheme(!dark);
+  }
+  onMount(observeChrome);
 </script>
 
 <header
@@ -62,9 +84,16 @@
 >
   <h1 class={replay && "max-[959px]:text-[0px]"}>
     <a href="#start" class="flex items-center gap-2">
-      <span id="symbol" class={replay && "max-[760px]:[&_svg]:w-[23px]"}
-      ></span>Armillary
+      <span id="symbol" class={replay && "max-[760px]:[&_svg]:w-[23px]"}>
+        {@html logo === "Original" ? original : horizon}
+      </span>Armillary
     </a>
+    {#if live}
+      <span
+        class="beta-label absolute left-[calc(100%+var(--space-2))] bottom-[calc(var(--wordmark-size)*0.7)] font-mono text-[11px]/[1.4] font-medium tracking-[0.07em] uppercase py-0.5 px-[7px] border rounded-(--radius-control) text-accent wrap-normal"
+      >
+        Beta
+      </span>{/if}
   </h1>
 
   {@render status?.()}
@@ -74,14 +103,7 @@
       replay && "col-start-3",
     ]}
   >
-    <a
-      class={["byline", replay && "max-[760px]:hidden"]}
-      href="https://simulacro.tech"
-      target="_blank"
-      rel="noreferrer"
-    >
-      by simulacro.tech
-    </a>
+    {#if !live}<Byline compact={!!replay} />{/if}
 
     {#if live}
       <!-- svelte-ignore a11y_consider_explicit_label (label supplied by the controller before display) -->
@@ -196,7 +218,12 @@
           )}
         </span>
       </button>
-      <a id="show-tokens" href="#tokens" hidden={hosted}>
+      <a
+        id="show-tokens"
+        onclick={rememberRoute}
+        href="#tokens"
+        hidden={hosted}
+      >
         {@html icon("tokens")}{labels.t("Design tokens")}
       </a><button id="settings-toggle" onclick={showSettings}>
         {@html icon("settings")}
@@ -238,7 +265,7 @@
         </svg>Download graph
       </a>
     {/if}
-    <a class="method-link" href="#methodology">
+    <a class="method-link" onclick={rememberRoute} href="#methodology">
       <svg aria-hidden="true" viewBox="0 0 24 24">
         <path
           d="M12 6Q8 3 2.5 4.5v14Q8 17 12 20q4-3 9.5-1.5v-14Q16 3 12 6v14"
@@ -272,13 +299,18 @@
       </summary>
       <label>
         {labels.t("Theme")}
-        <select aria-label={labels.t("Theme")} id="theme">
+        <select
+          aria-label={labels.t("Theme")}
+          id="theme"
+          value={dark ? "Antares" : "Polaris"}
+          onchange={(e) => changeTheme(e.currentTarget.value === "Antares")}
+        >
           <option>Polaris</option>
           <option>Antares</option>
         </select>
       </label><label>
         {labels.t("Logo")}
-        <select aria-label={labels.t("Logo")} id="logo">
+        <select aria-label={labels.t("Logo")} id="logo" bind:value={logo}>
           <option>Original</option>
           <option>Horizon</option>
         </select>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { labels } from "./labels.svelte.ts";
-  let { live = false }: { live?: boolean } = $props();
+  let { live = false, back = "#start" }: { back?: string; live?: boolean } =
+    $props();
 </script>
 
 <main
@@ -8,7 +9,7 @@
   class="py-5 px-[clamp(14px,_3vw,_52px)] max-w-[1800px] m-auto"
   hidden
 >
-  <a class="text-[14px]" href="#start">← Back to investigation</a>
+  <a class="text-[14px]" href={back}>← Back to investigation</a>
   <button
     id="method-toggle"
     popovertarget="method-outline"

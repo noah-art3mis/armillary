@@ -16,13 +16,9 @@ export function reportDialog(
   {
     select,
     clearPins,
-    copyText,
-    t,
   }: {
     select: (id: string | null | undefined) => void;
     clearPins: (report: HTMLDialogElement) => void;
-    copyText: () => string;
-    t: (key: string) => string;
   },
 ) {
   // Native dialogs and the menu above the sheet own Escape, including the source reader.
@@ -59,17 +55,6 @@ export function reportDialog(
     event.preventDefault();
     closeReference();
   });
-  element("copy-report").onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(copyText());
-      element("copy-status").textContent = t("Copied");
-    } catch {
-      element("copy-status").textContent = t(
-        "Copy failed. Select the report text to copy it manually.",
-      );
-    }
-  };
-
   function openReference(b: HTMLButtonElement) {
     if (report.contains(b)) returnChip = b;
 
@@ -81,17 +66,5 @@ export function reportDialog(
     if (!panel.matches(":popover-open")) panel.showPopover();
   }
 
-  const body = report.querySelector<HTMLElement>(".report-sheet")!;
-  element("open-report").onclick = () => {
-    element("copy-status").textContent = "";
-    element("menu").hidePopover();
-    report.showModal();
-    body.scrollTop = 0;
-  };
-  element("dismiss-report").onclick = element("close-report").onclick = () =>
-    report.close();
-  report.addEventListener("click", (event) => {
-    if (event.target === report) report.close();
-  });
   return { openReference, closeReference };
 }

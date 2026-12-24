@@ -38,6 +38,7 @@ function languagePreference() {
   return "auto";
 }
 class Workspace {
+  refreshTokens!: () => void;
   preference = $state(languagePreference());
   onLanguage!: () => void;
   changeLanguage(value: string) {

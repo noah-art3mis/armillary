@@ -19,9 +19,16 @@
       t,
     );
   });
+  import { reportText } from "./report-text.ts";
+  let dialog: Dialog;
+  export function open() {
+    dialog.open();
+  }
 </script>
 
 <Dialog
+  bind:this={dialog}
+  copyText={() => (data && result ? reportText(data, t, result) : "")}
   live
   title={model?.conclusion || data?.title}
   verdict={classification(result?.verdict)}

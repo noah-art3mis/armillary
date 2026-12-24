@@ -11,7 +11,7 @@ import { installDrawers } from "./drawers.ts";
 import { caseGraph, relationships } from "./connections.ts";
 import { graph } from "./graph.ts";
 import { records, returnSteps } from "./session.ts";
-import { report, stopChrome } from "./workbench.ts";
+const report = $<HTMLDialogElement>("report");
 
 const method = mountMethodology();
 const lifecycle = new AbortController();
@@ -193,7 +193,6 @@ standalone.onArchive(async (data) => {
   stop();
   clearHover();
   method.destroy();
-  stopChrome();
   canvas.destroy();
   drawers.destroy();
   for (const component of [...references, reader]) await unmount(component);

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Byline from "../ui/Byline.svelte";
   import { labels } from "../ui/labels.svelte.ts";
   import StarTargets from "./StarTargets.svelte";
   import LibraryIcon from "./LibraryIcon.svelte";
@@ -83,11 +84,6 @@
     id="home-brand"
     class="grid justify-items-center text-center gap-2 mb-[clamp(32px,6vh,64px)]"
   >
-    <span
-      class="beta-label absolute left-[calc(100%+var(--space-2))] bottom-[calc(var(--wordmark-size)*0.7)] font-mono text-[11px]/[1.4] font-medium tracking-[0.07em] uppercase py-0.5 px-[7px] border rounded-(--radius-control) text-accent wrap-normal"
-    >
-      Beta
-    </span>
     <p class="tagline">{tagline}</p>
   </div>
   <h2 class="text-[clamp(21px,4vw,32px)] text-center mb-5">
@@ -329,7 +325,7 @@
     <nav
       class="flex flex-wrap w-full min-[720px]:w-auto items-center gap-4 text-[15px]"
     >
-      <a
+      <Byline /><a
         href="https://github.com/noah-art3mis/armillary"
         target="_blank"
         rel="noreferrer"

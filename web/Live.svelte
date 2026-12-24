@@ -15,10 +15,15 @@
   import MessageComposer from "./MessageComposer.svelte";
   let dialogs: CaseDialogs;
   import CaseStatus from "./CaseStatus.svelte";
+  let header: Header;
+  let back = $state("#start");
+  let reportDialog: LiveReport;
 </script>
 
 <main id="workbench">
   <Header
+    bind:this={header}
+    rememberRoute={() => (back = location.hash || "#start")}
     transfer={transfers}
     t={workspace.t}
     spending={workspace.spending}
@@ -42,7 +47,7 @@
   </Header><Home /><Settings /><Library /><CaseDialogs
     bind:this={dialogs}
   /><GraphWorkspace visible={!!workspace.view}>
-    {#snippet report()}<LiveReport />{/snippet}
+    {#snippet report()}<LiveReport bind:this={reportDialog} />{/snippet}
     {#snippet summary()}
       <h2
         class="w-[min(100%,25em)] min-w-0 p-0 text-left text-pretty wrap-anywhere font-display font-semibold text-[18px] max-[960px]:text-[16px] leading-[1.3]"
@@ -54,6 +59,7 @@
       <button
         hidden={!workspace.view}
         id="open-report"
+        onclick={() => reportDialog.open()}
         class="control compact primary report-link"
       >
         {workspace.t(
@@ -70,8 +76,12 @@
 </main>
 <main id="token-page" hidden>
   <div id="token-nav">
-    <a id="tokens-back" href="#start">← Back to Armillary</a><button
+    <a id="tokens-back" href={back}>← Back to Armillary</a><button
       id="token-theme"
+      onclick={() => {
+        header.toggleTheme();
+        workspace.refreshTokens();
+      }}
       class="control compact"
     >
       {labels.t("Switch theme")}
@@ -79,4 +89,4 @@
   </div>
   <section id="tokens"></section>
 </main>
-<Methodology live /><Overlays live />
+<Methodology {back} live /><Overlays live />

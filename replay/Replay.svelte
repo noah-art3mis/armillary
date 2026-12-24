@@ -6,7 +6,7 @@
   import Overlays from "../ui/Overlays.svelte";
   import Report from "../ui/Report.svelte";
   import { mountMethodology } from "../prototype/methodology.ts";
-  import { mountChrome, type Logo } from "../prototype/chrome.ts";
+  import type { Logo } from "../prototype/chrome.ts";
   import { graph, type Camera } from "../prototype/graph.ts";
   import { installDrawers } from "../prototype/drawers.ts";
   import { reader } from "../prototype/reader.ts";
@@ -437,7 +437,7 @@
       query<HTMLDialogElement>("#relations").close();
 
     const methodology = mountMethodology();
-    const stopChrome = mountChrome(logo);
+
     function readRoute(first = false) {
       const hash = location.hash;
       const onMethodology = hash === "#methodology";
@@ -485,7 +485,7 @@
       pause();
       clearHover();
       methodology.destroy();
-      stopChrome();
+
       drawers.destroy();
       canvas?.destroy();
       document.body.classList.remove("investigation");
@@ -591,6 +591,7 @@
 
 <main id="workbench" hidden={route === "methodology"}>
   <Header
+    initialLogo={logo}
     {status}
     replay={{
       menu: actions,
