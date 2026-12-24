@@ -86,6 +86,20 @@ async (page) => {
   await update();
   await page.click("#notes-toggle");
   await checkLatest("after an update while hidden");
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  // A quick close and reopen can happen before the next resize notification.
+  append();
+  data.revision++;
+  await page.evaluate(async (next) => {
+    document.querySelector("#notes-close").click();
+    window.stream.onmessage({ data: JSON.stringify(next) });
+    document.querySelector("#notes-toggle").click();
+    await Promise.resolve();
+    const log = document.querySelector("#conversation");
+    const last = log.lastElementChild.getBoundingClientRect();
+    if (last.top >= log.getBoundingClientRect().bottom)
+      throw Error("A quick reopen hid the newest entry");
+  }, data);
   await log.evaluate((el) => (el.scrollTop = 0));
   append();
   data.id = "south";

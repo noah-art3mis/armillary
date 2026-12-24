@@ -206,20 +206,31 @@ function logEntry(
 // hidden updates and apply it once the log has a viewport again.
 export function installLog(container: HTMLElement) {
   let offset: number | null = null;
+  let restored: number | undefined;
   function remember() {
     if (!container.clientHeight) return;
     const top = container.scrollTop;
+    // A programmatic scroll may arrive after the tabs have resized the log.
+    // Only the reader moving away from the restored position cancels follow.
+    if (top === restored) return;
+    restored = undefined;
     offset =
       Math.ceil(top + container.clientHeight) >= container.scrollHeight
         ? null
         : top;
   }
   function restore() {
-    if (container.clientHeight)
-      container.scrollTop = offset ?? container.scrollHeight;
+    if (!container.clientHeight) return;
+    container.scrollTop = offset ?? container.scrollHeight;
+    restored = container.scrollTop;
   }
   container.addEventListener("scroll", remember);
   new ResizeObserver(restore).observe(container);
+  // Reopening within a single frame can leave the measured size unchanged.
+  // Follow visibility changes as well as actual changes to the viewport.
+  const visibility = new MutationObserver(restore);
+  for (const element of [container, container.closest("aside")!])
+    visibility.observe(element, { attributeFilter: ["hidden"] });
   return (state: LogState, options: LogOptions) => {
     if (container.dataset.case !== state.id) offset = null;
     else remember();
