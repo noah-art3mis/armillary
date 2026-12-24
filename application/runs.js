@@ -15,9 +15,20 @@ export function caseRuns({
   makeSession,
 }) {
   const owners = new Map();
-  let closed = false;
+  let closing;
+  async function drain() {
+    // Each operation reports its own failure to its caller. Close waits for
+    // every owner, including failed removals, before releasing storage.
+    await Promise.allSettled(
+      [...owners.values()].map((entry) =>
+        entry.kind === "running" ? pause(entry.session) : entry.task,
+      ),
+    );
+    owners.clear();
+    store.close();
+  }
   function writable(id) {
-    if (closed || owners.get(id)?.kind === "removing")
+    if (closing || owners.get(id)?.kind === "removing")
       throw new PublicError("Resume the investigation first.");
   }
   function active(id) {
@@ -102,11 +113,22 @@ export function caseRuns({
 
   return {
     launch,
+    async intake(id, prepare) {
+      writable(id);
+      const entry = { kind: "intake", task: Promise.resolve().then(prepare) };
+      owners.set(id, entry);
+      try {
+        return await entry.task;
+      } finally {
+        // Successful launch has already handed ownership to a run or a start ticket.
+        if (owners.get(id) === entry) owners.delete(id);
+      }
+    },
     active,
     current,
     writable,
     watch(id, send, start) {
-      if (!closed && start && owners.get(id)?.start === start) {
+      if (!closing && start && owners.get(id)?.start === start) {
         owners.delete(id);
         checkSession?.();
         begin(current(id));
@@ -165,16 +187,12 @@ export function caseRuns({
         owners.delete(id);
       }
     },
-    async close() {
-      if (closed) return;
-      closed = true;
-      await Promise.all(
-        [...owners.values()].map((entry) =>
-          entry.kind === "running" ? pause(entry.session) : entry.task,
-        ),
-      );
-      owners.clear();
-      store.close();
+    close() {
+      if (!closing) {
+        closing = Promise.withResolvers();
+        closing.resolve(drain());
+      }
+      return closing.promise;
     },
   };
 }
