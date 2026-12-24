@@ -188,15 +188,7 @@
     <button type="button" class="control compact cost" bind:this={samples.cost}>
       $0.00
     </button>
-    <button
-      type="button"
-      class="control compact"
-      aria-label="Pin"
-      data-pin=""
-      bind:this={samples.pin}
-    >
-      {@html icon("pin")}
-    </button>
+
     <button
       type="button"
       class="control compact"
@@ -260,6 +252,9 @@
   <div>
     <code>Icon only</code>
     <TokenControlCopy id="more" className="token-more" />
+    <button type="button" aria-label="Pin" data-pin="" bind:this={samples.pin}>
+      {@html icon("pin")}
+    </button>
     <button type="button" class="close" aria-label="Close"></button>
   </div>
   <div>

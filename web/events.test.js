@@ -435,3 +435,24 @@ test("progress notes do not become claim branches or connections when expanded",
   ]);
   assert.deepEqual(connections(events, "note"), []);
 });
+test("a titled investigator note interprets linked evidence under its own parent", () => {
+  const question = { type: "question", id: "q", title: "When?" };
+  const note = {
+    type: "note",
+    actor: "investigator",
+    id: "n",
+    title: "The narrower reading",
+    links: ["s"],
+    parent: "q",
+  };
+  const cards = mapEvents(
+    [
+      question,
+      { type: "source", id: "s", parent: "q", title: "Schedule" },
+      note,
+    ],
+    new Set(["q"]),
+  );
+  assert.equal(cards.n.label, "Analysis");
+  assert.equal(cards.n.parent, "q");
+});

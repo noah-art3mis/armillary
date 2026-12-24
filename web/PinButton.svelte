@@ -17,7 +17,6 @@
 
 <button
   type="button"
-  class="control compact"
   aria-label={label}
   data-pin
   bind:this={button}

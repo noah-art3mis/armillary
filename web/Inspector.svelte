@@ -4,7 +4,7 @@
   import { sourceLink } from "../projections/graph.ts";
   import { displayTime } from "./time.ts";
   import { excerpt } from "./excerpt.ts";
-  import { markdownBody, reportBody } from "./report-markdown.ts";
+  import { markdownBody, reportBody, passageTable } from "./report-markdown.ts";
   import { mediaFor } from "./media.ts";
   import { reportDetail } from "./report-content.ts";
   import InspectorMedia from "./InspectorMedia.svelte";
@@ -30,6 +30,9 @@
   const media = $derived(mediaFor(e));
   const context = $derived(
     !media && e.quote ? excerpt(parent?.detail ?? "", e.quote) : null,
+  );
+  const table = $derived(
+    context && e.quote && passageTable(parent?.detail ?? "", e.quote, context),
   );
   const results = $derived(
     e.results?.map((result) => ({ result, url: sourceLink(result.url) })) ?? [],
@@ -76,7 +79,13 @@
   </small>
 {/if}
 {#if !media && e.quote}
-  {#if context}<p>{context.before}<mark>{e.quote}</mark>{context.after}</p>
+  {#if table}<div
+      {@attach (host) => {
+        if (table) host.replaceChildren(table);
+      }}
+    ></div>{:else if context}<p>
+      {context.before}<mark>{e.quote}</mark>{context.after}
+    </p>
   {:else}<blockquote>{e.quote}</blockquote>{/if}
 {/if}
 {#each results as { result, url }}

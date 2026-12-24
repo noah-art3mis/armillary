@@ -189,3 +189,76 @@ export function markdownBody(text: string) {
   render(body, marked.lexer(text));
   return body;
 }
+
+// A clipped excerpt can start halfway through a row. Recover the source
+// header and use only whole rows inside the existing context window.
+type Context = { before: string; after: string };
+export function tableExcerpt(
+  text: string,
+  quote: string,
+  { before, after }: Context,
+) {
+  if (!quote.includes("|") || quote.includes("\n")) return null;
+  const at = text.indexOf(quote);
+  const lines = text.slice(0, at).split("\n");
+  const prefix = lines.pop()!;
+  const suffix = text.slice(at + quote.length).split("\n", 1)[0];
+  if (!/^\s*\|?\s*$/.test(prefix) || !/^\s*\|?\s*$/.test(suffix)) return null;
+  const start = lines.findLastIndex((line) => !line.includes("|")) + 1;
+  if (lines.length < start + 2) return null;
+  const header = lines.slice(start, start + 2);
+  const prior = lines.slice(
+    Math.max(start + 2, lines.length - before.split("\n").length + 2),
+  );
+  const next = [];
+  for (const line of after.split("\n").slice(1)) {
+    if (!line.includes("|") || line.endsWith("…")) break;
+    next.push(line);
+  }
+  const rows = [...prior, prefix + quote + suffix, ...next];
+  const [parsed] = marked.lexer([...header, ...rows].join("\n"));
+  const token = parsed as Tokens.Table;
+  if (token?.type !== "table" || token.rows.length !== rows.length) return null;
+  // GFM silently drops excess cells. Preserve the literal passage if any
+  // source row would lose a value, including a qualifier in the last cell.
+  for (const [i, line] of rows.entries()) {
+    const values = line
+      .trim()
+      .replace(/^\||(?<!\\)\|$/g, "")
+      .split(/(?<!\\)\|/);
+    if (
+      values.length !== token.header.length ||
+      values.some(
+        (value, j) =>
+          value.trim().replaceAll("\\|", "|") !== token.rows[i][j].text,
+      )
+    )
+      return null;
+  }
+  const columns = token.header
+    .map((_, i) => i)
+    .filter(
+      (i) => token.header[i].text || token.rows.some((row) => row[i].text),
+    );
+  const cells = (row: Cell[]) => columns.map((i) => row[i]);
+  return {
+    header: cells(token.header),
+    rows: token.rows.map(cells),
+    selected: prior.length,
+  };
+}
+
+export function passageTable(text: string, quote: string, parts: Context) {
+  const excerpt = tableExcerpt(text, quote, parts);
+  if (!excerpt) return null;
+  const grid = table(excerpt);
+  for (const cell of grid.tBodies[0].rows[excerpt.selected].cells) {
+    const mark = document.createElement("mark");
+    mark.append(...cell.childNodes);
+    cell.append(mark);
+  }
+  const body = document.createElement("div");
+  body.className = "report-body passage-table";
+  body.append(grid);
+  return body;
+}

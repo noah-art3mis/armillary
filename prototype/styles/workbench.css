@@ -139,15 +139,17 @@ dialog h3 {
 .map:active {
   @apply cursor-grabbing;
 }
-.close {
+.close,
+button[data-pin] {
+  --icon-target: 44px;
   @apply absolute;
   top: 4px;
   right: 4px;
   @apply grid place-items-center;
   background: transparent;
   @apply text-ink;
-  width: 44px;
-  height: 44px;
+  width: var(--icon-target);
+  height: var(--icon-target);
   @apply p-0;
   border: 0;
 }
@@ -170,7 +172,8 @@ dialog h3 {
   @apply block;
   padding-right: 36px;
 }
-.close:hover {
+.close:hover,
+button[data-pin]:hover {
   background: color-mix(in srgb, currentColor 10%, transparent);
 }
 #relations {

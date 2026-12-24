@@ -1,17 +1,15 @@
 #tokens:not([hidden]) {
-  display: grid;
+  @apply grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-6);
+  @apply gap-6;
   width: min(100% - 2 * var(--space-4), 1040px);
   margin: var(--space-6) auto;
-  padding-bottom: var(--space-6);
-  overflow-wrap: anywhere;
+  @apply pb-6 wrap-anywhere;
 }
 #tokens > section {
-  display: grid;
+  @apply grid;
   align-content: start;
-  gap: var(--space-4);
-  padding: var(--space-5);
+  @apply gap-4 p-5;
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
   background: var(--panel);
@@ -21,131 +19,112 @@
   grid-column: 1/-1;
 }
 #tokens code {
-  display: block;
-  color: var(--muted);
+  @apply block text-muted;
 }
 #tokens .token-audit {
   grid-template-columns: 1fr auto;
-  align-items: center;
+  @apply items-center;
 }
 #tokens .token-audit [role="status"] {
   grid-column: 1/-1;
 }
 #tokens :is(.token-audit li, .token-audit details) {
-  padding-block: var(--space-2);
-  margin-top: var(--space-2);
+  @apply py-2 mt-2;
   border-top: 1px solid var(--line);
 }
 #tokens .token-audit li code {
-  color: var(--a);
+  @apply text-accent;
 }
 #tokens .token-controls > div {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
+  @apply flex items-center gap-2 flex-wrap;
 }
 #tokens .token-controls code {
   flex: 0 0 15rem;
 }
 #tokens .token-controls :is(input, select) {
-  max-width: 100%;
+  @apply max-w-full;
 }
 #tokens .token-colors {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
 }
 #tokens .token-colors span {
-  display: block;
+  @apply block;
   height: var(--control-height);
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
-  margin-bottom: var(--space-2);
+  @apply mb-2;
 }
 #tokens .token-type code {
-  margin-top: var(--space-1);
+  @apply mt-1;
 }
 #tokens .token-space > div {
-  display: grid;
+  @apply grid;
   grid-template-columns: minmax(0, 1fr) var(--space-6) 4em;
-  gap: var(--space-4);
-  align-items: center;
+  @apply gap-4 items-center;
 }
 #tokens .token-space span {
-  height: var(--space-4);
+  @apply h-4;
   background: var(--a);
 }
 @media (max-width: 760px) {
   #tokens:not([hidden]) {
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-4);
+    @apply gap-4;
   }
   #tokens .token-controls code {
-    flex-basis: 100%;
+    @apply basis-full;
   }
   #tokens > section {
-    padding: var(--space-4);
+    @apply p-4;
   }
 }
 #tokens .token-examples,
 #tokens .token-timeline {
   grid-column: 1/-1;
-  min-width: 0;
+  @apply min-w-0;
 }
 #tokens .token-examples .graph-controls {
-  position: static;
-  display: flex;
+  @apply static flex;
   flex-flow: row wrap;
-  gap: var(--space-2);
-  padding: 0;
-  justify-content: start;
+  @apply gap-2 p-0 justify-start;
   z-index: auto;
 }
 #tokens .token-examples .map {
-  display: grid;
+  @apply grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-  gap: var(--space-3);
-  align-items: start;
-  cursor: auto;
-  overflow: visible;
-  height: auto;
-  min-height: 0;
+  @apply gap-3 items-start cursor-auto overflow-visible h-auto min-h-0;
   touch-action: auto;
 }
 #tokens .map .point {
-  position: relative;
-  inset: auto;
+  @apply relative inset-auto;
   transform: none;
-  cursor: pointer;
-  justify-self: center;
+  @apply cursor-pointer justify-self-center;
 }
 #tokens .map[data-view="Pyramid"] .point {
-  width: 100%;
+  @apply w-full;
   max-width: 266px;
 }
 #tokens .map:not([data-view="Pyramid"]) {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
-  row-gap: var(--space-6);
-  align-items: center;
+  @apply gap-y-6 items-center;
   padding: var(--space-2) 0 var(--space-6);
 }
 #tokens .map .point small {
   max-width: 10rem;
-  white-space: normal;
+  @apply whitespace-normal;
 }
-#tokens .token-controls .close {
-  position: relative;
-  inset: auto;
+#tokens .token-controls :is(.close, [data-pin]) {
+  @apply relative inset-auto;
 }
 #tokens .token-controls summary {
-  cursor: pointer;
-  color: var(--a);
+  @apply cursor-pointer text-accent;
 }
 #tokens .token-examples dialog {
   width: min(100% - 2 * var(--space-4), 28rem);
-  padding: var(--space-4);
+  @apply p-4;
 }
 #sample-title {
-  padding-right: var(--space-6);
+  @apply pr-6;
 }
 #tokens .token-log {
   max-width: 350px;
@@ -165,13 +144,12 @@
     align-content: start;
   }
   #tokens .token-controls code {
-    flex-basis: 100%;
+    @apply basis-full;
   }
   #tokens .token-menu {
-    display: flex;
-    flex-wrap: wrap;
+    @apply flex flex-wrap;
   }
   #tokens .token-menu button {
-    width: auto;
+    @apply w-auto;
   }
 }

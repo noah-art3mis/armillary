@@ -49,3 +49,15 @@ mark {
 .card-assessment {
   @apply text-muted;
 }
+.passage-table {
+  @apply min-w-0 max-w-full overflow-x-auto;
+}
+.report-body.passage-table table {
+  overflow-wrap: normal;
+  font-size: 13px;
+}
+.report-body.passage-table :is(th, td) {
+  overflow-wrap: normal;
+  word-break: normal;
+  @apply p-1;
+}

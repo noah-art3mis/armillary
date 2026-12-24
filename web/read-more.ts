@@ -33,7 +33,10 @@ export function previewText(
       !Number.isFinite(limit) || text.scrollHeight <= Math.ceil(limit);
     text.classList.toggle("has-overflow", !toggle.hidden);
     if (!toggle.hidden)
-      text.style.setProperty("--link-space", toggle.offsetWidth + "px");
+      text.style.setProperty(
+        "--link-space",
+        toggle.getBoundingClientRect().width + "px",
+      );
   });
   observer.observe(text);
   return () => {

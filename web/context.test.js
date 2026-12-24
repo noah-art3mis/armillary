@@ -1,3 +1,4 @@
+import { tableExcerpt } from "./report-markdown.ts";
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { excerpt } from "./excerpt.ts";
@@ -105,4 +106,27 @@ test("ChatGPT archives preserve a recorded model without inferring reference rat
     ["Provider", "ChatGPT"],
   ]);
   assert.deepEqual(rates, []);
+});
+
+test("table excerpts keep the original headings across rows of dashes", () => {
+  const quote = "NB24 | Noon";
+  const text =
+    "| Flight | Time |\n| --- | --- |\n| NB07 | Dawn |\n| - | - |\n| " +
+    quote +
+    " |";
+  const result = tableExcerpt(text, quote, excerpt(text, quote));
+  assert.deepEqual(
+    result.header.map((c) => c.text),
+    ["Flight", "Time"],
+  );
+  assert.equal(result.selected, 2);
+});
+test("table excerpts keep escaped pipes and fall back for excess cells", () => {
+  const header = "| Flight | Time |\n| --- | --- |\n";
+  for (const quote of ["NB24 | Noon | CANCELLED", "NB24 \\| NB25 | Noon"]) {
+    const text = header + "| " + quote + " |";
+    const result = tableExcerpt(text, quote, excerpt(text, quote));
+    if (quote.includes("CANCELLED")) assert.equal(result, null);
+    else assert.equal(result.rows[0][0].text, "NB24 | NB25");
+  }
 });
