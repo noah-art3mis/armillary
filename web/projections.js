@@ -1,4 +1,4 @@
-import { activeAssertions, knowledge } from "../domain/knowledge.js";
+import { sourcedAssertions, knowledge } from "../domain/knowledge.js";
 import { assessment } from "./journal.js";
 import { eventTitle, eventCard, isObservation } from "./events.js";
 import { colourPaths } from "../prototype/colour-paths.js";
@@ -87,7 +87,7 @@ export function evidenceCards(events, t = (s) => s) {
     root,
     ...findings,
     ...unresolved.filter((e) => e.type === "gap"),
-    ...activeAssertions(events),
+    ...sourcedAssertions(current),
     ...observations,
     ...sources,
   ];

@@ -17,10 +17,10 @@ const indexed = new Set([
   "category",
 ]);
 
-export function activeAssertions(events) {
+export function sourcedAssertions(current) {
   const observations = new Map(),
     assertions = [];
-  for (const e of partition(events).current) {
+  for (const e of current) {
     if (e.type === "observation") observations.set(e.id, e.parent);
     if (e.type !== "assertion" || !e.links.every((id) => observations.has(id)))
       continue;
@@ -30,20 +30,31 @@ export function activeAssertions(events) {
   return assertions;
 }
 
-function difference(a, b) {
-  if (a.missing.length || b.missing.length) return "candidate";
-  const x = a.roles,
-    y = b.roles;
-  if ([x.polarity, y.polarity].sort().join(",") === "negative,positive")
-    return "conflict";
+function measurementValue({ frame, roles }) {
   if (
-    a.frame === "measurement" &&
-    x.unit &&
-    x.period &&
-    x.measure &&
-    [x.value, y.value].every((v) => /^-?\d+(?:\.\d+)?$/u.test(v)) &&
-    Number(x.value) !== Number(y.value)
+    frame === "measurement" &&
+    roles.unit &&
+    roles.period &&
+    roles.measure &&
+    /^-?\d+(?:\.\d+)?$/u.test(roles.value)
   )
+    return String(Number(roles.value));
+}
+
+function contrast(a) {
+  if (a.missing.length) return [];
+  const { polarity } = a.roles;
+  return [
+    polarity === "positive" || polarity === "negative" ? polarity : "",
+    measurementValue(a),
+  ];
+}
+
+function difference(a, b) {
+  const [polarityA, valueA] = contrast(a);
+  const [polarityB, valueB] = contrast(b);
+  if (polarityA && polarityB && polarityA !== polarityB) return "conflict";
+  if (valueA !== undefined && valueB !== undefined && valueA !== valueB)
     return "conflict";
   return "candidate";
 }
@@ -86,11 +97,35 @@ function signature(a, scope) {
   ]);
 }
 
+function assertionGroups() {
+  const exact = new Map(),
+    byScope = new Map();
+  return {
+    get(a) {
+      return {
+        duplicate: exact.get(signature(a, false)),
+        variants: byScope.get(signature(a, true)),
+      };
+    },
+    add(a) {
+      const statement = signature(a, false);
+      if (!exact.has(statement)) exact.set(statement, a);
+      const scope = signature(a, true);
+      if (!scope) return;
+      if (!byScope.has(scope)) byScope.set(scope, new Map());
+      const variants = byScope.get(scope);
+      // Numeric equivalents and repeated reports need only one representative
+      // for detecting a disagreement. Exact statements are indexed separately.
+      const variant = JSON.stringify(contrast(a));
+      if (!variants.has(variant)) variants.set(variant, a);
+    },
+  };
+}
+
 export function knowledge({ events }) {
-  const assertions = activeAssertions(events);
+  const assertions = sourcedAssertions(partition(events).current);
   const mentions = new Map(),
-    exact = new Map(),
-    scope = new Map(),
+    groups = assertionGroups(),
     matches = [];
   for (const a of assertions) {
     for (const [role, label] of Object.entries(a.roles)) {
@@ -100,19 +135,15 @@ export function knowledge({ events }) {
         mentions.set(id, { id, role, label, assertions: [] });
       mentions.get(id).assertions.push(a.id);
     }
-    // Keep a representative per signature so many repeated reports generate
-    // a group of links instead of a quadratic clique.
-    const statement = signature(a, false),
-      key = signature(a, true);
-    const previous = exact.get(statement) ?? scope.get(key);
+    const { duplicate, variants } = groups.get(a);
+    const previous = duplicate ?? variants?.values().next().value;
     if (previous)
       matches.push({
         left: previous.id,
         right: a.id,
-        kind: exact.has(statement) ? "duplicate" : difference(previous, a),
+        kind: duplicate ? "duplicate" : difference(previous, a),
       });
-    if (!exact.has(statement)) exact.set(statement, a);
-    if (key && !scope.has(key)) scope.set(key, a);
+    groups.add(a);
   }
   return { assertions, entities: [...mentions.values()], matches };
 }
@@ -129,26 +160,26 @@ export function priorMatches(events, query) {
       )
     );
   }
-  const current = new Map();
-  for (const a of activeAssertions(events)) {
-    const key = signature(a, true);
-    if (key && relevant(a)) current.set(key, a);
+  const current = assertionGroups();
+  for (const a of sourcedAssertions(partition(events).current)) {
+    if (relevant(a)) current.add(a);
   }
   return (prior) => {
     const assertionIds = [],
       comparisons = [];
-    for (const a of activeAssertions(prior)) {
-      const match = current.get(signature(a, true));
-      if (match || relevant(a)) assertionIds.push(a.id);
-      if (match)
-        comparisons.push({
-          current: match.id,
-          previous: a.id,
-          kind:
-            signature(match, false) === signature(a, false)
-              ? "duplicate"
-              : difference(match, a),
-        });
+    for (const a of sourcedAssertions(partition(prior).current)) {
+      const { duplicate, variants } = current.get(a);
+      if (variants || relevant(a)) assertionIds.push(a.id);
+      if (!variants) continue;
+      const matches = [];
+      if (duplicate) matches.push([duplicate, "duplicate"]);
+      for (const match of variants.values())
+        if (difference(match, a) === "conflict")
+          matches.push([match, "conflict"]);
+      if (!matches.length)
+        matches.push([variants.values().next().value, "candidate"]);
+      for (const [match, kind] of matches)
+        comparisons.push({ current: match.id, previous: a.id, kind });
     }
     return { assertionIds, comparisons };
   };
