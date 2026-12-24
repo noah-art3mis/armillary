@@ -151,6 +151,15 @@ export default async (page: Page) => {
   );
   check(await trigger.isVisible(), "No evidence view");
   await trigger.click();
+  await page.locator("#node-s").press("Enter");
+  for (const id of ["f", "g"])
+    check(
+      (await page
+        .locator('.edge.on-path[data-target="' + id + '"]')
+        .count()) === 1,
+      "Shared evidence path lost " + id,
+    );
+  await page.click("#dismiss");
   await page.locator("#node-s").hover();
   await page.click("#citation-preview [data-pin]");
   const pinned = page.locator(".pinned-card");

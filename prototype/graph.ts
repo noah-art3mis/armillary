@@ -501,8 +501,12 @@ export function graph(
   });
   function select(active?: string | null) {
     const path = new Set<string>();
-    for (let id = active; id && !path.has(id); id = records[id]?.parent)
-      path.add(id);
+    if (active) path.add(active);
+    for (const id of path) {
+      const card = records[id];
+      if (card?.parent) path.add(card.parent);
+      for (const parent of card?.otherParents ?? []) path.add(parent);
+    }
     for (const { source, target, el } of links)
       el.classList.toggle(
         "on-path",
