@@ -89,3 +89,22 @@ test("pursuing an origin lead measures new citations separately from a changed v
   ]);
   assert.throws(() => evaluate({ events }, gold, { report: "r" }));
 });
+
+test("an undated reference leaves the date comparison unrated and reports review outcomes", () => {
+  const state = {
+    status: "done",
+    events: [
+      ...first,
+      {
+        id: "e8",
+        parent: "claim",
+        actor: "reviewer",
+        type: "note",
+        review: { draft: { classification: "Supported" }, blocked: true },
+      },
+    ],
+  };
+  const grade = evaluate(state, { ...gold, claim_date: null });
+  assert.equal(grade.datePreserved, null);
+  assert.deepEqual(grade.reviews, [{ draft: "Supported", blocked: true }]);
+});

@@ -54,8 +54,7 @@ export function evaluate(run, gold, judgment) {
   const { events, status } = restoreHistory(structuredClone(run));
   const claim = events.find((e) => e.type === "claim");
   if (claim.title !== gold.claim) throw Error("Wrong claim");
-  const { verdict: report, investigation } = partition(events);
-  const byId = new Map(investigation.map((e) => [e.id, e]));
+  const { verdict: report, investigation, byId } = partition(events);
   const result = {
     status,
     report: report?.id,
@@ -63,7 +62,9 @@ export function evaluate(run, gold, judgment) {
       status === "done" && report?.classification
         ? report.classification === gold.label
         : null,
-    datePreserved: claim.time === claimDate(gold.claim_date),
+    datePreserved: gold.claim_date
+      ? claim.time === claimDate(gold.claim_date)
+      : null,
     scope: null,
     coverage: null,
     supported: null,
