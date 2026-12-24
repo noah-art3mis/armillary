@@ -34,6 +34,18 @@ async function library(t, env = {}) {
   }
   return {
     calls,
+    submit: (provider = "openrouter", id) =>
+      request("/api/cases" + (id ? "/" + id : ""), {
+        method: "POST",
+        headers: { origin: server.origin, "content-type": "application/json" },
+        body: JSON.stringify(
+          id
+            ? { action: "resume" }
+            : provider === "airport"
+              ? { provider }
+              : { provider, text: "Airport fixture" },
+        ),
+      }),
     dir,
     pending,
     started,
@@ -136,4 +148,21 @@ test("disconnecting during verification aborts the provider request", async (t) 
   app.pending.resolve();
   await result;
   assert.equal(signal?.aborted, true);
+});
+test("starting and resuming live cases requires both services, examples and saved cases remain accessible", async (t) => {
+  const app = await library(t);
+  assert.equal((await app.submit("airport")).status, 201);
+  await app.save("openrouter", "secret-router");
+  assert.equal((await app.submit()).status, 400);
+  await app.save("exa", "secret-search");
+  const created = await app.submit();
+  assert.equal(created.status, 201);
+  await app.restart();
+  await app.save("exa", null);
+  assert.ok((await app.config()).cases.some((c) => c.id === created.data.id));
+  assert.equal((await app.submit("openrouter", created.data.id)).status, 400);
+  await app.save("exa", "secret-search");
+  await app.save("openrouter", null);
+  assert.equal((await app.submit()).status, 400);
+  assert.equal((await app.submit("openrouter", created.data.id)).status, 400);
 });

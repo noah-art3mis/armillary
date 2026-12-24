@@ -1,3 +1,5 @@
+import { mount } from "svelte";
+import Connections from "./Connections.svelte";
 import { installIntake } from "./intake.ts";
 import { installBenchmarks } from "./benchmarks.ts";
 import { element as $, button, node } from "./elements.ts";
@@ -5,7 +7,7 @@ import { element as $, button, node } from "./elements.ts";
 import { caseUrl, type transport } from "./transport.ts";
 import { hostedControls } from "./hosted.js";
 import { icon } from "./icons.ts";
-import { installChoices } from "./models.js";
+import { budgetPreview, installChoices } from "./models.js";
 import { thumbnail } from "./thumbnail.ts";
 import type { Investigation } from "./workspace.ts";
 
@@ -39,11 +41,40 @@ export type HomeSession = {
 export function installHome(session: HomeSession) {
   const { api, operation, error, t } = session;
   const account = hostedControls(api, t, home);
-  const intake = installIntake(session, account, home, caseHash);
+  const dialog = $<HTMLDialogElement>("settings");
+  const connections = mount(Connections, {
+    target: $("local-connections"),
+    props: {
+      dialog,
+      api,
+      changed: () => {
+        $("begin").dataset.available = String(connections.ready());
+      },
+    },
+  });
+  const intake = installIntake(
+    session,
+    account,
+    home,
+    caseHash,
+    connections.setup,
+  );
   let initial = true;
   let caseTitles = new Map<string, string>();
   function providerSettings(provider?: Provider) {
     $("access").textContent = provider?.reason ? t(provider.reason) : "";
+  }
+  function updateSettings(
+    hosted: Configuration["hosted"],
+    localKeys: Configuration["localKeys"],
+  ) {
+    account.update(hosted);
+    $("local-privacy").hidden = !localKeys;
+    $("guest-privacy").hidden = !hosted;
+    if (localKeys) {
+      connections.update(localKeys, t);
+      $("allowance").textContent = $("cost-text").textContent;
+    }
   }
   async function home() {
     const n = session.revision;
@@ -55,16 +86,37 @@ export function installHome(session: HomeSession) {
       localKeys,
     }: Configuration = await api("/api/config");
     if (n !== session.revision) return;
-    account.update(hosted, localKeys);
+    updateSettings(hosted, localKeys);
     caseTitles = new Map(cases.map((c) => [c.id, c.title]));
     const live = providers.filter((p) => p.id !== "airport");
     const select = $<HTMLButtonElement>("provider");
     installChoices(account.models(live), searchProviders, t);
+    const budget = $<HTMLInputElement>("budget");
+    const preview = () => {
+      const example = !budget.value;
+      const text = budget.validity.valid
+        ? budgetPreview(
+            select.dataset.modelId,
+            example ? 1 : budget.valueAsNumber,
+            t,
+            document.documentElement.lang || "en",
+          )
+        : "";
+      $("budget-preview").textContent =
+        example && text ? t("Example only") + " · " + text : text;
+    };
+    if (localKeys) {
+      budget.placeholder = t("e.g. 1.00");
+      budget.oninput = preview;
+    }
     const update = () => {
+      if (localKeys) preview();
       const p = live.find((p) => p.id === select.value);
       providerSettings(localKeys ? undefined : p);
       $<HTMLButtonElement>("begin").disabled = intake.submitting;
-      $<HTMLButtonElement>("begin").dataset.available = String(!!p?.available);
+      $<HTMLButtonElement>("begin").dataset.available = String(
+        localKeys ? connections.ready() : !!p?.available,
+      );
     };
     select.onchange = update;
     update();
@@ -73,10 +125,10 @@ export function installHome(session: HomeSession) {
       initial &&
       !session.current &&
       !cases.length &&
-      localKeys?.openrouter === "missing" &&
+      (localKeys?.openrouter === "missing" || localKeys?.exa === "missing") &&
       !location.hash
     )
-      $<HTMLDialogElement>("settings").showModal();
+      connections.setup();
     initial = false;
   }
   $<HTMLButtonElement>("hosted-sample").onclick = () => {
@@ -102,7 +154,7 @@ export function installHome(session: HomeSession) {
         const { providers, hosted, localKeys }: Configuration =
           await api("/api/config");
         if (owner !== session.revision) return;
-        account.update(hosted, localKeys);
+        updateSettings(hosted, localKeys);
         providerSettings(
           localKeys
             ? undefined
@@ -115,7 +167,8 @@ export function installHome(session: HomeSession) {
     }
     $<HTMLDialogElement>("settings").showModal();
   };
-  $("open-privacy").onclick = () => $<HTMLDialogElement>("privacy").showModal();
+  $("open-privacy").onclick = $("key-privacy").onclick = () =>
+    $<HTMLDialogElement>("privacy").showModal();
   $("close-privacy").onclick = () => $<HTMLDialogElement>("privacy").close();
   $("close-settings").onclick = () => $<HTMLDialogElement>("settings").close();
   $("new-case").hidden = false;

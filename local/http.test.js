@@ -154,7 +154,10 @@ test("loopback browser can investigate, stream, download and delete, cross-site 
   const dir = await mkdtemp(join(tmpdir(), "browser-"));
   const { origin, close } = await serve({
     dir,
-    env: { ARMILLARY_OPENROUTER_API_KEY: "fictional" },
+    env: {
+      ARMILLARY_OPENROUTER_API_KEY: "fictional",
+      ARMILLARY_EXA_API_KEY: "fictional",
+    },
   });
   t.onTestFinished(async () => {
     await close();
@@ -386,10 +389,7 @@ test("HTTP distinguishes bad input, missing cases and internal storage failures 
   assert.equal(response.status, 500);
   const body = await response.json();
   assert.equal(log.mock.calls.length, 1);
-  assert.equal(
-    JSON.parse(log.mock.calls[0][0]).incidentId,
-    body.incidentId,
-  );
+  assert.equal(JSON.parse(log.mock.calls[0][0]).incidentId, body.incidentId);
   assert.ok(body.incidentId);
   assert.doesNotMatch(
     JSON.stringify([body, log.mock.calls[0]]),

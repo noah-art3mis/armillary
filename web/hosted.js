@@ -2,8 +2,7 @@ import { renderReference } from "./reference.ts";
 
 const $ = (id) => document.getElementById(id);
 export function hostedControls(api, t, refresh) {
-  let config, local;
-  const editing = new Set();
+  let config;
   const payers = ["openrouter", "exa"];
   const selected = () =>
     Object.fromEntries(
@@ -14,25 +13,7 @@ export function hostedControls(api, t, refresh) {
           : "guest",
       ]),
     );
-  function showKey(provider) {
-    const replacing = editing.has(provider);
-    const state = local[provider];
-    const saved = state === "saved";
-    $(provider + "-external").hidden = state !== "external";
-    $(provider + "-connect").hidden = state !== "missing" && !replacing;
-    $(provider + "-saved").hidden = !saved || replacing;
-    $(provider + "-guest").closest("label").hidden = true;
-    $(provider + "-hint").hidden = false;
-    $("replace-" + provider).hidden = false;
-    $("save-" + provider).textContent = t("Test and save");
-    $("forget-" + provider).textContent = t("Remove key");
-  }
-  function update(details, localKeys) {
-    if (localKeys) {
-      local = localKeys;
-      $("local-notice").hidden = false;
-      for (const id of payers) showKey(id);
-    }
+  function update(details) {
     $("browse-averitec").hidden = !!details;
     if (!details) return;
     const changed = config?.email !== details.email;
@@ -92,13 +73,13 @@ export function hostedControls(api, t, refresh) {
     if (!config || selected().openrouter === "personal") return providers;
     return providers.map((p) => ({ ...p, models: config.guestModels }));
   }
-  async function perform(button, work, message = $("provider-message")) {
+  async function perform(button, work) {
     if (button) button.disabled = true;
-    message.textContent = "";
+    $("provider-message").textContent = "";
     try {
       await work();
     } catch (e) {
-      message.textContent = t(e.message);
+      $("provider-message").textContent = t(e.message);
     } finally {
       if (button) button.disabled = false;
     }
@@ -125,68 +106,32 @@ export function hostedControls(api, t, refresh) {
     });
   for (const provider of payers) {
     const input = $(provider + "-key");
-    $("replace-" + provider).onclick = () => {
-      editing.add(provider);
-      showKey(provider);
-      input.focus();
-    };
-    const form = $(provider + "-connect");
-    const remove = $("forget-" + provider);
-    const controls = [
-      input,
-      $("save-" + provider),
-      $("replace-" + provider),
-      remove,
-    ];
-    let pending;
-    $("settings").addEventListener("close", () => pending?.abort());
-    async function change(key) {
+    $(provider + "-connect").onsubmit = (e) => {
+      e.preventDefault();
       if (input.disabled) return;
-      if (local && key !== null) pending = new AbortController();
+      const key = input.value;
       input.value = "";
-      for (const control of controls) control.disabled = true;
-      form.setAttribute("aria-busy", "true");
-      try {
-        await perform(
-          null,
-          async () => {
-            try {
-              await api(
-                "/api/keys",
-                { provider, key },
-                "POST",
-                pending?.signal,
-              );
-            } catch (error) {
-              if (pending?.signal.aborted) return;
-              throw error;
-            }
-            editing.delete(provider);
-            await refresh();
-          },
-          local ? $(provider + "-error") : undefined,
-        );
-      } finally {
-        for (const control of controls) control.disabled = false;
-        form.removeAttribute("aria-busy");
-        pending = undefined;
-      }
-    }
-    form.onsubmit = (event) => {
-      event.preventDefault();
-      change(input.value);
+      input.disabled = true;
+      perform($("save-" + provider), async () => {
+        try {
+          await api("/api/keys", { provider, key });
+          await refresh();
+        } finally {
+          input.disabled = false;
+        }
+      });
     };
-    remove.onclick = () => change(null);
+    const button = $("forget-" + provider);
+    button.onclick = () =>
+      perform(button, async () => {
+        await api("/api/keys", { provider, key: null });
+        await refresh();
+      });
     $(provider + "-guest").onchange = () =>
       perform($(provider + "-guest"), refresh);
   }
   $("settings").addEventListener("close", () => {
-    editing.clear();
-    for (const provider of payers) {
-      $(provider + "-key").value = "";
-      $(provider + "-error").textContent = "";
-      if (local) showKey(provider);
-    }
+    for (const provider of payers) $(provider + "-key").value = "";
     $("provider-message").textContent = "";
   });
   window.addEventListener("focus", () => {
