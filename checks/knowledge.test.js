@@ -359,6 +359,31 @@ test("a deliberate query can surface differently worded prior assertions about t
   );
 });
 
+test("prior keeps repetitions and conflicting values in the same scope in either order", () => {
+  const three = "Three cargo flights departed.";
+  const earlier = caseFile();
+  const previous = earlier.report(three);
+  for (const values of [
+    ["3", "5"],
+    ["5", "3"],
+    ["3", "5", "5.0", "3"],
+  ]) {
+    const { state, report } = caseFile();
+    const entries = values.map((value) =>
+      report(value === "3" ? three : "Five flights departed.", { value }),
+    );
+    const result = priorMatches(state.events, "north bay")(earlier.state.events);
+    assert.deepEqual(result.assertionIds, [previous]);
+    assert.deepEqual(
+      result.comparisons.sort((a, b) => a.kind.localeCompare(b.kind)),
+      [
+        { current: entries[values.indexOf("5")], previous, kind: "conflict" },
+        { current: entries[values.indexOf("3")], previous, kind: "duplicate" },
+      ],
+    );
+  }
+});
+
 test("scoped comparison questions survive export and cannot be silently bypassed", () => {
   const { state, append, report } = caseFile();
   const question = append({

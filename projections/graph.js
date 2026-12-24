@@ -69,13 +69,10 @@ export function projectGraph(
   selected,
   view = partition(events),
 ) {
-  const { conversation, verdict } = view;
+  const { conversation, current, verdict } = view;
   const nested = new Set(
-    events
-      .filter(
-        (e) =>
-          e.type === "assertion" && !["outdated", "stopped"].includes(e.status),
-      )
+    current
+      .filter((e) => e.type === "assertion")
       .flatMap((e) => e.links ?? []),
   );
   const followed = new Set(events.map((e) => e.parent));

@@ -1,6 +1,6 @@
 import { isObservation } from "../domain/premises.js";
 import { checkLabel, term } from "./check-target.js";
-import { activeAssertions, knowledge } from "../domain/knowledge.js";
+import { sourcedAssertions, knowledge } from "../domain/knowledge.js";
 import { assessment } from "../projections/assessment.js";
 
 import { eventTitle, eventCard } from "./events.js";
@@ -77,7 +77,7 @@ export function evidenceCards(events, t = (s) => s, view = assessment(events)) {
     root,
     ...findings,
     ...unresolved.filter((e) => e.type === "gap"),
-    ...activeAssertions(events, view),
+    ...sourcedAssertions(current),
     ...observations,
     ...sources,
   ];
