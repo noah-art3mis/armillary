@@ -33,6 +33,10 @@ export default async function (page) {
     "Show the update once without the generic actor title",
   );
   const update = progress.locator("button").first();
+  check(
+    await update.evaluate((el) => getComputedStyle(el).fontWeight === "400"),
+    "Updates use regular weight",
+  );
   const size = () => update.evaluate((el) => getComputedStyle(el).fontSize);
   await page.mouse.move(0, 0);
   const normalSize = await size();

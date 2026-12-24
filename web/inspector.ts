@@ -159,18 +159,20 @@ export function createInspector({
     if (e.locator && !media && !/^Characters \d+–\d+$/.test(e.locator))
       body.append(node("small", e.locator));
     const detail = result ? reportDetail(e) : e.detail;
-    if (!media && detail && detail !== e.title && !e.results?.length)
-      body.append(
+    if (!media && detail && detail !== e.title && !e.results?.length) {
+      const prose =
         e.type === "report"
           ? reportBody(detail)
           : e.type === "source" || e.actor === "investigator"
             ? markdownBody(detail)
-            : node("p", detail),
-      );
-    if ((e.type === "report" || e.type === "finding") && e.id !== undefined) {
-      const prose = body.querySelector(".report-body");
-      if (prose && byId(e.id) === e)
+            : node("p", detail);
+      if (
+        (e.type === "report" || e.type === "finding") &&
+        e.id !== undefined &&
+        byId(e.id) === e
+      )
         annotateAnswer(prose, active().events, citation);
+      body.append(prose);
     }
     return { title, header };
   }

@@ -90,7 +90,6 @@ export function airport() {
       }),
       item(ids.fact, "finding", "A cargo flight took off at noon", ids.source, {
         relation: "contradicts",
-        actor: "investigator",
         stance: "Unsupported",
         links: [ids.passage, ids.second],
         detail:

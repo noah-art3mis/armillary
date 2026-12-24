@@ -11,12 +11,6 @@ export default async function (page) {
       (await question.locator("p.excerpt").isVisible()),
     "Expected compact question text",
   );
-  check(
-    await page
-      .locator(`#conversation [data-event="${ids.progress}"] .chip`)
-      .evaluate((el) => getComputedStyle(el).fontWeight === "400"),
-    "Updates use regular weight",
-  );
   const quote = page.locator(
     `#conversation [data-event="${ids.passage}"] blockquote`,
   );
