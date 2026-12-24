@@ -588,3 +588,49 @@ test("an active resolution closes a gap and revising it reopens the gap", () => 
     [gap],
   );
 });
+
+test("copying a finding includes the original quotation and URL once across shared assertions", async () => {
+  const { reportText } = await import("./journal.js");
+  const text = reportText({
+    title: "Airport",
+    status: "done",
+    events: [
+      { type: "claim", id: "claim", title: "Airport" },
+      {
+        type: "source",
+        id: "s",
+        title: "Flight log",
+        url: "https://example.org/log",
+      },
+      {
+        type: "observation",
+        id: "o",
+        parent: "s",
+        title: "Flight",
+        quote: "Cargo departed at noon.",
+      },
+      ...["a", "b"].map((id) => ({
+        type: "assertion",
+        id,
+        title: "Flights continued",
+        links: ["o"],
+      })),
+      {
+        type: "finding",
+        id: "f",
+        title: "Open",
+        relation: "supports",
+        links: ["a", "b"],
+      },
+      {
+        type: "report",
+        id: "r",
+        title: "Open",
+        classification: "Supported",
+        links: ["f"],
+      },
+    ],
+  });
+  assert.equal(text.split("Cargo departed at noon.").length, 2);
+  assert.ok(text.includes("https://example.org/log"));
+});

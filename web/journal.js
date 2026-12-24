@@ -8,12 +8,7 @@ import { classifications } from "../domain/classifications.js";
 import { annotateAnswer } from "./answer-links.js";
 import { reportBody } from "./report-markdown.js";
 import { emptyTurn, sourceLink } from "../projections/graph.js";
-import {
-  openLead,
-  housekeeping,
-  eventTitle,
-  label,
-} from "./events.js";
+import { openLead, housekeeping, eventTitle, label } from "./events.js";
 
 export function journal(events, activity = false) {
   const entries = [],
@@ -77,6 +72,7 @@ export function assessment(events) {
   return {
     investigation,
     current: active,
+    gaps,
     conversation,
     findings,
     verdict,
@@ -415,11 +411,11 @@ function searchCoverage(events, t) {
   ];
 }
 
-function coverageRows(events, t) {
+function coverageRows(events, t, view = assessHistory(events)) {
   const docs = events.filter((e) => e.type === "source");
   const priorCase = (e) => e.fromCase ?? e.sourceGroup;
   const cases = new Set(docs.map(priorCase).filter(Boolean));
-  const { current: active, gaps } = assessHistory(events);
+  const { current: active, gaps } = view;
   const findings = active.filter((e) => e.type === "finding");
   const context = findings.filter((e) => e.relation === "context").length;
   const row = (items) => items.filter(([, count]) => count);
@@ -505,16 +501,53 @@ function reportCosts({ config, charges, notes, rates, modelId }, t) {
   return details;
 }
 
-export function renderReport(container, state, { chip, t = english, billing }) {
-  const { verdict, findings, unresolved, leads, previous, investigation } =
-    assessment(state.events);
+function reportModel(state, t, view) {
+  const { verdict, findings, unresolved, leads, investigation } = view;
+  const byId = new Map(investigation.map((e) => [e.id, e]));
+  const sections = [
+    [
+      "Corrections",
+      investigation.filter((e) => e.type === "correction" && !inactive(e)),
+    ],
+    ...evidenceSections(findings),
+    ["Open questions", unresolved],
+    ["Possible next steps", leads],
+  ].filter(([, entries]) => entries.length);
+  // Keep linked findings as references. Their evidence has its own section.
+  function citations(event) {
+    const ids = new Set(event.links);
+    for (const id of ids) {
+      const item = byId.get(id);
+      if (item?.type === "assertion")
+        for (const ref of item.links ?? [])
+          if (isObservation(byId.get(ref))) ids.add(ref);
+    }
+    return [...ids].map((id) => byId.get(id)).filter(Boolean);
+  }
+  return {
+    sections,
+    citations,
+    byId,
+    conclusion: verdict && reportSummary(verdict, state.title),
+    coverage: coverageRows(investigation, t, view),
+    answer: finalNote({ ...state, events: investigation }),
+  };
+}
+
+export function renderReport(
+  container,
+  state,
+  { chip, t = english, billing, view = assessment(state.events) },
+) {
+  const { verdict, previous, investigation } = view;
+  const { sections, citations, byId, conclusion, coverage, answer } =
+    reportModel(state, t, view);
   const included = new Set(investigation);
   const later = coverageRows(
     state.events.filter((e) => !included.has(e)),
     t,
   );
   state = { ...state, events: investigation };
-  const byId = new Map(state.events.map((e) => [e.id, e]));
   const report = el("div");
   report.className = "journal-report";
   const dialog = container.closest("dialog");
@@ -529,7 +562,6 @@ export function renderReport(container, state, { chip, t = english, billing }) {
     annotateAnswer(body, state.events, jump);
     return body;
   }
-  const conclusion = verdict && reportSummary(verdict, state.title);
   headline.textContent = conclusion || state.title;
   function addEvidence(parent, e) {
     const entry = el("div");
@@ -555,13 +587,8 @@ export function renderReport(container, state, { chip, t = english, billing }) {
         );
     }
     const groups = new Map();
-    const premises = new Set(e.links);
-    for (const id of premises) {
-      const evidence = byId.get(id);
-      if (evidence?.type === "assertion")
-        for (const ref of evidence.links ?? [])
-          if (isObservation(byId.get(ref))) premises.add(ref);
-      if (!evidence) continue;
+    for (const evidence of citations(e)) {
+      const id = evidence.id;
       if (!isObservation(evidence)) {
         const line = el("div");
         line.className = "evidence-line";
@@ -595,7 +622,6 @@ export function renderReport(container, state, { chip, t = english, billing }) {
   if (conclusion) summary.append(": ", el("q", state.title));
   if (verdict) summary.append(" ", jump(verdict.id));
   report.append(summary);
-  const coverage = coverageRows(investigation, t);
   if (coverage.length) report.append(coverageTable(coverage));
   if (!verdict || state.status !== "done")
     report.append(el("small", t(reportHeading(state, verdict))));
@@ -611,22 +637,12 @@ export function renderReport(container, state, { chip, t = english, billing }) {
             : t("No verdict has been proposed yet."),
       ),
     );
-  const answer = finalNote(state);
   if (answer)
     report.append(
       el("h4", t("Investigator response")),
       answerBody(answer.detail),
     );
-  const corrections = state.events.filter(
-    (e) => e.type === "correction" && !inactive(e),
-  );
-  for (const [title, entries] of [
-    ["Corrections", corrections],
-    ...evidenceSections(findings),
-    ["Open questions", unresolved],
-    ["Possible next steps", leads],
-  ]) {
-    if (!entries.length) continue;
+  for (const [title, entries] of sections) {
     const group = el("section");
     group.append(el("h4", t(title)));
     for (const item of entries) addEvidence(group, item);
@@ -651,46 +667,44 @@ export function renderReport(container, state, { chip, t = english, billing }) {
 }
 
 // Copy only the current assessment. Collapsed history is intentionally excluded.
-export function reportText(state, t = english) {
-  const { findings, verdict, unresolved, leads, investigation } = assessment(
-    state.events,
-  );
-  state = { ...state, events: investigation };
-  const byId = new Map(state.events.map((e) => [e.id, e]));
-  const conclusion = verdict && reportSummary(verdict, state.title);
+export function reportText(
+  state,
+  t = english,
+  view = assessment(state.events),
+) {
+  const { verdict } = view;
+  const {
+    sections: groups,
+    citations,
+    byId,
+    conclusion,
+    coverage,
+    answer,
+  } = reportModel(state, t, view);
   const sections = [
     ...(conclusion
       ? [conclusion, t(classification(verdict)) + ": “" + state.title + "”"]
       : [t(classification(verdict)), state.title]),
     t(reportHeading(state, verdict)),
-    ...coverageRows(investigation, t).map((group) =>
-      group.map((pair) => pair.join(" ")).join(" · "),
-    ),
+    ...coverage.map((group) => group.map((pair) => pair.join(" ")).join(" · ")),
   ];
   function line(event) {
     const body =
       event === verdict
         ? [reportDetail(event)]
         : [event.title, event.detail !== event.title && event.detail];
-    for (const id of event.links ?? []) {
-      const item = byId.get(id);
-      if (item) body.push(item.quote ?? eventTitle(item), sourceLink(item.url));
+    for (const item of citations(event)) {
+      const source = isObservation(item) && byId.get(item.parent);
+      body.push(
+        item.quote ?? eventTitle(item),
+        sourceLink(item.url) ?? sourceLink(source?.url),
+      );
     }
     return body.filter(Boolean).join("\n");
   }
   sections.push(verdict ? line(verdict) : t("No current verdict."));
-  const answer = finalNote(state);
   if (answer) sections.push(t("Investigator response"), answer.detail);
-  for (const [heading, entries] of [
-    [
-      "Corrections",
-      state.events.filter((e) => e.type === "correction" && !inactive(e)),
-    ],
-    ...evidenceSections(findings),
-    ["Open questions", unresolved],
-    ["Possible next steps", leads],
-  ])
-    if (entries.length)
-      sections.push([t(heading), ...entries.map(line)].join("\n"));
+  for (const [heading, entries] of groups)
+    sections.push([t(heading), ...entries.map(line)].join("\n"));
   return sections.join("\n\n");
 }
