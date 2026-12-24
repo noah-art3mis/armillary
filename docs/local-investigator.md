@@ -48,3 +48,5 @@ Armillary keeps local cases, credentials and originals under `~/.armillary/local
 ## Independent review
 
 Start the local app with `ARMILLARY_REVIEW=1 npm start` to enable independent review. The reviewer uses your selected OpenRouter model and the case budget, and review calls can incur extra charges. Hosted cases do not run this review.
+
+It makes independent calls to the selected OpenRouter model with the draft and evidence – including saved source text and image readings – to check findings against their sources, challenge the verdict and verify objections. Confirmed objections send the report back for revision. Outcomes appear in the log.
