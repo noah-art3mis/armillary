@@ -44,3 +44,7 @@ Armillary keeps local cases, credentials and originals under `~/.armillary/local
 - [Research](https://github.com/noah-art3mis/armillary/pull/32) (#29) – [discovery and quotation checks](adr/0001-research-tools.md) use [archived originals](adr/0003-investigation-and-media-storage.md).
 - [Providers](https://github.com/noah-art3mis/armillary/pull/33) (#30) – Pi AI handles model access. The investigator only sees a reading of each submitted image.
 - Integration (#31) – run `npm test` and `npm run build:local`. The tests use fictional data and recorded model output. They check the tool contracts and recovery, not the accuracy of a live model. Live billing and research need separate verification.
+
+## Independent review
+
+Start the local app with `ARMILLARY_REVIEW=1 npm start` to enable independent review. The reviewer uses your selected OpenRouter model and the case budget, and review calls can incur extra charges. Hosted cases do not run this review.

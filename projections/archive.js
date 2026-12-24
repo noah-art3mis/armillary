@@ -56,6 +56,12 @@ const event = z.object({
   links: z.array(id).optional(),
   references: z.array(z.object({ label: z.string(), id })).optional(),
   actor: text,
+  review: z
+    .object({
+      blocked: z.boolean(),
+      draft: z.object({ classification: z.enum(classifications) }),
+    })
+    .optional(),
   duringRun: z.boolean().optional(),
   intent: z.enum(["question", "instruction", "correction"]).optional(),
   at: z.iso.datetime(),

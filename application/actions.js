@@ -1,3 +1,4 @@
+import { reviewReport } from "./review.js";
 import { researchActions } from "./research.js";
 import { operations } from "./operations.js";
 import { capture, organize } from "../domain/observation.js";
@@ -38,6 +39,8 @@ export function actions(session, encode) {
           true,
         );
       const parent = validateReferences(state, args, inactive, name);
+      if (name === "record" && args.type === "report" && session.review)
+        return await reviewReport(session, args, { reserve, finish });
       if (name === "record") return finish(record(state, args));
       if (name === "quote") return finish(capture(session, parent, args));
       if (name === "describe") {
