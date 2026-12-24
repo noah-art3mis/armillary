@@ -298,7 +298,7 @@ test("missing and empty report links get distinct diagnostics and usable repair 
     t,
     fake((ms) => {
       const last = toolResult(ms.at(-1));
-      if (last?.isError) feedback.push(JSON.stringify(toolData(last)));
+      if (last?.isError) feedback.push(present(toolData(last).error));
       return steps.shift() ?? ["Stop"];
     }),
   );
@@ -308,7 +308,8 @@ test("missing and empty report links get distinct diagnostics and usable repair 
   assert.equal(errors.length, 2);
   assert.match(errors[0].detail!, /links field is missing/);
   assert.match(errors[1].detail!, /links array is empty/);
-  for (const reply of feedback) assert.match(reply, /e1/);
+  assert.equal(feedback.length, 2);
+  for (const reply of feedback) assert.match(reply, /Available IDs \["e1"\]/);
   assert.equal(state.status, "done");
 });
 
