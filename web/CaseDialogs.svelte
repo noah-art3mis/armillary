@@ -23,7 +23,6 @@
   }
 
   import { transfers } from "./transfers.svelte.ts";
-  import Knowledge from "./Knowledge.svelte";
 </script>
 
 <dialog
@@ -65,7 +64,7 @@
     </div>
   </form>
 </dialog>
-<Knowledge />
+
 <input
   type="file"
   id="archive"

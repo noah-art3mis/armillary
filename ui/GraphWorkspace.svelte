@@ -8,10 +8,22 @@
   } from "./graph-state.svelte.ts";
   import { labels } from "./labels.svelte.ts";
   import { icon } from "../web/icons.ts";
-  import type { Snippet } from "svelte";
+  import { onMount, type Snippet } from "svelte";
   import Report from "./Report.svelte";
+  import { trackHeight } from "../prototype/chrome.ts";
+  let toolbar: HTMLDivElement;
+  onMount(() => {
+    const disconnect = trackHeight(
+      toolbar,
+      document.documentElement,
+      "--tools-height",
+    );
+    return disconnect;
+  });
   let dialog = $state<Report>();
   let {
+    browse,
+    summaryHost = $bindable(),
     notebook,
     references,
     detail,
@@ -23,6 +35,8 @@
     visible,
     replay,
   }: {
+    browse?: () => void;
+    summaryHost?: HTMLDivElement;
     notebook?: Snippet;
     references?: Snippet<[string[]]>;
     detail?: {
@@ -61,7 +75,7 @@
   const live = $derived(!!journal);
 </script>
 
-<section id="example" hidden={!visible}>
+<section {@attach controls.attached} id="example" hidden={!visible}>
   <div class="canvas">
     <div
       class={[
@@ -70,6 +84,7 @@
           ? "flex-row w-fit max-w-full mx-auto px-4 [@media(max-width:959px)]:px-2"
           : "flex-col px-2",
       ]}
+      bind:this={toolbar}
       role="group"
       aria-label={labels.t("Graph layout")}
     >
@@ -107,6 +122,7 @@
       >
         {#if live}<button
             id="view-knowledge"
+            onclick={browse}
             class="quiet"
             aria-haspopup="dialog"
             aria-controls="knowledge-view"
@@ -177,6 +193,7 @@
     </div>
     {#if live}<div
         id="case-summary"
+        bind:this={summaryHost}
         class="relative z-5 pointer-events-none flex flex-col items-start gap-1 pt-1 px-4 pb-2"
       >
         {@render summary?.()}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { workbenchControls } from "./graph-state.svelte.ts";
   import { labels } from "./labels.svelte.ts";
   import { icon } from "../web/icons.ts";
   import type { Snippet } from "svelte";
@@ -78,6 +79,7 @@
   bind:this={dialog}
   onclick={backdrop}
   data-verdict={verdict}
+  {@attach workbenchControls.attached}
   id="report"
   aria-labelledby="report-title"
   lang={replay?.language}

@@ -27,6 +27,9 @@
   import LiveReport from "./LiveReport.svelte";
   import MessageComposer from "./MessageComposer.svelte";
   let dialogs: CaseDialogs;
+  import Knowledge from "./Knowledge.svelte";
+  let knowledge: Knowledge;
+  let summaryHost = $state<HTMLDivElement>();
   import CaseStatus from "./CaseStatus.svelte";
   let header: Header;
   import { MediaQuery } from "svelte/reactivity";
@@ -107,11 +110,16 @@
     showSettings={() => homeState.actions?.showSettings()}
   >
     {#snippet status()}<CaseStatus
+        {summaryHost}
         editBudget={() => dialogs.editBudget()}
       />{/snippet}
   </Header><Home {logo} /><Settings /><Library /><BenchmarkPicker
     bind:this={benchmarks}
-  /><CaseDialogs bind:this={dialogs} /><GraphWorkspace
+  /><CaseDialogs bind:this={dialogs} /><Knowledge
+    bind:this={knowledge}
+  /><GraphWorkspace
+    bind:summaryHost
+    browse={() => knowledge.show()}
     visible={!!workspace.view}
     detail={{
       inspector,

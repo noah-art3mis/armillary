@@ -1,3 +1,7 @@
+import type { Card } from "../prototype/graph.ts";
+export function cardAssessment(card: Card) {
+  return card.verdict ?? card.stance;
+}
 class GraphState {
   affected = $state.raw(new Set<string>());
   step = $state<string>();
@@ -12,6 +16,13 @@ class GraphState {
 export const graphState = new GraphState();
 
 export class GraphControls {
+  reconnect?: () => void;
+  // Wait until the replacement component and its sibling bindings are ready.
+  attached = (node: HTMLElement) => {
+    queueMicrotask(() => {
+      if (node.isConnected) this.reconnect?.();
+    });
+  };
   layout = $state("Pyramid");
   tracing = $state(false);
   panning = $state(false);

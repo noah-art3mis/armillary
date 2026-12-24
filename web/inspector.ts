@@ -7,7 +7,7 @@ import { icon } from "./icons.ts";
 import { bindPopover, hidePreview } from "../prototype/preview.ts";
 import type { SearchResult } from "../domain/events.ts";
 import type { caseGraph } from "./case-graph.ts";
-import type { Workbench, Drawers } from "./workbench.ts";
+import type { Workbench } from "./workbench.ts";
 import type { composer } from "./composer.ts";
 import type { reportDialog } from "./panels.ts";
 import type { InvestigationEvent } from "../domain/events.ts";
@@ -57,7 +57,7 @@ export function createInspector({
   caseTitle,
   money,
   dialog,
-  drawers,
+  reveal,
   prepareCorrection,
   send,
 }: {
@@ -66,15 +66,14 @@ export function createInspector({
   t: Translate;
   caseTitle: (id: string) => string | undefined;
   money: (amount: number) => string;
-  dialog: ReturnType<typeof reportDialog>;
-  drawers: Drawers;
+  dialog: () => ReturnType<typeof reportDialog>;
+  reveal: (id: string) => void;
   prepareCorrection: ReturnType<typeof composer>["prepareCorrection"];
   send: ReturnType<typeof composer>["send"];
 }) {
   const { current: active, byId, numberFor } = view;
   const { select } = graph;
-  const report = $<HTMLDialogElement>("report"),
-    panel = $("detail");
+
   function description(e: InspectorItem, code: string) {
     return [
       "#" + code,
@@ -138,10 +137,11 @@ export function createInspector({
       open(b) {
         if (!byId(id)) return;
         $<HTMLDialogElement>("relations").close();
-        if (!report.open) drawers.reveal(id);
+        const { report } = dialog();
+        if (!report.open) reveal(id);
         select(id);
         if (report.open) {
-          dialog.openReference(b);
+          dialog().openReference(b);
           $("inspector").focus({ preventScroll: true });
         }
       },
@@ -152,8 +152,9 @@ export function createInspector({
     return () => {
       workspace.pause();
       pinned.add(id, anchor);
+      const { report, panel } = dialog();
       if (anchor === panel) {
-        if (report.contains(panel)) dialog.closeReference();
+        if (report.contains(panel)) dialog().closeReference();
         else select(null);
       }
       hidePreview();
@@ -190,10 +191,11 @@ export function createInspector({
       () => {
         if (
           b.classList.contains("point") &&
-          (graph.captured || workspace.playing)
+          (workspace.detail || graph.captured || workspace.playing)
         )
           return;
         const item = byId(id);
+        const { report, panel } = dialog();
         if (!item || report.contains(panel)) return;
         flushSync(
           () =>
@@ -209,6 +211,7 @@ export function createInspector({
     );
   }
   function inspect(e?: InvestigationEvent) {
+    const { panel } = dialog();
     if (workspace.detail?.event.id !== e?.id) panel.scrollTop = 0;
     flushSync(
       () =>
@@ -257,7 +260,8 @@ export function createInspector({
     $<HTMLDialogElement>("relations").showModal();
   }
   function dismiss() {
-    if (report.contains(panel)) return dialog.closeReference();
+    const { report, panel } = dialog();
+    if (report.contains(panel)) return dialog().closeReference();
     const id = view.selection();
     select(null);
     document.getElementById("node-" + id)?.focus({ preventScroll: true });

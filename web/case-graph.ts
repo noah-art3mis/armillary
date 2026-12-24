@@ -1,7 +1,6 @@
 import { graphState } from "../ui/graph-state.svelte.ts";
 import { pulse } from "./pulse.ts";
 import { graph, type Camera } from "../prototype/graph.ts";
-import { graphTools } from "./controls.ts";
 import { element as $ } from "./elements.ts";
 import { mapEvents } from "./events.ts";
 import { thread, extractedLink } from "../projections/graph.ts";
@@ -24,7 +23,7 @@ export function caseGraph({
   view: Workbench;
   changeSelection(id: Selection): void;
   t: Translate;
-  sheet: Sheet;
+  sheet: () => Sheet;
   detail(): void;
   refreshPins(): void;
   bindPreview(button: HTMLElement, id: string): void;
@@ -89,6 +88,7 @@ export function caseGraph({
       () => select(null),
       cards,
       {
+        redraw: draw,
         previous: prior,
         camera,
         decorateLinks: (links, motion, signal) =>
@@ -105,7 +105,7 @@ export function caseGraph({
     for (const id of Object.keys(cards)) bindPreview($("node-" + id), id);
     canvas.select(selected);
     if (focus) document.getElementById(focus)?.focus({ preventScroll: true });
-    sheet.update(current, t, cards, selected);
+    sheet().update(current, t, cards, selected);
   }
   function refreshAfterDrag(event: Event) {
     // Let the browser dispatch the click before replacing its target.
@@ -125,7 +125,7 @@ export function caseGraph({
     if (reveal && graphState.evidence) graphState.evidence = false;
     if (reveal) expanded.add(thread(current.events, id)!);
     if (reveal || leavingLink) draw();
-    else sheet.update(current, t, cards, id);
+    else sheet().update(current, t, cards, id);
     canvas?.select(id);
     detail();
     if (id) $("inspector").focus({ preventScroll: true });
@@ -138,7 +138,6 @@ export function caseGraph({
     if (selected && !cards[selected]) select(thread(active().events, selected));
     else if (selected) detail();
   };
-  graphTools();
   graphState.project = (evidence) => {
     if (graphState.evidence === evidence) return;
     graphState.evidence = evidence;

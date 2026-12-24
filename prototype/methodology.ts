@@ -137,10 +137,13 @@ export function mountMethodology() {
     }
     visit(active);
     const map = page.querySelector<HTMLElement>(".map")!;
-    canvas = graph(map, inspect, close, visible, { controls: method.controls });
+    canvas = graph(map, inspect, close, visible, {
+      controls: method.controls,
+      redraw: () => draw(),
+    });
     for (const id of Object.keys(visible))
       bindPopover($("node-" + id), () => {
-        if (canvas?.captured) return;
+        if (method.item || canvas?.captured) return;
         flushSync(() => (method.preview = visible[id]));
         return page;
       });

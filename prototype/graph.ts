@@ -1,6 +1,6 @@
 import { mount, unmount } from "svelte";
 import GraphCards from "../ui/GraphCards.svelte";
-import { workbenchControls } from "../ui/graph-state.svelte.ts";
+import { workbenchControls, cardAssessment } from "../ui/graph-state.svelte.ts";
 import type { SimulationNodeDatum } from "d3-force";
 import type { XY, Pins, Anchors } from "./layout/types.ts";
 import { snapshot, transitions } from "./motion.ts";
@@ -62,11 +62,13 @@ export function graph(
   dismiss: () => void,
   records: Record<string, Card> = sample,
   {
+    redraw,
     previous,
     camera,
     decorateLinks,
     controls = workbenchControls,
   }: {
+    redraw?: () => void;
     previous?: ReturnType<typeof snapshot> | null;
     camera?: Camera;
     decorateLinks?: (
@@ -126,6 +128,17 @@ export function graph(
     target: plane,
     props: {
       records,
+      // A replaced card no longer carries the geometry and pointer handlers of its predecessor.
+      mounted() {
+        queueMicrotask(() => {
+          if (
+            !lifecycle.signal.aborted &&
+            map.isConnected &&
+            !points[0].el.isConnected
+          )
+            redraw?.();
+        });
+      },
       select(id: string, event: MouseEvent) {
         if (!dragged || event.detail === 0) onSelect(id, event);
       },
@@ -219,7 +232,7 @@ export function graph(
     el.dataset.target = target.id;
     const assessment = records[target.id].inactive
       ? undefined
-      : (records[target.id].edgeStance ?? target.el.dataset.assessment);
+      : (records[target.id].edgeStance ?? cardAssessment(records[target.id]));
     if (assessment) {
       el.dataset.assessment = assessment;
       el.setAttribute("aria-label", records[target.id].edgeLabel ?? assessment);
@@ -296,15 +309,12 @@ export function graph(
         "circle",
       );
       dot.id = "mini-" + p.id;
-      if (p.el.dataset.assessment)
-        dot.dataset.assessment = p.el.dataset.assessment;
+      const assessment = cardAssessment(records[p.id]);
+      if (assessment) dot.dataset.assessment = assessment;
       dot.setAttribute("cx", String(anchors[p.id][0]));
       dot.setAttribute("cy", String(anchors[p.id][1] * 0.6));
       dot.setAttribute("r", String(3));
-      dot.classList.toggle(
-        "selected",
-        p.el.getAttribute("aria-pressed") === "true",
-      );
+      dot.classList.toggle("selected", cardsView.selected() === p.id);
       overview.append(dot);
     }
   }

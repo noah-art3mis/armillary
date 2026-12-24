@@ -17,8 +17,10 @@
 
 <script lang="ts">
   import type { Card } from "../prototype/graph.ts";
-  import { graphState } from "./graph-state.svelte.ts";
+  import { onMount } from "svelte";
+  import { graphState, cardAssessment } from "./graph-state.svelte.ts";
   let {
+    mounted,
     item,
     id,
     type,
@@ -26,6 +28,7 @@
     onclick,
     focus,
   }: {
+    mounted?: () => void;
     item: Card;
     id?: string;
     type?: string;
@@ -33,7 +36,8 @@
     onclick: (event: MouseEvent) => void;
     focus?: () => void;
   } = $props();
-  const assessment = $derived(item.verdict ?? item.stance);
+  onMount(() => mounted?.());
+  const assessment = $derived(cardAssessment(item));
   const kind = $derived(item.kindName ?? item.kind);
   const heading = $derived(
     kind === item.label ? kind : kind + " · " + item.label,

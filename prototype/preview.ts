@@ -51,8 +51,7 @@ export function bindPopover(
 ) {
   const card = b.classList.contains("point");
   const show = () => {
-    if (card && (!$("detail").hidden || document.querySelector(":modal")))
-      return;
+    if (card && document.querySelector(":modal")) return;
     const pop = $("citation-preview");
     const body = pop.querySelector<HTMLDivElement>(
       ":scope > .token-inspector",

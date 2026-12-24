@@ -1,5 +1,8 @@
 <script lang="ts">
-  let { editBudget }: { editBudget: () => void } = $props();
+  let {
+    editBudget,
+    summaryHost,
+  }: { summaryHost?: HTMLDivElement; editBudget: () => void } = $props();
   import { workspace } from "./workspace.svelte.ts";
   import { icon } from "./icons.ts";
   const done = $derived(workspace.view?.status === "done");
@@ -9,7 +12,7 @@
   let heading: HTMLDivElement;
   // The same live region announces progress in the toolbar and the final verdict beside the claim.
   $effect(() => {
-    const host = done ? document.getElementById("case-summary") : heading;
+    const host = done ? summaryHost : heading;
     if (host && status.parentElement !== host) host.prepend(status);
   });
   let run = $state<HTMLButtonElement>();

@@ -89,7 +89,6 @@ export function installDrawers(state: {
 
   return {
     destroy() {
-      hideAll();
       lifecycle.abort();
       compact.onchange = null;
     },

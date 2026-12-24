@@ -43,7 +43,7 @@
   function code(id: string) {
     return "#" + workspace.numbers.get(id);
   }
-  function show() {
+  export function show() {
     workspace.pause();
     hidePreview();
     category = "All";
@@ -57,11 +57,6 @@
     dialog.close();
     workspace.onInspect(id);
   }
-  $effect(() => {
-    const button = document.getElementById("view-knowledge")!;
-    button.addEventListener("click", show);
-    return () => button.removeEventListener("click", show);
-  });
 </script>
 
 <dialog

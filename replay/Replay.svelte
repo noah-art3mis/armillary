@@ -7,6 +7,7 @@
   import Report from "../ui/Report.svelte";
   import { mountMethodology } from "../prototype/methodology.ts";
   import type { Logo } from "../prototype/chrome.ts";
+  import { workbenchControls } from "../ui/graph-state.svelte.ts";
   import { graph, type Camera } from "../prototype/graph.ts";
   import Journal from "../prototype/Journal.svelte";
   import { Journal as JournalState } from "../prototype/journal.svelte.ts";
@@ -312,6 +313,7 @@
       canvas = graph(map, (id) => inspect(id), dismiss, current.cards, {
         previous,
         camera,
+        redraw: () => update++,
       });
       bindHover(current.cards);
       if (selected && current.records[selected]) {
@@ -338,50 +340,62 @@
   onMount(() => {
     const lifecycle = new AbortController();
     const { signal } = lifecycle;
-    map = query(".canvas .map");
-    panel = query("#detail");
-    panelHome = panel.parentElement!;
-    conversation = query("#conversation");
-    menu = query("#menu");
-    report = query("#report");
-    drawers = notes.install();
-    document.body.classList.add("investigation");
-    map.style.removeProperty("--card-width");
+    let bindings: AbortController;
+    function connect() {
+      bindings = new AbortController();
+      const { signal } = bindings;
+      map = query(".canvas .map");
+      panel = query("#detail");
+      panelHome = panel.parentElement!;
+      conversation = query("#conversation");
+      menu = query("#menu");
+      report = query("#report");
+      drawers = notes.install();
+      document.body.classList.add("investigation");
+      map.style.removeProperty("--card-width");
+
+      report.addEventListener(
+        "close",
+        () => {
+          if (report.contains(panel)) dismiss();
+        },
+        { signal },
+      );
+      report.addEventListener(
+        "cancel",
+        (event) => {
+          if (report.contains(panel)) {
+            event.preventDefault();
+            dismiss();
+          }
+        },
+        { signal },
+      );
+      report.addEventListener(
+        "click",
+        (event) => {
+          if (event.target !== report) return;
+          const { left, right, top, bottom } = report.getBoundingClientRect();
+          if (
+            event.clientX < left ||
+            event.clientX > right ||
+            event.clientY < top ||
+            event.clientY > bottom
+          )
+            closeReport();
+        },
+        { signal },
+      );
+    }
+    connect();
     notes.open = !compact.matches;
-
-    report.addEventListener(
-      "close",
-      () => {
-        if (report.contains(panel)) dismiss();
-      },
-      { signal },
-    );
-    report.addEventListener(
-      "cancel",
-      (event) => {
-        if (report.contains(panel)) {
-          event.preventDefault();
-          dismiss();
-        }
-      },
-      { signal },
-    );
-    report.addEventListener(
-      "click",
-      (event) => {
-        if (event.target !== report) return;
-        const { left, right, top, bottom } = report.getBoundingClientRect();
-        if (
-          event.clientX < left ||
-          event.clientX > right ||
-          event.clientY < top ||
-          event.clientY > bottom
-        )
-          closeReport();
-      },
-      { signal },
-    );
-
+    workbenchControls.reconnect = () => {
+      if (map.isConnected && report.isConnected) return;
+      bindings.abort();
+      drawers.destroy();
+      connect();
+      update++;
+    };
     document.addEventListener(
       "keydown",
       (event) => {
@@ -451,7 +465,9 @@
     readRoute(!initial);
 
     return () => {
+      workbenchControls.reconnect = undefined;
       lifecycle.abort();
+      bindings.abort();
       imports.cancel();
       pause();
       clearHover();

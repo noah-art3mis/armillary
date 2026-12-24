@@ -11,6 +11,8 @@ export function reportDialog(
     clearPins: (report: HTMLDialogElement) => void;
   },
 ) {
+  const lifecycle = new AbortController();
+  const { signal } = lifecycle;
   // Native dialogs and the menu above the sheet own Escape, including the source reader.
   window.addEventListener(
     "keydown",
@@ -21,7 +23,7 @@ export function reportDialog(
       )
         event.stopPropagation();
     },
-    true,
+    { capture: true, signal },
   );
   const panel = element("detail"),
     panelHome = panel.parentNode!;
@@ -35,16 +37,24 @@ export function reportDialog(
     hidePreview();
     returnChip = undefined;
   }
-  report.addEventListener("close", () => {
-    hidePreview();
-    clearPins(report);
-    closeReference();
-  });
-  report.addEventListener("cancel", (event) => {
-    if (!report.contains(panel)) return;
-    event.preventDefault();
-    closeReference();
-  });
+  report.addEventListener(
+    "close",
+    () => {
+      hidePreview();
+      clearPins(report);
+      closeReference();
+    },
+    { signal },
+  );
+  report.addEventListener(
+    "cancel",
+    (event) => {
+      if (!report.contains(panel)) return;
+      event.preventDefault();
+      closeReference();
+    },
+    { signal },
+  );
   function openReference(b: HTMLButtonElement) {
     if (report.contains(b)) returnChip = b;
 
@@ -55,5 +65,11 @@ export function reportDialog(
     if (!panel.matches(":popover-open")) panel.showPopover();
   }
 
-  return { openReference, closeReference };
+  return {
+    openReference,
+    closeReference,
+    report,
+    panel,
+    destroy: () => lifecycle.abort(),
+  };
 }

@@ -5,28 +5,40 @@ import { element as $ } from "../web/elements.ts";
 import { mountMethodology } from "./methodology.ts";
 import { standalone } from "./mount.ts";
 import { nodePreview } from "./preview.ts";
+import { workbenchControls } from "../ui/graph-state.svelte.ts";
 import { graph } from "./graph.ts";
 import { records, returnSteps } from "./session.ts";
-const report = $<HTMLDialogElement>("report");
+let report = $<HTMLDialogElement>("report");
 
 const method = mountMethodology();
 const lifecycle = new AbortController();
 const { signal } = lifecycle;
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
-const canvas = graph(
-  document.querySelector<HTMLElement>(".map")!,
-  inspect,
-  dismiss,
-);
+function draw() {
+  return graph(
+    document.querySelector<HTMLElement>("#example .map")!,
+    inspect,
+    dismiss,
+    records,
+    { redraw },
+  );
+}
+let canvas = draw();
+function redraw() {
+  canvas.destroy();
+  canvas = draw();
+  canvas.select(active);
+  bind(records);
+}
 let active = "main",
   frame: number;
-const detail = $("detail");
+let detail = $("detail");
 
 function follow(id: string) {
   drawers.reveal(id);
   inspect(id);
 }
-const drawers = standalone.connect(follow, dismiss);
+let drawers = standalone.connect(follow, dismiss);
 function select(id: string) {
   active = id;
   canvas.select(id);
@@ -34,6 +46,15 @@ function select(id: string) {
 }
 const { clear: clearHover, bind } = nodePreview(standalone, renderDetail);
 bind(records);
+workbenchControls.reconnect = () => {
+  report = $("report");
+  if (detail.isConnected) return;
+  clearHover();
+  drawers.destroy();
+  drawers = standalone.connect(follow, dismiss);
+  detail = $("detail");
+  redraw();
+};
 function inspect(id: string) {
   clearHover();
   if (report.open) report.close();
@@ -130,6 +151,7 @@ standalone.onArchive(async (data) => {
   lifecycle.abort();
   stop();
   clearHover();
+  workbenchControls.reconnect = undefined;
   method.destroy();
   canvas.destroy();
   drawers.destroy();

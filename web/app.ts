@@ -1,4 +1,6 @@
 import { trackHeight } from "../prototype/chrome.ts";
+import { workbenchControls } from "../ui/graph-state.svelte.ts";
+import { graphTools } from "./controls.ts";
 import type { Translate } from "./panel-search.ts";
 import type { Investigation } from "./workspace.ts";
 import { flushSync, untrack } from "svelte";
@@ -34,24 +36,26 @@ let t: Translate = english;
 
 const compact = matchMedia("(max-width: 959px)");
 document.body.classList.add("case-panels");
-const report = $<HTMLDialogElement>("report");
 
 workspace.onInspect = (id) => {
   drawers.reveal(id);
   select(id);
 };
-const sheet = live.investigationSheet();
-const drawers = installDrawers({
-  get open() {
-    return workspace.notesOpen;
-  },
-  setOpen(open) {
-    flushSync(() => (workspace.notesOpen = open));
-  },
-});
-workspace.showNotes = drawers.show;
-workspace.closeNotes = drawers.dismiss;
-trackHeight($("case-summary"), $("example"), "--claim-height");
+const sheet = () => live.investigationSheet();
+function connectDrawers() {
+  const drawers = installDrawers({
+    get open() {
+      return workspace.notesOpen;
+    },
+    setOpen(open) {
+      flushSync(() => (workspace.notesOpen = open));
+    },
+  });
+  workspace.showNotes = drawers.show;
+  workspace.closeNotes = drawers.dismiss;
+  return drawers;
+}
+let drawers = connectDrawers();
 
 let imported: Investigation | undefined;
 const costs = costPopover($("spent"), $("cost-details"));
@@ -256,10 +260,38 @@ const draft = composer({
 const { send, prepareCorrection } = draft;
 workspace.send = send;
 workspace.clearSelection = () => select(null);
-const dialog = reportDialog(report, {
-  select,
-  clearPins: (host) => pinned.clear(host),
-});
+function connectPanels() {
+  const stopHeight = trackHeight(
+    $("case-summary"),
+    $("example"),
+    "--claim-height",
+  );
+  const stopTools = graphTools();
+  const dialog = reportDialog($<HTMLDialogElement>("report"), {
+    select,
+    clearPins: (host) => pinned.clear(host),
+  });
+  return {
+    dialog,
+    destroy() {
+      stopHeight();
+      stopTools();
+      dialog.destroy();
+    },
+  };
+}
+let panels = connectPanels();
+workbenchControls.reconnect = () => {
+  if (panels.dialog.report.isConnected) return;
+  panels.destroy();
+  drawers.destroy();
+  drawers = connectDrawers();
+  panels = connectPanels();
+  if (workspace.view) {
+    graph.draw();
+    detail();
+  }
+};
 const {
   pinned,
   inspect,
@@ -275,8 +307,8 @@ const {
   t: translateKey,
   caseTitle,
   money,
-  dialog,
-  drawers,
+  dialog: () => panels.dialog,
+  reveal: (id) => drawers.reveal(id),
   prepareCorrection,
   send,
 });
