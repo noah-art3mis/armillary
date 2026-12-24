@@ -200,5 +200,11 @@ export default async (page: Page) => {
     throw Error("Broken replay link left the prior archive on screen");
   if (!backPreservedPin)
     throw Error("Returning to the same replay link discarded the pinned claim");
+  await page
+    .locator("#archive-file")
+    .setInputFiles("checks/fixtures/completed-replay.json");
+  await page.locator("#open-report").waitFor();
+  if (new URL(page.url()).hash.startsWith("#run="))
+    throw Error("Manual import kept an unrelated replay link");
   return "passed";
 };

@@ -4,15 +4,15 @@ import { readCode } from "./share.ts";
 export class ArchiveImports {
   error = $state("");
   #request = 0;
-  #show: (data: Archive) => void | Promise<void>;
-  constructor(show: (data: Archive) => void | Promise<void>) {
+  #show: (data: Archive, link?: string) => void | Promise<void>;
+  constructor(show: (data: Archive, link?: string) => void | Promise<void>) {
     this.#show = show;
   }
   cancel() {
     this.#request++;
     this.error = "";
   }
-  async restore(load: () => Promise<Archive>, failure: string) {
+  async restore(load: () => Promise<Archive>, failure: string, link?: string) {
     const request = ++this.#request;
     const hash = location.hash;
     const current = () => request === this.#request && hash === location.hash;
@@ -25,7 +25,9 @@ export class ArchiveImports {
     }
     if (!current()) return false;
     this.error = "";
-    await this.#show(archive);
+    if (!link && hash.startsWith("#run="))
+      history.replaceState(null, "", location.pathname + location.search);
+    await this.#show(archive, link);
     return true;
   }
   fromCode(code: string) {

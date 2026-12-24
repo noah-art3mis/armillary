@@ -221,11 +221,11 @@
     notes.scrollTop = 0;
   }
 
-  function show(restored: Archive) {
+  function show(restored: Archive, link?: string) {
     clearCase();
     archive = restored;
     cursor = timeline(restored).length - 1;
-    activeLink = location.hash.startsWith("#run=") ? location.hash : undefined;
+    activeLink = link;
   }
 
   function clearArchive() {
@@ -437,6 +437,7 @@
         void imports.restore(
           () => readLink(hash),
           "Couldn’t open this link. Ask for the full link or the JSON file.",
+          hash,
         );
       } else if (first) {
         const embedded = document.querySelector("#recording");
