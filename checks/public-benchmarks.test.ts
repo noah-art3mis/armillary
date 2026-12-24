@@ -1,7 +1,8 @@
+import { present } from "./fixtures/present.ts";
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { publicBenchmarks } from "../web/public-benchmarks.ts";
-const sources = {
+const sources: Record<string, string> = {
   "dev.json": JSON.stringify([
     {
       claim: "North Bay closed",
@@ -19,10 +20,11 @@ test("hosted tabs read fixed public releases once and expose answers only in ref
   let calls = 0;
   const load = publicBenchmarks(async (url, options) => {
     calls++;
+    assert.ok(typeof url === "string");
     assert.equal(new URL(url).origin, "https://huggingface.co");
-    assert.equal(options.credentials, "omit");
-    assert.equal(options.referrerPolicy, "no-referrer");
-    return new Response(sources[url.split("/").at(-1)]);
+    assert.equal(options?.credentials, "omit");
+    assert.equal(options?.referrerPolicy, "no-referrer");
+    return new Response(sources[present(url.split("/").at(-1))]);
   });
   for (const [dataset, id] of [
     ["averitec", "0"],
@@ -35,7 +37,7 @@ test("hosted tabs read fixed public releases once and expose answers only in ref
     assert.equal(item.id, dataset + "-" + id);
     assert.equal(item.endPublishedDate, "2025-02-02T00:00:00.000Z");
     assert.doesNotMatch(JSON.stringify(item), /False|Departure/);
-    assert.equal(a.references.get(id).label, "False");
+    assert.equal(a.references.get(id)?.label, "False");
   }
   assert.equal(calls, 3);
 });
@@ -51,20 +53,22 @@ test("failed loads can retry without leaking searches or case data", async () =>
   assert.equal((await load("averitec")).samples.length, 1);
 });
 test("leaving a tab aborts the stalled response body and reopening starts a fresh load", async () => {
-  let started = Promise.withResolvers(),
-    attempts = 0;
+  const started = Promise.withResolvers<AbortSignal>();
+  let attempts = 0;
   const load = publicBenchmarks(async (_, options) => {
     if (++attempts > 1) return new Response(sources["dev.json"]);
-    return {
-      ok: true,
-      json: () =>
-        new Promise((_, reject) => {
-          started.resolve(options.signal);
-          options.signal?.addEventListener("abort", () =>
-            reject(options.signal.reason),
-          );
-        }),
-    };
+    const signal = present(options?.signal);
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        signal.addEventListener(
+          "abort",
+          () => controller.error(signal.reason),
+          { once: true },
+        );
+        started.resolve(signal);
+      },
+    });
+    return new Response(stream);
   });
   const controller = new AbortController();
   const stalled = load("averitec", controller.signal);

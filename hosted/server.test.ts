@@ -1,3 +1,39 @@
+import type { TestContext } from "vitest";
+import { z } from "zod";
+import { fixtureResearch } from "../checks/fixtures/cases.ts";
+import {
+  caseBody,
+  configBody,
+  requestJSON,
+  responseJSON,
+} from "../checks/fixtures/http.ts";
+import { present } from "../checks/fixtures/present.ts";
+
+const routerBody = z.looseObject({
+  provider: z.object({ max_price: z.object({ prompt: z.number() }) }),
+});
+const hostedConfig = configBody.extend({
+  hosted: z.looseObject({
+    connected: z.object({ openrouter: z.boolean(), exa: z.boolean() }),
+    email: z.string().nullish(),
+    accounts: z.boolean(),
+    usage: z.object({
+      remaining: z.number(),
+      resetAt: z.string(),
+      sponsored: z.boolean(),
+    }),
+    storageLow: z.boolean().optional(),
+  }),
+});
+async function readConfig(response: Response) {
+  return hostedConfig.parse(await responseJSON(response));
+}
+async function readCase(response: Response) {
+  return caseBody.parse(await responseJSON(response));
+}
+function sessionCookie(response: Response) {
+  return present(response.headers.get("set-cookie")).split(";")[0];
+}
 import { test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -18,12 +54,12 @@ const env = {
   PORT: "0",
 };
 async function site(
-  t,
-  request = () => {
+  t: TestContext,
+  request: typeof fetch = () => {
     throw Error("unexpected outbound request");
   },
-  overrides = {},
-  options = {},
+  overrides: NodeJS.ProcessEnv = {},
+  options: Partial<Parameters<typeof start>[0]> = {},
 ) {
   const dir = await mkdtemp(join(tmpdir(), "arm-host-"));
   const server = await start({
@@ -39,11 +75,15 @@ async function site(
   });
   const { origin } = server;
   async function browser() {
-    let cookie = (await fetch(origin)).headers.get("set-cookie").split(";")[0];
-    return async (path, body, props = {}) => {
+    let cookie = sessionCookie(await fetch(origin));
+    return async (
+      path: string,
+      body?: object,
+      props: Record<string, string> = {},
+    ) => {
       const r = await fetch(origin + "/api/" + path, {
         method: body ? "POST" : "GET",
-        body: body && JSON.stringify(body),
+        body: body === undefined ? undefined : JSON.stringify(body),
         headers: {
           cookie,
           origin,
@@ -51,8 +91,7 @@ async function site(
           ...props,
         },
       });
-      if (r.headers.has("set-cookie"))
-        cookie = r.headers.get("set-cookie").split(";")[0];
+      if (r.headers.has("set-cookie")) cookie = sessionCookie(r);
       return r;
     };
   }
@@ -62,7 +101,7 @@ test("separate libraries, no client secrets, no cross-origin writes, no local lo
   const { browser, origin } = await site(t);
   const a = await browser(),
     b = await browser();
-  const config = await (await a("config")).json();
+  const config = await readConfig(await a("config"));
   assert.deepEqual(
     config.providers.map((p) => p.id),
     ["airport", "openrouter"],
@@ -82,10 +121,10 @@ test("separate libraries, no client secrets, no cross-origin writes, no local lo
   assert.equal((await fetch(origin + "/auth/chatgpt")).ok, false);
   const response = await a("cases", { provider: "airport" });
   assert.equal(response.status, 201);
-  const { id } = await response.json();
+  const { id } = await readCase(response);
   assert.ok((await a("cases/" + id)).ok);
   assert.equal((await b("cases/" + id)).status, 404);
-  assert.deepEqual((await (await b("config")).json()).cases, []);
+  assert.deepEqual((await readConfig(await b("config"))).cases, []);
   assert.equal((await b("cases/" + id, { action: "resume" })).status, 404);
 });
 test("hosted funding is explicit, checked on server and never silently switched", async (t) => {
@@ -95,7 +134,7 @@ test("hosted funding is explicit, checked on server and never silently switched"
   const input = {
     text: "Airport",
     provider: "openrouter",
-    modelId: routerModels.at(-1).id,
+    modelId: present(routerModels.at(-1)).id,
     funding,
   };
   assert.equal((await a("cases", input)).status, 400);
@@ -109,7 +148,7 @@ test("hosted funding is explicit, checked on server and never silently switched"
   assert.ok(
     (await a("keys", { provider: "openrouter", key: "private-test" })).ok,
   );
-  const config = await (await a("config")).json();
+  const config = await readConfig(await a("config"));
   assert.equal(config.hosted.connected.openrouter, true);
   assert.doesNotMatch(JSON.stringify(config), /private-test/);
   assert.ok((await a("keys", { provider: "openrouter", key: null })).ok);
@@ -122,10 +161,14 @@ for (const fail of [false, true])
       : "paid model dispatch uses capped request and reconciles the actual receipt",
     async (t) => {
       const log = vi.spyOn(console, "error").mockImplementation(() => {});
-      let called;
+      const calls: { body: z.infer<typeof routerBody>; key: string | null }[] =
+        [];
       const { browser, dir } = await site(t, async (url, init) => {
-        const body = JSON.parse(init.body);
-        called = { body, key: new Headers(init.headers).get("Authorization") };
+        const body = routerBody.parse(requestJSON(init));
+        calls.push({
+          body,
+          key: new Headers(init?.headers).get("Authorization"),
+        });
         const chunk = {
           model: defaultModel,
           object: "chat.completion.chunk",
@@ -163,32 +206,36 @@ for (const fail of [false, true])
         funding: { openrouter: "guest", exa: "guest" },
       });
       assert.equal(result.status, 201);
-      const { id } = await result.json();
+      const { id } = await readCase(result);
       const body = await (await a("cases/" + id + "/events")).text();
-      assert.equal(called?.key, "Bearer test-model");
+      const called = present(calls[0]);
+      assert.equal(called.key, "Bearer test-model");
       assert.equal(called.body.provider.max_price.prompt, 0.15);
       assert.match(body, /"modelCost":0.003/);
       assert.doesNotMatch(body, /test-model/);
-      const charge = db.prepare("select amount from charges").get();
+      const amount = db.prepare("select amount from charges").get()?.amount;
       db.close();
       if (fail) {
-        assert.ok(charge.amount > 3000000);
+        assert.ok(typeof amount === "number" && amount > 3000000);
         assert.equal(log.mock.calls.length, 1);
         assert.match(log.mock.calls[0][0], /model_settlement/);
         assert.doesNotMatch(log.mock.calls[0][0], /PRIVATE_MARKER/);
-      } else assert.equal(charge.amount, 3000000);
+      } else assert.equal(amount, 3000000);
     },
   );
 test("hosted email sign-in rotates the browser, restores accounts and keeps guest cases separate", async (t) => {
-  let token;
-  const { browser } = await site(t, async (url, { body }) => {
+  let token: string | undefined;
+  const { browser } = await site(t, async (url, init) => {
     assert.equal(url, "https://api.resend.com/emails");
-    token = JSON.parse(body).text.split("#sign-in=")[1];
+    token = z
+      .object({ text: z.string() })
+      .parse(requestJSON(init))
+      .text.split("#sign-in=")[1];
     return Response.json({ id: "sent" });
   });
   const a = await browser(),
     b = await browser();
-  const guest = await (await a("cases", { provider: "airport" })).json();
+  const guest = await readCase(await a("cases", { provider: "airport" }));
   const email = "reader@example.test";
   assert.equal((await a("email", { email })).status, 204);
   assert.equal((await b("sign-in", { token })).status, 400);
@@ -201,7 +248,7 @@ test("hosted email sign-in rotates the browser, restores accounts and keeps gues
   assert.equal((await a("sign-out", {})).status, 204);
   await b("email", { email });
   await b("sign-in", { token });
-  const config = await (await b("config")).json();
+  const config = await readConfig(await b("config"));
   assert.equal(config.hosted.email, email);
   assert.equal(config.hosted.connected.exa, true);
 });
@@ -219,7 +266,7 @@ for (const sampleId of ["averitec-0", "druid-42", "multifc-dev-example-1"]) {
       funding: { openrouter: "guest", exa: "guest" },
     });
     assert.ok(res.ok);
-    assert.equal((await res.json()).sampleId, sampleId);
+    assert.equal((await readCase(res)).sampleId, sampleId);
   });
 }
 test("stale tabs cannot change a different session's credentials", async (t) => {
@@ -238,20 +285,25 @@ test("stale tabs cannot change a different session's credentials", async (t) => 
     ).status,
     403,
   );
-  assert.equal((await (await b("config")).json()).hosted.connected.exa, false);
+  assert.equal(
+    (await readConfig(await b("config"))).hosted.connected.exa,
+    false,
+  );
 });
 
 test("API activity refreshes the cookie and delayed writes lose authority at logout", async (t) => {
   const { browser, origin } = await site(t);
   const a = await browser();
   const config = await a("config");
-  const cookie = config.headers.get("set-cookie").split(";")[0];
+  const cookie = sessionCookie(config);
   const options = {
     method: "POST",
     headers: { cookie, origin, "content-type": "application/json" },
   };
   const { request } = await import("node:http");
-  const { promise, resolve, reject } = Promise.withResolvers();
+  const { promise, resolve, reject } = Promise.withResolvers<
+    number | undefined
+  >();
   const pending = request(origin + "/api/keys", options, (res) => {
     res.resume();
     resolve(res.statusCode);
@@ -274,16 +326,19 @@ test("an exhausted guest cannot start upload processing", async (t) => {
   const app = openCases({
     dir,
     hosted: {
+      checkSession() {},
+      onIdle() {},
       begin() {
         throw Error("denied");
       },
     },
-    research: () => ({
-      upload() {
-        uploads++;
-        throw Error("parsed");
-      },
-    }),
+    research: () =>
+      fixtureResearch({
+        upload() {
+          uploads++;
+          throw Error("parsed");
+        },
+      }),
   });
   t.onTestFinished(async () => {
     await app.close();
@@ -293,7 +348,7 @@ test("an exhausted guest cannot start upload processing", async (t) => {
     app.create({
       provider: "openrouter",
       text: "Airport",
-      files: [{ name: "log.pdf" }],
+      files: [{ name: "log.pdf", type: "application/pdf", data: "!" }],
     }),
     /denied/,
   );
@@ -311,7 +366,10 @@ test("a failed upload releases its unused admission", async (t) => {
   for (let i = 0; i <= Number(env.GUEST_DAILY_CASES); i++) {
     const response = await a("cases", input);
     assert.equal(response.status, 400);
-    assert.doesNotMatch((await response.json()).error, /limit|running/i);
+    assert.doesNotMatch(
+      z.object({ error: z.string() }).parse(await responseJSON(response)).error,
+      /limit|running/i,
+    );
   }
 });
 test("guest-only installations have no sign-in endpoints and support the airport without spending credits", async (t) => {
@@ -322,9 +380,9 @@ test("guest-only installations have no sign-in endpoints and support the airport
   const a = await browser();
   assert.equal((await a("email", { email: "guest@example.test" })).status, 404);
   assert.equal((await a("sign-in", { token: "invalid" })).status, 404);
-  const { id } = await (await a("cases", { provider: "airport" })).json();
+  const { id } = await readCase(await a("cases", { provider: "airport" }));
   await (await a("cases/" + id + "/events")).text();
-  const { hosted } = await (await a("config")).json();
+  const { hosted } = await readConfig(await a("config"));
   assert.equal(hosted.accounts, false);
   assert.equal(hosted.usage.remaining, 3);
   assert.ok(Date.parse(hosted.usage.resetAt) > Date.now());
@@ -336,7 +394,7 @@ test("bulk export keeps original files and importable JSON within the current li
     b = await browser();
   const ids = [];
   for (let i = 0; i < 2; i++) {
-    const { id } = await (await a("cases", { provider: "airport" })).json();
+    const { id } = await readCase(await a("cases", { provider: "airport" }));
     ids.push(id);
     await (await a("cases/" + id + "/events")).text();
   }
@@ -361,10 +419,10 @@ test("the disk reserve blocks new runs while keeping downloads, deletion and hea
     { space: () => freeBytes },
   );
   const a = await browser();
-  const { id } = await (await a("cases", { provider: "airport" })).json();
+  const { id } = await readCase(await a("cases", { provider: "airport" }));
   await (await a("cases/" + id + "/events")).text();
   freeBytes--;
-  const usage = (await (await a("config")).json()).hosted;
+  const usage = (await readConfig(await a("config"))).hosted;
   assert.equal(usage.storageLow, true);
   assert.equal((await a("cases", { provider: "airport" })).status, 507);
   assert.equal(
@@ -373,10 +431,12 @@ test("the disk reserve blocks new runs while keeping downloads, deletion and hea
   );
   assert.equal((await a("cases/export")).status, 200);
   assert.equal(
-    (await (await fetch(origin + "/healthz")).json()).storageLow,
+    z
+      .object({ storageLow: z.boolean() })
+      .parse(await responseJSON(await fetch(origin + "/healthz"))).storageLow,
     true,
   );
-  const cookie = (await a("config")).headers.get("set-cookie").split(";")[0];
+  const cookie = sessionCookie(await a("config"));
   assert.equal(
     (
       await fetch(origin + "/api/cases/" + id, {
@@ -403,11 +463,11 @@ test("new guest cookies on one address cannot reset sponsorship using forged for
     },
     { "x-forwarded-for": "192.0.2.1" },
   );
-  const { id } = await result.json();
+  const { id } = await readCase(result);
   await (await a("cases/" + id + "/events")).text();
-  const config = await (
-    await b("config", undefined, { "x-forwarded-for": "192.0.2.2" })
-  ).json();
+  const config = await readConfig(
+    await b("config", undefined, { "x-forwarded-for": "192.0.2.2" }),
+  );
   assert.equal(config.hosted.usage.remaining, 2);
   assert.equal(config.cases.length, 0);
 });
@@ -438,8 +498,8 @@ test("low space prevents new libraries and credentials but still permits disconn
   assert.ok((await a("keys", { provider: "exa", key: "fictional" })).ok);
   bytes = 0;
   const b = await browser();
-  assert.deepEqual((await (await b("config")).json()).cases, []);
-  assert.deepEqual(await (await b("cases")).json(), []);
+  assert.deepEqual((await readConfig(await b("config"))).cases, []);
+  assert.deepEqual(await responseJSON(await b("cases")), []);
   assert.equal((await readdir(dir)).includes("libraries"), false);
   assert.equal(
     (await b("keys", { provider: "exa", key: "fictional" })).status,
@@ -487,7 +547,7 @@ test("public assets revalidate without caching the session or the API", async (t
   assert.equal(
     (
       await fetch(origin + "/app.js", {
-        headers: { "If-None-Match": asset.headers.get("etag") },
+        headers: { "If-None-Match": present(asset.headers.get("etag")) },
       })
     ).status,
     304,
@@ -509,9 +569,9 @@ test("expiry removes guest cases and saved keys but preserves refreshed guests",
     active = await browser();
   for (const client of [gone, active]) {
     await client("keys", { provider: "exa", key: "fixture" });
-    const { id } = await (
-      await client("cases", { provider: "airport" })
-    ).json();
+    const { id } = await readCase(
+      await client("cases", { provider: "airport" }),
+    );
     // Busy libraries are deliberately deferred. Advance time only after the
     // fictional investigation has finished and the stream has closed.
     await (await client("cases/" + id + "/events")).text();
@@ -524,13 +584,13 @@ test("expiry removes guest cases and saved keys but preserves refreshed guests",
   assert.equal((await readdir(join(dir, "libraries"))).length, 1);
   assert.equal((await gone("config")).status, 403);
   assert.equal(
-    (await (await active("config")).json()).hosted.connected.exa,
+    (await readConfig(await active("config"))).hosted.connected.exa,
     true,
   );
   const { DatabaseSync } = await import("node:sqlite");
   const db = new DatabaseSync(join(dir, "hosted.sqlite"));
   try {
-    assert.equal(db.prepare("SELECT count(*) n FROM connections").get().n, 1);
+    assert.equal(db.prepare("SELECT count(*) n FROM connections").get()?.n, 1);
   } finally {
     db.close();
   }
@@ -538,12 +598,14 @@ test("expiry removes guest cases and saved keys but preserves refreshed guests",
 test("configuration lists titles without loading graphs, the library includes graphs", async (t) => {
   const { browser } = await site(t);
   const client = await browser();
-  const { id } = await (await client("cases", { provider: "airport" })).json();
+  const { id } = await readCase(await client("cases", { provider: "airport" }));
   await (await client("cases/" + id + "/events")).text();
-  const config = await (await client("config")).json();
+  const config = await readConfig(await client("config"));
   assert.equal(config.cases[0].id, id);
   assert.ok(!("graph" in config.cases[0]));
-  const rows = await (await client("cases")).json();
+  const rows = z
+    .array(z.object({ graph: z.array(z.unknown()) }))
+    .parse(await responseJSON(await client("cases")));
   assert.ok(rows[0].graph.length);
 });
 
@@ -553,18 +615,24 @@ test("model authentication failure reaches the saved case without raw OpenRouter
     Response.json({ error: { message: "PRIVATE_MARKER" } }, { status: 401 }),
   );
   const a = await browser();
-  const { id } = await (
+  const { id } = await readCase(
     await a("cases", {
       provider: "openrouter",
       text: "Airport",
       funding: { openrouter: "guest", exa: "guest" },
-    })
-  ).json();
+    }),
+  );
   const stream = await (await a("cases/" + id + "/events")).text();
-  const state = await (await a("cases/" + id)).json();
+  const state = caseBody
+    .extend({
+      failure: z
+        .object({ code: z.string(), stage: z.string(), recovery: z.string() })
+        .optional(),
+    })
+    .parse(await responseJSON(await a("cases/" + id)));
   assert.equal(state.failure?.code, "provider_auth");
-  assert.equal(state.failure.stage, "model");
-  assert.equal(state.failure.recovery, "wait");
+  assert.equal(state.failure?.stage, "model");
+  assert.equal(state.failure?.recovery, "wait");
   assert.doesNotMatch(
     JSON.stringify([stream, state, log.mock.calls]),
     /PRIVATE_MARKER/,
