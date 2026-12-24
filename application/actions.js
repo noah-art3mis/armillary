@@ -64,6 +64,9 @@ export function actions(session, encode) {
           cases: cases.map((c) => c.id),
         });
         if (args.sourceId && args.caseId) {
+          pending = event;
+          event.status = "pending";
+          reserve(event);
           const doc = await session.copy(args.caseId, args.sourceId);
           const source = registerSource(
             state,
@@ -71,7 +74,8 @@ export function actions(session, encode) {
             doc,
             "e" + state.events.length,
           );
-          if (event.status === "stopped") source.status = "stopped";
+          if (event.status === "pending") event.status = "complete";
+          else source.status = event.status;
           return finish({ ...source, regions: doc.regions });
         }
         return finish({ id: event.id, cases });

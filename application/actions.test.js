@@ -118,3 +118,91 @@ test("a budget stop prevents dispatch of later cheaper operations in the same ru
   assert.equal((await execute("read", args, "two")).error, true);
   assert.equal(reads, 0);
 });
+import { revise } from "../domain/investigation.js";
+import { restoreHistory } from "../domain/history.js";
+
+function investigation() {
+  return {
+    events: [{ id: "claim", type: "claim" }],
+    operations: {},
+    documents: {},
+    modelCost: 0,
+  };
+}
+const encode = (value, error) => ({ value, error });
+const query = { parent: "claim", query: "airport", purpose: "Check flights" };
+const research = {
+  prices: { search: 0.25 },
+  async search() {
+    return { results: [], cost: 0.1 };
+  },
+};
+function executor(state, overrides = {}) {
+  return actions(
+    {
+      state,
+      research,
+      save() {},
+      canSpend: () => true,
+      diagnostics: { safeMessage: (_name, error) => error.message },
+      ...overrides,
+    },
+    encode,
+  );
+}
+for (const status of ["stopped", "outdated"]) {
+  test("recovery keeps " + status + " research closed", async () => {
+    const state = investigation();
+    const first = executor(state)("search", query, "one");
+    const search = state.events.at(-1);
+    revise(state, search.id, status);
+    const restart = restoreHistory(structuredClone(state));
+    await first;
+    const run = executor(restart);
+    const reply = await run("search", query, "one");
+    assert.equal(reply.error, true);
+    assert.equal(restart.events.at(-1).status, status);
+    assert.equal(restart.uncertain, true);
+    assert.equal(
+      (await run("search", { ...query, parent: search.id }, "two")).error,
+      true,
+    );
+  });
+}
+
+test("a parallel checkpoint cannot cause a second prior source copy", async () => {
+  const state = investigation();
+  const args = { ...query, caseId: "previous", sourceId: "source" };
+  const copying = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  let saved,
+    copies = 0;
+  const ports = {
+    save() {
+      saved = structuredClone(state);
+    },
+    recall: () => [{ id: args.caseId }],
+    async copy() {
+      copies++;
+      copying.resolve();
+      await release.promise;
+      return { title: "Airport register", text: "Open" };
+    },
+  };
+  const run = executor(state, ports);
+  const first = run("prior", args, "copy");
+  await copying.promise;
+  await run("search", query, "other");
+  const restart = restoreHistory(saved);
+  release.resolve();
+  assert.equal((await first).error, false);
+  const replay = executor(restart, { ...ports, save() {} });
+  const result = await replay("prior", args, "copy");
+  assert.equal(copies, 1);
+  assert.equal(result.error, true);
+  assert.equal(
+    restart.events.filter((e) => e.title === "Earlier investigations").length,
+    1,
+  );
+  assert.deepEqual(await replay("prior", args, "copy"), result);
+});
