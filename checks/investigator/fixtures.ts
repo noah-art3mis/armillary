@@ -1,11 +1,15 @@
+import type { TestContext } from "vitest";
+import type { Connection, Research } from "../../application/session.ts";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { openCases } from "../../adapters/workspace.ts";
-import { recorded } from "../../fixtures/airport.js";
+import { recorded, type RecordedTurns } from "../../fixtures/airport.ts";
 import { createResearch } from "../../adapters/research/index.ts";
 
-export async function setup(t, options = {}) {
+type WorkspaceOptions = Omit<Parameters<typeof openCases>[0], "dir">;
+
+export async function setup(t: TestContext, options: WorkspaceOptions = {}) {
   const dir = await mkdtemp(join(tmpdir(), "local-airport-"));
   const app = openCases({ dir, ...options });
   t.onTestFinished(async () => {
@@ -15,7 +19,11 @@ export async function setup(t, options = {}) {
   return { dir, app };
 }
 
-export function fake(turns, services = {}) {
+type Services = Partial<Research> & Connection;
+export function fake(
+  turns: RecordedTurns,
+  services: Services = {},
+): Required<Pick<WorkspaceOptions, "providers" | "research">> {
   return {
     providers: { connect: async () => ({ ...recorded(turns), ...services }) },
     research: (options) => ({ ...createResearch(options), ...services }),

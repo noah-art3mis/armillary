@@ -1,16 +1,20 @@
+import { present } from "../fixtures/present.ts";
+import { toolData, toolResult } from "../fixtures/messages.ts";
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { fake, input, setup } from "./fixtures.js";
+import { fake, input, setup } from "./fixtures.ts";
 
 test("image observations reach the text model and the saved image stays local", async (t) => {
-  let prompt, priorImage, reply;
+  let prompt = "";
+  let priorImage: string | undefined;
+  let reply: ReturnType<typeof toolData> | undefined;
   const { app } = await setup(
     t,
     fake(
       (messages) => {
         if (priorImage) {
-          const last = messages.at(-1);
-          if (last.role !== "toolResult")
+          const last = toolResult(messages.at(-1));
+          if (!last)
             return [
               [
                 "prior",
@@ -24,7 +28,7 @@ test("image observations reach the text model and the saved image stays local", 
               ],
             ];
           if (reply) return ["Done."];
-          reply = JSON.parse(last.content[0].text);
+          reply = toolData(last);
           if (reply.regions)
             return [
               [
@@ -73,7 +77,7 @@ test("image observations reach the text model and the saved image stays local", 
   assert.ok(!prompt.includes(image.data));
   assert.equal(result.cost, 0.04);
   assert.equal(result.events[1].mime, "image/png");
-  assert.equal(result.events[1].regions[0].uncertainty, "Date obscured");
+  assert.equal(result.events[1].regions?.[0].uncertainty, "Date obscured");
   assert.ok(!JSON.stringify(result).includes(image.data));
   assert.equal(
     (await app.original(id, "e1")).bytes.toString("base64"),
@@ -81,15 +85,15 @@ test("image observations reach the text model and the saved image stays local", 
   );
   priorImage = id;
   const copied = await app.idle((await app.create(input)).id);
-  assert.deepEqual(reply.regions, result.events[1].regions);
+  assert.deepEqual(present(reply).regions, result.events[1].regions);
   assert.equal(
-    copied.events.find((e) => e.type === "observation").quote,
+    copied.events.find((e) => e.type === "observation")?.quote,
     "Flights cancelled",
   );
 });
 
 test("disconnect during interpretation stops later images and the investigator", async (t) => {
-  const started = Promise.withResolvers();
+  const started = Promise.withResolvers<void>();
   let reads = 0,
     turns = 0;
   const { app } = await setup(t, {
@@ -118,6 +122,7 @@ test("disconnect during interpretation stops later images and the investigator",
   };
   const task = app.create({ ...input, files: [image, image] });
   const result = await Promise.race([task, started.promise]);
+  assert.ok(result);
   assert.equal(reads, 0);
   const leave = app.watch(result.id, () => {}, result.start);
   await started.promise;

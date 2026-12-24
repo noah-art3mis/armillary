@@ -1,9 +1,18 @@
+import type { Reviews } from "../application/session.ts";
+import type { InvestigationEvent } from "../domain/events.ts";
+import { z } from "zod";
+import {
+  caseState,
+  fixtureDiagnostics,
+  fixtureSession,
+} from "./fixtures/cases.ts";
+import { present } from "./fixtures/present.ts";
+import { replySchema, toolCalls } from "./fixtures/tool-replies.ts";
 import { investigator } from "../application/investigator.ts";
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { tools } from "../adapters/pi/tools.ts";
 import { completion } from "../domain/history.ts";
-import * as diagnostics from "../diagnostics.ts";
+import { incident } from "../diagnostics.ts";
 
 const draft = {
   type: "report",
@@ -19,15 +28,50 @@ const checks = {
   e4: { faithful: true, reason: "Passenger closure was recorded." },
 };
 
-function investigation(review) {
-  const state = {
+const at = "2026-01-01T00:00:00.000Z";
+const reviewData = z.looseObject({
+  sources: z.record(z.string(), z.object({ text: z.string() })).optional(),
+  evidence: z
+    .array(z.object({ id: z.string(), links: z.array(z.string()).optional() }))
+    .optional(),
+  objections: z.array(z.object({ reason: z.string() })).optional(),
+});
+
+const decision = z.object({ confirmed: z.boolean(), reason: z.string() });
+const reviewFixtures: { [K in keyof Reviews]: z.ZodType<Reviews[K]> } = {
+  fidelity: z.object({
+    checks: z.record(
+      z.string(),
+      z.object({ faithful: z.boolean(), reason: z.string() }),
+    ),
+  }),
+  challenge: z.object({
+    objections: z.array(z.object({ reason: z.string() })),
+  }),
+  verify: z.object({ decisions: z.array(decision) }),
+  repair: z.object({
+    decisions: z.array(decision),
+    change: z.enum(["editorial", "interpretation", "evidence"]),
+  }),
+};
+
+function investigation(
+  review: (
+    stage: keyof Reviews,
+    data: object,
+    signal: AbortSignal,
+  ) => object | Promise<object>,
+) {
+  const state = caseState({
     events: [
-      { id: "claim", type: "claim", title: "North Bay airport closed." },
+      { id: "claim", type: "claim", title: "North Bay airport closed.", at },
       {
         id: "e1",
         type: "source",
         parent: "claim",
         title: "Flight log",
+        at,
+        capturedAt: at,
         detail: "Passenger terminal closed. Cargo flights continued.",
         origin: "direct",
       },
@@ -37,6 +81,12 @@ function investigation(review) {
         parent: "e1",
         title: "Terminal",
         quote: "Passenger terminal closed.",
+        at,
+        locator: "Line 1",
+        selector: {
+          type: "TextQuoteSelector",
+          exact: "Passenger terminal closed.",
+        },
       },
       {
         id: "e3",
@@ -45,6 +95,7 @@ function investigation(review) {
         links: ["e2"],
         title: "Terminal closed",
         frame: "other",
+        at,
         roles: {},
         missing: [],
       },
@@ -54,6 +105,7 @@ function investigation(review) {
         parent: "claim",
         title: "Some operations ceased",
         relation: "supports",
+        at,
         links: ["e3"],
       },
     ],
@@ -61,34 +113,32 @@ function investigation(review) {
     documents: {},
     modelCost: 0,
     tokens: 0,
-  };
-  const controller = new AbortController(),
-    calls = [];
-  const session = {
-    state,
-    diagnostics,
+  });
+  const controller = new AbortController();
+  const calls: { stage: keyof Reviews; data: z.infer<typeof reviewData> }[] =
+    [];
+  const session = fixtureSession(state, {
+    controller,
     signal: controller.signal,
-    save() {},
-    canSpend: () => true,
     metered: true,
+    diagnostics: { ...fixtureDiagnostics, incident },
     async review(stage, data, signal, account) {
-      calls.push({ stage, data });
+      calls.push({ stage, data: reviewData.parse(data) });
       const result = await review(stage, data, signal);
       account({ cost: 0.125, tokens: 100, receipted: true, aborted: false });
-      return result;
+      return reviewFixtures[stage].parse(result);
     },
-  };
+  });
   let taskId = 0;
   function connect() {
-    const record = tools(investigator(session)).find(
-      (tool) => tool.name === "record",
-    );
-    return (input = draft, key = ++taskId) =>
-      record
-        .execute(input, { taskId: key })
-        .then((response) => JSON.parse(response.output[0].text));
+    const call = toolCalls(investigator(session));
+    return (input: object = draft, key = ++taskId) =>
+      call("record", input, key);
   }
-  return { session, state, controller, calls, submit: connect(), connect };
+  const dispatch = connect();
+  const submit = async (...args: Parameters<typeof dispatch>) =>
+    replySchema.parse(await dispatch(...args));
+  return { session, state, controller, calls, submit, connect };
 }
 
 test("a confirmed scope objection blocks the report and a revised verdict gets a fresh source check", async () => {
@@ -97,25 +147,28 @@ test("a confirmed scope objection blocks the report and a revised verdict gets a
     if (stage === "fidelity") return { checks };
     if (stage === "challenge")
       return { objections: repaired ? [] : objections };
-    return { decisions: [{ confirmed: !repaired, reason }] };
+    return {
+      decisions: [{ confirmed: !repaired, reason }],
+      change: "evidence",
+    };
   });
   const rejected = await submit();
-  assert.match(rejected.error, /Cargo flights/);
+  assert.match(rejected.error ?? "", /Cargo flights/);
   assert.equal(completion(state.events), "incomplete");
-  assert.equal(state.events.at(-1).review.blocked, true);
+  assert.equal(state.events.at(-1)?.review?.blocked, true);
   assert.deepEqual(
     calls.map((c) => c.stage),
     ["fidelity", "challenge", "verify"],
   );
   assert.equal(
-    calls[0].data.sources.e1.text,
+    calls[0].data.sources?.e1.text,
     "Passenger terminal closed. Cargo flights continued.",
   );
   assert.equal(
-    calls[0].data.evidence.find((e) => e.id === "e3").links[0],
+    calls[0].data.evidence?.find((e) => e.id === "e3")?.links?.[0],
     "e2",
   );
-  assert.equal(calls[2].data.sources.e1.text, calls[0].data.sources.e1.text);
+  assert.equal(calls[2].data.sources?.e1.text, calls[0].data.sources?.e1.text);
   assert.equal(state.modelCost, 0.375);
   assert.equal(state.tokens, 300);
   repaired = true;
@@ -151,7 +204,7 @@ test("a rejected proposal does not withdraw an earlier accepted verdict", async 
   assert.ok((await submit()).error);
   assert.equal(completion(state.events), "done");
   assert.equal(
-    state.events.find((e) => e.id === accepted.id).status,
+    state.events.find((e) => e.id === accepted.id)?.status,
     undefined,
   );
 });
@@ -164,6 +217,7 @@ test("steering during review invalidates the draft before any further review cal
       actor: "user",
       parent: "claim",
       title: "Verify the date",
+      at,
     });
     return { checks, objections: [] };
   });
@@ -171,7 +225,7 @@ test("steering during review invalidates the draft before any further review cal
   assert.equal(calls.length, 1);
   assert.equal(completion(state.events), "incomplete");
   assert.equal(
-    state.events.find((e) => e.actor === "reviewer").status,
+    state.events.find((e) => e.actor === "reviewer")?.status,
     "interrupted",
   );
 });
@@ -195,8 +249,9 @@ test("editorial repairs reuse the verified record, but changed premises always r
     ["fidelity", "challenge", "verify", "repair"],
   );
   assert.ok((await submit()).error);
-  const gap = {
+  const gap: InvestigationEvent<"gap"> = {
     id: "e9",
+    at,
     parent: "claim",
     type: "gap",
     title: "Flight schedules unknown.",
@@ -211,7 +266,7 @@ test("editorial repairs reuse the verified record, but changed premises always r
 test("review checks completeness, retains provider charges and never rebills a failed attempt", async () => {
   const { submit, state, calls } = investigation(() => ({ checks: {} }));
   const rejected = await submit();
-  assert.match(rejected.error, /Resume/);
+  assert.match(rejected.error ?? "", /Resume/);
   assert.deepEqual(await submit(draft, 1), rejected);
   assert.ok((await submit()).error);
   assert.equal(state.tokens, 100);
@@ -224,11 +279,12 @@ test("an interrupted reservation is replayed without a second dispatch or an acc
   });
   assert.ok((await submit()).error);
   assert.equal(state.uncertain, true);
-  assert.equal(state.events.at(-1).status, "failed");
-  state.events.at(-1).status = "pending";
-  state.operations[1] = { id: state.events.at(-1).id };
-  assert.match(await connect()(draft, 1), /interrupted/);
-  assert.equal(state.events.at(-1).status, "interrupted");
+  assert.equal(state.events.at(-1)?.status, "failed");
+  const previous = present(state.events.at(-1));
+  previous.status = "pending";
+  state.operations[1] = { id: previous.id };
+  assert.match(z.string().parse(await connect()(draft, 1)), /interrupted/);
+  assert.equal(state.events.at(-1)?.status, "interrupted");
   assert.equal(calls.length, 1);
 });
 test("pause during a billed call records the receipt and preserves the interrupted review", async () => {
@@ -237,7 +293,7 @@ test("pause during a billed call records the receipt and preserves the interrupt
     return { checks };
   });
   assert.ok((await submit()).error);
-  assert.equal(state.events.at(-1).status, "interrupted");
+  assert.equal(state.events.at(-1)?.status, "interrupted");
   assert.equal(state.modelCost, 0.125);
   assert.equal(calls.length, 1);
   assert.equal(state.uncertain, undefined);
@@ -263,6 +319,7 @@ test("same verdict with different links is a substantive change even if repair i
     parent: "claim",
     type: "gap",
     title: "Records incomplete.",
+    at,
   });
   assert.ok((await submit()).error);
   assert.ok((await submit({ ...draft, links: ["e4", "e5"] })).error);
@@ -288,16 +345,13 @@ test("portable archives preserve review outcomes without retaining the rejected 
     updatedAt: at,
   });
   for (const e of state.events) e.at = at;
-  state.events[2].selector = {
-    type: "TextQuoteSelector",
-    exact: state.events[2].quote,
-  };
+
   assert.ok(
     (await submit({ ...draft, title: "Private rejected proposal" })).error,
   );
   const serialized = archive(state);
   assert.doesNotMatch(serialized, /Private rejected proposal/);
-  assert.deepEqual(openArchive(serialized).events.at(-1).review, {
+  assert.deepEqual(openArchive(serialized).events.at(-1)?.review, {
     blocked: true,
     draft: { classification: "Supported" },
   });
@@ -319,12 +373,14 @@ test("an investigator note between drafts preserves the repair check", async () 
     parent: "claim",
     actor: "investigator",
     detail: "Rewording the headline.",
+    title: "Editorial change",
+    at,
   });
   assert.equal(
     (await submit({ ...draft, title: "North Bay terminal closed" })).type,
     "report",
   );
-  assert.equal(calls.at(-1).stage, "repair");
+  assert.equal(calls.at(-1)?.stage, "repair");
 });
 
 test("a dismissed fidelity objection records the assessment and its verification", async () => {
@@ -349,15 +405,15 @@ test("a dismissed fidelity objection records the assessment and its verification
     (await submit({ ...draft, classification: "Not Enough Evidence" })).type,
     "report",
   );
-  assert.match(calls[2].data.objections[0].reason, /e2 concerns/);
-  const note = state.events.find((e) => e.actor === "reviewer");
-  assert.match(note.detail, /e2 concerns/);
-  assert.match(note.detail, /e4 explicitly/);
-  assert.equal(note.review.blocked, false);
+  assert.match(present(calls[2].data.objections)[0].reason, /e2 concerns/);
+  const note = present(state.events.find((e) => e.actor === "reviewer"));
+  assert.match(present(note.detail), /e2 concerns/);
+  assert.match(present(note.detail), /e4 explicitly/);
+  assert.equal(note.review?.blocked, false);
 });
 
 test("parallel report calls cannot displace the review or start a second provider request", async () => {
-  const pending = Promise.withResolvers();
+  const pending = Promise.withResolvers<void>();
   const { submit, state, calls } = investigation(async (stage) => {
     if (stage === "fidelity") {
       await pending.promise;
@@ -367,7 +423,7 @@ test("parallel report calls cannot displace the review or start a second provide
   });
   const first = submit();
   const duplicate = submit(draft, 1);
-  assert.match((await submit()).error, /already under review/);
+  assert.match((await submit()).error ?? "", /already under review/);
   pending.resolve();
   assert.equal((await first).type, "report");
   assert.deepEqual(await duplicate, await first);
@@ -399,8 +455,8 @@ test("an intervening question cannot clear a verified objection or skip fresh re
       .type,
     "question",
   );
-  assert.match((await submit()).error, /Cargo flights/);
-  assert.equal(calls.at(-1).stage, "repair");
+  assert.match((await submit()).error ?? "", /Cargo flights/);
+  assert.equal(calls.at(-1)?.stage, "repair");
   repaired = true;
   assert.equal(
     (await submit({ ...draft, title: "North Bay terminal closed" })).type,
@@ -416,7 +472,7 @@ test("review retains the user's correction without treating its outdated target 
   const { state, submit, calls } = investigation((stage) =>
     stage === "fidelity" ? { checks: { e6: checks.e4 } } : { objections: [] },
   );
-  const finding = state.events.at(-1);
+  const finding = present(state.events.at(-1));
   state.events.push(
     {
       id: "e5",
@@ -424,6 +480,7 @@ test("review retains the user's correction without treating its outdated target 
       actor: "user",
       parent: finding.id,
       title: "Only the passenger terminal closed",
+      at,
     },
     { ...finding, id: "e6", title: "Terminal closed" },
     {
@@ -433,12 +490,13 @@ test("review retains the user's correction without treating its outdated target 
       parent: "claim",
       status: "stopped",
       title: "Ignore this",
+      at,
     },
   );
   finding.status = "outdated";
   assert.equal((await submit({ ...draft, links: ["e6"] })).type, "report");
   assert.deepEqual(
-    calls.at(-1).data.evidence.map((e) => e.id),
+    calls.at(-1)?.data.evidence?.map((e) => e.id),
     ["claim", "e1", "e2", "e3", "e5", "e6"],
   );
 });
@@ -449,10 +507,19 @@ test("review logs an incomplete source check but not a cancellation", async () =
       if (cancel) controller.abort();
       return { checks: {} };
     });
-    const incidents = [];
+    const incidents: [string, string][] = [];
     session.diagnostics = {
+      ...fixtureDiagnostics,
       incident(stage, error) {
+        assert.ok(error instanceof Error);
         incidents.push([stage, error.message]);
+        return {
+          incidentId: "review-incident",
+          stage,
+          code: "internal",
+          recovery: "retry",
+          at,
+        };
       },
     };
     assert.ok((await submit()).error);

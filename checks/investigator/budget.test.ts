@@ -1,9 +1,13 @@
+import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
+import { z } from "zod";
+import { assistantMessage } from "../fixtures/model.ts";
+import { present } from "../fixtures/present.ts";
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { openCases } from "../../adapters/workspace.ts";
 import { createResearch } from "../../adapters/research/index.ts";
-import { recorded } from "../../fixtures/airport.js";
-import { fake, input, setup } from "./fixtures.js";
+import { recorded } from "../../fixtures/airport.ts";
+import { fake, input, setup } from "./fixtures.ts";
 
 test("a budget pause lets the user raise the threshold and retry the investigation", async (t) => {
   let turns = 0,
@@ -49,8 +53,8 @@ test("a turn without an OpenRouter receipt or cost marks spending uncertain", as
 });
 
 test("correcting a pending direct read prevents new paid fallback work", async (t) => {
-  const started = Promise.withResolvers(),
-    release = Promise.withResolvers();
+  const started = Promise.withResolvers<void>(),
+    release = Promise.withResolvers<void>();
   let calls = 0;
   const options = fake((ms) =>
     ms.some((m) => m.role === "assistant")
@@ -108,8 +112,12 @@ test("parallel direct reads cannot reserve the same fallback budget", async (t) 
       },
       fetch: async (_, init) => {
         calls++;
+        assert.ok(typeof init?.body === "string");
+        const { urls } = z
+          .object({ urls: z.array(z.string()) })
+          .parse(JSON.parse(init.body));
         return Response.json({
-          results: [{ url: JSON.parse(init.body).urls[0], text: "Flight log" }],
+          results: [{ url: urls[0], text: "Flight log" }],
         });
       },
     });
@@ -122,15 +130,22 @@ test("parallel direct reads cannot reserve the same fallback budget", async (t) 
 });
 
 test("pausing an active model request preserves the unknown charge on reopen", async (t) => {
-  const started = Promise.withResolvers();
+  const started = Promise.withResolvers<void>();
   const connection = recorded(() => []);
-  connection.models.streamSimple = (_, __, { signal }) => ({
-    async *[Symbol.asyncIterator]() {
-      started.resolve();
-      await new Promise((resolve) => signal.addEventListener("abort", resolve));
-    },
-    result: () => ({ stopReason: "aborted" }),
-  });
+  connection.models.streamSimple = (model, _, options) => {
+    const signal = present(options?.signal);
+    const stream = createAssistantMessageEventStream();
+    signal.addEventListener(
+      "abort",
+      () => {
+        const error = assistantMessage(model, { stopReason: "aborted" });
+        stream.push({ type: "error", reason: "aborted", error });
+      },
+      { once: true },
+    );
+    started.resolve();
+    return stream;
+  };
   const { app, dir } = await setup(t, {
     providers: { connect: async () => connection },
   });

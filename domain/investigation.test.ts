@@ -1,3 +1,5 @@
+import { caseState } from "../checks/fixtures/cases.ts";
+import type { InvestigationEvent } from "./events.ts";
 import { capture } from "./observation.ts";
 import { test } from "vitest";
 import assert from "node:assert/strict";
@@ -6,16 +8,37 @@ import { canSpend, totalCost } from "./spending.ts";
 
 test("a correction invalidates dependent evidence and keeps incurred costs", () => {
   const at = "2026-01-01T00:00:00.000Z";
-  const state = { events: [], documents: {}, modelCost: 0.25, budget: 1 };
-  append(state, { id: "claim", type: "claim" }, at);
+  const state = caseState({ modelCost: 0.25, budget: 1 });
+  append(
+    state,
+    { id: "claim", type: "claim", title: "Airport operations" },
+    at,
+  );
   const source = register(
     state,
     "claim",
-    { title: "North Bay log", key: "log", cost: 0.25 },
+    {
+      title: "North Bay log",
+      key: "log",
+      cost: 0.25,
+      text: "Operations log",
+      origin: "upload",
+      at,
+    },
     "source",
     at,
   );
-  append(state, { type: "passage", parent: source.id, id: "quote" }, at);
+  append(
+    state,
+    {
+      type: "passage",
+      parent: source.id,
+      id: "quote",
+      title: "Log excerpt",
+      quote: "Operations log",
+    },
+    at,
+  );
   append(
     state,
     {
@@ -23,6 +46,8 @@ test("a correction invalidates dependent evidence and keeps incurred costs", () 
       id: "finding",
       parent: "claim",
       links: ["quote"],
+      title: "Log evidence",
+      relation: "supports",
     },
     at,
   );
@@ -33,6 +58,8 @@ test("a correction invalidates dependent evidence and keeps incurred costs", () 
       id: "report",
       parent: "claim",
       links: ["finding"],
+      title: "Report",
+      classification: "Supported",
     },
     at,
   );
@@ -51,12 +78,28 @@ test("a correction invalidates dependent evidence and keeps incurred costs", () 
 });
 
 test("extraction plans a timestamped observation and assertions without changing the case", () => {
-  const source = { id: "source", type: "source" };
-  const state = {
-    events: Object.freeze([source]),
-    documents: { source: { origin: "upload", text: "Traffic rose 60%." } },
-  };
   const at = "2026-01-01T00:00:00.000Z";
+  const source: InvestigationEvent<"source"> = {
+    id: "source",
+    type: "source",
+    title: "Traffic log",
+    parent: "claim",
+    origin: "upload",
+    capturedAt: at,
+    at,
+  };
+  const state = caseState({
+    events: [source],
+    documents: {
+      source: {
+        title: source.title,
+        at,
+        origin: "upload",
+        text: "Traffic rose 60%.",
+      },
+    },
+  });
+  Object.freeze(state.events);
   const result = capture(
     state,
     source,

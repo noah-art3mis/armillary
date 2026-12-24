@@ -1,21 +1,24 @@
+import type { Message, Models } from "@earendil-works/pi-ai";
+import type { Snapshot } from "../../projections/snapshot.ts";
+import { present } from "../fixtures/present.ts";
 import { test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { openCases } from "../../adapters/workspace.ts";
 import { createResearch } from "../../adapters/research/index.ts";
-import { recorded } from "../../fixtures/airport.js";
-import { fake, input, setup } from "./fixtures.js";
+import { recorded, type RecordedTurns } from "../../fixtures/airport.ts";
+import { fake, input, setup } from "./fixtures.ts";
 
 test("stop and correct before a late return, and keep a changed conclusion open", async (t) => {
-  const started = Promise.withResolvers(),
-    release = Promise.withResolvers();
-  const seen = [];
+  const started = Promise.withResolvers<void>(),
+    release = Promise.withResolvers<void>();
+  const seen: Message[][] = [];
   const { app } = await setup(
     t,
     fake(
       (messages) => {
         seen.push(messages);
-        const calls = [
+        const calls: ReturnType<RecordedTurns> = [
           [
             "record",
             {
@@ -48,7 +51,13 @@ test("stop and correct before a late return, and keep a changed conclusion open"
         read: async () => {
           started.resolve();
           await release.promise;
-          return { title: "Log", text: "Old log", origin: "direct", cost: 0 };
+          return {
+            title: "Log",
+            text: "Old log",
+            origin: "direct",
+            cost: 0,
+            at: "2026-01-01T00:00:00.000Z",
+          };
         },
         search: async () => assert.fail("stopped search"),
       },
@@ -60,14 +69,14 @@ test("stop and correct before a late return, and keep a changed conclusion open"
   await app.act(id, { action: "stop", target: "e1" });
   release.resolve();
   const result = await app.idle(id);
-  assert.equal(result.events.find((e) => e.title === "Log").status, "stopped");
-  assert.equal(result.events.find((e) => e.id === "e1").status, "stopped");
+  assert.equal(result.events.find((e) => e.title === "Log")?.status, "stopped");
+  assert.equal(result.events.find((e) => e.id === "e1")?.status, "stopped");
   assert.match(JSON.stringify(seen[2]), /13 May/);
   assert.ok(!result.events.some((e) => e.type === "search"));
 });
 
 test("a paused case reopens without work, then continues only on explicit resume", async (t) => {
-  const started = Promise.withResolvers();
+  const started = Promise.withResolvers<void>();
   let reads = 0,
     turns = 0;
   const options = fake(
@@ -87,13 +96,15 @@ test("a paused case reopens without work, then continues only on explicit resume
           ];
     },
     {
-      read: async (_, { signal }) => {
+      read: async (_, { signal: requestSignal }) => {
+        const signal = present(requestSignal);
         reads++;
         started.resolve();
-        await new Promise((resolve) =>
-          signal.addEventListener("abort", resolve),
+        await new Promise<void>((resolve) =>
+          signal.addEventListener("abort", () => resolve()),
         );
         signal.throwIfAborted();
+        return assert.fail("Read did not abort");
       },
     },
   );
@@ -120,7 +131,7 @@ test("a paused case reopens without work, then continues only on explicit resume
 });
 
 test("pursuing a saved lead after completion preserves the earlier history and target", async (t) => {
-  let prompt;
+  let prompt = "";
   const { app } = await setup(
     t,
     fake((messages) => {
@@ -147,13 +158,13 @@ test("pursuing a saved lead after completion preserves the earlier history and t
   assert.equal(result.events[1].status, "pursued");
   assert.match(prompt, /pursue/i);
   assert.equal(
-    result.events.find((e) => e.type === "instruction").parent,
+    result.events.find((e) => e.type === "instruction")?.parent,
     "e1",
   );
 });
 
 test("late pause never starts another turn and an immediate pause retains the submission", async (t) => {
-  let messages;
+  let messages: Message[] | undefined;
   const { app } = await setup(
     t,
     fake((ms) => {
@@ -166,7 +177,7 @@ test("late pause never starts another turn and an immediate pause retains the su
   await app.act(id, { action: "resume" });
   const done = await app.idle(id);
   assert.match(JSON.stringify(messages) || "", /cargo/);
-  assert.ok(done.revision > revision);
+  assert.ok(present(done.revision) > present(revision));
   assert.equal((await app.act(id, { action: "pause" })).status, "incomplete");
 });
 
@@ -180,16 +191,19 @@ test("a failed terminal save ends the stream without claiming durable completion
   db.close();
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const { id } = await app.create({ provider: "airport" });
-  const states = [];
+  const states: Snapshot[] = [];
   app.watch(id, (s) => states.push(s));
   const result = await app.idle(id);
   assert.equal(result.status, "failed");
-  assert.equal(states.at(-1).failure.code, "save_failed");
-  assert.deepEqual(states.at(-1).failures.at(-1), result.failure);
+  assert.equal(states.at(-1)?.failure?.code, "save_failed");
+  assert.deepEqual(states.at(-1)?.failures?.at(-1), result.failure);
   assert.equal(app.busy(), false);
   assert.equal(app.get(id).status, "paused");
   assert.equal(log.mock.calls.length, 1);
-  assert.match(log.mock.calls[0][0], new RegExp(result.failure.incidentId));
+  assert.match(
+    log.mock.calls[0][0],
+    new RegExp(present(result.failure).incidentId),
+  );
   assert.doesNotMatch(
     JSON.stringify([states, log.mock.calls[0]]),
     /PRIVATE_MARKER/,
@@ -204,7 +218,8 @@ test("failed attempts survive resume without stale warnings or provider guesses"
       async connect() {
         if (++n === 2) throw Error("PRIVATE_MARKER");
         return {
-          get models() {
+          model: { provider: "fixture", modelId: "airport" },
+          get models(): Models {
             throw Error("setup");
           },
         };
@@ -214,7 +229,7 @@ test("failed attempts survive resume without stale warnings or provider guesses"
   const { id, start } = await app.create(input);
   app.watch(id, () => {}, start);
   const failed = await app.idle(id);
-  assert.equal(failed.failure.stage, "connect");
+  assert.equal(failed.failure?.stage, "connect");
   const retry = await app.act(id, { action: "resume" });
   assert.equal(retry.failure, undefined);
   assert.equal(retry.error, undefined);
@@ -222,7 +237,7 @@ test("failed attempts survive resume without stale warnings or provider guesses"
   await app.idle(id);
   const saved = app.get(id);
   assert.deepEqual(
-    saved.failures.map((f) => f.stage),
+    present(saved.failures).map((f) => f.stage),
     ["connect", "runtime"],
   );
   assert.doesNotMatch(JSON.stringify(saved), /PRIVATE_MARKER|Check access/);
@@ -241,7 +256,7 @@ test("failed resume setup releases the guest admission", async (t) => {
         release() {
           active = false;
         },
-        research: (dir) => createResearch({ dir }),
+        research: (dir: string) => createResearch({ dir }),
         blocked: () => false,
         connect: async () => recorded(() => ["Done."]),
       };

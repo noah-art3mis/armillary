@@ -36,11 +36,12 @@ test("PDF captures expose readable passages when pdftotext is installed", async 
     "application/pdf",
     "https://example.org/source.pdf",
   );
+  assert.ok(doc.text);
   assert.match(doc.text, /Public document/);
 });
 test("follow archive redirects with their final base and one deadline, rejecting loops and private targets", async () => {
   const signals = new Set();
-  const download = async (url, signal) => {
+  const download: Parameters<typeof retrieve>[1] = async (url, signal) => {
     signals.add(signal);
     if (url.endsWith("/page")) return { redirect: "/snapshot/article" };
     if (url.endsWith("/bad")) return { redirect: "https://127.0.0.1/a" };
@@ -56,7 +57,7 @@ test("follow archive redirects with their final base and one deadline, rejecting
   );
   assert.equal(finalUrl, "https://example.org/snapshot/article");
   const page = await extract(body, mime, finalUrl);
-  assert.equal(page.links[0].url, "https://example.org/snapshot/statement");
+  assert.equal(page.links?.[0].url, "https://example.org/snapshot/statement");
   assert.equal(signals.size, 1);
   await assert.rejects(
     retrieve("https://example.org/bad", download),

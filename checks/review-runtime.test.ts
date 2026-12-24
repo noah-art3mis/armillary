@@ -1,7 +1,11 @@
+import type { Message } from "@earendil-works/pi-ai";
+import type { PiConnection } from "../adapters/pi/investigator.ts";
+import { billedAnswer } from "./fixtures/model.ts";
+import { present } from "./fixtures/present.ts";
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { setup } from "./investigator/fixtures.js";
-import { recorded } from "../fixtures/airport.js";
+import { setup } from "./investigator/fixtures.ts";
+import { recorded, type RecordedTurns } from "../fixtures/airport.ts";
 import { reviewer } from "../adapters/openrouter/review.ts";
 
 test("the Pi report hook checks a real tool submission before acceptance and charges only the enabled case", async (t) => {
@@ -23,33 +27,28 @@ test("the Pi report hook checks a real tool submission before acceptance and cha
     { objections: [{ reason: "Archive search was never attempted." }] },
     { decisions: [{ confirmed: true, reason: "No retrieval recorded." }] },
   ];
-  const calls = [];
+  const calls: Message[][] = [];
   let enabled = false;
   const providers = {
     async connect() {
       let turn = 0;
-      const connection = recorded(
-        () => [[["record", gap]], [["record", draft]], ["Finished."]][turn++],
-      );
-      if (enabled)
+      const turns: ReturnType<RecordedTurns>[] = [
+        [["record", gap]],
+        [["record", draft]],
+        ["Finished."],
+      ];
+      const connection: PiConnection = recorded(() => turns[turn++]);
+      if (enabled) {
+        const { models, model } = connection;
+        models.completeSimple = async (chosen, context) => {
+          calls.push(context.messages);
+          return billedAnswer(chosen, replies.shift(), 0.1, 15);
+        };
         connection.review = reviewer(
-          {
-            async completeSimple(model, context) {
-              calls.push(context.messages);
-              return {
-                usage: {
-                  cost: { total: 0.1, totalFromProvider: true },
-                  totalTokens: 15,
-                },
-                stopReason: "stop",
-                content: [
-                  { type: "text", text: JSON.stringify(replies.shift()) },
-                ],
-              };
-            },
-          },
-          connection.model,
+          models,
+          present(models.getModel(model.provider, model.modelId)),
         );
+      }
       return connection;
     },
   };

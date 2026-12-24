@@ -1,35 +1,55 @@
+import type { TestContext } from "vitest";
+import type { Investigation } from "../domain/events.ts";
+import type {
+  Admission,
+  CaseDependencies,
+  Connection,
+  Store,
+} from "./session.ts";
+import {
+  caseState,
+  fixtureDiagnostics,
+  fixtureResearch,
+  memoryStore,
+} from "../checks/fixtures/cases.ts";
+import * as publicationPolicy from "../adapters/research/publication.ts";
+
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { createCases } from "./cases.ts";
 
 test("a case runs, reopens and resumes through injected ports alone", async () => {
-  const saved = new Map(),
-    assets = new Set(),
-    calls = [];
-  const store = {
-    save: (state) => saved.set(state.id, structuredClone(state)),
-    load: (id) => structuredClone(saved.get(id)),
-    ids: () => [...saved.keys()],
-    drop: (id) => saved.delete(id),
-    close() {},
-  };
+  const saved = new Map<string, Investigation>(),
+    assets = new Set<string>(),
+    calls: string[] = [];
+  const store = memoryStore(saved);
   const open = () =>
     createCases({
       store,
+      publicationPolicy,
       assets: {
-        allocate: (id) => assets.add(id),
-        remove: (id) => assets.delete(id),
-        sources: () => ({}),
+        async allocate(id) {
+          assets.add(id);
+        },
+        async remove(id) {
+          assets.delete(id);
+        },
+        sources: () => fixtureResearch(),
       },
       settings: () => ({}),
       admit: (state) => ({
         connect: () => ({}),
-        research: () => ({}),
+        research: fixtureResearch,
+        metered: false,
         release: () => calls.push("release"),
       }),
       async openInvestigator(session) {
         return {
+          async steer() {
+            assert.fail("Unexpected steering");
+          },
           async run(input) {
+            assert.ok(input);
             calls.push(input.content);
             delete session.state.pendingInput;
           },
@@ -38,11 +58,7 @@ test("a case runs, reopens and resumes through injected ports alone", async () =
           },
         };
       },
-      diagnostics: {
-        incident(stage, error) {
-          throw error;
-        },
-      },
+      diagnostics: fixtureDiagnostics,
     });
   const app = open();
   const { id } = await app.create({
@@ -67,16 +83,25 @@ test("a case runs, reopens and resumes through injected ports alone", async () =
 });
 
 test("read-only policy agrees for snapshots, exports and commands", async () => {
-  const state = {
+  const state = caseState({
     id: "saved",
     provider: "fixture",
     status: "paused",
-    events: [{ type: "claim", id: "claim" }],
-    documents: {},
-  };
+    events: [
+      { type: "claim", id: "claim", title: "Airport open?", at: "2026-01-01" },
+    ],
+  });
   const app = createCases({
-    store: { load: () => structuredClone(state), close() {} },
-    assets: {},
+    store: memoryStore(new Map([[state.id, state]])),
+    assets: {
+      async allocate() {},
+      async remove() {},
+      sources: () => fixtureResearch(),
+    },
+    publicationPolicy,
+    diagnostics: fixtureDiagnostics,
+    admit: () => assert.fail("Unexpected admission"),
+    openInvestigator: () => assert.fail("Unexpected investigator"),
     settings: (provider) => ({ readOnly: provider === "fixture" }),
   });
   assert.equal(app.get(state.id).readOnly, true);
@@ -86,45 +111,46 @@ test("read-only policy agrees for snapshots, exports and commands", async () => 
 });
 
 function lifecycle(
-  t,
+  t: TestContext,
   {
     connect = () => ({}),
-    openInvestigator,
+    openInvestigator = async () => assert.fail("Unexpected investigator"),
     defer = false,
-    remove = () => {},
+    remove = async () => {},
     close = () => {},
-    allocate = () => {},
+    allocate = async () => {},
     release,
+  }: {
+    connect?: Admission<Connection>["connect"];
+    openInvestigator?: CaseDependencies<Connection>["openInvestigator"];
+    defer?: boolean;
+    remove?: CaseDependencies<Connection>["assets"]["remove"];
+    close?: Store["close"];
+    allocate?: CaseDependencies<Connection>["assets"]["allocate"];
+    release?: Admission<Connection>["release"];
   },
 ) {
-  const saved = new Map();
   const app = createCases({
     defer,
-    store: {
-      save: (s) => saved.set(s.id, structuredClone(s)),
-      load: (id) => structuredClone(saved.get(id)),
-      drop: (id) => saved.delete(id),
-      close,
-    },
-    assets: { allocate, remove, sources: () => ({}) },
+    publicationPolicy,
+    store: { ...memoryStore(), close },
+    assets: { allocate, remove, sources: () => fixtureResearch() },
     settings: () => ({}),
-    admit: () => ({ connect, release, research: () => ({}) }),
+    admit: () => ({
+      connect,
+      release,
+      research: fixtureResearch,
+      metered: false,
+    }),
     openInvestigator,
-    diagnostics: {
-      incident(stage, error) {
-        throw error;
-      },
-      runFailure(session, stage, error) {
-        throw error;
-      },
-    },
+    diagnostics: fixtureDiagnostics,
   });
   t.onTestFinished(() => app.close());
   return app;
 }
 test("shutdown stops steering before close starts and does not publish a terminal state early", async (t) => {
-  const closing = Promise.withResolvers(),
-    release = Promise.withResolvers();
+  const closing = Promise.withResolvers<void>(),
+    release = Promise.withResolvers<void>();
   const app = lifecycle(t, {
     openInvestigator: async () => ({
       async run() {},
@@ -137,7 +163,7 @@ test("shutdown stops steering before close starts and does not publish a termina
       },
     }),
   });
-  const { id } = await app.create({ text: "Airport?" });
+  const { id } = await app.create({ provider: "fixture", text: "Airport?" });
   await closing.promise;
   try {
     assert.equal(app.get(id).status, "running");
@@ -153,17 +179,23 @@ test("shutdown stops steering before close starts and does not publish a termina
 });
 
 test("pausing a reconnect never opens another runtime", async (t) => {
-  const reconnect = Promise.withResolvers();
+  const reconnect = Promise.withResolvers<Connection>();
   let connections = 0,
     opens = 0;
   const app = lifecycle(t, {
     connect: () => (++connections === 1 ? {} : reconnect.promise),
     openInvestigator: async () => {
       opens++;
-      return { async run() {}, async close() {} };
+      return {
+        async run() {},
+        async close() {},
+        async steer() {
+          assert.fail("Unexpected steering");
+        },
+      };
     },
   });
-  const { id } = await app.create({ text: "Airport?" });
+  const { id } = await app.create({ provider: "fixture", text: "Airport?" });
   await app.idle(id);
   await app.act(id, { action: "resume" });
   const paused = app.act(id, { action: "pause" });
@@ -174,16 +206,25 @@ test("pausing a reconnect never opens another runtime", async (t) => {
 
 test("deletion revokes an unclaimed start before asynchronous asset removal", async (t) => {
   let opens = 0;
-  const assets = Promise.withResolvers();
+  const assets = Promise.withResolvers<void>();
   const app = lifecycle(t, {
     defer: true,
     remove: () => assets.promise,
     openInvestigator: async () => {
       opens++;
-      return { async run() {}, async close() {} };
+      return {
+        async run() {},
+        async close() {},
+        async steer() {
+          assert.fail("Unexpected steering");
+        },
+      };
     },
   });
-  const { id, start } = await app.create({ text: "Airport?" });
+  const { id, start } = await app.create({
+    provider: "fixture",
+    text: "Airport?",
+  });
   const removing = app.remove(id);
   try {
     app.watch(id, () => {}, start);
@@ -196,8 +237,8 @@ test("deletion revokes an unclaimed start before asynchronous asset removal", as
   assert.equal(opens, 0);
 });
 test("only the newest deferred start can run, and disconnect closes once", async (t) => {
-  const running = Promise.withResolvers(),
-    stopped = Promise.withResolvers();
+  const running = Promise.withResolvers<void>(),
+    stopped = Promise.withResolvers<void>();
   let opened = 0,
     closed = 0;
   const app = lifecycle(t, {
@@ -205,6 +246,9 @@ test("only the newest deferred start can run, and disconnect closes once", async
     openInvestigator: async () => {
       opened++;
       return {
+        async steer() {
+          assert.fail("Unexpected steering");
+        },
         async run() {
           running.resolve();
           await stopped.promise;
@@ -216,7 +260,10 @@ test("only the newest deferred start can run, and disconnect closes once", async
       };
     },
   });
-  const { id, start } = await app.create({ text: "Airport?" });
+  const { id, start } = await app.create({
+    provider: "fixture",
+    text: "Airport?",
+  });
   await app.act(id, { action: "pause" });
   const next = await app.act(id, { action: "resume" });
   const old = app.watch(id, () => {}, start);
@@ -234,14 +281,14 @@ test("only the newest deferred start can run, and disconnect closes once", async
 });
 
 test("shutdown waits for a failed removal and still closes the store once", async (t) => {
-  const assets = Promise.withResolvers();
+  const assets = Promise.withResolvers<void>();
   let closures = 0;
   const app = lifecycle(t, {
     defer: true,
     remove: () => assets.promise,
     close: () => closures++,
   });
-  const { id } = await app.create({ text: "Airport?" });
+  const { id } = await app.create({ provider: "fixture", text: "Airport?" });
   const removal = assert.rejects(app.remove(id), /disk/);
   const first = app.close(),
     second = app.close();
@@ -251,9 +298,9 @@ test("shutdown waits for a failed removal and still closes the store once", asyn
 });
 
 test("shutdown drains accepted intake, including rollback when admission release fails", async (t) => {
-  const allocation = Promise.withResolvers(),
-    started = Promise.withResolvers();
-  const calls = [];
+  const allocation = Promise.withResolvers<void>(),
+    started = Promise.withResolvers<void>();
+  const calls: string[] = [];
   const app = lifecycle(t, {
     allocate() {
       started.resolve();
@@ -263,14 +310,17 @@ test("shutdown drains accepted intake, including rollback when admission release
       calls.push("release");
       throw Error("billing");
     },
-    remove() {
+    async remove() {
       calls.push("remove");
     },
     close() {
       calls.push("close");
     },
   });
-  const intake = assert.rejects(app.create({ text: "Airport?" }), /billing/);
+  const intake = assert.rejects(
+    app.create({ provider: "fixture", text: "Airport?" }),
+    /billing/,
+  );
   await started.promise;
   const first = app.close(),
     second = app.close();

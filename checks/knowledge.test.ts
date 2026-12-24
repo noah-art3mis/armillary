@@ -1,3 +1,35 @@
+import type { EventInput, InvestigationEvent } from "../domain/events.ts";
+import { z } from "zod";
+import { caseState } from "./fixtures/cases.ts";
+import { present } from "./fixtures/present.ts";
+import { toolResult, toolText } from "./fixtures/messages.ts";
+
+const graphSchema = z.object({
+  "@graph": z.array(
+    z.looseObject({
+      "@id": z.string(),
+      "arm:checks": z
+        .array(
+          z.looseObject({
+            "arm:target": z.unknown(),
+            "arm:state": z.string(),
+            "arm:scopeIndex": z.number().optional(),
+          }),
+        )
+        .optional(),
+      "arm:proposedAssertion": z
+        .array(z.looseObject({ "arm:missingRole": z.unknown() }))
+        .optional(),
+      "prov:wasQuotedFrom": z.object({ "@id": z.string() }).optional(),
+      "oa:hasSelector": z
+        .looseObject({ "oa:exact": z.string().optional() })
+        .optional(),
+    }),
+  ),
+});
+function graphNodes(json: string) {
+  return graphSchema.parse(JSON.parse(json))["@graph"];
+}
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -5,35 +37,42 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { archive, openArchive } from "../projections/archive.ts";
 import { graphJSON } from "../projections/jsonld.ts";
-import { recorded } from "../fixtures/airport.js";
+import { recorded } from "../fixtures/airport.ts";
 import { openCases } from "../adapters/workspace.ts";
 import { openStore } from "../adapters/sqlite/investigations.ts";
 import { knowledge, priorMatches } from "../domain/knowledge.ts";
 
 function caseFile() {
-  const events = [
-    { id: "claim", type: "claim", title: "How many departures?" },
+  const at = "2026-05-13T09:10:00.000Z";
+  const title = "How many departures?";
+  const events: InvestigationEvent[] = [
+    { id: "claim", type: "claim", title, at },
   ];
-  const state = {
+  const state = caseState({
     events,
     provider: "openrouter",
     status: "incomplete",
-    title: events[0].title,
+    title,
     id: "private-case",
-    updatedAt: "2026-05-13T09:10:00.000Z",
+    updatedAt: at,
     cost: 0,
-  };
-  const append = (entry) => {
+  });
+  const append = (entry: EventInput) => {
     const id = "e" + events.length;
-    events.push({ id, at: state.updatedAt, ...entry });
+    events.push({ ...entry, id, at });
     return id;
   };
-  events[0].at = state.updatedAt;
-  const report = (title, roles = {}, missing = []) => {
+  const report = (
+    title: string,
+    roles: Record<string, string> = {},
+    missing: string[] = [],
+  ) => {
     const source = append({
       type: "source",
       parent: "claim",
       title: "Daily ledger",
+      origin: "upload",
+      capturedAt: at,
       detail: title,
     });
     const observation = append({
@@ -41,6 +80,7 @@ function caseFile() {
       parent: source,
       title: "Row",
       quote: title,
+      locator: "Row",
       selector: { type: "TextQuoteSelector", exact: title },
     });
     return append({
@@ -82,7 +122,7 @@ test("knowledge keeps each source and scopes comparison suggestions by frame and
   );
   assert.deepEqual(
     entities.find((e) => e.role === "period" && e.label === "12 May")
-      .assertions,
+      ?.assertions,
     [first, repeat, alternate, conflict],
   );
   for (const [right, kind] of [
@@ -119,7 +159,9 @@ test("prior finds role values in the owner's saved investigations and forgets th
   const store = openStore(dir);
   const { state, report } = caseFile();
   const id = report("Three cargo flights departed.");
-  state.events[1].publishedDate = "2026-05-13T00:00:00.000Z";
+  const source = state.events[1];
+  assert.ok(source.type === "source");
+  source.publishedDate = "2026-05-13T00:00:00.000Z";
   store.save(state);
   store.save({ ...state, id: "demo", provider: "airport" });
   store.save({
@@ -130,16 +172,35 @@ test("prior finds role values in the owner's saved investigations and forgets th
     ),
   });
   store.close();
-  const answers = [];
-  let caseId;
+  const priorReply = z.object({
+    cases: z.array(
+      z.looseObject({
+        id: z.string(),
+        assertionIds: z.array(z.string()).optional(),
+        events: z
+          .array(
+            z.looseObject({
+              id: z.string(),
+              roles: z.record(z.string(), z.string()).optional(),
+              links: z.array(z.string()).optional(),
+            }),
+          )
+          .optional(),
+      }),
+    ),
+  });
+  const answers: z.infer<typeof priorReply>["cases"][] = [];
+  let caseId: string | undefined;
   const app = openCases({
     dir,
     providers: {
       connect: async () =>
         recorded((messages) => {
-          const last = messages.at(-1);
-          if (last.role === "toolResult") {
-            answers.push(JSON.parse(last.content[0].text).cases);
+          const last = toolResult(messages.at(-1));
+          if (last) {
+            answers.push(
+              priorReply.parse(JSON.parse(present(toolText(last)))).cases,
+            );
             return ["Done."];
           }
           return [
@@ -160,14 +221,14 @@ test("prior finds role values in the owner's saved investigations and forgets th
     await app.close();
     await rm(dir, { recursive: true, force: true });
   });
-  async function run(endPublishedDate) {
+  async function run(endPublishedDate?: string) {
     const { id } = await app.create({
       provider: "openrouter",
       text: "Verify the ledger.",
       endPublishedDate,
     });
     await app.idle(id);
-    return answers.at(-1);
+    return present(answers.at(-1));
   }
   const cases = await run();
   assert.deepEqual(
@@ -176,17 +237,17 @@ test("prior finds role values in the owner's saved investigations and forgets th
   );
   assert.deepEqual(cases[0].assertionIds, [id]);
   assert.ok(!cases[0].graph && !cases[0].events);
-  const cutoff = state.events[1].publishedDate;
+  const cutoff = source.publishedDate;
   assert.deepEqual(await run(cutoff), []);
   caseId = state.id;
   const [filtered] = await run(cutoff);
   assert.deepEqual(filtered.events, []);
   const [detail] = await run();
   assert.deepEqual(
-    detail.events.find((e) => e.id === id).roles,
-    state.events.at(-1).roles,
+    detail.events?.find((e) => e.id === id)?.roles,
+    state.events.at(-1)?.roles,
   );
-  assert.deepEqual(detail.events.find((e) => e.id === id).links, ["e2"]);
+  assert.deepEqual(detail.events?.find((e) => e.id === id)?.links, ["e2"]);
   caseId = undefined;
   await app.remove(state.id);
   assert.deepEqual(await run(), []);
@@ -197,7 +258,7 @@ test("an archive preserves sourced roles and resolution edges, rejects forged se
   const id = report("On 12 May the ledger listed 3 cargo departures.", {}, [
     "coverage",
   ]);
-  delete state.events.at(-1).roles.coverage;
+  delete present(state.events.at(-1)?.roles).coverage;
   const gap = append({
     type: "gap",
     parent: id,
@@ -231,13 +292,17 @@ test("an archive preserves sourced roles and resolution edges, rejects forged se
   const copy = openArchive(file);
   assert.deepEqual(copy.events, state.events);
   assert.equal(graphJSON(state), graphJSON(copy));
-  const graph = JSON.parse(graphJSON(copy))["@graph"];
-  const byId = (id) => graph.find((n) => n["schema:identifier"] === id);
+  const graph = graphNodes(graphJSON(copy));
+  const byId = (id: string) =>
+    present(graph.find((n) => n["schema:identifier"] === id));
   assert.deepEqual(byId(answer)["arm:resolves"], [{ "@id": byId(gap)["@id"] }]);
-  assert.deepEqual(byId(answer)["arm:checks"][0]["arm:target"], {
+  assert.deepEqual(present(byId(answer)["arm:checks"])[0]["arm:target"], {
     "@id": byId(id)["@id"],
   });
-  assert.equal(byId(answer)["arm:checks"][0]["arm:state"], "contextualized");
+  assert.equal(
+    present(byId(answer)["arm:checks"])[0]["arm:state"],
+    "contextualized",
+  );
   assert.equal(byId(gap)["arm:missingRole"], "coverage");
   assert.equal(byId(gap)["arm:material"], true);
   assert.equal(byId(id)["arm:frame"], "measurement");
@@ -245,8 +310,11 @@ test("an archive preserves sourced roles and resolution edges, rejects forged se
   assert.deepEqual(byId(id)["prov:wasDerivedFrom"], [
     { "@id": byId("e2")["@id"] },
   ]);
-  assert.equal(byId("e2")["prov:wasQuotedFrom"]["@id"], byId("e1")["@id"]);
-  assert.equal(byId("e2")["oa:hasSelector"]["oa:exact"], state.events[2].quote);
+  assert.equal(byId("e2")["prov:wasQuotedFrom"]?.["@id"], byId("e1")["@id"]);
+  assert.equal(
+    byId("e2")["oa:hasSelector"]?.["oa:exact"],
+    state.events[2].quote,
+  );
   assert.equal(byId(id)["arm:measure"], "cargo departures");
   assert.ok(
     graph.find(
@@ -254,30 +322,45 @@ test("an archive preserves sourced roles and resolution edges, rejects forged se
     ),
   );
   assert.ok(!JSON.stringify(graph).includes(state.id));
-  for (const mutate of [
-    (events) => (events[2].selector.exact = "other text"),
+  const mutations: ((events: InvestigationEvent[]) => unknown)[] = [
+    (events) => {
+      const selector = present(events[2].selector);
+      assert.ok(selector.type === "TextQuoteSelector");
+      selector.exact = "other text";
+    },
     (events) => (events[3].links = ["e1"]),
-    (events) => (events[3].roles["@type"] = "injected"),
+    (events) => (present(events[3].roles)["@type"] = "injected"),
     (events) => (events[3].missing = ["measure"]),
-    (events) => (events[3].roles.value = "7"),
-    (events) => (events.at(-1).checks[0].target = "e999"),
-    (events) => (events.at(-1).resolves = [id]),
-    (events) => (events.at(-1).resolves = ["e999"]),
-    (events) => (events.at(-1).links = ["e2"]),
-  ]) {
-    const edited = JSON.parse(file);
+    (events) => (present(events[3].roles).value = "7"),
+    (events) => (present(events.at(-1)?.checks)[0].target = "e999"),
+    (events) => (present(events.at(-1)).resolves = [id]),
+    (events) => (present(events.at(-1)).resolves = ["e999"]),
+    (events) => (present(events.at(-1)).links = ["e2"]),
+  ];
+  for (const mutate of mutations) {
+    const { id: _id, readOnly: _readOnly, ...edited } = openArchive(file);
     mutate(edited.events);
     assert.throws(() => openArchive(JSON.stringify(edited)));
   }
-  const revised = JSON.parse(file);
+  const { id: _id, readOnly: _readOnly, ...revised } = openArchive(file);
   revised.events[1].status = "stopped";
   assert.equal(
-    openArchive(JSON.stringify(revised)).events.at(-1).status,
+    openArchive(JSON.stringify(revised)).events.at(-1)?.status,
     "outdated",
   );
   state.events.splice(3);
-  delete state.events[2].selector;
-  state.events[2].type = "passage";
+  const savedObservation = state.events[2];
+  assert.ok(savedObservation.type === "observation");
+  const { id: passageId, at, title, parent, quote, locator } = savedObservation;
+  state.events[2] = {
+    id: passageId,
+    at,
+    title,
+    parent,
+    quote,
+    locator,
+    type: "passage",
+  };
   append({
     type: "finding",
     parent: "claim",
@@ -292,6 +375,7 @@ test("a visual observation needs a region in the selected source and exports unc
   const { state, report } = caseFile();
   report("3 departures on 12 May");
   const [, source, observation] = state.events;
+  assert.ok(source.type === "source" && observation.type === "observation");
   source.mime = "image/png";
   const region = {
     location: "middle",
@@ -307,8 +391,10 @@ test("a visual observation needs a region in the selected source and exports unc
   });
   const copy = openArchive(archive(state));
   assert.deepEqual(copy.events[2], observation);
-  const graph = JSON.parse(graphJSON(copy))["@graph"];
-  const selection = graph.find((n) => n["arm:action"] === "observation");
+  const graph = graphNodes(graphJSON(copy));
+  const selection = present(
+    graph.find((n) => n["arm:action"] === "observation"),
+  );
   assert.equal(selection["arm:uncertainty"], region.uncertainty);
   assert.equal(selection["arm:region"], 0);
   assert.ok(!selection["prov:wasQuotedFrom"]);
@@ -322,7 +408,11 @@ test("a visual observation needs a region in the selected source and exports unc
     { quote: "invented" },
     { uncertainty: "certain" },
   ]) {
-    const exported = JSON.parse(archive(state));
+    const {
+      id: _id,
+      readOnly: _readOnly,
+      ...exported
+    } = openArchive(archive(state));
     Object.assign(exported.events[2], edit);
     assert.throws(() => openArchive(JSON.stringify(exported)));
   }
@@ -373,7 +463,10 @@ test("prior keeps repetitions and conflicting values in the same scope in either
     const entries = values.map((value) =>
       report(value === "3" ? three : "Five flights departed.", { value }),
     );
-    const result = priorMatches(state.events, "north bay")(earlier.state.events);
+    const result = priorMatches(
+      state.events,
+      "north bay",
+    )(earlier.state.events);
     assert.deepEqual(result.assertionIds, [previous]);
     assert.deepEqual(
       result.comparisons.sort((a, b) => a.kind.localeCompare(b.kind)),
@@ -409,16 +502,18 @@ test("scoped comparison questions survive export and cannot be silently bypassed
     relation: "context",
   });
   const exported = archive(state);
-  const graph = JSON.parse(graphJSON(state))["@graph"];
-  const proposed = graph.find((e) => e["arm:action"] === "question")[
-    "arm:proposedAssertion"
-  ];
+  const graph = graphNodes(graphJSON(state));
+  const proposed = present(
+    graph.find((e) => e["arm:action"] === "question")?.[
+      "arm:proposedAssertion"
+    ],
+  );
   assert.deepEqual(
     proposed[0]["arm:missingRole"],
-    state.events[1].scopes[0].missing,
+    present(state.events[1].scopes)[0].missing,
   );
-  const forged = JSON.parse(exported);
-  forged.events[1].scopes[0].title = "90% of flights were diverted.";
+  const { id: _id, readOnly: _readOnly, ...forged } = openArchive(exported);
+  present(forged.events[1].scopes)[0].title = "90% of flights were diverted.";
   assert.throws(() => openArchive(JSON.stringify(forged)));
   append({
     type: "report",
@@ -485,7 +580,7 @@ test("archives and JSON-LD retain the scope addressed by each check", () => {
       target,
       scope: scopeIndex,
       role,
-      status: "immaterial",
+      status: "immaterial" as const,
       reason: "The full series covers all periods.",
     })),
   );
@@ -505,13 +600,11 @@ test("archives and JSON-LD retain the scope addressed by each check", () => {
     links: [f],
   });
   const saved = openArchive(archive(state));
-  assert.deepEqual(saved.events.find((e) => e.id === f).checks, checks);
-  saved.events.find((e) => e.id === f).checks[0].scope = 2;
+  assert.deepEqual(saved.events.find((e) => e.id === f)?.checks, checks);
+  present(saved.events.find((e) => e.id === f)?.checks)[0].scope = 2;
   assert.throws(() => openArchive(JSON.stringify(saved)), /scope/i);
-  const row = JSON.parse(graphJSON(state))["@graph"].find(
-    (e) => e["arm:checks"],
-  );
-  assert.equal(row["arm:checks"].at(-1)["arm:scopeIndex"], 1);
+  const row = graphNodes(graphJSON(state)).find((e) => e["arm:checks"]);
+  assert.equal(row?.["arm:checks"]?.at(-1)?.["arm:scopeIndex"], 1);
 });
 test("knowledge includes evidence gathered from a gap raised against a superseded report", () => {
   const { state, append, report } = caseFile();
@@ -519,10 +612,18 @@ test("knowledge includes evidence gathered from a gap raised against a supersede
     type: "report",
     parent: "claim",
     status: "outdated",
+    title: "Earlier report",
+    links: [],
+    classification: "Not Enough Evidence",
   });
-  const gap = append({ type: "gap", parent: previous, material: true });
+  const gap = append({
+    type: "gap",
+    parent: previous,
+    title: "Further evidence required",
+    material: true,
+  });
   const assertion = report("3 departures");
-  const source = state.events.find((e) => e.type === "source");
+  const source = present(state.events.find((e) => e.type === "source"));
   source.parent = gap;
   assert.deepEqual(
     knowledge(state).assertions.map((a) => [a.id, a.sources]),
@@ -541,11 +642,13 @@ test("a nonnumeric measurement cannot hide a same-case conflict", () => {
     const five = ids[values.indexOf("5")];
     const repeated = ids[values.lastIndexOf("3")];
     const { matches } = knowledge(state);
-    assert.deepEqual(matches.filter((m) => m.kind === "conflict"), [
-      { left: three, right: five, kind: "conflict" },
-    ]);
-    assert.deepEqual(matches.filter((m) => m.kind === "duplicate"), [
-      { left: three, right: repeated, kind: "duplicate" },
-    ]);
+    assert.deepEqual(
+      matches.filter((m) => m.kind === "conflict"),
+      [{ left: three, right: five, kind: "conflict" }],
+    );
+    assert.deepEqual(
+      matches.filter((m) => m.kind === "duplicate"),
+      [{ left: three, right: repeated, kind: "duplicate" }],
+    );
   }
 });

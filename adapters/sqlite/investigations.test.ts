@@ -1,3 +1,5 @@
+import type { TestContext } from "vitest";
+import { caseState } from "../../checks/fixtures/cases.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -6,7 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "vitest";
 import { openStore } from "./investigations.ts";
 
-async function library(t) {
+async function library(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), "armillary-index-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   return dir;
@@ -45,14 +47,14 @@ test("upgrading an indexed library restores verdicts in saved cards and keeps th
     const [card] = store.list({ includeGraphs: true });
     assert.equal(card.status, "done");
     assert.equal(card.status, store.load("abc").status);
-    assert.deepEqual(card.graph.at(-1), [0, "Verdict", "Not Enough Evidence"]);
+    assert.deepEqual(card.graph?.at(-1), [0, "Verdict", "Not Enough Evidence"]);
   } finally {
     store.close();
   }
   const upgraded = new DatabaseSync(path);
   try {
     assert.equal(
-      upgraded.prepare("SELECT data FROM investigations").get().data,
+      upgraded.prepare("SELECT data FROM investigations").get()?.data,
       original,
     );
   } finally {
@@ -64,50 +66,66 @@ test("prior search keeps assertion terms, source dates and dependencies without 
   const dir = await library(t);
   const store = openStore(dir);
   try {
-    const state = {
+    const at = "2026-01-01T00:00:00.000Z";
+    const state = caseState({
       id: "abc",
       title: "Flights",
       events: [
-        { id: "claim", type: "claim", title: "Flights" },
+        { id: "claim", type: "claim", title: "Flights", at },
         {
           id: "e1",
           type: "source",
           parent: "claim",
+          title: "Daily log",
+          capturedAt: at,
+          origin: "upload",
+          at,
           detail: "PRIVATE_TEXT",
           pages: ["PRIVATE_PAGE"],
           publishedDate: "2026-05-13",
         },
-        { id: "e2", type: "observation", parent: "e1", quote: "PRIVATE_QUOTE" },
+        {
+          id: "e2",
+          type: "observation",
+          parent: "e1",
+          title: "Capture",
+          quote: "PRIVATE_QUOTE",
+          locator: "Line 1",
+          selector: { type: "TextQuoteSelector", exact: "PRIVATE_QUOTE" },
+          at,
+        },
         {
           id: "e3",
           type: "assertion",
           parent: "e2",
           links: ["e2"],
           title: "A flight left",
+          at,
           frame: "event",
           roles: { location: "North Bay" },
           missing: [],
         },
       ],
-    };
+    });
     store.save(state);
     const [prior] = store.histories("other");
+    const { at: _at, ...indexedAssertion } = state.events[3];
     assert.doesNotMatch(JSON.stringify(prior), /PRIVATE_/);
     assert.equal(
-      prior.events.find((e) => e.id === "e1").publishedDate,
+      prior.events.find((e) => e.id === "e1")?.publishedDate,
       "2026-05-13",
     );
-    assert.equal(prior.events.find((e) => e.id === "e2").parent, "e1");
+    assert.equal(prior.events.find((e) => e.id === "e2")?.parent, "e1");
     assert.deepEqual(
       prior.events.find((e) => e.id === "e3"),
-      state.events[3],
+      indexedAssertion,
     );
     assert.deepEqual(store.load("abc").events, state.events);
   } finally {
     store.close();
   }
 });
-function seedLegacyIndex(db) {
+function seedLegacyIndex(db: DatabaseSync) {
   const events = [
     { id: "claim", type: "claim", title: "Departures fell" },
     { id: "f", type: "finding", parent: "claim", relation: "supports" },
@@ -172,7 +190,7 @@ test("opening a legacy library rebuilds preexisting summaries and thumbnails", a
   const persisted = new DatabaseSync(path);
   t.onTestFinished(() => persisted.close());
   assert.equal(
-    persisted.prepare("SELECT data FROM investigations").get().data,
+    persisted.prepare("SELECT data FROM investigations").get()?.data,
     data,
   );
 });

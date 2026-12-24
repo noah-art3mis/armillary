@@ -1,8 +1,6 @@
-import type { Session } from "../application/session.ts";
+import type { Admission, Research, Session } from "../application/session.ts";
 import type { Investigation } from "../domain/events.ts";
 import type { PiConnection } from "./pi/investigator.ts";
-import type { createProviders } from "./openrouter/index.ts";
-import type { fundingPolicy } from "../hosted/providers.ts";
 import { investigator } from "../application/investigator.ts";
 import * as publicationPolicy from "./research/publication.ts";
 import * as diagnostics from "../diagnostics.ts";
@@ -47,9 +45,20 @@ export function openCases({
   dir: string;
   defer?: boolean;
   claimIndex?: string;
-  providers?: Awaited<ReturnType<typeof createProviders>>;
-  research?: typeof createResearch;
-  hosted?: ReturnType<typeof fundingPolicy>;
+  providers?: {
+    connect(provider: string, modelId?: string): Promise<PiConnection>;
+  };
+  research?: (options: Parameters<typeof createResearch>[0]) => Research;
+  hosted?: {
+    checkSession(provider: string): void;
+    onIdle(): void;
+    begin(state: Investigation): Pick<
+      Admission<PiConnection>,
+      "connect" | "release" | "blocked"
+    > & {
+      research(dir: string): Research;
+    };
+  };
   checkSession?: (provider: string) => void;
   apiKey?: string;
 }) {

@@ -1,21 +1,25 @@
+import type { RecordedTurns } from "../../fixtures/airport.ts";
+import { present } from "../fixtures/present.ts";
+import { toolData, toolResult } from "../fixtures/messages.ts";
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { fake, input, setup } from "./fixtures.js";
+import { fake, input, setup } from "./fixtures.ts";
 
 test("classifying a claim identifies its type and explains there is no pending message", async (t) => {
-  let feedback;
+  let feedback: ReturnType<typeof toolData> | undefined;
   const { app } = await setup(
     t,
     fake((ms) => {
-      if (ms.at(-1).isError) {
-        feedback = JSON.parse(ms.at(-1).content[0].text);
+      const last = toolResult(ms.at(-1));
+      if (last?.isError) {
+        feedback = toolData(last);
         return ["Stop"];
       }
       return [["classify", { message: "claim", intent: "question" }]];
     }),
   );
   await app.idle((await app.create(input)).id);
-  assert.match(feedback.error, /claim \(claim\).*no pending/i);
+  assert.match(present(feedback?.error), /claim \(claim\).*no pending/i);
 });
 
 test("the investigator classifies messages against their original targets and preserves references", async (t) => {
@@ -32,10 +36,10 @@ test("the investigator classifies messages against their original targets and pr
       text,
       target: "claim",
     });
-    assert.equal(sent.events.at(-1).type, "message");
+    assert.equal(sent.events.at(-1)?.type, "message");
     const done = await app.idle(id);
     if (intent === "correction") assert.equal(done.status, "incomplete");
-    const e = done.events.find((event) => event.title === text);
+    const e = present(done.events.find((event) => event.title === text));
     assert.equal(e.intent, intent);
     assert.equal(e.parent, "claim");
     if (intent === "question")
@@ -44,7 +48,7 @@ test("the investigator classifies messages against their original targets and pr
         { label: "#05", id: done.events[4].id },
       ]);
     assert.equal(
-      done.events.find((event) => event.type === "report").status,
+      done.events.find((event) => event.type === "report")?.status,
       intent === "correction" ? "outdated" : undefined,
     );
   }
@@ -86,7 +90,10 @@ test("unclassified messages block further research and surface a missing classif
 });
 
 test("a follow-up question cannot run research or replace the report, even with parallel tool calls", async (t) => {
-  const record = (type, title) => [
+  const record = (
+    type: string,
+    title: string,
+  ): ReturnType<RecordedTurns>[number] => [
     "record",
     {
       type,
@@ -99,7 +106,7 @@ test("a follow-up question cannot run research or replace the report, even with 
     },
   ];
   let searches = 0;
-  const turns = [
+  const turns: ReturnType<RecordedTurns>[] = [
     [record("gap", "Missing dates")],
     [record("report", "Dates unknown")],
     ["Done"],
@@ -137,15 +144,15 @@ test("a follow-up question cannot run research or replace the report, even with 
       ["note", "e3"],
     ],
   );
-  assert.equal(result.events.at(-1).detail, "The dates were missing.");
+  assert.equal(result.events.at(-1)?.detail, "The dates were missing.");
   const { graphJSON } = await import("../../projections/jsonld.ts");
   assert.equal(graphJSON(result), graphJSON(original));
   await app.act(id, { action: "message", text: "Revise the report." });
-  assert.equal((await app.idle(id)).events.at(-1).title, "Revised");
+  assert.equal((await app.idle(id)).events.at(-1)?.title, "Revised");
 });
 
 test("resuming an incomplete check after an answer allows investigation again", async (t) => {
-  const turns = [
+  const turns: ReturnType<RecordedTurns>[] = [
     ["Missing schedule"],
     [["classify", { message: "e2", intent: "question" }]],
     ["No schedule"],
@@ -175,7 +182,7 @@ test("resuming an incomplete check after an answer allows investigation again", 
 });
 
 test("overlapping questions keep the follow-up read-only", async (t) => {
-  const steps = [
+  const steps: ReturnType<RecordedTurns>[] = [
     ["Initial answer"],
     [["classify", { message: "e2", intent: "question" }]],
     [["classify", { message: "e3", intent: "question" }]],
@@ -199,11 +206,11 @@ test("overlapping questions keep the follow-up read-only", async (t) => {
   const { id } = await app.create(input);
   await app.idle(id);
   await app.act(id, { action: "message", text: "Where?" });
-  let second;
+  let second: ReturnType<typeof app.act> | undefined;
   app.watch(id, (state) => {
     if (
       !second &&
-      state.events.at(-1).intent === "question" &&
+      state.events.at(-1)?.intent === "question" &&
       state.events.length === 3
     )
       second = app.act(id, { action: "message", text: "When?" });
@@ -215,5 +222,5 @@ test("overlapping questions keep the follow-up read-only", async (t) => {
     result.events.some((e) => e.type === "gap"),
     false,
   );
-  assert.equal(result.events.at(-1).parent, "e3");
+  assert.equal(result.events.at(-1)?.parent, "e3");
 });

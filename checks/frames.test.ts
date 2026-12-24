@@ -1,41 +1,45 @@
+import type { Description, Document } from "../domain/events.ts";
+import { caseState, fixtureSession } from "./fixtures/cases.ts";
+import { present } from "./fixtures/present.ts";
+import { replySchema, toolCalls } from "./fixtures/tool-replies.ts";
 import { investigator } from "../application/investigator.ts";
 import { completion, restoreHistory, partition } from "../domain/history.ts";
 
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { tools } from "../adapters/pi/tools.ts";
 import { revise } from "../domain/investigation.ts";
-import * as diagnostics from "../diagnostics.ts";
 
-function investigation(doc = {}) {
+const at = "2026-01-01T00:00:00.000Z";
+function investigation(doc: Partial<Document> = {}) {
   const quote = "Revenue fell by 60%.";
-  const state = {
+  const state = caseState({
     events: [
-      { id: "claim", type: "claim", title: quote },
-      { id: "e1", type: "source", parent: "claim" },
+      { id: "claim", type: "claim", title: quote, at },
+      {
+        id: "e1",
+        type: "source",
+        parent: "claim",
+        title: "Revenue",
+        origin: "upload",
+        capturedAt: at,
+        at,
+      },
     ],
-    operations: {},
-    documents: { e1: { origin: "upload", text: quote, ...doc } },
-  };
-  const actions = Object.fromEntries(
-    tools(investigator({ state, save() {}, diagnostics })).map((t) => [
-      t.name,
-      t,
-    ]),
-  );
-  let id = 0;
-  async function call(name, args, taskId = ++id) {
-    const reply = await actions[name].execute(args, { taskId });
-    return JSON.parse(reply.output[0].text);
-  }
-  const describe = {
+    documents: {
+      e1: { title: "Revenue", at, origin: "upload", text: quote, ...doc },
+    },
+  });
+  const dispatch = toolCalls(investigator(fixtureSession(state)));
+  const call = async (...args: Parameters<typeof dispatch>) =>
+    replySchema.parse(await dispatch(...args));
+  const describe: Description = {
     title: quote,
     frame: "comparison",
     roles: { change: "60%", measure: "Revenue" },
   };
-  const capture = (assertions = [describe]) =>
+  const capture = (assertions: Description[] = [describe]) =>
     call("quote", { parent: "e1", title: "Revenue", quote, assertions });
-  const record = (type, links, extra = {}) =>
+  const record = (type: string, links: string[], extra = {}) =>
     call("record", {
       parent: "claim",
       type,
@@ -58,8 +62,8 @@ test("one observation can ground multiple assertions without losing qualifiers o
     type: "TextQuoteSelector",
     exact: quote,
   });
-  assert.equal(result.assertions.length, 2);
-  const a = result.assertions[0];
+  assert.equal(present(result.assertions).length, 2);
+  const a = present(result.assertions)[0];
   assert.equal(a.type, "assertion");
   assert.deepEqual(a.links, [result.id]);
   assert.ok(a.missing.includes("comparisonPeriod"));
@@ -71,19 +75,20 @@ test("one observation can ground multiple assertions without losing qualifiers o
     parent: result.id,
     assertions: [describe],
   });
-  assert.deepEqual(later.assertions[0].links, [result.id]);
+  assert.deepEqual(present(later.assertions)[0].links, [result.id]);
 });
 test("invalid extraction leaves no partial observation and unsupported quantities are refused", async () => {
   const { capture, state, describe } = investigation();
-  for (const invalid of [
+  const invalidDescriptions: Description[] = [
     { ...describe, frame: "typo" },
     { ...describe, roles: { invented: "x" } },
     { ...describe, roles: { change: "99%" } },
     { ...describe, title: "Revenue fell by 99%." },
-  ]) {
+  ];
+  for (const invalid of invalidDescriptions) {
     const result = await capture([describe, invalid]);
     assert.ok(result.error, JSON.stringify(result));
-    assert.equal(state.events.at(-1).type, "execution");
+    assert.equal(state.events.at(-1)?.type, "execution");
   }
   assert.ok(
     !state.events.some(
@@ -96,55 +101,67 @@ test("a missing material role gates the verdict even when the report omits the g
     text: "Revenue fell by 60%. Compared with May.",
   });
   const obs = await capture(),
-    a = obs.assertions[0];
+    a = present(obs.assertions)[0];
   assert.match(
-    (await record("finding", [obs.id], { relation: "context" })).error,
+    (await record("finding", [present(obs.id)], { relation: "context" }))
+      .error ?? "",
     /assertion/i,
   );
-  const finding = await record("finding", [a.id], { relation: "insufficient" });
-  const gap = await record("gap", [a.id], {
+  const finding = await record("finding", [present(a.id)], {
+    relation: "insufficient",
+  });
+  const gap = await record("gap", [present(a.id)], {
     role: "comparisonPeriod",
     material: true,
   });
   assert.equal(gap.type, "gap");
   assert.match(
-    (await record("gap", [a.id], { role: "measure", material: true })).error,
+    (await record("gap", [present(a.id)], { role: "measure", material: true }))
+      .error ?? "",
     /missing/i,
   );
-  const report = (classification, links) =>
+  const report = (classification: string, links: string[]) =>
     record("report", links, { classification });
   assert.match(
-    (await report("Refuted", [finding.id])).error,
+    (await report("Refuted", [present(finding.id)])).error ?? "",
     /comparisonPeriod/,
   );
-  assert.ok((await report("Not Enough Evidence", [finding.id])).error);
+  assert.ok((await report("Not Enough Evidence", [present(finding.id)])).error);
   assert.equal(
-    (await report("Not Enough Evidence", [finding.id, gap.id])).type,
+    (
+      await report("Not Enough Evidence", [
+        present(finding.id),
+        present(gap.id),
+      ])
+    ).type,
     "report",
   );
   assert.ok(
     (
-      await record("finding", [a.id], {
+      await record("finding", [present(a.id)], {
         resolves: [gap.id],
         relation: "context",
       })
-    ).error,
+    ).error ?? "",
   );
   const duplicate = await capture([
     { frame: "event", roles: { subject: "Revenue" }, title: "Revenue fell." },
   ]);
   assert.match(
     (
-      await record("finding", [duplicate.assertions[0].id], {
+      await record("finding", [present(present(duplicate.assertions)[0].id)], {
         role: "comparisonPeriod",
         resolves: [gap.id],
         relation: "context",
       })
-    ).error,
+    ).error ?? "",
     /additional evidence/,
   );
-  state.events[1].sha256 = "same";
+  const original = state.events[1];
+  assert.equal(original.type, "source");
+  original.sha256 = "same";
   state.events.push({
+    ...original,
     id: "again",
     type: "source",
     parent: "claim",
@@ -161,12 +178,12 @@ test("a missing material role gates the verdict even when the report omits the g
   });
   assert.match(
     (
-      await record("finding", [copy.assertions[0].id], {
+      await record("finding", [present(present(copy.assertions)[0].id)], {
         role: "comparisonPeriod",
         resolves: [gap.id],
         relation: "context",
       })
-    ).error,
+    ).error ?? "",
     /additional evidence/,
   );
   const extra = await call("quote", {
@@ -181,24 +198,35 @@ test("a missing material role gates the verdict even when the report omits the g
       },
     ],
   });
-  const resolution = await record("finding", [extra.assertions[0].id], {
-    role: "comparisonPeriod",
-    resolves: [gap.id],
-    relation: "context",
-  });
+  const resolution = await record(
+    "finding",
+    [present(present(extra.assertions)[0].id)],
+    {
+      role: "comparisonPeriod",
+      resolves: [gap.id],
+      relation: "context",
+    },
+  );
   assert.equal(resolution.type, "finding");
   assert.match(
-    (await report("Supported", [finding.id])).error,
+    (await report("Supported", [present(finding.id)])).error ?? "",
     /resolving finding/,
   );
-  const combined = await record("finding", [finding.id, resolution.id], {
-    relation: "supports",
-  });
-  assert.equal((await report("Supported", [combined.id])).type, "report");
-  revise(state, extra.id, "outdated");
-  assert.equal(state.events.at(-1).status, "outdated");
+  const combined = await record(
+    "finding",
+    [present(finding.id), present(resolution.id)],
+    {
+      relation: "supports",
+    },
+  );
+  assert.equal(
+    (await report("Supported", [present(combined.id)])).type,
+    "report",
+  );
+  revise(state, present(extra.id), "outdated");
+  assert.equal(state.events.at(-1)?.status, "outdated");
   assert.match(
-    (await report("Refuted", [finding.id])).error,
+    (await report("Refuted", [present(finding.id)])).error ?? "",
     /comparisonPeriod/,
   );
 });
@@ -224,59 +252,66 @@ test("visual observations preserve a reader's region and uncertainty without acc
   assert.equal(obs.uncertainty, "Blurry");
   assert.deepEqual(obs.selector, { type: "FragmentSelector", value: "top" });
   assert.ok(
-    (await call("quote", { ...args, quote: "The airport closed" })).error,
+    (await call("quote", { ...args, quote: "The airport closed" })).error ?? "",
   );
 });
 
 test("a scoped comparison must address missing roles before a definitive report, without silently rewriting the submission", async () => {
   const { call, capture, record, describe, state } = investigation();
   const question = await record("question", [], { scopes: [describe] });
-  const [a] = (await capture()).assertions;
-  const finding = await record("finding", [a.id], { relation: "context" });
-  const report = (links) =>
+  const [a] = present((await capture()).assertions);
+  const finding = await record("finding", [present(a.id)], {
+    relation: "context",
+  });
+  const report = (links: string[]) =>
     record("report", links, { classification: "Refuted" });
   assert.match(
-    (await report([finding.id])).error,
+    (await report([present(finding.id)])).error ?? "",
     /baseline.*comparisonPeriod/,
   );
-  assert.ok(question.scopes[0].missing.includes("baseline"));
-  const checks = question.scopes[0].missing.map((role) => ({
+  assert.ok(present(question.scopes)[0].missing.includes("baseline"));
+  const checks = present(question.scopes)[0].missing.map((role) => ({
     role,
     target: question.id,
     status: "immaterial",
     reason: "A complete series excludes every interval.",
   }));
-  const invalid = await record("finding", [a.id], {
+  const invalid = await record("finding", [present(a.id)], {
     relation: "context",
     checks: [{ ...checks[0], target: "unknown" }],
   });
   assert.ok(invalid.error);
-  const resolved = await record("finding", [a.id], {
+  const resolved = await record("finding", [present(a.id)], {
     relation: "contradicts",
     checks,
   });
-  assert.equal((await report([resolved.id])).type, "report");
-  assert.ok((await report([finding.id])).error);
-  revise(state, question.id, "outdated");
+  assert.equal((await report([present(resolved.id)])).type, "report");
+  assert.ok((await report([present(finding.id)])).error);
+  revise(state, present(question.id), "outdated");
   assert.equal(
-    state.events.find((e) => e.id === resolved.id).status,
+    state.events.find((e) => e.id === resolved.id)?.status,
     "outdated",
   );
 });
 test("a new material gap invalidates an earlier verdict and requires a fresh report", async () => {
   const { capture, record, state } = investigation();
-  const [a] = (await capture()).assertions;
-  const f = await record("finding", [a.id], { relation: "supports" });
-  const r = await record("report", [f.id], { classification: "Supported" });
-  await record("gap", [a.id], { role: "baseline", material: true });
-  assert.equal(state.events.find((e) => e.id === r.id).status, "outdated");
+  const [a] = present((await capture()).assertions);
+  const f = await record("finding", [present(a.id)], { relation: "supports" });
+  const r = await record("report", [present(f.id)], {
+    classification: "Supported",
+  });
+  await record("gap", [present(a.id)], { role: "baseline", material: true });
+  assert.equal(state.events.find((e) => e.id === r.id)?.status, "outdated");
 });
 test("an open material gap cannot be closed by relabeling the missing assertion as a finding", async () => {
   const { capture, record } = investigation();
-  const [a] = (await capture()).assertions;
-  const f = await record("finding", [a.id], { relation: "context" });
-  const gap = await record("gap", [a.id], { role: "baseline", material: true });
-  const attempt = await record("finding", [f.id], {
+  const [a] = present((await capture()).assertions);
+  const f = await record("finding", [present(a.id)], { relation: "context" });
+  const gap = await record("gap", [present(a.id)], {
+    role: "baseline",
+    material: true,
+  });
+  const attempt = await record("finding", [present(f.id)], {
     role: "baseline",
     resolves: [gap.id],
     relation: "context",
@@ -318,19 +353,23 @@ test("a change mislabeled as measurement cannot hide comparison gaps with placeh
       },
     ],
   });
-  assert.equal(q.scopes[0].frame, "comparison");
-  assert.equal(q.scopes[0].roles.baseline, undefined);
-  assert.equal(q.scopes[0].roles.time, undefined);
-  assert.deepEqual(q.scopes[0].missing, [
+  assert.equal(present(q.scopes)[0].frame, "comparison");
+  assert.equal(present(q.scopes)[0].roles.baseline, undefined);
+  assert.equal(present(q.scopes)[0].roles.time, undefined);
+  assert.deepEqual(present(q.scopes)[0].missing, [
     "baseline",
     "comparisonPeriod",
     "coverage",
   ]);
-  const [a] = (await capture()).assertions;
-  const f = await record("finding", [a.id], { relation: "contradicts" });
-  const bad = await record("report", [f.id], { classification: "Refuted" });
-  assert.match(bad.error, /baseline.*comparisonPeriod/);
-  const guidance = await record("report", [f.id], {
+  const [a] = present((await capture()).assertions);
+  const f = await record("finding", [present(a.id)], {
+    relation: "contradicts",
+  });
+  const bad = await record("report", [present(f.id)], {
+    classification: "Refuted",
+  });
+  assert.match(bad.error ?? "", /baseline.*comparisonPeriod/);
+  const guidance = await record("report", [present(f.id)], {
     classification: "Refuted",
     checks: [
       {
@@ -342,14 +381,14 @@ test("a change mislabeled as measurement cannot hide comparison gaps with placeh
       },
     ],
   });
-  assert.match(guidance.error, /finding.*target.*e2/);
-  const gap = await record("gap", [q.id], {
+  assert.match(guidance.error ?? "", /finding.*target.*e2/);
+  const gap = await record("gap", [present(q.id)], {
     role: "comparisonPeriod",
     material: true,
   });
   assert.equal(
     (
-      await record("report", [f.id, gap.id], {
+      await record("report", [present(f.id), present(gap.id)], {
         classification: "Not Enough Evidence",
       })
     ).type,
@@ -359,18 +398,18 @@ test("a change mislabeled as measurement cannot hide comparison gaps with placeh
 test("an unrelated observation or contradicted qualification cannot settle a missing period", async () => {
   const { record, capture, describe } = investigation();
   const q = await record("question", [], { scopes: [describe] });
-  const [a] = (await capture()).assertions;
-  const checks = q.scopes[0].missing.map((role) => ({
+  const [a] = present((await capture()).assertions);
+  const checks = present(q.scopes)[0].missing.map((role) => ({
     target: q.id,
     role,
     status: "immaterial",
     reason: "Bound excludes all dates.",
   }));
-  const f = await record("finding", [a.id], {
+  const f = await record("finding", [present(a.id)], {
     relation: "contradicts",
     checks,
   });
-  const g = await record("finding", [a.id], {
+  const g = await record("finding", [present(a.id)], {
     relation: "context",
     checks: [
       {
@@ -382,7 +421,11 @@ test("an unrelated observation or contradicted qualification cannot settle a mis
     ],
   });
   assert.match(
-    (await record("report", [f.id, g.id], { classification: "Refuted" })).error,
+    (
+      await record("report", [present(f.id), present(g.id)], {
+        classification: "Refuted",
+      })
+    ).error ?? "",
     /baseline/,
   );
 });
@@ -390,37 +433,42 @@ test("the tool rejects a conclusive report citing only gaps and requires a class
   const { record } = investigation();
   const gap = await record("gap", []);
   assert.match(
-    (await record("report", [gap.id], { classification: "Supported" })).error,
+    (await record("report", [present(gap.id)], { classification: "Supported" }))
+      .error ?? "",
     /finding/,
   );
-  assert.match((await record("report", [gap.id])).error, /classification/);
+  assert.match(
+    (await record("report", [present(gap.id)])).error ?? "",
+    /classification/,
+  );
 });
 test("a corrected scoped question cannot keep gating a new comparison or erase its historical answer", async () => {
   const { state, record, describe, capture } = investigation();
   const q = await record("question", [], { scopes: [describe] });
-  revise(state, q.id, "outdated");
-  assert.equal(state.events.find((e) => e.id === q.id).status, "outdated");
-  assert.deepEqual(q.scopes[0].roles, describe.roles);
-  const a = (await capture()).assertions[0];
-  const f = await record("finding", [a.id], { relation: "supports" });
+  revise(state, present(q.id), "outdated");
+  assert.equal(state.events.find((e) => e.id === q.id)?.status, "outdated");
+  assert.deepEqual(present(q.scopes)[0].roles, describe.roles);
+  const a = present((await capture()).assertions)[0];
+  const f = await record("finding", [present(a.id)], { relation: "supports" });
   assert.equal(
-    (await record("report", [f.id], { classification: "Supported" })).type,
+    (await record("report", [present(f.id)], { classification: "Supported" }))
+      .type,
     "report",
   );
 });
 
 test("a later comparison withdraws a definitive verdict until its missing roles are checked", async () => {
   const { capture, record, state, describe } = investigation();
-  const [a] = (await capture()).assertions;
-  const f = await record("finding", [a.id], { relation: "supports" });
+  const [a] = present((await capture()).assertions);
+  const f = await record("finding", [present(a.id)], { relation: "supports" });
   const report = () =>
-    record("report", [f.id], { classification: "Supported" });
+    record("report", [present(f.id)], { classification: "Supported" });
   await report();
   const saved = structuredClone(state);
   const q = await record("question", [], { scopes: [describe] });
-  assert.match((await report()).error, /Unreviewed comparison/);
+  assert.match((await report()).error ?? "", /Unreviewed comparison/);
   assert.equal(completion(state.events), "incomplete");
-  saved.events.push(q);
+  saved.events.push(present(state.events.find((e) => e.id === q.id)));
   saved.status = "done";
   assert.equal(restoreHistory(saved).status, "incomplete");
 });
@@ -432,6 +480,7 @@ test("an unread image explains the gap and preserves its report across reload", 
     type: "gap",
     parent: "e1",
     title: "Image unread",
+    at,
   });
   const report = await record("report", ["e2"], {
     classification: "Not Enough Evidence",
@@ -444,23 +493,27 @@ test("an unread image explains the gap and preserves its report across reload", 
 });
 test("a gap raised on a report survives supersession and can support the next verdict", async () => {
   const { state, capture, record } = investigation();
-  const [a] = (await capture()).assertions;
-  const f = await record("finding", [a.id], { relation: "supports" });
-  const r = await record("report", [f.id], { classification: "Supported" });
-  const gap = await record("gap", [a.id], {
+  const [a] = present((await capture()).assertions);
+  const f = await record("finding", [present(a.id)], { relation: "supports" });
+  const r = await record("report", [present(f.id)], {
+    classification: "Supported",
+  });
+  const gap = await record("gap", [present(a.id)], {
     parent: r.id,
     role: "baseline",
     material: true,
   });
   assert.ok(
-    partition(restoreHistory(structuredClone(state)).events).gaps.has(gap.id),
+    partition(restoreHistory(structuredClone(state)).events).gaps.has(
+      present(gap.id),
+    ),
   );
-  const next = await record("report", [gap.id], {
+  const next = await record("report", [present(gap.id)], {
     classification: "Not Enough Evidence",
   });
   assert.equal(next.type, "report");
   assert.equal(
-    partition(restoreHistory(structuredClone(state)).events).verdict.id,
+    partition(restoreHistory(structuredClone(state)).events).verdict?.id,
     next.id,
   );
 });
@@ -477,52 +530,58 @@ test("checking revenue alone cannot settle a second comparison about costs", asy
       },
     ],
   });
-  const [a] = (await capture()).assertions;
-  const check = (scope) =>
-    q.scopes[0].missing.map((role) => ({
+  const [a] = present((await capture()).assertions);
+  const check = (scope: number | undefined) =>
+    present(q.scopes)[0].missing.map((role) => ({
       target: q.id,
       role,
       scope,
       status: "immaterial",
       reason: scope === 0 ? "Revenue only" : "Costs only",
     }));
-  const finding = (checks) =>
-    record("finding", [a.id], { relation: "supports", checks });
-  const report = async (checks) =>
-    record("report", [(await finding(checks)).id], {
+  const finding = (checks: ReturnType<typeof check>) =>
+    record("finding", [present(a.id)], { relation: "supports", checks });
+  const report = async (checks: ReturnType<typeof check>) =>
+    record("report", [present((await finding(checks)).id)], {
       classification: "Supported",
     });
-  assert.match((await report(check(0))).error, /Unreviewed comparison/);
+  assert.match((await report(check(0))).error ?? "", /Unreviewed comparison/);
   assert.ok((await finding(check(undefined))).error);
   assert.ok((await finding(check(2))).error);
   assert.equal((await report([...check(0), ...check(1)])).type, "report");
 });
 test("reading history derives the same verdict before and after restoration without mutating events", async () => {
   const { capture, record, describe, state } = investigation();
-  const [a] = (await capture()).assertions;
-  const f = await record("finding", [a.id], { relation: "supports" });
-  await record("report", [f.id], { classification: "Supported" });
+  const [a] = present((await capture()).assertions);
+  const f = await record("finding", [present(a.id)], { relation: "supports" });
+  await record("report", [present(f.id)], { classification: "Supported" });
   const snapshot = structuredClone(state.events);
-  snapshot.push(await record("question", [], { scopes: [describe] }));
+  const question = await record("question", [], { scopes: [describe] });
+  snapshot.push(present(state.events.find((e) => e.id === question.id)));
   assert.equal(partition(snapshot).verdict, undefined);
-  assert.equal(snapshot.at(-2).status, undefined);
+  assert.equal(snapshot.at(-2)?.status, undefined);
 });
 test("a stored check without a scope cannot validate a multi-scope verdict on reload", async () => {
   const { state, capture, record, describe } = investigation();
   const q = await record("question", [], { scopes: [describe] });
-  const [a] = (await capture()).assertions;
-  const checks = q.scopes[0].missing.map((role) => ({
+  const [a] = present((await capture()).assertions);
+  const checks = present(q.scopes)[0].missing.map((role) => ({
     role,
     target: q.id,
     status: "immaterial",
     reason: "All periods checked.",
   }));
-  const f = await record("finding", [a.id], { relation: "supports", checks });
-  await record("report", [f.id], { classification: "Supported" });
+  const f = await record("finding", [present(a.id)], {
+    relation: "supports",
+    checks,
+  });
+  await record("report", [present(f.id)], { classification: "Supported" });
   state.status = "done";
-  state.events
-    .find((e) => e.id === q.id)
-    .scopes.push({ ...q.scopes[0], title: "Another comparison" });
+  const question = present(state.events.find((e) => e.id === q.id));
+  present(question.scopes).push({
+    ...present(q.scopes)[0],
+    title: "Another comparison",
+  });
   assert.equal(restoreHistory(state).status, "incomplete");
   assert.equal(partition(state.events).verdict, undefined);
 });
@@ -536,16 +595,20 @@ test("a failed source cannot silently hide an accepted comparison", async () => 
     false,
   );
   const gap = await record("gap", [], { parent: "e1" });
-  assert.ok(partition(state.events).gaps.has(gap.id));
+  assert.ok(partition(state.events).gaps.has(present(gap.id)));
 });
 test("a conversational comparison never becomes a verdict obligation on reload or later work", async () => {
   const { record, state, describe, capture } = investigation();
-  const [a] = (await capture()).assertions;
-  const f = await record("finding", [a.id], { relation: "supports" });
-  const r = await record("report", [f.id], { classification: "Supported" });
+  const [a] = present((await capture()).assertions);
+  const f = await record("finding", [present(a.id)], { relation: "supports" });
+  const r = await record("report", [present(f.id)], {
+    classification: "Supported",
+  });
   const scope = {
     id: "comparison",
-    type: "question",
+    type: "question" as const,
+    title: "Later comparison",
+    at,
     scopes: [
       {
         ...describe,
@@ -554,21 +617,40 @@ test("a conversational comparison never becomes a verdict obligation on reload o
     ],
   };
   state.events.push(
-    { id: "msg", type: "message", intent: "question", actor: "user" },
+    {
+      id: "msg",
+      type: "message",
+      intent: "question",
+      actor: "user",
+      parent: "claim",
+      title: "Later question",
+      at,
+    },
     { ...scope, parent: "msg" },
     {
       id: "chat-report",
+      title: "Reply",
+      at,
+      links: [],
       type: "report",
       parent: "comparison",
       classification: "Not Enough Evidence",
     },
-    { id: "answer", type: "note", parent: "msg", actor: "investigator" },
+    {
+      id: "answer",
+      type: "note",
+      parent: "msg",
+      actor: "investigator",
+      title: "Answer",
+      at,
+    },
   );
   state.status = "done";
-  assert.equal(partition(state.events).verdict.id, r.id);
+  assert.equal(partition(state.events).verdict?.id, r.id);
   assert.equal(restoreHistory(state).status, "done");
   assert.equal(
-    (await record("report", [f.id], { classification: "Supported" })).type,
+    (await record("report", [present(f.id)], { classification: "Supported" }))
+      .type,
     "report",
   );
 
@@ -580,21 +662,24 @@ test("a conversational comparison never becomes a verdict obligation on reload o
 
 test("correcting an earlier finding preserves an independent gap raised on its superseded report", async () => {
   const { capture, record, state } = investigation();
-  const [a] = (await capture()).assertions;
-  const finding = () => record("finding", [a.id], { relation: "supports" });
+  const [a] = present((await capture()).assertions);
+  const finding = () =>
+    record("finding", [present(a.id)], { relation: "supports" });
   const first = await finding();
-  const report = await record("report", [first.id], {
+  const report = await record("report", [present(first.id)], {
     classification: "Supported",
   });
   const gap = await record("gap", [], { parent: report.id, material: true });
   await record("correction", [], { parent: first.id });
-  const next = await record("report", [(await finding()).id], {
+  const next = await record("report", [present((await finding()).id)], {
     classification: "Supported",
   });
   assert.match(next.error ?? "", /Unresolved material gap/);
   assert.ok(
-    partition(restoreHistory(structuredClone(state)).events).gaps.has(gap.id),
+    partition(restoreHistory(structuredClone(state)).events).gaps.has(
+      present(gap.id),
+    ),
   );
-  revise(state, first.id, "stopped");
-  assert.equal(state.events.find((e) => e.id === gap.id).status, "stopped");
+  revise(state, present(first.id), "stopped");
+  assert.equal(state.events.find((e) => e.id === gap.id)?.status, "stopped");
 });

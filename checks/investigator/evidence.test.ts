@@ -1,7 +1,10 @@
+import type { RecordedTurns } from "../../fixtures/airport.ts";
+import { present } from "../fixtures/present.ts";
+import { toolData, toolResult, type ToolResult } from "../fixtures/messages.ts";
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { openCases } from "../../adapters/workspace.ts";
-import { document, fake, input, setup } from "./fixtures.js";
+import { document, fake, input, setup } from "./fixtures.ts";
 
 test("airport connects an actual quoted passage to the report and reopens offline", async (t) => {
   const { app, dir } = await setup(t);
@@ -9,25 +12,28 @@ test("airport connects an actual quoted passage to the report and reopens offlin
   const result = await app.idle(initial.id);
   assert.equal(result.status, "done", JSON.stringify(result.events.at(-1)));
   assert.equal(
-    result.events.find((e) => e.type === "report").title,
+    result.events.find((e) => e.type === "report")?.title,
     "North Bay Airport stayed open to cargo flights on 12 May",
   );
   const { reportText } = await import("../../web/report-text.ts");
-  assert.doesNotMatch(reportText(result), /Uploads/);
-  const passage = result.events.find((e) => e.type === "observation");
+  assert.doesNotMatch(
+    reportText({ ...result, status: present(result.status) }),
+    /Uploads/,
+  );
+  const passage = present(result.events.find((e) => e.type === "observation"));
   assert.match(passage.quote, /NB24/);
-  const source = result.events.find((e) => e.id === passage.parent);
-  assert.match(source.original, /original/);
+  const source = present(result.events.find((e) => e.id === passage.parent));
+  assert.match(present(source.original), /original/);
   assert.match(
     (await app.original(initial.id, source.id)).bytes.toString(),
     /NB24/,
   );
-  const finding = result.events.find((e) => e.type === "finding");
-  const assertion = result.events.find((e) => e.type === "assertion");
+  const finding = present(result.events.find((e) => e.type === "finding"));
+  const assertion = present(result.events.find((e) => e.type === "assertion"));
   assert.deepEqual(assertion.links, [passage.id]);
   assert.deepEqual(finding.links, [assertion.id]);
   assert.ok(
-    result.events.find((e) => e.type === "report").links.includes(finding.id),
+    result.events.find((e) => e.type === "report")?.links.includes(finding.id),
   );
   assert.equal(result.cost, 0);
   await app.close();
@@ -40,9 +46,9 @@ test("airport connects an actual quoted passage to the report and reopens offlin
   assert.deepEqual(
     saved.graph,
     ids.map((id) => {
-      const e = result.events.find((e) => e.id === id);
+      const e = present(result.events.find((e) => e.id === id));
       return [
-        ids.indexOf(cards[id].parent),
+        cards[id].parent ? ids.indexOf(cards[id].parent) : -1,
         cards[id].kind,
         e.classification ?? e.relation ?? null,
       ];
@@ -55,8 +61,11 @@ test("airport connects an actual quoted passage to the report and reopens offlin
 });
 
 test("a rejected finding and report give typed repair advice and leave a resumable incomplete case", async (t) => {
-  const feedback = [];
-  const record = (type, links) => [
+  const feedback: ReturnType<typeof toolData>[] = [];
+  const record = (
+    type: string,
+    links: string[],
+  ): ReturnType<RecordedTurns>[number] => [
     "record",
     {
       type,
@@ -68,7 +77,7 @@ test("a rejected finding and report give typed repair advice and leave a resumab
       relation: "supports",
     },
   ];
-  const steps = [
+  const steps: ReturnType<RecordedTurns>[] = [
     [
       [
         "search",
@@ -103,8 +112,8 @@ test("a rejected finding and report give typed repair advice and leave a resumab
     t,
     fake(
       (ms) => {
-        const last = ms.at(-1);
-        if (last.isError) feedback.push(JSON.parse(last.content[0].text));
+        const last = toolResult(ms.at(-1));
+        if (last?.isError) feedback.push(toolData(last));
         return steps.shift() ?? ["Stop"];
       },
       { search: async () => ({ results: [], cost: 0 }) },
@@ -116,32 +125,33 @@ test("a rejected finding and report give typed repair advice and leave a resumab
   assert.equal(state.events.filter((e) => e.type === "execution").length, 2);
   assert.ok(!state.events.some((e) => e.type === "gap"));
   assert.deepEqual(
-    feedback[0].invalid.map((i) => [i.id, i.type]),
+    present(feedback[0].invalid).map((i) => [i.id, i.type]),
     [
       ["e2", "search"],
       ["e1", "source"],
       ["missing", "unknown"],
     ],
   );
-  assert.match(feedback[0].invalid[0].action, /read.*quote/i);
-  assert.match(feedback[0].invalid[1].action, /quote/i);
-  assert.match(feedback[1].invalid[0].action, /finding.*gap/i);
+  assert.match(present(feedback[0].invalid)[0].action, /read.*quote/i);
+  assert.match(present(feedback[0].invalid)[1].action, /quote/i);
+  assert.match(present(feedback[1].invalid)[0].action, /finding.*gap/i);
   assert.equal(app.list()[0].status, "incomplete");
   await app.act(id, { action: "resume" });
   const done = await app.idle(id);
   assert.equal(done.status, "done");
-  assert.equal(done.events.at(-1).type, "report");
-  assert.deepEqual(done.events.at(-1).links, ["e8"]);
+  assert.equal(done.events.at(-1)?.type, "report");
+  assert.deepEqual(done.events.at(-1)?.links, ["e8"]);
   await assert.rejects(app.act(id, { action: "resume" }));
 });
 
 test("an unknown quote parent directs the investigator to a saved source", async (t) => {
-  let feedback;
+  let feedback: ReturnType<typeof toolData> | undefined;
   const { app } = await setup(
     t,
     fake((ms) => {
-      if (ms.at(-1).isError) {
-        feedback = JSON.parse(ms.at(-1).content[0].text);
+      const last = toolResult(ms.at(-1));
+      if (last?.isError) {
+        feedback = toolData(last);
         return ["Stop"];
       }
       return [
@@ -153,11 +163,11 @@ test("an unknown quote parent directs the investigator to a saved source", async
     }),
   );
   await app.idle((await app.create(input)).id);
-  assert.match(feedback.invalid[0].action, /saved source/i);
+  assert.match(present(present(feedback).invalid)[0].action, /saved source/i);
 });
 
 test("reject invented quotations and evidence based only on a search hit", async (t) => {
-  const replies = [];
+  const replies: ToolResult[] = [];
   const { app } = await setup(
     t,
     fake((messages) => {
@@ -166,7 +176,7 @@ test("reject invented quotations and evidence based only on a search hit", async
         return [
           ["quote", { parent: "e1", title: "Quoted", quote: "No flight left" }],
         ];
-      replies.push(messages.at(-1));
+      replies.push(present(toolResult(messages.at(-1))));
       if (n === 1)
         return [
           [
@@ -202,8 +212,11 @@ test("publisher links identify the checked passage, saved sources retain version
   const { app } = await setup(t);
   const { id } = await app.create({ provider: "airport" });
   const { events } = await app.idle(id);
-  assert.match(events.find((e) => e.type === "observation").url, /:~:text=/);
-  assert.ok(events.find((e) => e.type === "source").sha256);
+  assert.match(
+    present(events.find((e) => e.type === "observation")?.url),
+    /:~:text=/,
+  );
+  assert.ok(events.find((e) => e.type === "source")?.sha256);
 });
 
 test("unreadable documents are explicit gaps", async (t) => {
@@ -239,6 +252,8 @@ test("PDF passage carries the exact cited page for inspection", async (t) => {
       {
         upload: async () => ({
           origin: "upload",
+          at: "2026-01-01T00:00:00.000Z",
+          key: "fixture",
           mime: "application/pdf",
           title: "Log",
           pages: ["Introduction", "Flight confirmed"],

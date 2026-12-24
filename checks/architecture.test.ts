@@ -7,7 +7,7 @@ import { build } from "esbuild";
 
 // Inspect every internal module, including ones reached through shared helpers.
 test("domain, projections and application stay independent of adapters", async () => {
-  const layers = {
+  const layers: Record<string, string[]> = {
     domain: ["domain/"],
     projections: ["domain/", "projections/", "semantics.ts", "zod"],
     application: ["domain/", "projections/", "application/"],
@@ -41,7 +41,7 @@ test("MCP dependencies stay confined to the benchmark harness", async () => {
       "bench/**",
       "checks/**",
       "**/*.test.{js,ts}",
-      "**/*.browser.js",
+      "**/*.browser.ts",
     ],
   });
   const inputs = await dependencies(entryPoints);
@@ -53,10 +53,8 @@ test("MCP dependencies stay confined to the benchmark harness", async () => {
       );
 });
 
-async function dependencies(entryPoints) {
-  const {
-    metafile: { inputs },
-  } = await build({
+async function dependencies(entryPoints: string[]) {
+  const { metafile } = await build({
     entryPoints,
     platform: "node",
     format: "esm",
@@ -79,5 +77,6 @@ async function dependencies(entryPoints) {
     entryNames: "[dir]/[name]-[hash]",
     metafile: true,
   });
-  return inputs;
+  assert.ok(metafile);
+  return metafile.inputs;
 }

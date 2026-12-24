@@ -1,14 +1,19 @@
+import type { TestContext } from "vitest";
+import * as publicationPolicy from "../adapters/research/publication.ts";
+import { caseState, fixtureResearch, memoryStore } from "./fixtures/cases.ts";
+import { present } from "./fixtures/present.ts";
+import { toolData, toolResult } from "./fixtures/messages.ts";
 import { googleChecks } from "../adapters/google-checks.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { recorded } from "../fixtures/airport.js";
+import { recorded } from "../fixtures/airport.ts";
 import { openCases } from "../adapters/workspace.ts";
 import { importChecks, findChecks } from "../adapters/sqlite/claim-checks.ts";
 
-async function library(t) {
+async function library(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), "matching-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   return { dir, claimIndex: join(dir, "checks.sqlite") };
@@ -45,10 +50,11 @@ test("claim index keeps distinct scopes, accepts JSON-LD, omits ratings and hand
 });
 test("Google imports every public search page and deduplicates on reimport", async (t) => {
   const { claimIndex } = await library(t);
-  const pages = [];
+  const pages: (string | null)[] = [];
   const feed = await googleChecks("Bay", "key", async (url, options) => {
+    assert.ok(url instanceof URL);
     assert.equal(url.searchParams.get("query"), "Bay");
-    assert.equal(options.headers["X-Goog-Api-Key"], "key");
+    assert.equal(new Headers(options?.headers).get("X-Goog-Api-Key"), "key");
     const next = url.searchParams.get("pageToken");
     pages.push(next);
     const item = next ? full : partial;
@@ -70,16 +76,16 @@ test("Google imports every public search page and deduplicates on reimport", asy
 test("prior keeps published leads separate from owner history and skips historical and blind submissions", async (t) => {
   const { dir, claimIndex } = await library(t);
   importChecks(claimIndex, [partial, full]);
-  const replies = [];
+  const replies: ReturnType<typeof toolData>[] = [];
   const app = openCases({
     dir,
     claimIndex,
     providers: {
       connect: async () =>
         recorded((messages) => {
-          const last = messages.at(-1);
-          if (last.role === "toolResult") {
-            replies.push(JSON.parse(last.content[0].text));
+          const last = toolResult(messages.at(-1));
+          if (last) {
+            replies.push(toolData(last));
             return ["Done."];
           }
           return [
@@ -101,21 +107,21 @@ test("prior keeps published leads separate from owner history and skips historic
       { benchmark: true },
       { sampleId: "averitec-42" },
       { endPublishedDate: "2026-01-01T00:00:00.000Z" },
-    ]) {
+    ] as const) {
       const { id } = await app.create({
         provider: "openrouter",
         text: "Verify the court appointments.",
         ...fields,
       });
       await app.idle(id);
-      const result = replies.at(-1);
+      const result = present(replies.at(-1));
       assert.deepEqual(result.cases, []);
       if (Object.keys(fields).length)
         assert.equal(result.publishedChecks, undefined);
       else {
-        assert.equal(result.publishedChecks.length, 2);
+        assert.equal(present(result.publishedChecks).length, 2);
         assert.deepEqual(
-          app.get(id).events.find((e) => e.id === result.id).publishedChecks,
+          app.get(id).events.find((e) => e.id === result.id)?.publishedChecks,
           result.publishedChecks,
         );
       }
@@ -133,25 +139,49 @@ test("earlier case titles match reordered keywords without declaring identical c
       events: [],
     },
   ];
-  assert.deepEqual(searchPrior({ events: [] }, "voting Bay", history, {}), [
-    { id: "first", title: history[0].title },
-  ]);
-  assert.deepEqual(searchPrior({ events: [] }, "   ", history, {}), []);
+  assert.deepEqual(
+    searchPrior(caseState(), "voting Bay", history, publicationPolicy),
+    [{ id: "first", title: history[0].title }],
+  );
+  assert.deepEqual(
+    searchPrior(caseState(), "   ", history, publicationPolicy),
+    [],
+  );
 });
 test("blind cases cannot discover, inspect or copy a previous investigation", async () => {
   const { caseRecall } = await import("../application/recall.ts");
-  const previous = {
+  const previous = caseState({
     id: "previous",
     title: "Bay judges nominated",
-    events: [{ type: "finding", title: "False" }],
-  };
-  for (const flag of [{ benchmark: true }, { sampleId: "averitec-42" }]) {
+    events: [
+      {
+        id: "finding",
+        at: "2026-01-01T00:00:00.000Z",
+        parent: "claim",
+        type: "finding",
+        title: "False",
+        relation: "contradicts",
+        links: [],
+      },
+    ],
+  });
+  for (const flag of [
+    { benchmark: true },
+    { sampleId: "averitec-42" },
+  ] as const) {
     const { recall, copy } = caseRecall({
-      state: { id: "current", events: [], ...flag },
-      store: { histories: () => [previous], list: () => [previous] },
+      state: caseState({ id: "current", ...flag }),
+      store: {
+        ...memoryStore(),
+        histories: () => [previous],
+        list: () => [previous],
+      },
       settings: () => ({}),
       current: () => previous,
-      publicationPolicy: {},
+      publicationPolicy,
+      sources: () => fixtureResearch(),
+      research: fixtureResearch(),
+      signal: new AbortController().signal,
     });
     assert.deepEqual(recall({ query: "Bay" }), []);
     assert.throws(
@@ -171,7 +201,7 @@ test("Google import propagates cancellation across pages and stops at permanent 
       "public",
       "key",
       async (url, options) => {
-        assert.equal(options.signal, controller.signal);
+        assert.equal(options?.signal, controller.signal);
         controller.abort();
         return Response.json({ nextPageToken: "another" });
       },
