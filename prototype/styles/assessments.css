@@ -31,9 +31,6 @@
 .map .plane .edge[data-assessment] {
   @apply stroke-[var(--assessment)] stroke-[2px];
 }
-#minimap circle[data-assessment] {
-  @apply fill-[var(--assessment)];
-}
 .map[data-view="Pyramid"] .point[data-assessment] {
   @apply grid grid-cols-[1fr_auto] items-start gap-x-1.5;
 }

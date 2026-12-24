@@ -62,6 +62,18 @@ export default async (page: Page) => {
   await page.click("#source-close");
   await page.click("#show-example");
   await page.waitForSelector("#node-main");
+  await page.locator("#minimap circle[data-assessment]").first().waitFor();
+  test(
+    await page.locator("#minimap").evaluate((map) => {
+      const dots = map.querySelectorAll(
+        "circle[data-assessment]:not(.selected)",
+      );
+      return (
+        new Set(Array.from(dots, (dot) => getComputedStyle(dot).fill)).size > 1
+      );
+    }),
+    "Minimap distinguishes evidence assessments",
+  );
   if (
     !(await page
       .locator("#minimap")

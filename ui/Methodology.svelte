@@ -165,7 +165,7 @@
     {#if visible}
       <div class="canvas left relative">
         <div
-          class="graph-controls max-[761px]:gap-y-1.5 relative top-auto z-12 pointer-events-none flex flex-col gap-1 p-2 items-center justify-center"
+          class="graph-controls relative top-auto z-12 pointer-events-none flex flex-col gap-1 p-2 items-center justify-center"
           role="group"
           aria-label={labels.t("Graph layout")}
         >

@@ -100,7 +100,7 @@
       "z-10 bg-panel rounded-lg p-4 row-start-1 col-start-1 max-[641px]:text-[14px] [&:not(:popover-open)]:w-[min(460px,94%)] [&:not(:popover-open)]:border [&:not(:popover-open)]:shadow-[0_10px_30px_#0007]",
       live
         ? "border-line overflow-auto overscroll-contain [&:not(:popover-open)]:max-h-[min(53dvh,480px)] max-[960px]:[&:not(:popover-open)]:max-h-[47dvh]"
-        : "border-muted",
+        : "[&:not(:popover-open)]:border-muted",
       !live && "max-[760px]:[margin-block-end:var(--camera-space)]",
     ]}
   >
@@ -141,7 +141,7 @@
   <div class="canvas">
     <div
       class={[
-        "graph-controls max-[761px]:gap-y-1.5 sticky top-(--header-height) z-12 bg-transparent pointer-events-none flex flex-wrap items-center justify-center gap-1 pt-3 pb-2",
+        "graph-controls sticky top-(--header-height) z-12 bg-transparent pointer-events-none flex flex-wrap items-center justify-center gap-1 pt-3 pb-2",
         live
           ? "flex-row w-fit max-w-full mx-auto px-4 [@media(max-width:959px)]:px-2"
           : "flex-col px-2",
@@ -258,7 +258,7 @@
             >
               <button
                 id="trace"
-                class="bg-accent text-paper"
+                class="bg-accent text-paper font-semibold"
                 hidden={trace?.tracing}
                 onclick={trace?.start}
               >

@@ -66,7 +66,7 @@
   onclick={(event) => controls.navigate?.(event)}
 >
   <svg
-    class="size-full [&_line]:stroke-muted [&_circle]:fill-muted [&_circle.selected]:fill-accent"
+    class="size-full [&_line]:stroke-muted [&_circle]:fill-[var(--assessment,var(--muted))] [&_circle.selected]:fill-[var(--assessment,var(--a))]"
     viewBox="0 0 100 60"
     aria-hidden="true"
   >
