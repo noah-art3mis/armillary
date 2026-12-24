@@ -1,3 +1,4 @@
+import { active, dependsOnParent } from "./dependencies.js";
 import { PublicError } from "./rejection.js";
 // Tool feedback is data, not an evidence node. Only send the IDs, kinds
 // and corrective actions needed to retry, never a dump of the case.
@@ -18,7 +19,10 @@ export function validateReferences(state, args, inactive, operation) {
     );
   else if (!parent || parent.type === "execution")
     reject(args.parent, "Choose a recorded question or claim as parent.");
-  else if (inactive(state, parent))
+  else if (
+    inactive(state, parent) ||
+    (!active(parent) && dependsOnParent(args, parent))
+  )
     reject(
       parent.id,
       "Choose a current parent outside the stopped or corrected thread.",
@@ -31,10 +35,7 @@ export function validateReferences(state, args, inactive, operation) {
   for (const id of args.links ?? []) {
     const item = items.get(id);
     if (!item) reject(id, "Use a returned ID. " + guidance);
-    else if (
-      inactive(state, item) ||
-      ["pending", "failed", "interrupted"].includes(item.status)
-    )
+    else if (inactive(state, item) || !active(item))
       reject(id, "Replace this inactive or unfinished item. " + guidance);
     else if (report && !["finding", "gap"].includes(item.type))
       reject(id, guidance);

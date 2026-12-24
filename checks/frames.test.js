@@ -1,3 +1,5 @@
+import { completion, restoreHistory, partition } from "../domain/history.js";
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import { tools } from "../adapters/pi/tools.js";
@@ -401,4 +403,173 @@ test("a corrected scoped question cannot keep gating a new comparison or erase i
     (await record("report", [f.id], { classification: "Supported" })).type,
     "report",
   );
+});
+
+test("a later comparison withdraws a definitive verdict until its missing roles are checked", async () => {
+  const { capture, record, state, describe } = investigation();
+  const [a] = (await capture()).assertions;
+  const f = await record("finding", [a.id], { relation: "supports" });
+  const report = () =>
+    record("report", [f.id], { classification: "Supported" });
+  await report();
+  const saved = structuredClone(state);
+  const q = await record("question", [], { scopes: [describe] });
+  assert.match((await report()).error, /Unreviewed comparison/);
+  assert.equal(completion(state.events), "incomplete");
+  saved.events.push(q);
+  saved.status = "done";
+  assert.equal(restoreHistory(saved).status, "incomplete");
+});
+test("an unread image explains the gap and preserves its report across reload", async () => {
+  const { state, record } = investigation();
+  state.events[1].status = "failed";
+  state.events.push({
+    id: "e2",
+    type: "gap",
+    parent: "e1",
+    title: "Image unread",
+  });
+  const report = await record("report", ["e2"], {
+    classification: "Not Enough Evidence",
+  });
+  state.status = completion(state.events);
+  assert.equal(state.status, "done");
+  const saved = restoreHistory(structuredClone(state));
+  assert.equal(partition(saved.events).verdict?.id, report.id);
+  assert.equal(saved.status, "done");
+});
+test("a gap raised on a report survives supersession and can support the next verdict", async () => {
+  const { state, capture, record } = investigation();
+  const [a] = (await capture()).assertions;
+  const f = await record("finding", [a.id], { relation: "supports" });
+  const r = await record("report", [f.id], { classification: "Supported" });
+  const gap = await record("gap", [a.id], {
+    parent: r.id,
+    role: "baseline",
+    material: true,
+  });
+  assert.ok(
+    partition(restoreHistory(structuredClone(state)).events).gaps.has(gap.id),
+  );
+  const next = await record("report", [gap.id], {
+    classification: "Not Enough Evidence",
+  });
+  assert.equal(next.type, "report");
+  assert.equal(
+    partition(restoreHistory(structuredClone(state)).events).verdict.id,
+    next.id,
+  );
+});
+test("checking revenue alone cannot settle a second comparison about costs", async () => {
+  const { state, capture, record, describe } = investigation();
+  state.events[0].title += " Costs fell by 20%.";
+  const q = await record("question", [], {
+    scopes: [
+      describe,
+      {
+        title: "Costs fell by 20%.",
+        frame: "comparison",
+        roles: { measure: "Costs", change: "20%" },
+      },
+    ],
+  });
+  const [a] = (await capture()).assertions;
+  const check = (scope) =>
+    q.scopes[0].missing.map((role) => ({
+      target: q.id,
+      role,
+      scope,
+      status: "immaterial",
+      reason: scope === 0 ? "Revenue only" : "Costs only",
+    }));
+  const finding = (checks) =>
+    record("finding", [a.id], { relation: "supports", checks });
+  const report = async (checks) =>
+    record("report", [(await finding(checks)).id], {
+      classification: "Supported",
+    });
+  assert.match((await report(check(0))).error, /Unreviewed comparison/);
+  assert.ok((await finding(check(undefined))).error);
+  assert.ok((await finding(check(2))).error);
+  assert.equal((await report([...check(0), ...check(1)])).type, "report");
+});
+test("reading history derives the same verdict before and after restoration without mutating events", async () => {
+  const { capture, record, describe, state } = investigation();
+  const [a] = (await capture()).assertions;
+  const f = await record("finding", [a.id], { relation: "supports" });
+  await record("report", [f.id], { classification: "Supported" });
+  const snapshot = structuredClone(state.events);
+  snapshot.push(await record("question", [], { scopes: [describe] }));
+  assert.equal(partition(snapshot).verdict, undefined);
+  assert.equal(snapshot.at(-2).status, undefined);
+});
+test("a stored check without a scope cannot validate a multi-scope verdict on reload", async () => {
+  const { state, capture, record, describe } = investigation();
+  const q = await record("question", [], { scopes: [describe] });
+  const [a] = (await capture()).assertions;
+  const checks = q.scopes[0].missing.map((role) => ({
+    role,
+    target: q.id,
+    status: "immaterial",
+    reason: "All periods checked.",
+  }));
+  const f = await record("finding", [a.id], { relation: "supports", checks });
+  await record("report", [f.id], { classification: "Supported" });
+  state.status = "done";
+  state.events
+    .find((e) => e.id === q.id)
+    .scopes.push({ ...q.scopes[0], title: "Another comparison" });
+  assert.equal(restoreHistory(state).status, "incomplete");
+  assert.equal(partition(state.events).verdict, undefined);
+});
+test("a failed source cannot silently hide an accepted comparison", async () => {
+  const { record, state, describe } = investigation();
+  state.events[1].status = "failed";
+  const q = await record("question", [], { parent: "e1", scopes: [describe] });
+  assert.ok(q.error);
+  assert.equal(
+    state.events.some((e) => e.type === "question"),
+    false,
+  );
+  const gap = await record("gap", [], { parent: "e1" });
+  assert.ok(partition(state.events).gaps.has(gap.id));
+});
+test("a conversational comparison never becomes a verdict obligation on reload or later work", async () => {
+  const { record, state, describe, capture } = investigation();
+  const [a] = (await capture()).assertions;
+  const f = await record("finding", [a.id], { relation: "supports" });
+  const r = await record("report", [f.id], { classification: "Supported" });
+  const scope = {
+    id: "comparison",
+    type: "question",
+    scopes: [
+      {
+        ...describe,
+        missing: ["unit", "baseline", "comparisonPeriod", "coverage"],
+      },
+    ],
+  };
+  state.events.push(
+    { id: "msg", type: "message", intent: "question", actor: "user" },
+    { ...scope, parent: "msg" },
+    {
+      id: "chat-report",
+      type: "report",
+      parent: "comparison",
+      classification: "Not Enough Evidence",
+    },
+    { id: "answer", type: "note", parent: "msg", actor: "investigator" },
+  );
+  state.status = "done";
+  assert.equal(partition(state.events).verdict.id, r.id);
+  assert.equal(restoreHistory(state).status, "done");
+  assert.equal(
+    (await record("report", [f.id], { classification: "Supported" })).type,
+    "report",
+  );
+
+  await record("question", [], { scopes: [describe] });
+  assert.equal(restoreHistory(state).status, "incomplete");
+  assert.equal(partition(state.events).verdict, undefined);
+  assert.equal(completion(state.events), "incomplete");
 });

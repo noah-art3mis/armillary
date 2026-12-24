@@ -45,6 +45,10 @@ The harness lists omitted frame roles for review without automatically turning t
 
 For an active `comparison` entry in a question's `scopes`, any verdict other than **Not Enough Evidence** requires a check for every missing role. Each check must target that question, appear on a finding in the report's premise chain and mark the role `contextualized`, `immaterial` or `inapplicable`.
 
+When a question has multiple scopes, a check must include the zero-based `scope` index. Each comparison needs its own checks, even when two comparisons omit the same role. A saved check that cannot be assigned to a scope leaves its finding and dependent verdict outdated. Adding a comparison with missing roles makes an earlier definitive verdict outdated. These rules apply both during an investigation and when reopening it.
+
+A gap can describe a failed image reading or arise in response to a report. Neither the failure nor replacing the report closes that gap.
+
 An evidence gap records a missing premise and flags whether the omission is material – whether it could change the verdict. A role-specific gap also links to the scoped question or assertion missing that role. A finding resolves a gap by naming it in `resolves`, matching the role when specified and citing premises that reach at least one observation absent from those linked to the gap. While any material gap remains open, the report must link each one and use **Not Enough Evidence**.
 
 Recording a material gap or resolving a gap marks an active report outdated. A correction preserves prior history and marks dependent entries outdated, including checks targeting the changed evidence. If that invalidates the only finding resolving a still-current gap, the gap reopens.

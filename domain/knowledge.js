@@ -18,22 +18,14 @@ const indexed = new Set([
 ]);
 
 export function activeAssertions(events) {
-  const active = new Map(),
+  const observations = new Map(),
     assertions = [];
-  for (const e of partition(events).investigation) {
-    if (
-      ["failed", "interrupted", "stopped", "outdated", "pending"].includes(
-        e.status,
-      ) ||
-      (e.parent && !active.has(e.parent)) ||
-      e.links?.some((id) => !active.has(id))
-    )
+  for (const e of partition(events).current) {
+    if (e.type === "observation") observations.set(e.id, e.parent);
+    if (e.type !== "assertion" || !e.links.every((id) => observations.has(id)))
       continue;
-    active.set(e.id, e);
-    if (e.type === "assertion") {
-      const sources = new Set(e.links.map((id) => active.get(id).parent));
-      assertions.push({ ...e, sources: [...sources] });
-    }
+    const sources = new Set(e.links.map((id) => observations.get(id)));
+    assertions.push({ ...e, sources: [...sources] });
   }
   return assertions;
 }
