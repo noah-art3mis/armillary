@@ -14,7 +14,7 @@ import type { reportDialog } from "./panels.ts";
 import type { InvestigationEvent } from "../domain/events.ts";
 import type { Translate } from "./panel-search.ts";
 import { element as $, button } from "./elements.ts";
-import { eventTitle, label, connections, impact } from "./events.ts";
+import { eventTitle, eventLabel, connections, impact } from "./events.ts";
 type MethodItem = {
   type: string;
   title: string;
@@ -92,9 +92,8 @@ export function createInspector({
   function description(e: InspectorItem, code: string) {
     return [
       "#" + code,
-      t(label(e)),
+      eventLabel(e, t),
       e.status === "complete" ? null : e.status && t(e.status),
-      label(e) !== "Context" && e.relation && t(e.relation),
       e.cost != null && money(e.cost),
     ]
       .filter(Boolean)

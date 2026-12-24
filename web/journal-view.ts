@@ -122,6 +122,7 @@ export function renderReport(
   dialog.querySelector("#report-title")!.textContent =
     model.conclusion || state.title;
   const historyOpen = !!container.querySelector(".report-history[open]");
+  const coverageOpen = !!container.querySelector(".report-coverage[open]");
   const costsOpen = !!container.querySelector(".report-costs[open]");
   clearReport(container);
   reports.set(
@@ -138,6 +139,7 @@ export function renderReport(
         billing,
         loadReference,
         historyOpen,
+        coverageOpen,
         costsOpen,
       },
     }),

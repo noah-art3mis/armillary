@@ -360,8 +360,8 @@ async (page) => {
   await page.locator("#node-f").press("Enter");
   const heading = await page.locator("#inspector small").first().innerText();
   check(
-    (heading.match(/context/gi) || []).length === 1,
-    "Repeated Context in inspector",
+    heading === "#02 · Finding · Context",
+    "Use the finding type and context qualifier in the inspector",
   );
   await page.click("#dismiss");
   if (await page.isHidden("#notes")) await page.click("#notes-toggle");

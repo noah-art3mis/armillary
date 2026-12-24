@@ -26,6 +26,7 @@
     billing,
     loadReference,
     historyOpen,
+    coverageOpen,
     costsOpen,
   }: {
     state: ReportState;
@@ -37,6 +38,7 @@
     billing: ReturnType<typeof costSummary>;
     loadReference?: () => Promise<Comparison>;
     historyOpen: boolean;
+    coverageOpen: boolean;
     costsOpen: boolean;
   } = $props();
 
@@ -89,7 +91,7 @@
     return lines;
   }
 
-  function revealTotal(event: MouseEvent) {
+  function revealDetails(event: MouseEvent) {
     const details = (event.currentTarget as HTMLElement).closest("details")!;
     requestAnimationFrame(async () => {
       if (!details.open) return;
@@ -176,7 +178,6 @@
       {t(classification(verdict))}
     </strong>{#if conclusion}: <q>{state.title}</q>{/if}
   </p>
-  {#if coverage.length}{@render table(coverage)}{/if}
   {#if !verdict || state.status !== "done"}<small>
       {t(reportHeading(state, verdict))}
     </small>{/if}
@@ -216,8 +217,14 @@
       {#each result.previous as old}{@render entry(old)}{/each}
     </details>
   {/if}
+  {#if coverage.length}
+    <details class="report-coverage" open={coverageOpen}>
+      <summary onclick={revealDetails}>{t("Coverage")}</summary>
+      {@render table(coverage)}
+    </details>
+  {/if}
   <details class="report-costs" open={costsOpen}>
-    <summary onclick={revealTotal}>{t("Model and costs")}</summary>
+    <summary onclick={revealDetails}>{t("Model and costs")}</summary>
     {@render table([settings, billing.charges])}
     {#each billing.notes as note}<small>{note}</small>{/each}
     {#if billing.rates.length}{@render table(

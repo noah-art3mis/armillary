@@ -85,8 +85,7 @@
   font: 500 11px/1.4 var(--font-body);
   @apply text-muted uppercase;
   letter-spacing: 0.08em;
-  padding: 9px 4px;
-  border-bottom: 1px solid var(--line);
+  padding: 9px 4px 0;
 }
 .case-results summary strong,
 .case-results summary span {
@@ -109,6 +108,8 @@
 .case-row {
   --row-inset: var(--space-2);
   padding: var(--row-inset) 4px;
+}
+.case-results:not([data-nodes]) .case-row {
   border-bottom: 1px solid var(--line);
 }
 #notes .case-row .excerpt,

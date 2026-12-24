@@ -453,6 +453,31 @@ test("a titled investigator note interprets linked evidence under its own parent
     ],
     new Set(["q"]),
   );
-  assert.equal(cards.n.label, "Analysis");
+  assert.equal(cards.n.groupName, "Note");
+  assert.equal(cards.n.label, "Note · Analysis");
   assert.equal(cards.n.parent, "q");
+});
+
+test("finding labels distinguish the relation from the graph edge", () => {
+  for (const relation of [
+    "context",
+    "supports",
+    "contradicts",
+    "insufficient",
+  ]) {
+    const card = mapEvents(
+      [{ id: "f", type: "finding", relation }],
+      new Set(),
+    ).f;
+    assert.equal(card.groupName, "Finding");
+    assert.equal(card.kindName, "Finding");
+    assert.equal(
+      card.assessment,
+      relation[0].toUpperCase() + relation.slice(1),
+    );
+    assert.equal(
+      card.stance,
+      relation === "context" ? "contextualizes" : relation,
+    );
+  }
 });

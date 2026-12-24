@@ -23,35 +23,46 @@ export type Card = ReturnType<typeof eventCard> & {
   edgeStance?: string;
   detached?: boolean;
 };
-export const label = (event: {
+type LabelEvent = {
   type: string;
   relation?: string;
   intent?: string;
   actor?: string;
   title?: string;
   links?: readonly string[];
-}) =>
+};
+export const label = (event: LabelEvent) =>
   (
     ({
       claim: "Claim",
-      finding: event.relation === "context" ? "Context" : "Finding",
+      finding: "Finding",
       message: event.intent === "question" ? "Question" : "Your message",
-      note:
-        event.actor === "reader"
-          ? "Read source"
-          : event.actor === "investigator" &&
-              event.links?.length &&
-              event.title &&
-              !["Investigator", "Answer", "Earlier investigations"].includes(
-                event.title,
-              )
-            ? "Analysis"
-            : "Update",
+      note: "Note",
       lead: "Possible next step",
       report: "Verdict",
       gap: "Open question",
     }) as Record<string, string>
   )[event.type] ?? event.type[0].toUpperCase() + event.type.slice(1);
+export function qualifier(event: LabelEvent) {
+  if (event.type === "finding" && event.relation)
+    return event.relation[0].toUpperCase() + event.relation.slice(1);
+  if (event.type !== "note") return;
+  if (event.actor === "reader") return "Read source";
+  if (
+    event.actor === "investigator" &&
+    event.links?.length &&
+    event.title &&
+    !["Investigator", "Answer", "Earlier investigations"].includes(event.title)
+  )
+    return "Analysis";
+  return "Update";
+}
+
+export function eventLabel(event: LabelEvent, t: Translate) {
+  const detail = qualifier(event);
+  return [t(label(event)), detail && t(detail)].filter(Boolean).join(" · ");
+}
+
 // Match only whole administrative updates. Mixed or unfamiliar prose stays visible.
 export function housekeeping(e: InvestigationEvent) {
   if (!investigatorUpdate(e)) return false;
@@ -121,18 +132,22 @@ export function eventCard(
   t: Translate,
   semantics: Semantics = cardSemantics(e),
 ) {
-  const result = semantics.verdict ?? semantics.stance;
-  const group = e.type === "lead" && !extractedLink(e) ? "Leads" : label(e);
+  const result =
+    e.type === "finding"
+      ? qualifier(e)
+      : (semantics.verdict ?? semantics.stance);
+  const group = e.type === "lead" ? "Leads" : label(e);
+  const kind = e.type === "note" ? eventLabel(e, t) : t(label(e));
   return {
     ...semantics,
     group,
-    kindName: t(label(e)),
+    kindName: kind,
     groupName: t(group),
     indexStatus:
       group === "Leads" && !openLead(e) && e.status !== undefined
         ? t(e.status)
         : undefined,
-    label: t(label(e)),
+    label: kind,
     assessment: result === undefined ? undefined : t(result),
     code: number(ordinal),
     icon: () => icon(e.type, e.relation),

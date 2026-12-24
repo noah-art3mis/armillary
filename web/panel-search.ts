@@ -1,11 +1,19 @@
 import { investigatorUpdate } from "../domain/conversation.ts";
-import type { InvestigationEvent } from "../domain/events.ts";
+import type { EventKind, InvestigationEvent } from "../domain/events.ts";
 import { emptyTurn } from "../projections/graph.ts";
-import { eventTitle, housekeeping, label, number } from "./events.ts";
+import {
+  eventTitle,
+  housekeeping,
+  eventLabel,
+  label,
+  qualifier,
+  number,
+} from "./events.ts";
 
 export type Cards = Record<string, { groupName: string; indexStatus?: string }>;
 export type Translate = (text: string) => string;
 export type Match = {
+  type: EventKind;
   id: string;
   title: string;
   kind: string;
@@ -15,18 +23,18 @@ export type Match = {
   update: boolean;
 };
 
-const typeOrder = [
-  "Verdict",
-  "Claim",
-  "Question",
-  "Finding",
-  "Context",
-  "Open question",
-  "Assertion",
-  "Source",
-  "Observation",
-  "Passage",
-  "Leads",
+const typeOrder: EventKind[] = [
+  "report",
+  "claim",
+  "question",
+  "finding",
+  "gap",
+  "assertion",
+  "source",
+  "observation",
+  "passage",
+  "lead",
+  "note",
 ];
 
 export const fold = (value: string) =>
@@ -48,13 +56,19 @@ export function search(
     total++;
     const update = investigatorUpdate(event);
     const title = update && event.detail ? event.detail : eventTitle(event, t);
-    const kind = order !== "log" && card ? card.groupName : t(label(event));
+    const kind =
+      order === "log"
+        ? eventLabel(event, t)
+        : (card?.groupName ?? t(label(event)));
+    const detail = qualifier(event);
+    const status =
+      order === "log" ? undefined : detail ? t(detail) : card?.indexStatus;
     const code = "#" + number(i + 1);
     if (term) {
       const fields = [
         title,
         kind,
-        card?.indexStatus,
+        status ?? card?.indexStatus,
         event.id,
         code,
         event.detail,
@@ -67,22 +81,23 @@ export function search(
       if (!fold(fields.join(" ")).includes(term)) continue;
     }
     matches.push({
+      type: event.type,
       id: event.id,
       update,
       title,
       kind,
       code,
-      status: order === "log" ? undefined : card?.indexStatus,
+      status,
       detail: event.quote || event.detail || event.url,
     });
   }
   if (order !== "type") return { matches, total, sections: [] };
-  const groups = Map.groupBy(matches, (item) => item.kind);
-  const names = new Set([...typeOrder.map(t), ...groups.keys()]);
+  const groups = Map.groupBy(matches, (item) => item.type);
+  const types = new Set([...typeOrder, ...groups.keys()]);
   const sections = [];
-  for (const name of names) {
-    const items = groups.get(name);
-    if (items) sections.push({ name, items });
+  for (const type of types) {
+    const items = groups.get(type);
+    if (items) sections.push({ type, name: items[0].kind, items });
   }
   return { total, sections, matches: sections.flatMap(({ items }) => items) };
 }
