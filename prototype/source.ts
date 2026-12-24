@@ -1,7 +1,7 @@
-import type { LinkedNode } from "./linked-data.ts";
+import type { LinkedNode } from "../semantics.ts";
 import { element as $ } from "../web/elements.ts";
 
-import { investigation } from "../semantics.js";
+import { investigation } from "../semantics.ts";
 
 export function sourceGraph(
   text: string,

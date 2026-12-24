@@ -3,8 +3,16 @@
   "compilerOptions": {
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "types": ["node", "vite/client", "svelte"],
-    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": [
+      "node",
+      "vite/client",
+      "svelte"
+    ],
+    "lib": [
+      "ES2024",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "isolatedModules": true
   },
   "include": [
@@ -12,9 +20,11 @@
     "web/**/*.ts",
     "ui/**/*.svelte",
     "prototype/**/*.svelte",
-    "prototype/main.ts",
-    "prototype/mount.ts",
-    "replay/main.ts",
-    "vitest.config.ts"
+    "vitest.config.ts",
+    "prototype/**/*.ts",
+    "replay/**/*.ts",
+    "replay/**/*.svelte",
+    "ui/**/*.ts",
+    "semantics.ts"
   ]
 }

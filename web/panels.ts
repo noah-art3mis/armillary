@@ -1,4 +1,4 @@
-import { hidePreview } from "../prototype/preview.js";
+import { hidePreview } from "../prototype/preview.ts";
 import { mount } from "svelte";
 import InvestigationSheet from "./InvestigationSheet.svelte";
 

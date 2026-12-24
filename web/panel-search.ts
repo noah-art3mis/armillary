@@ -1,5 +1,5 @@
 import type { InvestigationEvent } from "../domain/events.ts";
-import { eventTitle, label, number } from "./events.js";
+import { eventTitle, label, number } from "./events.ts";
 
 export type Cards = Record<string, { groupName: string; indexStatus?: string }>;
 export type Translate = (text: string) => string;

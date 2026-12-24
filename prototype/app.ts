@@ -8,7 +8,7 @@ import { graph } from "./graph.ts";
 import { installSources } from "./source.ts";
 import { records, returnSteps } from "./session.ts";
 import { report } from "./workbench.ts";
-import { installImport } from "../replay/import.js";
+import { installImport } from "../replay/import.ts";
 
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
 const canvas = graph(
@@ -162,13 +162,13 @@ read();
 
 installImport(
   async (
-    data: Parameters<typeof import("../replay/view.js").showArchive>[0],
+    data: Parameters<typeof import("../replay/view.ts").showArchive>[0],
   ) => {
     window.removeEventListener("hashchange", read);
     canvas.destroy();
     drawers.destroy();
     document.body.dataset.offline = "";
-    const { showArchive } = await import("../replay/view.js");
+    const { showArchive } = await import("../replay/view.ts");
     showArchive(data);
   },
 );

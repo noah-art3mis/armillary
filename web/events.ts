@@ -12,7 +12,7 @@ import {
   extractedLink,
   emptyTurn,
 } from "../projections/graph.ts";
-import { colourPaths } from "../prototype/colour-paths.js";
+import { colourPaths } from "../prototype/colour-paths.ts";
 import { displayTime } from "./time.ts";
 import { resolveReferences } from "../domain/references.ts";
 import { icon } from "./icons.ts";

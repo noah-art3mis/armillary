@@ -34,7 +34,7 @@ test("airport connects an actual quoted passage to the report and reopens offlin
   const viewer = openCases({ dir });
   assert.deepEqual(await viewer.get(initial.id), result);
   const [saved] = viewer.list();
-  const { mapEvents } = await import("../../web/events.js");
+  const { mapEvents } = await import("../../web/events.ts");
   const cards = mapEvents(result.events, new Set());
   const ids = Object.keys(cards);
   assert.deepEqual(

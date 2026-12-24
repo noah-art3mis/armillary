@@ -1,7 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { thread, sourceLink } from "../projections/graph.ts";
-import { replayStops, mapEvents } from "./events.js";
+import { replayStops, mapEvents } from "./events.ts";
 
 test("source cards use a decoded filename and host when the saved title is a URL", () => {
   function card(url, title = url) {
@@ -103,7 +103,7 @@ test("only web addresses and local saved originals can be opened", () => {
   assert.equal(sourceLink("//evil.org/", true), null);
   assert.equal(sourceLink("/\\evil.org/", true), null);
 });
-import { impact, connections } from "./events.js";
+import { impact, connections } from "./events.ts";
 const investigation = [
   ...history,
   { id: "check", type: "passage", parent: "log", title: "The flight left" },
@@ -243,7 +243,7 @@ test("log and graph item numbers do not change on expansion", () => {
   assert.equal(folded.log.code, expanded.log.code);
   assert.equal(expanded.lookup.code, "03");
 });
-import { references } from "./events.js";
+import { references } from "./events.ts";
 test("numbered references resolve independently of graph selection and ignore URL fragments", () => {
   assert.deepEqual(
     references(history, "Compare #04 with #02 and #04. https://example.org/#1"),

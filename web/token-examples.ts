@@ -2,7 +2,7 @@ import type { InvestigationEvent } from "../domain/events.ts";
 import { element as $ } from "./elements.ts";
 import type { createInspector } from "./inspector.ts";
 import type { EventKind } from "../domain/events.ts";
-import { graphCard } from "../prototype/graph.js";
+import { graphCard } from "../prototype/graph.ts";
 import { mapEvents, number } from "./events.ts";
 import { icon } from "./icons.ts";
 import { renderLog } from "./journal-view.ts";

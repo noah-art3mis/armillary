@@ -2,7 +2,7 @@ import type { Investigation, ReplayFrame } from "./workspace.ts";
 import type { InvestigationEvent } from "../domain/events.ts";
 import type { assessment } from "../projections/assessment.ts";
 import type { investigationSheet } from "./panels.ts";
-import type { installDrawers } from "../prototype/drawers.js";
+import type { installDrawers } from "../prototype/drawers.ts";
 export type View = Investigation | ReplayFrame;
 export type Selection = string | null | undefined;
 export type Sheet = ReturnType<typeof investigationSheet>;

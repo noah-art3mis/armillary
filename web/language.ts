@@ -2,7 +2,7 @@ import type { Translate } from "./panel-search.ts";
 import type { View } from "./workbench.ts";
 import { partition } from "../domain/history.ts";
 import { franc } from "franc-min";
-import { reader } from "../prototype/reader.js";
+import { reader } from "../prototype/reader.ts";
 import ptData from "./pt-BR.json" with { type: "json" };
 import esData from "./es.json" with { type: "json" };
 

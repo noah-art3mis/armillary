@@ -1,6 +1,6 @@
 import { element as $ } from "../web/elements.ts";
-import type { LinkedNode, Reference } from "./linked-data.ts";
-import { investigation, ref } from "../semantics.js";
+import type { LinkedNode, Reference } from "../semantics.ts";
+import { investigation, ref } from "../semantics.ts";
 import { records, relations } from "./session.ts";
 
 const { root, graph, add, claim, cite, assess } = investigation(

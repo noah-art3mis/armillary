@@ -11,7 +11,7 @@ import { checkLabel, term } from "./check-target.ts";
 import { sourcedAssertions, knowledge } from "../domain/knowledge.ts";
 import { assessment } from "../projections/assessment.ts";
 import { eventTitle, eventCard } from "./events.ts";
-import { colourPaths } from "../prototype/colour-paths.js";
+import { colourPaths } from "../prototype/colour-paths.ts";
 
 type Assessment = ReturnType<typeof assessment>;
 type Row = {

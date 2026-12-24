@@ -1,8 +1,8 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { figures } from "./constellations.js";
-import { starDetails, sources } from "./star-cards.js";
-import { translate } from "./language.js";
+import { figures } from "./constellations.ts";
+import { starDetails, sources } from "./star-cards.ts";
+import { translate } from "./language.ts";
 
 test("every plotted star has offline measurements, translated observations and sources", () => {
   for (const [hip] of figures.flatMap((f) => f.stars)) {

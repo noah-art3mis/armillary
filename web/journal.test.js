@@ -1,7 +1,7 @@
 import { assessment } from "../projections/assessment.ts";
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { mapEvents } from "./events.js";
+import { mapEvents } from "./events.ts";
 import { outcome } from "./report-content.ts";
 import { reportText } from "./report-text.ts";
 import { journal, logText } from "./journal.ts";

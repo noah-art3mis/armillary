@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { modelRows } from "./models.js";
+import { modelRows } from "./models.ts";
 test("one choice per model with base-cost examples", () => {
   assert.equal(
     modelRows([

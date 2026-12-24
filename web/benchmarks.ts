@@ -1,7 +1,7 @@
 import type { transport } from "./transport.ts";
 import { element as $, node, button } from "./elements.ts";
 import { icon } from "./icons.ts";
-import { showTooltip } from "./costs.js";
+import { showTooltip } from "./costs.ts";
 import { renderReference, type Reference } from "./reference.ts";
 
 export type Sample = {

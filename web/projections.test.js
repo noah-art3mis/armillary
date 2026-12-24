@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { evidenceCards } from "./projections.js";
+import { evidenceCards } from "./projections.ts";
 import { projectGraph } from "../projections/graph.ts";
 
 test("evidence tracks active premises in reverse order, even before a verdict and in passage archives", () => {

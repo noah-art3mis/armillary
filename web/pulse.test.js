@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { pulseOffset } from "./pulse.js";
+import { pulseOffset } from "./pulse.ts";
 
 test("two evenly spaced pulses travel from evidence through the claim to the verdict", () => {
   // Four evidence edges plus the final edge from claim to verdict.

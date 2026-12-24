@@ -3,7 +3,7 @@ import type { LogState, ReportState, Row, Translate } from "./journal.ts";
 import { assessment } from "../projections/assessment.ts";
 import { investigatorUpdate } from "../domain/conversation.ts";
 import { isObservation } from "../domain/premises.ts";
-import { eventTitle } from "./events.js";
+import { eventTitle } from "./events.ts";
 import { assessHistory } from "../domain/dependencies.ts";
 
 import { classifications } from "../domain/classifications.ts";

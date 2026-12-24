@@ -1,9 +1,9 @@
 import { element as $ } from "./elements.ts";
 import { caseUrl, type transport } from "./transport.ts";
 import { workspace } from "./workspace.svelte.ts";
-import { hidePreview } from "../prototype/preview.js";
+import { hidePreview } from "../prototype/preview.ts";
 import { clearReport } from "./journal-view.ts";
-import type { homeSky } from "./sky.js";
+import type { homeSky } from "./sky.ts";
 import type { Investigation } from "./workspace.ts";
 import type { View, Selection } from "./workbench.ts";
 export function destination(hash: string, hosted: boolean, imported: boolean) {

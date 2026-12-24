@@ -1,6 +1,6 @@
 <script lang="ts">
   import { caseTab, caseQuery } from "./sheet-controls.ts";
-  import { previewText } from "./read-more.js";
+  import { previewText } from "./read-more.ts";
   import { Tabs } from "bits-ui";
   import { SvelteSet } from "svelte/reactivity";
   import type { Investigation } from "../domain/events.ts";

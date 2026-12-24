@@ -1,6 +1,6 @@
 import type { SubmissionFile } from "../application/session.ts";
 import type { Sample } from "./benchmarks.ts";
-import type { hostedControls } from "./hosted.js";
+import type { hostedControls } from "./hosted.ts";
 import type { HomeSession } from "./home.ts";
 import { displayTime, parseTime } from "./time.ts";
 import { element as $, node, button } from "./elements.ts";

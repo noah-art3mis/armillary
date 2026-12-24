@@ -1,4 +1,4 @@
-import { arrange } from "../prototype/layout/index.js";
+import { arrange } from "../prototype/layout/index.ts";
 
 // The saved discovery tree in Constellation layout, with uniform dots
 // in place of measured cards. Only parent indexes, kinds and assessments leave the store.
@@ -15,7 +15,13 @@ export function thumbnail(graph: [number, string, string?][]) {
     width: 72,
     height: 44,
   }));
-  const { nodes, scale } = arrange(records, "Constellation", sizes, 100, 80);
+  const { nodes, scale } = arrange(
+    Object.fromEntries(Object.entries(records)),
+    "Constellation",
+    sizes,
+    100,
+    80,
+  );
   function shape(tag: string, attrs: Record<string, number | string>) {
     const el = document.createElementNS(svg.namespaceURI, tag);
     for (const [key, value] of Object.entries(attrs))
@@ -24,7 +30,7 @@ export function thumbnail(graph: [number, string, string?][]) {
   }
   for (const n of nodes) {
     if (!n.parent) continue;
-    const source = nodes[n.parent];
+    const source = nodes[Number(n.parent)];
     shape("path", {
       d:
         "M" +
@@ -37,7 +43,7 @@ export function thumbnail(graph: [number, string, string?][]) {
     });
   }
   for (const n of nodes) {
-    const assessment = graph[n.id][2];
+    const assessment = graph[Number(n.id)][2];
     shape("circle", {
       ...(assessment ? { "data-assessment": assessment } : {}),
       cx: n.x * scale,

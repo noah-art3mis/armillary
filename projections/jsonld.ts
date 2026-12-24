@@ -1,7 +1,7 @@
 import type { InvestigationEvent, Assertion } from "../domain/events.ts";
 import { snapshot } from "./validate-archive.ts";
 import { format } from "./archive-schema.ts";
-import { investigation, ref } from "../semantics.js";
+import { investigation, ref } from "../semantics.ts";
 import { partition } from "../domain/history.ts";
 import { knowledge } from "../domain/knowledge.ts";
 

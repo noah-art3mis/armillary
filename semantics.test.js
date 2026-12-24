@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { caseGraph } from "./prototype/connections.js";
+import { caseGraph } from "./prototype/connections.ts";
 
 function index(graph) {
   const nodes = graph["@graph"];

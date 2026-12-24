@@ -3,9 +3,9 @@ import { installBenchmarks } from "./benchmarks.ts";
 import { element as $, button, node } from "./elements.ts";
 
 import { caseUrl, type transport } from "./transport.ts";
-import { hostedControls } from "./hosted.js";
+import { hostedControls } from "./hosted.ts";
 import { icon } from "./icons.ts";
-import { installChoices } from "./models.js";
+import { installChoices } from "./models.ts";
 import { thumbnail } from "./thumbnail.ts";
 import type { Investigation } from "./workspace.ts";
 
@@ -18,7 +18,7 @@ export type Summary = {
   updatedAt: string;
   graph: [number, string, string?][];
 };
-type Provider = { id: string; available: boolean; reason?: string };
+import type { Provider } from "./models.ts";
 export type Configuration = {
   providers: Provider[];
   cases: Pick<Summary, "id" | "title">[];

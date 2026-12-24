@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { languageFor, translate } from "./language.js";
+import { languageFor, translate } from "./language.ts";
 import { reportText } from "./report-text.ts";
 test("shared words and place names do not override the language of the claim", () => {
   for (const [title, expected] of [

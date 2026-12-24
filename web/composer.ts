@@ -1,6 +1,6 @@
 import { element as $ } from "./elements.ts";
 import { caseUrl, type transport } from "./transport.ts";
-import { eventTitle, references } from "./events.js";
+import { eventTitle, references } from "./events.ts";
 import type { Action } from "../application/session.ts";
 import type { Workbench, Selection, Sheet, View } from "./workbench.ts";
 import type { Translate } from "./panel-search.ts";

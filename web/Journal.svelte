@@ -6,13 +6,13 @@
   import { classification, finalNote } from "./report-content.ts";
   import { isObservation } from "../domain/premises.ts";
   import { investigatorUpdate } from "../domain/conversation.ts";
-  import { english } from "./language.js";
-  import { eventTitle } from "./events.js";
+  import { english } from "./language.ts";
+  import { eventTitle } from "./events.ts";
   import { displayTime } from "./time.ts";
   import { failureText } from "./transport.ts";
-  import { annotateAnswer } from "./answer-links.js";
-  import { reportBody } from "./report-markdown.js";
-  import { previewText } from "./read-more.js";
+  import { annotateAnswer } from "./answer-links.ts";
+  import { reportBody } from "./report-markdown.ts";
+  import { previewText } from "./read-more.ts";
 
   let {
     state,

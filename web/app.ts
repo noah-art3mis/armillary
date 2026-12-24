@@ -9,27 +9,27 @@ import { navigation } from "./navigation.ts";
 import { createInspector } from "./inspector.ts";
 import { installHome } from "./home.ts";
 import { workspace, money } from "./workspace.svelte.ts";
-import { knowledgeDialog } from "./projections.js";
-import { homeSky } from "./sky.js";
-import { hidePreview } from "../prototype/preview.js";
+import { knowledgeDialog } from "./projections.ts";
+import { homeSky } from "./sky.ts";
+import { hidePreview } from "../prototype/preview.ts";
 import {
   useMethodInspector,
   showMethodology,
-} from "../prototype/methodology.js";
+} from "../prototype/methodology.ts";
 import { transport } from "./transport.ts";
-import { appendReference } from "./hosted.js";
-import { bindLabels, english, languageFor, translate } from "./language.js";
-import { costPopover, costSummary } from "./costs.js";
-import { number, label, impact } from "./events.js";
-import "../prototype/chrome.js";
+import { appendReference } from "./hosted.ts";
+import { bindLabels, english, languageFor, translate } from "./language.ts";
+import { costPopover, costSummary } from "./costs.ts";
+import { number, label, impact } from "./events.ts";
+import "../prototype/chrome.ts";
 import { reportDialog, investigationSheet } from "./panels.ts";
-import { installDrawers } from "../prototype/drawers.js";
+import { installDrawers } from "../prototype/drawers.ts";
 
 import { reportText } from "./report-text.ts";
 import { installLog, renderReport } from "./journal-view.ts";
 
 import { installTransfers } from "./transfers.ts";
-import { renderTokens } from "./tokens.js";
+import { renderTokens } from "./tokens.ts";
 import { icon, nodeTypes } from "./icons.ts";
 import { element as $, node } from "./elements.ts";
 

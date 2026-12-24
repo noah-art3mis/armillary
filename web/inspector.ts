@@ -1,9 +1,9 @@
-import { showTooltip } from "./costs.js";
+import { showTooltip } from "./costs.ts";
 import { workspace } from "./workspace.svelte.ts";
-import { pinnedCards } from "./pinned.js";
-import { annotateAnswer } from "./answer-links.js";
+import { pinnedCards } from "./pinned.ts";
+import { annotateAnswer } from "./answer-links.ts";
 import { icon } from "./icons.ts";
-import { bindPopover, hidePreview } from "../prototype/preview.js";
+import { bindPopover, hidePreview } from "../prototype/preview.ts";
 import type { SearchResult } from "../domain/events.ts";
 import type { caseGraph } from "./case-graph.ts";
 import type { Workbench, Drawers } from "./workbench.ts";
@@ -12,15 +12,15 @@ import type { reportDialog } from "./panels.ts";
 import type { InvestigationEvent } from "../domain/events.ts";
 import type { Translate } from "./panel-search.ts";
 import { element as $, button, node, externalLink } from "./elements.ts";
-import { eventTitle, label, connections, impact } from "./events.js";
+import { eventTitle, label, connections, impact } from "./events.ts";
 import { reportDetail } from "./report-content.ts";
 import { caseHash } from "./home.ts";
 import { sourceLink } from "../projections/graph.ts";
-import { qualifiers } from "./projections.js";
+import { qualifiers } from "./projections.ts";
 import { displayTime } from "./time.ts";
 import { highlightedPassage } from "./excerpt.ts";
-import { markdownBody, reportBody } from "./report-markdown.js";
-import { renderMedia, preserveMedia } from "./media.js";
+import { markdownBody, reportBody } from "./report-markdown.ts";
+import { renderMedia, preserveMedia } from "./media.ts";
 type MethodItem = {
   type: string;
   title: string;
@@ -353,7 +353,7 @@ export function createInspector({
   }
   function showConnections(id: string) {
     const current = active();
-    $("relations-title").textContent = eventTitle(byId(id), t);
+    $("relations-title").textContent = eventTitle(byId(id)!, t);
     $("relationships").replaceChildren(
       ...connectionGroups(connections(current.events, id, view.snapshot)),
     );

@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { controlDifferences } from "./tokens.js";
+import { controlDifferences } from "./tokens.ts";
 
 const reference = {
   fontSize: "15px",

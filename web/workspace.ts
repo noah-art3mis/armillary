@@ -1,4 +1,4 @@
-import { replayStops } from "./events.js";
+import { replayStops } from "./events.ts";
 import type { Snapshot } from "../projections/snapshot.ts";
 
 // Portable archives can omit model accounting fields from the live snapshot.

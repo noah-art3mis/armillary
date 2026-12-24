@@ -1,7 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { excerpt } from "./excerpt.ts";
-import { costRows, costSummary } from "./costs.js";
+import { costRows, costSummary } from "./costs.ts";
 test("quotes retain both ends, preserve Unicode and borrow unused space from the other side", () => {
   const quote = "Cargo left";
   for (const [before, after] of [

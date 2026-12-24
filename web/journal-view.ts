@@ -4,8 +4,8 @@ import Report from "./Report.svelte";
 import type { Translate, LogState, ReportState } from "./journal.ts";
 import { assessment } from "../projections/assessment.ts";
 import { classification, reportModel, coverageRows } from "./report-content.ts";
-import type { costSummary } from "./costs.js";
-import { english } from "./language.js";
+import type { costSummary } from "./costs.ts";
+import { english } from "./language.ts";
 export type LogOptions = {
   chip: (id: string, title?: string) => HTMLButtonElement;
   citation: (id: string) => HTMLButtonElement;

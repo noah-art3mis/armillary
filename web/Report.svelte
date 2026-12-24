@@ -1,12 +1,12 @@
 <script lang="ts">
   import type { InvestigationEvent as Event } from "../domain/events.ts";
-  import { annotateAnswer } from "./answer-links.js";
-  import { reportBody } from "./report-markdown.js";
-  import { eventTitle } from "./events.js";
+  import { annotateAnswer } from "./answer-links.ts";
+  import { reportBody } from "./report-markdown.ts";
+  import { eventTitle } from "./events.ts";
   import { isObservation } from "../domain/premises.ts";
-  import { checkLabel } from "./check-target.js";
+  import { checkLabel } from "./check-target.ts";
   import type { assessment } from "../projections/assessment.ts";
-  import type { costSummary } from "./costs.js";
+  import type { costSummary } from "./costs.ts";
   import {
     classification,
     reportDetail,

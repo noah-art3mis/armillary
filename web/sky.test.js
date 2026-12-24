@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { perspective, project } from "./sky.js";
+import { perspective, project } from "./sky.ts";
 
 test("travelling through the sky moves near stars farther than distant ones", () => {
   const near = perspective(0.2, 1);
