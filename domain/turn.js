@@ -1,5 +1,5 @@
 import { append } from "./investigation.js";
-import { followUp } from "./history.js";
+import { dialogue } from "./conversation.js";
 
 export function beginTurn(state) {
   if (state.modelPending) state.uncertain = true;
@@ -15,7 +15,8 @@ export function recordTurn(
   if (metered && !receipted && !cost && !aborted) state.uncertain = true;
   state.modelCost += cost;
   state.tokens += tokens;
-  const question = followUp(state.events);
+  const { turn } = dialogue(state.events);
+  const question = turn.kind === "answer" ? turn.message : undefined;
   if (text && state.events.at(-1)?.type !== "report" && (!question || complete))
     append(state, {
       type: "note",
