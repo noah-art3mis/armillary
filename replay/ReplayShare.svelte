@@ -49,10 +49,20 @@
   }
 </script>
 
-<dialog id="sharing" aria-labelledby="sharing-title" bind:this={dialog}>
+<dialog
+  id="sharing"
+  class="m-auto text-inherit bg-panel border border-line rounded-2xl w-[min(92vw,_460px)] p-5.5 backdrop:bg-[#03061066]"
+  aria-labelledby="sharing-title"
+  bind:this={dialog}
+>
   <form method="dialog">
-    <h3 id="sharing-title">{t("Share")}</h3>
-    <p>
+    <h3
+      class="font-display text-[22px] leading-[normal] font-normal"
+      id="sharing-title"
+    >
+      {t("Share")}
+    </h3>
+    <p class="text-[14px] mt-3">
       {t(
         "Anyone with the link can read the entire investigation, including searches and notes.",
       )}
@@ -60,16 +70,29 @@
     <textarea
       readonly
       id="share-value"
+      class="block border border-line rounded-lg w-full p-2.5 font-mono text-[13px] leading-[1.5] font-normal my-4 resize-y"
       aria-labelledby="sharing-title"
       {value}
       bind:this={field}></textarea>
-    <output>{copied ? t("Copied") : ""}</output>
-    <div>
-      <button value="close">{t("Dismiss")}</button>
-      <button type="button" id="copy-code" onclick={() => copy("code")}>
+    <output class="text-[14px] mt-3">{copied ? t("Copied") : ""}</output>
+    <div class="flex items-center gap-2 justify-between flex-wrap mt-3">
+      <button class="text-accent cursor-pointer" value="close">
+        {t("Dismiss")}
+      </button>
+      <button
+        class="text-accent cursor-pointer"
+        type="button"
+        id="copy-code"
+        onclick={() => copy("code")}
+      >
         {t("Copy code")}
       </button>
-      <button type="button" id="copy-link" onclick={() => copy("link")}>
+      <button
+        class="text-accent cursor-pointer"
+        type="button"
+        id="copy-link"
+        onclick={() => copy("link")}
+      >
         {t("Copy link")}
       </button>
     </div>

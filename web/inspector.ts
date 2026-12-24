@@ -1,20 +1,18 @@
 import type { Chip } from "./journal-view.ts";
-import { mount, unmount, flushSync, untrack } from "svelte";
-import InspectorSlot from "./InspectorSlot.svelte";
-import InspectorLinks from "./InspectorLinks.svelte";
+import { flushSync } from "svelte";
 import { workspace } from "./workspace.svelte.ts";
-import { pinnedCards } from "./pinned.ts";
-import { annotateAnswer } from "./answer-links.ts";
+import { panels } from "./panels.svelte.ts";
+import type { Citation } from "./journal-view.ts";
 import { icon } from "./icons.ts";
 import { bindPopover, hidePreview } from "../prototype/preview.ts";
 import type { SearchResult } from "../domain/events.ts";
 import type { caseGraph } from "./case-graph.ts";
-import type { Workbench, Drawers } from "./workbench.ts";
+import type { Workbench } from "./workbench.ts";
 import type { composer } from "./composer.ts";
-import type { reportDialog } from "./panels.ts";
+
 import type { InvestigationEvent } from "../domain/events.ts";
 import type { Translate } from "./panel-search.ts";
-import { element as $, button } from "./elements.ts";
+import { element as $ } from "./elements.ts";
 import { eventTitle, eventLabel, connections, impact } from "./events.ts";
 type MethodItem = {
   type: string;
@@ -38,7 +36,7 @@ export type InspectorProps = {
   t: Translate;
   byId: Workbench["byId"];
   caseTitle: (id: string) => string | undefined;
-  annotate?: (body: HTMLElement) => void;
+  sources?: { events: InvestigationEvent[]; citation: Citation };
   pin?: () => void;
   preview?: boolean;
   pinned?: boolean;
@@ -52,33 +50,14 @@ export type InspectorProps = {
   };
 };
 
-// Each surface owns one mount. Methodology borrows the detail panel and
-// temporarily detaches the investigation's nodes, so it needs its own slot.
-function inspectorSlot() {
-  let previous: ReturnType<typeof InspectorSlot> | undefined;
-  let host: HTMLElement | undefined;
-  return (target: HTMLElement, props: InspectorProps) => {
-    if (previous && host === target && target.querySelector("h3"))
-      previous.show(props);
-    else {
-      if (previous) void unmount(previous);
-      target.replaceChildren();
-      host = target;
-      previous = mount(InspectorSlot, { target, props: { initial: props } });
-    }
-    flushSync();
-    return { title: target.querySelector("h3")! };
-  };
-}
-
 export function createInspector({
   view,
   graph,
   t,
   caseTitle,
   money,
-  dialog,
-  drawers,
+
+  reveal,
   prepareCorrection,
   send,
 }: {
@@ -87,15 +66,14 @@ export function createInspector({
   t: Translate;
   caseTitle: (id: string) => string | undefined;
   money: (amount: number) => string;
-  dialog: ReturnType<typeof reportDialog>;
-  drawers: Drawers;
+
+  reveal: (id: string) => void;
   prepareCorrection: ReturnType<typeof composer>["prepareCorrection"];
   send: ReturnType<typeof composer>["send"];
 }) {
   const { current: active, byId, numberFor } = view;
   const { select } = graph;
-  const report = $<HTMLDialogElement>("report"),
-    panel = $("detail");
+
   function description(e: InspectorItem, code: string) {
     return [
       "#" + code,
@@ -106,11 +84,6 @@ export function createInspector({
       .filter(Boolean)
       .join(" · ");
   }
-  const detail = inspectorSlot();
-  const preview = inspectorSlot();
-  const method = inspectorSlot();
-  const sample = inspectorSlot();
-
   function describe(
     e: InspectorItem,
     code: string,
@@ -137,10 +110,6 @@ export function createInspector({
       byId(e.id) === e
         ? active().events
         : undefined;
-    const annotate = events
-      ? (body: HTMLElement) =>
-          untrack(() => annotateAnswer(body, events, citation))
-      : undefined;
     return {
       event: e,
       title,
@@ -150,18 +119,8 @@ export function createInspector({
       byId,
       caseTitle,
       parent,
-      annotate,
+      sources: events ? { events, citation } : undefined,
     };
-  }
-  function renderInspector(
-    body: HTMLElement,
-    e: InspectorItem,
-    code: string,
-    parent?: InvestigationEvent,
-  ) {
-    const render =
-      e.id !== undefined ? sample : body === $("inspector") ? method : preview;
-    return render(body, describe(e, code, parent));
   }
   function chip(id: string): Chip {
     const event = byId(id);
@@ -174,86 +133,90 @@ export function createInspector({
       open(b) {
         if (!byId(id)) return;
         $<HTMLDialogElement>("relations").close();
-        if (report.open) dialog.openReference(b);
-        else drawers.reveal(id);
+        if (panels.reportOpen) panels.openReference(b);
+        else reveal(id);
         select(id);
       },
     };
   }
-  const pinned = pinnedCards(byId, inspectContents);
-  function pinAction(id: string, anchor: HTMLElement) {
+  function refreshPins() {
+    panels.pins = panels.pins.flatMap((pin) => {
+      const item = byId(pin.id);
+      return item ? [{ ...pin, content: inspectContents(item) }] : [];
+    });
+  }
+  function pinAction(id: string, preview = false) {
     return () => {
+      const item = byId(id);
+      if (!item) return;
       workspace.pause();
-      pinned.add(id, anchor);
-      if (anchor === panel) {
-        if (report.contains(panel)) dialog.closeReference();
-        else select(null);
+      panels.pin(
+        id,
+        $(preview ? "citation-preview" : "detail"),
+        inspectContents(item),
+      );
+      if (!preview) {
+        if (panels.inReport) panels.closeReference();
+        select(null);
       }
       hidePreview();
     };
   }
-  function citation(id: string, result?: SearchResult) {
-    // Markdown text nodes are split in place by annotateAnswer.
-    const model = chip(id),
-      b = button("", () => model.open(b)),
-      item = byId(id)!;
-    b.className = "chip citation";
-    b.dataset.node = id;
-    b.dataset.number = model.code;
-    const label = result
-      ? t("Search result") + " · " + result.title
-      : eventTitle(item, t);
-    b.setAttribute("aria-label", "#" + numberFor(id) + " " + label);
-    if (result)
-      b.addEventListener("click", () => {
+  function citation(id: string, result?: SearchResult): Chip {
+    const model = chip(id);
+    if (!result) return model;
+    return {
+      ...model,
+      title: t("Search result") + " · " + result.title,
+      preview: (button) => bindPreview(button, id, result),
+      open(button) {
+        model.open(button);
         const target = Array.from(
           $("inspector").querySelectorAll<HTMLAnchorElement>(":scope > a"),
         ).find((a) => a.href === result.url);
         target?.focus();
         target?.scrollIntoView({ block: "nearest" });
-      });
-    b.innerHTML = model.icon;
-    b.append(numberFor(id));
-    bindPreview(b, id, result);
-    return b;
+      },
+    };
   }
   function bindPreview(b: HTMLElement, id: string, result?: SearchResult) {
-    bindPopover(
+    return bindPopover(
       b,
-      (body: HTMLElement) => {
+      () => {
         if (
           b.classList.contains("point") &&
-          (graph.captured || workspace.playing)
+          (workspace.detail || graph.captured || workspace.playing)
         )
           return;
         const item = byId(id);
-        if (!item || report.contains(panel)) return;
-        preview(body, {
-          ...describe(item, numberFor(id), byId(item.parent)),
-          preview: true,
-          pin: pinAction(id, $("citation-preview")),
-        });
-        return (
-          b.closest<HTMLDialogElement>("dialog[open]") ??
-          (report.open ? report : $("workbench"))
+
+        if (!item || panels.inReport) return;
+        flushSync(
+          () =>
+            (workspace.preview = {
+              ...describe(item, numberFor(id), byId(item.parent)),
+              preview: true,
+              pin: pinAction(id, true),
+            }),
         );
+        return true;
       },
       result,
     );
   }
-  function inspect(e: InvestigationEvent) {
-    const body = $("inspector");
-    if (body.dataset.event !== e.id) $("detail").scrollTop = 0;
-    body.dataset.event = e.id;
-    body.tabIndex = -1;
-    $("detail").hidden = false;
-    const content = inspectContents(e);
-    detail(body, { ...content, pin: pinAction(e.id, panel) });
-    $("connections").hidden = !content.actions?.connections;
+  function inspect(e?: InvestigationEvent) {
+    const reset = workspace.detail?.event.id !== e?.id;
+    flushSync(
+      () =>
+        (workspace.detail = e
+          ? { ...inspectContents(e), pin: pinAction(e.id) }
+          : undefined),
+    );
+    if (reset && e) $("detail").scrollTop = 0;
   }
   function inspectContents(e: InvestigationEvent): InspectorProps {
     const current = active();
-    const writable = !$("compose").hidden;
+    const writable = workspace.actions?.compose;
     const linked = connections(current.events, e.id, view.snapshot);
     return {
       ...describe(e, numberFor(e.id), byId(e.parent)),
@@ -278,40 +241,35 @@ export function createInspector({
       },
     };
   }
-  $("connections").onclick = () => {
-    const id = view.selection();
-    if (id) showConnections(id);
-  };
-  let relations: ReturnType<typeof InspectorLinks> | undefined;
+  function relations(id: string) {
+    return {
+      title: eventTitle(byId(id)!, t),
+      items: connections(active().events, id, view.snapshot),
+      t,
+      chip,
+    };
+  }
   function showConnections(id: string) {
-    $("relations-title").textContent = eventTitle(byId(id)!, t);
-    if (relations) void unmount(relations);
-    const target = $("relationships");
-    target.replaceChildren();
-    relations = mount(InspectorLinks, {
-      target,
-      props: {
-        items: connections(active().events, id, view.snapshot),
-        t,
-        chip,
-      },
-    });
-    flushSync();
+    flushSync(() => (workspace.relations = relations(id)));
     $<HTMLDialogElement>("relations").showModal();
   }
-  $("close-relations").onclick = () =>
-    $<HTMLDialogElement>("relations").close();
-  $("dismiss").onclick = () => {
-    if (report.contains(panel)) return dialog.closeReference();
+  function dismiss() {
+    if (panels.inReport) {
+      panels.closeReference();
+      select(null);
+      return;
+    }
     const id = view.selection();
     select(null);
     document.getElementById("node-" + id)?.focus({ preventScroll: true });
-  };
+  }
 
   return {
-    pinned,
+    refreshPins,
     inspect,
-    renderInspector,
+    describe,
+    dismiss,
+    relations,
     bindPreview,
     chip,
 

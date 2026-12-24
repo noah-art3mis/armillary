@@ -1,14 +1,15 @@
 <script lang="ts">
+  import { methodState } from "../ui/method-state.svelte.ts";
   import { records } from "./session.ts";
-  let id = $state<string>();
-  const item = $derived(id ? records[id] : undefined);
-  export function show(next: string) {
-    id = next;
-  }
+  let { id }: { id: string } = $props();
+  const item = $derived(records[id]);
 </script>
 
 {#if item}
-  <code id="detail-title">
+  <code
+    class="block pr-9"
+    id={methodState.visible ? undefined : "detail-title"}
+  >
     {[item.code, item.label, item.date, item.place].join(" · ")}
   </code>
   <blockquote class="text-[19px]">{item.detail}</blockquote>

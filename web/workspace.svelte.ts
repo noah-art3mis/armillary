@@ -1,3 +1,6 @@
+import { SvelteSet } from "svelte/reactivity";
+import type { InspectorProps, createInspector } from "./inspector.ts";
+import type { destination } from "./navigation.ts";
 import type { LogOptions } from "./journal-view.ts";
 import type { Comparison } from "./reference.ts";
 import type { costSummary } from "./costs.ts";
@@ -38,7 +41,23 @@ function languagePreference() {
   return "auto";
 }
 class Workspace {
-  refreshTokens!: () => void;
+  pending = new SvelteSet<HTMLButtonElement>();
+  route = $state<ReturnType<typeof destination>>("home");
+  back = $state("#start");
+  returning = $state(false);
+  mountGraph!: () => () => void;
+  notesOpen = $state(false);
+  showNotes!: (open: boolean) => void;
+  closeNotes!: () => void;
+  detail = $state.raw<InspectorProps>();
+  preview = $state.raw<InspectorProps>();
+  relations =
+    $state.raw<ReturnType<ReturnType<typeof createInspector>["relations"]>>();
+  describe = $state.raw<ReturnType<typeof createInspector>["describe"]>();
+  dismiss!: () => void;
+  navigate!: () => void;
+  disconnect!: () => void;
+  escape!: (event: KeyboardEvent) => void;
   preference = $state(languagePreference());
   onLanguage!: () => void;
   changeLanguage(value: string) {
@@ -140,6 +159,7 @@ class Workspace {
     this.playback = undefined;
     this.selected = this.budget = undefined;
     this.error = "";
+    this.detail = this.preview = this.relations = undefined;
     this.journal = undefined;
     this.billing = undefined;
     this.comparison = undefined;

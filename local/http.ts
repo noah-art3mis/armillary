@@ -9,7 +9,11 @@ import {
 } from "../adapters/http/browser.ts";
 import { readJson, requestFailed } from "../adapters/http/errors.ts";
 import { benchmark } from "../bench/collections.ts";
-import { createServer } from "node:http";
+import {
+  createServer,
+  type IncomingMessage,
+  type ServerResponse,
+} from "node:http";
 import { once } from "node:events";
 import { join } from "node:path";
 import { json } from "node:stream/consumers";
@@ -18,60 +22,72 @@ import { createProviders } from "../adapters/openrouter/index.ts";
 import { averitecCases, averitecReference } from "../bench/averitec.ts";
 import { openCases } from "../adapters/workspace.ts";
 
-export async function serve({
-  dir,
-  collectionDir = dir,
-  env = process.env,
-  container = false,
-  verifyFetch,
-}: {
+type LocalOptions = {
   dir: string;
   collectionDir?: string;
   env?: NodeJS.ProcessEnv;
-  container?: boolean;
   verifyFetch?: typeof fetch;
-}) {
-  const server = createServer();
-  server.listen(
-    Number(env.ARMILLARY_PORT ?? 0),
-    container ? "0.0.0.0" : "127.0.0.1",
-  );
-  await once(server, "listening");
-  const host = "127.0.0.1:" + (server.address() as AddressInfo).port,
-    origin = "http://" + host;
-  let keys: ReturnType<typeof localKeys>,
-    providers: Awaited<ReturnType<typeof createProviders>>,
-    app: ReturnType<typeof openCases>;
+};
+
+export async function serve({
+  container = false,
+  ...options
+}: LocalOptions & { container?: boolean }) {
+  const local = await openLocal(options);
+  const server = createServer(local.handle);
   try {
-    keys = localKeys(dir, env, verifyFetch);
-    providers = await createProviders({ env: keys.runtime });
-    app = openCases({
-      claimIndex: env.ARMILLARY_CLAIM_INDEX,
-      dir: join(dir, "cases"),
-      defer: true,
-      providers,
-      checkSession(provider) {
-        if (
-          provider === "openrouter" &&
-          Object.values(keys.status).includes("missing")
-        )
-          throw new PublicError(
-            "Live investigations require OpenRouter for the AI model and Exa for web search. Connect both in Settings.",
-          );
-      },
-      research: ({ dir }) =>
-        createResearch({
-          dir,
-          get apiKey() {
-            return keys.runtime.ARMILLARY_EXA_API_KEY;
-          },
-        }),
-    });
+    server.listen(
+      Number((options.env ?? process.env).ARMILLARY_PORT ?? 0),
+      container ? "0.0.0.0" : "127.0.0.1",
+    );
+    await once(server, "listening");
   } catch (error) {
-    server.close();
+    await local.close();
     throw error;
   }
-  server.on("request", async (req, res) => {
+  return {
+    origin: "http://127.0.0.1:" + (server.address() as AddressInfo).port,
+    async close() {
+      server.close();
+      server.closeAllConnections();
+      await local.close();
+    },
+  };
+}
+
+export async function openLocal({
+  dir,
+  collectionDir = dir,
+  env = process.env,
+  verifyFetch,
+}: LocalOptions) {
+  const keys = localKeys(dir, env, verifyFetch);
+  const providers = await createProviders({ env: keys.runtime });
+  const app = openCases({
+    claimIndex: env.ARMILLARY_CLAIM_INDEX,
+    dir: join(dir, "cases"),
+    defer: true,
+    providers,
+    checkSession(provider) {
+      if (
+        provider === "openrouter" &&
+        Object.values(keys.status).includes("missing")
+      )
+        throw new PublicError(
+          "Live investigations require OpenRouter for the AI model and Exa for web search. Connect both in Settings.",
+        );
+    },
+    research: ({ dir }) =>
+      createResearch({
+        dir,
+        get apiKey() {
+          return keys.runtime.ARMILLARY_EXA_API_KEY;
+        },
+      }),
+  });
+  async function handle(req: IncomingMessage, res: ServerResponse) {
+    const host = "127.0.0.1:" + req.socket.localPort;
+    const origin = "http://" + host;
     const reply = (status: number, value?: unknown) =>
       sendJson(res, status, value);
     const deny = () =>
@@ -160,13 +176,6 @@ export async function serve({
     } catch (error) {
       requestFailed(error, res, reply);
     }
-  });
-  return {
-    origin,
-    async close() {
-      server.close();
-      server.closeAllConnections();
-      await app.close();
-    },
-  };
+  }
+  return { handle, close: () => app.close() };
 }

@@ -3,8 +3,7 @@ import { element as $ } from "./elements.ts";
 import { caseUrl, type transport } from "./transport.ts";
 import { workspace } from "./workspace.svelte.ts";
 import { hidePreview } from "../prototype/preview.ts";
-import { clearTokens } from "./tokens.ts";
-import type { homeSky } from "./sky.ts";
+import { flushSync } from "svelte";
 import type { Investigation } from "./workspace.ts";
 import type { View, Selection } from "./workbench.ts";
 export function destination(hash: string, hosted: boolean, imported: boolean) {
@@ -25,42 +24,27 @@ export function closeTransientDialogs() {
   }
 }
 
-export function followLocation(navigate: () => void, disconnect: () => void) {
-  window.onhashchange = () =>
-    location.hash.startsWith("#sign-in=") ? location.reload() : navigate();
-  window.addEventListener("pagehide", disconnect);
-  window.addEventListener("pageshow", (event) => {
-    if (event.persisted) navigate();
-  });
-}
-
 export function navigation({
   api,
   disconnect,
-  navigateSky,
-  showMethodology,
   selection,
   current,
   hosted,
   archive,
   dismiss,
   reset,
-  tokens,
   home,
   showCase,
   error,
 }: {
   api: ReturnType<typeof transport>["api"];
   disconnect(): void;
-  navigateSky: ReturnType<typeof homeSky>;
-  showMethodology(visible: boolean): void;
   selection(): Selection;
   current(): View | undefined;
   hosted(): boolean;
   archive(): Investigation | undefined;
   dismiss(): void;
   reset(): void;
-  tokens(): void;
   home(): Promise<void>;
   showCase(data: Investigation, returnId?: string): void;
   error(message: string): void;
@@ -69,14 +53,12 @@ export function navigation({
   let methodPin: { hash: string; id: string } | undefined;
   async function navigate(data?: Investigation) {
     const selected = selection();
-    const fromCase =
-      !!current() && !$("example").hidden && !$("workbench").hidden;
+    const fromCase = !!current() && workspace.route !== "methodology";
     const returning = methodPin;
     methodPin =
       location.hash === "#methodology" && selected
         ? {
-            hash: document.querySelector<HTMLAnchorElement>("#methodology > a")!
-              .hash,
+            hash: workspace.back,
             id: selected,
           }
         : undefined;
@@ -86,13 +68,13 @@ export function navigation({
     workspace.pause();
     const toCase = route === "case" || route === "archive";
     const toHome = route === "home";
-    const flight = navigateSky?.(
-      toCase && $("home").getClientRects().length > 0,
+    const flight = homeState.navigateSky?.(
+      toCase && homeState.visible,
       fromCase && toHome,
     );
     let revealHome;
     if (fromCase && toHome && flight) {
-      $("workbench").inert = true;
+      workspace.returning = true;
       $("menu").hidePopover();
       revealHome = await flight;
       if (n !== revision) return;
@@ -101,31 +83,25 @@ export function navigation({
     closeTransientDialogs();
     hidePreview();
 
-    $("token-page").hidden = route !== "tokens";
+    workspace.returning = false;
+    workspace.route = route;
     if (route === "tokens") {
       $("menu").hidePopover();
-      $("workbench").hidden = false;
-      showMethodology(false);
-      tokens();
-      $("workbench").inert = true;
+      flushSync();
       window.scrollTo(0, 0);
       return;
     }
     workspace.clear();
-    clearTokens();
-    $("workbench").inert = false;
     $<HTMLDialogElement>("report").close();
 
     $<HTMLDialogElement>("relations").close();
     $("menu").hidePopover();
-    $("detail").hidden = true;
-    $("workbench").hidden = route === "methodology";
-    showMethodology(route === "methodology");
+    flushSync();
     reset();
     homeState.visible = false;
     error("");
     try {
-      if ($("workbench").hidden) return;
+      if (route === "methodology") return;
       if (!toCase) {
         try {
           await home();
@@ -150,7 +126,8 @@ export function navigation({
       if (n === revision) error(e instanceof Error ? e.message : String(e));
     }
   }
-  followLocation(navigate, disconnect);
+  workspace.navigate = navigate;
+  workspace.disconnect = disconnect;
 
   return { navigate, revision: () => revision };
 }

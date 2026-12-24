@@ -1,9 +1,3 @@
-:is(#more, .token-more) {
-  @apply p-[9px] grid place-items-center;
-}
-#menu {
-  @apply w-[min(244px,_calc(100vw_-_32px))] shadow-[0_10px_30px_#0006] max-h-[calc(100dvh_-_80px)] overflow-auto;
-}
 :is(#menu, .token-menu) svg {
   @apply w-[17px] h-[17px] flex-none fill-none stroke-current stroke-[1.7];
   stroke-linecap: round;
@@ -15,12 +9,6 @@
 }
 :is(#menu, .token-menu) :is(button, a, summary):not([hidden]) {
   @apply flex items-center gap-[11px] w-full py-2.5 px-3 cursor-pointer text-ink font-body text-[14px] leading-[1.4] font-normal border-0 text-left no-underline rounded-[5px] bg-transparent;
-}
-#appearance label {
-  @apply py-1 pr-3 pl-10 text-[14px] text-muted;
-}
-#appearance label + label {
-  @apply mt-0;
 }
 summary {
   @apply list-none;
@@ -38,9 +26,6 @@ details[open] > summary::after {
   rotate: 225deg;
   @apply mb-0;
 }
-#appearance summary::after {
-  @apply ms-auto;
-}
 #more:is(:hover, :focus-visible),
 header:has(#menu:popover-open) #more,
 :is(#menu, .token-menu) :is(button, a, summary):is(:hover, :focus-visible),
@@ -55,8 +40,7 @@ select:hover {
   ):not(:disabled) {
   @apply bg-[color-mix(in_srgb,_var(--a)_82%,_white)];
 }
-.entry .chip:hover,
-#connections:hover {
+.entry .chip:hover {
   @apply text-ink;
 }
 @media (prefers-reduced-motion: no-preference) {

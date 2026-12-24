@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { workspace } from "./workspace.svelte.ts";
   import type { InspectorProps } from "./inspector.ts";
   import { caseHash } from "./home.ts";
   import { sourceLink } from "../projections/graph.ts";
   import { displayTime } from "./time.ts";
   import { excerpt } from "./excerpt.ts";
-  import { markdownBody, reportBody, passageTable } from "./report-markdown.ts";
+  import Prose from "./Prose.svelte";
+  import { passageTable } from "./report-markdown.ts";
   import { mediaFor } from "./media.ts";
   import { reportDetail } from "./report-content.ts";
   import InspectorMedia from "./InspectorMedia.svelte";
@@ -13,6 +15,7 @@
   import PinButton from "./PinButton.svelte";
 
   let {
+    titleId,
     event: e,
     title,
     description,
@@ -21,12 +24,12 @@
     byId,
     caseTitle,
     parent,
-    annotate,
+    sources,
     actions,
     pin,
     preview,
     pinned,
-  }: InspectorProps = $props();
+  }: InspectorProps & { titleId?: string } = $props();
   const media = $derived(mediaFor(e));
   const context = $derived(
     !media && e.quote ? excerpt(parent?.detail ?? "", e.quote) : null,
@@ -41,20 +44,19 @@
     e.type === "report" && e.classification ? reportDetail(e) : e.detail,
   );
 
-  function prose(text: string, report = false, citations = false) {
-    return (host: HTMLElement) => {
-      const content = report ? reportBody(text) : markdownBody(text);
-      if (citations) annotate?.(content);
-      host.replaceChildren(...content.childNodes);
-    };
-  }
+  let stopButton = $state<HTMLButtonElement>();
 </script>
 
 {#if pin && preview}<PinButton {pin} label={t("Pin")} />{/if}
 {#if !pinned}<small>{description}</small>{/if}
-<h3 id={pin && !preview ? "detail-title" : undefined}>{title}</h3>
+<h3
+  class="font-body text-[length:inherit] leading-[inherit] font-semibold tracking-[normal] p-0 [&[id=sample-title]]:pr-6"
+  id={titleId ?? (pin && !preview ? "detail-title" : undefined)}
+>
+  {title}
+</h3>
 {#if pin && !preview}<PinButton {pin} label={t("Pin")} />{/if}
-{#if stance}<p class="card-assessment">{stance}</p>{/if}
+{#if stance}<p class="card-assessment text-muted">{stance}</p>{/if}
 
 {#each [["Original ↗", sourceLink(e.url)], [t("Archived ↗"), sourceLink(e.original, true)]] as [label, url]}
   {#if url}<a href={url} target="_blank" rel="noopener noreferrer">
@@ -86,7 +88,7 @@
     ></div>{:else if context}<p>
       {context.before}<mark>{e.quote}</mark>{context.after}
     </p>
-  {:else}<blockquote>{e.quote}</blockquote>{/if}
+  {:else}<blockquote class="[#detail_&]:text-[19px]">{e.quote}</blockquote>{/if}
 {/if}
 {#each results as { result, url }}
   {#if url}<a href={url} target="_blank" rel="noopener noreferrer">
@@ -101,9 +103,10 @@
     </small>
   {/if}
   {#if result.text}<div
-      class="report-body"
-      {@attach prose(result.text)}
-    ></div>{/if}
+      class="report-body flex-[0_0_100%] min-w-0 wrap-anywhere"
+    >
+      <Prose text={result.text} format="markdown" />
+    </div>{/if}
 {/each}
 {#each e.cases ?? [] as id}
   <a href={caseHash(id)}>{caseTitle(id) ?? t("Earlier case") + " " + id}</a>
@@ -113,16 +116,14 @@
 {/if}
 {#if !media && detail && detail !== e.title && !e.results?.length}
   {#if e.type === "report" || e.type === "source" || e.actor === "investigator"}
-    <div
-      class="report-body"
-      {@attach prose(detail, e.type === "report", true)}
-    ></div>
-  {:else}<p
-      {@attach (host) => {
-        host.textContent = detail ?? "";
-        annotate?.(host);
-      }}
-    ></p>{/if}
+    <div class="report-body flex-[0_0_100%] min-w-0 wrap-anywhere">
+      <Prose
+        text={detail}
+        format={e.type === "report" ? "report" : "markdown"}
+        {...sources}
+      />
+    </div>
+  {:else}<p><Prose text={detail} format="plain" {...sources} /></p>{/if}
 {/if}
 {#if actions}
   {#if actions.stop}
@@ -130,6 +131,8 @@
       type="button"
       class="control compact"
       onclick={(event) => actions?.stop?.(event.currentTarget)}
+      disabled={!!stopButton && workspace.pending.has(stopButton)}
+      bind:this={stopButton}
     >
       {t("Stop this thread")}
     </button>

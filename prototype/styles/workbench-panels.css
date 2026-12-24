@@ -1,23 +1,6 @@
-#detail {
-  @apply z-10;
-}
-.map .metadata b {
-  @apply text-accent;
-}
-#detail blockquote {
-  @apply text-[19px];
-}
 @media (max-width: 640px) {
   .graph-controls button {
     @apply py-[7px] px-1.5 text-[11px];
-  }
-  .graph-controls [data-layout] span {
-    @apply hidden;
-  }
-  .point time {
-    @apply text-[9px];
-    @apply normal-case;
-    @apply tracking-[normal];
   }
   .point small {
     @apply text-[9px];
@@ -30,34 +13,8 @@
   }
 }
 
-.point time {
-  @apply hidden;
-}
-#minimap {
-  @apply w-22.5 h-13 p-0.5;
-  @apply cursor-crosshair;
-  @apply bg-paper;
-}
-#minimap svg {
-  @apply w-full h-full;
-}
-#minimap line {
-  @apply stroke-muted;
-}
-#minimap circle {
-  @apply fill-muted;
-}
-#minimap circle.selected {
-  @apply fill-accent;
-}
-#minimap rect {
-  @apply stroke-accent stroke-[1.5] fill-[color-mix(in_srgb,_var(--a)_8%,_transparent)];
-}
 #detail[data-above] {
   @apply pointer-events-none;
-}
-.graph-controls {
-  @apply sticky top-(--header-height) z-12 bg-transparent pointer-events-none pb-2;
 }
 #detail[inert] :is(button, a, #inspector + div) {
   @apply hidden;
@@ -78,24 +35,11 @@ button.quiet:is(:hover, :focus-visible, [aria-expanded="true"]) {
   --notes-width: min(310px, calc(100vw - 32px));
 }
 .notes-slot {
-  @apply top-0 absolute top-[calc(10px_-_var(--tools-height))] right-4 bottom-4 left-auto w-(--notes-width) pointer-events-none z-11;
-}
-#notes {
-  @apply sticky top-4 max-h-[min(100%,_calc(100dvh_-_32px))] border border-line rounded-xl shadow-[0_10px_32px_#0005] overflow-hidden text-ink;
-}
-#notes:not([hidden]) {
-  @apply pointer-events-auto flex flex-col;
-}
-#notes-title {
-  @apply text-[18px];
+  @apply absolute top-[calc(10px_-_var(--tools-height))] right-4 bottom-4 left-auto w-(--notes-width) pointer-events-none z-11;
 }
 :is(#conversation, #node-index) {
-  @apply overflow-auto overscroll-contain border-t border-t-line text-[14px];
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
-}
-#conversation .entry {
-  @apply mx-4;
 }
 @media (min-width: 960px) {
   .canvas:has(#notes:not([hidden])) .left {

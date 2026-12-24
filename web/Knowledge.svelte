@@ -8,8 +8,12 @@
   let dialog: HTMLDialogElement,
     search: HTMLInputElement,
     content: HTMLDivElement;
-  let open = $state(false),
-    query = $state(""),
+  import type { Snippet } from "svelte";
+  let {
+    open = $bindable(false),
+    preview,
+  }: { open?: boolean; preview: Snippet } = $props();
+  let query = $state(""),
     category = $state("All");
   const groups = $derived(
     open && workspace.view && workspace.snapshot
@@ -43,7 +47,7 @@
   function code(id: string) {
     return "#" + workspace.numbers.get(id);
   }
-  function show() {
+  export function show() {
     workspace.pause();
     hidePreview();
     category = "All";
@@ -57,18 +61,16 @@
     dialog.close();
     workspace.onInspect(id);
   }
-  $effect(() => {
-    const button = document.getElementById("view-knowledge")!;
-    button.addEventListener("click", show);
-    return () => button.removeEventListener("click", show);
-  });
 </script>
 
 <dialog
   id="knowledge-view"
   aria-labelledby="knowledge-title"
   bind:this={dialog}
-  onclose={() => {hidePreview(); open = false}}
+  onclose={() => {
+    hidePreview();
+    open = false;
+  }}
   class="w-[900px] max-w-[calc(100vw-24px)] max-h-[calc(100dvh-24px)] flex-col open:flex bg-panel text-ink rounded-xl p-0 overflow-auto border border-line font-body text-[15px]/[1.45] max-[601px]:max-w-screen max-[601px]:max-h-dvh max-[601px]:rounded-none"
 >
   <div
@@ -163,4 +165,5 @@
       {/each}
     </div>
   </div>
+  {#if open}{@render preview()}{/if}
 </dialog>

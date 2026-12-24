@@ -8,47 +8,16 @@
 #example .notes-slot {
   @apply top-[calc(var(--space-1)_-_var(--claim-height,_0px))];
 }
-#example .notes-slot #notes {
-  @apply h-full;
-}
 #example .left {
   @apply grid grid-rows-[minmax(0,_1fr)] h-[calc(_100dvh_-_var(--header-height)_-_var(--tools-height)_-_var(--claim-height,_0px)_)];
 }
 #example .canvas .left .map {
   @apply h-full min-h-0;
 }
-#example .left .minimap-slot {
-  @apply absolute bottom-3 grid grid-cols-[auto_auto] my-0 gap-1;
-}
-#example .left #minimap {
-  @apply col-span-full w-full m-0;
-}
-
 #example
   .edge:is([data-assessment="Refuted"], [data-assessment="contradicts"]) {
   --glow-radius: 3px;
   --glow-strength: 50%;
-}
-#workbench #menu:has(#language-field) {
-  @apply w-max max-w-[calc(100vw_-_2_*_var(--space-4))];
-}
-#menu #advanced:not(:has(> button:not([hidden]))) {
-  @apply hidden;
-}
-#advanced-label::after {
-  @apply ms-auto;
-}
-#menu #advanced button:not([hidden]) {
-  @apply ps-10 wrap-anywhere;
-}
-#language-field {
-  @apply grid grid-cols-[auto_auto_minmax(0,_1fr)] items-center gap-y-(--space-1) gap-x-[11px] py-2.5 px-3 font-body text-[14px] leading-[1.4] font-normal;
-}
-#language-field .select-field {
-  @apply min-w-0;
-}
-#workbench #language {
-  @apply pe-9 w-full;
 }
 .graph-controls
   button.quiet:where(:not(:hover, :focus-visible, [aria-expanded="true"])) {
@@ -59,9 +28,6 @@
   @apply text-accent border-transparent bg-[color-mix(in_srgb,_var(--a)_9%,_var(--panel))];
 }
 @media (min-width: 960px) {
-  #example .graph-controls .control-row {
-    @apply flex-wrap;
-  }
   /* Keep initial fit below the controls and let panned nodes use both sides. */
   #example .canvas .map {
     @apply overflow-visible;

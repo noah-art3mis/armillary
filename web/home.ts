@@ -1,7 +1,6 @@
 import { writable } from "svelte/store";
 import { flushSync } from "svelte";
 import { installIntake } from "./intake.ts";
-import { installBenchmarks } from "./benchmarks.ts";
 import { element as $ } from "./elements.ts";
 import { caseUrl, type transport } from "./transport.ts";
 import { hostedControls, type Hosted } from "./hosted.ts";
@@ -116,13 +115,6 @@ export function installHome(session: HomeSession) {
       homeState.setup?.();
     initial = false;
   }
-  installBenchmarks({
-    hosted: () => account.enabled,
-    api,
-    t,
-    openSample: intake.openSample,
-    busy: () => homeState.submitting,
-  });
   async function refreshSettings() {
     if (!session.current && !homeState.localKeys) return true;
     try {
@@ -188,6 +180,7 @@ export function installHome(session: HomeSession) {
   homeState.actions = {
     showSettings,
     showLibrary,
+    openSample: intake.openSample,
     submit: intake.submit,
     attach: intake.attach,
     deleteAttachment: intake.deleteAttachment,

@@ -1,4 +1,5 @@
-#citation-preview, .pinned-card {
+#citation-preview,
+.pinned-card {
   @apply fixed m-0 inset-auto w-[min(460px,_94vw)] max-h-[min(53dvh,_480px)] overflow-auto p-[var(--space-3,_16px)] text-ink bg-panel border border-line rounded-[var(--radius-control,_6px)] font-body text-[14px] leading-[1.5] font-normal wrap-anywhere overscroll-contain;
   translate: none;
   transition: none;
@@ -13,15 +14,6 @@
 #methodology .chip svg,
 #relationships .chip svg {
   @apply inline-block align-middle mr-1.5 w-4 h-4;
-}
-#methodology #detail {
-  @apply max-h-[min(53dvh,_480px)] overflow-auto;
-}
-#methodology #inspector {
-  @apply outline-none;
-}
-#methodology .canvas {
-  @apply relative;
 }
 #methodology .map[data-view="Pyramid"] .point .glyph svg {
   @apply w-4 h-4;
@@ -39,24 +31,6 @@
 .method-camera button {
   @apply font-mono text-[13px] leading-[normal] font-normal;
 }
-.method-camera [data-camera="minimap"] {
-  @apply w-20 h-12 p-[1px];
-}
-.method-camera svg {
-  @apply w-full h-full;
-}
-.method-camera line {
-  @apply stroke-muted;
-}
-.method-camera circle {
-  @apply fill-muted;
-}
-.method-camera circle.selected {
-  @apply fill-accent;
-}
-.method-camera rect {
-  @apply stroke-accent fill-none;
-}
 #methodology .map .point[data-kind="Idea"] .metadata {
   @apply text-accent;
 }
@@ -69,8 +43,5 @@
 @media (max-width: 850px) {
   .method-camera button {
     @apply p-1.5;
-  }
-  .method-camera [data-camera="minimap"] {
-    @apply w-14 h-9;
   }
 }

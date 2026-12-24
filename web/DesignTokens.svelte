@@ -1,21 +1,35 @@
 <script lang="ts">
+  import {
+    caseTab,
+    caseQuery,
+    datasetTab,
+    reportLink,
+    costControl,
+    readMore,
+  } from "./sheet-controls.ts";
   import { labels } from "../ui/labels.svelte.ts";
   import { onMount } from "svelte";
   import type { auditControls } from "./tokens.ts";
-  import type { RenderInspector } from "./token-examples.ts";
-  import TokenControlCopy from "./TokenControlCopy.svelte";
+  import type { Describe } from "./token-examples.ts";
+  import {
+    moreButton,
+    menuAction,
+    notesButton,
+    branchButton,
+    zoomButton,
+    reportButton,
+  } from "../ui/Actions.svelte";
   import TokenExamples from "./TokenExamples.svelte";
-  import { caseTab, caseQuery } from "./sheet-controls.ts";
   import { icon, nodeTypes } from "./icons.ts";
   import { label, number } from "./events.ts";
 
   let {
     container,
-    renderInspector,
+    describe,
     auditControls: auditMountedControls,
   }: {
     container: HTMLElement;
-    renderInspector: RenderInspector;
+    describe: Describe;
     auditControls: typeof auditControls;
   } = $props();
 
@@ -42,10 +56,12 @@
     "--space-6",
     "--radius-control",
   ];
-  const swatches: HTMLSpanElement[] = [];
-  const fonts: HTMLElement[] = [];
-  const samples: Record<string, HTMLElement> = {};
+  const swatches = $state<HTMLSpanElement[]>([]);
+  const fonts = $state<HTMLElement[]>([]);
+  const samples = $state<Record<string, HTMLElement>>({});
   let active = $state(true);
+  let closedExample = $state(false);
+  let openExample = $state(true);
   let audit = $state.raw<ReturnType<typeof auditControls>>();
   let values = $state.raw<Record<string, string>>({});
   let paint = $state.raw<string[]>([]);
@@ -81,13 +97,15 @@
   <button class={style} type="button">{@html icon(kind)}{text}</button>
 {/snippet}
 
-<h2>{labels.t("Design tokens")}</h2>
-<section class="token-audit">
+<h2 class="col-span-full">{labels.t("Design tokens")}</h2>
+<section
+  class="grid token-audit col-span-full grid-cols-[1fr_auto] items-center"
+>
   <h3>Style check</h3>
   <button type="button" class="control compact" onclick={checkControls}>
     Check again
   </button>
-  <div role="status">
+  <div class="col-span-full" role="status">
     {#if audit}
       <strong>
         {audit.differences.length} mismatched · {audit.checked}
@@ -100,8 +118,8 @@
       {#if audit.differences.length}
         <ul>
           {#each audit.differences as { name, variant, changes }}
-            <li>
-              <code>{name} · {variant}</code>
+            <li class="py-2 mt-2 border-t border-line">
+              <code class="text-accent">{name} · {variant}</code>
               {#each changes as { property, actual, expected } (property)}
                 <p>{property} · {actual} → {expected}</p>
               {/each}
@@ -110,7 +128,7 @@
         </ul>
       {/if}
       {#if audit.unclassified.length}
-        <details>
+        <details class="py-2 mt-2 border-t border-line">
           <summary>
             Review controls without a shared style ({audit.unclassified.length})
           </summary>
@@ -121,8 +139,10 @@
   </div>
 </section>
 
-<section class="token-controls">
-  <h3>Controls</h3>
+<section
+  class="grid token-controls col-span-full [&>div]:flex [&>div]:items-center [&>div]:gap-2 [&>div]:flex-wrap min-[960px]:[&>div]:content-start [&_code]:flex-[0_0_15rem] max-[761px]:[&_code]:basis-full min-[960px]:[&_code]:basis-full min-[960px]:grid-cols-2 min-[960px]:gap-y-5 min-[960px]:gap-x-6"
+>
+  <h3 class="min-[960px]:col-span-full">Controls</h3>
   <div>
     <code>{token("--control-height")}</code>
     <button type="button" class="control primary" bind:this={samples.primary}>
@@ -163,7 +183,7 @@
   </div>
   <div>
     <code>{token("--control-height")}</code>
-    <button type="button" class="dataset-tab" bind:this={samples.datasetTab}>
+    <button type="button" class={datasetTab} bind:this={samples.datasetTab}>
       AVeriTeC
     </button>
   </div>
@@ -178,7 +198,7 @@
       aria-label={labels.t("Search this case")}
       bind:this={samples.caseQuery}
     />
-    <button type="button" class="read-more" bind:this={samples.readMore}>
+    <button type="button" class={readMore} bind:this={samples.readMore}>
       {labels.t("Read more")}
     </button>
   </div>
@@ -187,7 +207,7 @@
     <button type="button" class="control compact" bind:this={samples.compact}>
       {labels.t("Replay")}
     </button>
-    <button type="button" class="control compact cost" bind:this={samples.cost}>
+    <button type="button" class={costControl} bind:this={samples.cost}>
       $0.00
     </button>
 
@@ -207,6 +227,7 @@
     <code>{token("--a")}</code>
     <input
       type="checkbox"
+      class="font-body text-[14px]/[1.4] accent-accent"
       placeholder={labels.t("Use guest credits")}
       aria-label={labels.t("Use guest credits")}
       checked
@@ -233,7 +254,7 @@
     </button>
     <button
       type="button"
-      class="control compact primary report-link"
+      class={[reportLink, "w-full"]}
       bind:this={samples.report}
     >
       {labels.t("Open report")}
@@ -247,42 +268,53 @@
   </div>
   <div>
     <code>Quiet</code>
-    <TokenControlCopy id="notes-toggle" expanded={false} />
-    <TokenControlCopy id="notes-toggle" expanded={true} />
-    <TokenControlCopy id="branches-toggle" />
+    {@render notesButton(closedExample, {
+      onclick: () => (closedExample = !closedExample),
+    })}
+    {@render notesButton(openExample, {
+      onclick: () => (openExample = !openExample),
+    })}
+    {@render branchButton(false)}
   </div>
   <div>
     <code>Icon only</code>
-    <TokenControlCopy id="more" className="token-more" />
+    {@render moreButton({})}
     <button
       type="button"
       aria-label={labels.t("Pin")}
       data-pin=""
+      class="relative inset-auto leading-none [&>svg]:size-4.5"
       bind:this={samples.pin}
     >
       {@html icon("pin")}
     </button>
-    <button type="button" class="close" aria-label={labels.t("Close")}></button>
+    <button
+      type="button"
+      class="close relative inset-auto"
+      aria-label={labels.t("Close")}
+    ></button>
   </div>
   <div>
     <code>Zoom</code>
     <div class="zoom-tools token-zoom">
-      <TokenControlCopy id="zoom-out" />
-      <TokenControlCopy id="zoom-in" />
+      {@render zoomButton("out")}
+      {@render zoomButton("in")}
     </div>
   </div>
   <div>
     <code>{labels.t("Menu")}</code>
-    <div class="token-menu">
-      <TokenControlCopy id="settings-toggle" />
-      <TokenControlCopy id="save" />
-      <TokenControlCopy id="menu-library" />
+    <div
+      class="token-menu min-[960px]:flex min-[960px]:flex-wrap min-[960px]:[&_button]:w-auto"
+    >
+      {@render menuAction("settings")}
+      {@render menuAction("save")}
+      {@render menuAction("library")}
     </div>
   </div>
   <div>
     <code>Report</code>
-    <TokenControlCopy id="dismiss-report" />
-    <TokenControlCopy id="copy-report" />
+    {@render reportButton("dismiss")}
+    {@render reportButton("copy")}
   </div>
   <div>
     <code>Citation</code>
@@ -293,38 +325,48 @@
   <div>
     <code>Disclosure</code>
     <details>
-      <summary>{labels.t("View errors")}</summary>{labels.t("Unavailable")}
+      <summary class="cursor-pointer text-accent">
+        {labels.t("View errors")}
+      </summary>{labels.t("Unavailable")}
     </details>
   </div>
 </section>
 
-<TokenExamples {renderInspector} />
+<TokenExamples {describe} />
 
-<section class="token-colors">
-  <h3>Palette</h3>
+<section
+  class="grid token-colors col-span-full grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))]"
+>
+  <h3 class="col-span-full">Palette</h3>
   {#each colors as [name, title], i (name)}
     <div>
-      <span style:background-color={"var(" + name + ")"} bind:this={swatches[i]}
+      <span
+        class="block h-(--control-height) border border-line rounded-(--radius-control) mb-2"
+        style:background-color={"var(" + name + ")"}
+        bind:this={swatches[i]}
       ></span>
       <strong>{title}</strong><code>{name}</code><code>{paint[i]}</code>
     </div>
   {/each}
 </section>
-<section class="token-type">
+<section class="grid token-type">
   <h3>Typography</h3>
   {#each typography as [name, tag, text], i (name)}
     <div>
       <svelte:element this={tag} bind:this={fonts[i]}>{text}</svelte:element>
-      <code>{name} · {fontDetails[i]}</code>
+      <code class="mt-1">{name} · {fontDetails[i]}</code>
     </div>
   {/each}
 </section>
-<section class="token-space">
+<section class="grid token-space">
   <h3>Spacing and corners</h3>
   {#each spacing as name (name)}
-    <div>
+    <div
+      class="grid grid-cols-[minmax(0,1fr)_var(--space-6)_4em] gap-4 items-center"
+    >
       <code>{name}</code>
       <span
+        class="h-4 bg-accent"
         style:border-radius={name === "--radius-control"
           ? "var(" + name + ")"
           : undefined}
@@ -336,12 +378,16 @@
     </div>
   {/each}
 </section>
-<section class="type-icons">
-  <h3>Node icons</h3>
+<section class="type-icons col-span-full flex items-center flex-wrap">
+  <h3 class="w-full">Node icons</h3>
   {#each nodeTypes as type (type)}
-    <span>{@html icon(type)}{label({ type })}</span>
+    <span class="flex items-center gap-2">
+      {@html icon(type)}{label({ type })}
+    </span>
   {/each}
   {#each ["supports", "contradicts"] as type (type)}
-    <span>{@html icon("finding", type)}{"Finding · " + type}</span>
+    <span class="flex items-center gap-2">
+      {@html icon("finding", type)}{"Finding · " + type}
+    </span>
   {/each}
 </section>

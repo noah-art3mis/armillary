@@ -1,5 +1,5 @@
 import { tagline } from "./ui/identity.ts";
-import { defineConfig } from "vite";
+import { defineConfig, type UserConfig } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import tailwind from "@tailwindcss/vite";
 import { readFileSync } from "node:fs";
@@ -79,30 +79,42 @@ export const page = (html: string) =>
     );
 
 export const plugins = () => [svelte({ configFile: false }), tailwind()];
-export default defineConfig({
-  plugins: [
-    ...plugins(),
-    {
-      name: "armillary-prototype",
-      apply: "serve",
-      configureServer(server) {
-        server.middlewares.use((req, _res, next) => {
-          if (req.url?.split("?")[0] === "/")
-            req.url = "/ui/index.html" + req.url.slice(1);
-          next();
-        });
-      },
-      transformIndexHtml: {
-        order: "pre",
-        handler(html) {
-          return page(html)
-            .replace("<!-- HEAD -->", () => "<style>" + fonts + "</style>")
-            .replace(
-              "<!-- ENTRY -->",
-              '<script type="module" src="/prototype/main.ts"></script>',
-            );
+export default defineConfig(async ({ mode }): Promise<UserConfig> => {
+  const target =
+    mode === "live" ? "web" : mode === "replay" ? "replay" : "prototype";
+  return {
+    cacheDir: "node_modules/.vite/" + target,
+    server: { host: "127.0.0.1", cors: false },
+    plugins: [
+      ...plugins(),
+      target === "web" &&
+        (await import("./local/development.ts")).developmentApi(),
+      {
+        name: "armillary-client",
+        apply: "serve",
+        configureServer(server) {
+          server.middlewares.use((req, _res, next) => {
+            if (req.url?.split("?")[0] === "/")
+              req.url = "/ui/index.html" + req.url.slice(1);
+            next();
+          });
+        },
+        transformIndexHtml: {
+          order: "pre",
+          handler(html) {
+            return page(html)
+              .replace(
+                "<body>",
+                target === "replay" ? "<body data-offline>" : "<body>",
+              )
+              .replace("<!-- HEAD -->", () => "<style>" + fonts + "</style>")
+              .replace(
+                "<!-- ENTRY -->",
+                '<script type="module" src="/' + target + '/main.ts"></script>',
+              );
+          },
         },
       },
-    },
-  ],
+    ],
+  };
 });

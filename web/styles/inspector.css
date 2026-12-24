@@ -1,46 +1,23 @@
 :is(#inspector, .token-inspector) {
   @apply flex flex-wrap gap-2.5 items-baseline outline-none;
 }
-:is(#inspector, .token-inspector) :is(h3, p, small, code, blockquote),
-:is(#inspector, .token-inspector) > .media-inspector {
+:is(#inspector, .token-inspector) :is(h3, p, small, code, blockquote) {
   @apply basis-full min-w-0;
 }
-:is(#inspector, .token-inspector) :is(a, button),
-#relationships button {
+:is(#inspector, .token-inspector) :is(a, button) {
   @apply max-w-full whitespace-normal text-left;
 }
 :is(#inspector, .token-inspector) p {
   @apply whitespace-pre-wrap;
 }
-:is(#inspector, .token-inspector) small,
-#relationships small {
+:is(#inspector, .token-inspector) small {
   @apply text-muted;
-}
-#relationships small {
-  @apply block mt-3.5;
-}
-.connection-group {
-  @apply grid basis-full min-w-0 justify-items-start gap-1;
-}
-.connection-group .chip {
-  @apply wrap-anywhere;
 }
 mark {
   @apply bg-accent text-paper;
 }
-#workbench #detail,
-#workbench #citation-preview {
-  @apply border-line;
-}
 #detail #inspector > small:first-child {
   @apply pr-(--control-height);
-}
-:is(#inspector, .token-inspector) > h3 {
-  font: inherit;
-  @apply font-semibold tracking-[normal] p-0;
-}
-.card-assessment {
-  @apply text-muted;
 }
 .passage-table {
   @apply min-w-0 max-w-full overflow-x-auto;

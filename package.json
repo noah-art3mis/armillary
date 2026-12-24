@@ -6,7 +6,9 @@
   "scripts": {
     "build": "node build.ts",
     "test": "vitest run",
-    "dev": "vite --host 127.0.0.1",
+    "dev": "vite --configLoader native",
+    "dev:live": "vite --configLoader native --mode live",
+    "dev:replay": "vite --configLoader native --mode replay",
     "test:bench": "vitest run bench/ replay/ adapters/research/documents.test.ts adapters/research/pdf-env.test.ts",
     "check:durable": "vitest run checks/durable-airport.test.ts",
     "start": "npm run build:local && node --env-file-if-exists=.env local/start.ts",

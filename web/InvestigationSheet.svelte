@@ -17,7 +17,7 @@
   });
 
   import { caseTab, caseQuery } from "./sheet-controls.ts";
-  import { previewText } from "./read-more.ts";
+  import Excerpt from "./Excerpt.svelte";
   import { tick } from "svelte";
   import { Tabs } from "bits-ui";
   import { SvelteSet } from "svelte/reactivity";
@@ -33,9 +33,9 @@
 
   let { inspect }: { inspect: (id: string) => void } = $props();
   let tab = $state("log");
-  const reading = new Set<string>();
+  const reading = new SvelteSet<string>();
   let query = $state("");
-  let open = $state(false);
+  const open = $derived(workspace.notesOpen);
   let t = $state.raw<Translate>((s) => s);
   let cards = $state.raw<Cards>({});
   let investigation = $state.raw<Pick<Investigation, "id" | "events">>();
@@ -47,10 +47,6 @@
     tab = "log";
     query = "";
     cursor = -1;
-  }
-
-  export function draw() {
-    open = !document.getElementById("notes")!.hidden;
   }
 
   export function update(
@@ -68,7 +64,6 @@
     cards = index;
     selected = selection;
     t = translate;
-    draw();
   }
 
   const term = $derived(fold(query));
@@ -100,14 +95,10 @@
 </script>
 
 {#snippet card(item: Match)}
-  <div
-    class="case-row"
-    {@attach (row) =>
-      previewText(row.querySelector(".excerpt")!, t, row, reading, item.id)}
-  >
+  <Excerpt {t} {reading} id={item.id} row>
     <button
       type="button"
-      class="chip case-match"
+      class="chip case-match grid gap-[3px] text-left whitespace-normal wrap-anywhere flex-none h-auto w-full p-0 m-0 border-0 font-body text-[14px]/[1.45] font-normal"
       data-node={item.id}
       aria-pressed={selected === item.id}
       onclick={() => choose(item)}
@@ -120,7 +111,7 @@
       <span class="excerpt">
         {#if item.update}<span class="text-(--muted)">
             {item.title}
-          </span>{:else}<strong>{item.title}</strong>{/if}
+          </span>{:else}<strong class="text-accent">{item.title}</strong>{/if}
         {#if item.detail && item.detail !== item.title}<span
             class="text-(--muted)"
           >
@@ -128,7 +119,7 @@
           </span>{/if}
       </span>
     </button>
-  </div>
+  </Excerpt>
 {/snippet}
 
 {#snippet matches()}
@@ -136,7 +127,7 @@
     {#key tab + term}
       <div
         data-nodes={nodes || undefined}
-        class="case-results flex min-h-0 flex-1 flex-col overflow-auto px-3.5 [scrollbar-width:thin]"
+        class="case-results min-w-0 overflow-x-hidden wrap-anywhere flex min-h-0 flex-1 flex-col overflow-auto px-3.5 [scrollbar-width:thin]"
       >
         {#if term || !results.matches.length}
           <output class="text-[13px] text-(--muted)">
@@ -149,6 +140,7 @@
           {#each results.sections as { type, name, items } (type)}
             <details class="flex-none" open={!!term || expanded.has(type)}>
               <summary
+                class="flex items-center gap-2 cursor-pointer font-body text-[11px]/[1.4] font-medium text-muted uppercase tracking-[0.08em] pt-[9px] pb-0 px-1 hover:text-accent focus-visible:text-accent"
                 data-kind={name}
                 onclick={(event) => {
                   if (term) return;
@@ -156,8 +148,8 @@
                   if (!expanded.delete(type)) expanded.add(type);
                 }}
               >
-                <strong>{name}</strong>
-                <span>
+                <strong class="font-medium text-inherit">{name}</strong>
+                <span class="me-auto font-mono text-inherit">
                   {items.length}
                 </span>
               </summary>
@@ -220,6 +212,7 @@
   <Tabs.Content value="log" class="flex min-h-0 flex-1 flex-col">
     <div
       id="conversation"
+      class="min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain border-t border-line text-[14px] wrap-anywhere flex-1 min-h-0"
       bind:this={conversation}
       data-view={workspace.logStyle}
       data-case={workspace.view?.id}

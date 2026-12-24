@@ -71,7 +71,7 @@
 
 <h3
   id="report-title"
-  class="leading-[1.17] text-inherit"
+  class="mt-0 pr-9 leading-[1.17] text-inherit"
   hidden={!content?.report.headline}
 >
   {content?.report.headline ?? ""}

@@ -1,14 +1,14 @@
 import { element as $ } from "../web/elements.ts";
 
 // The preview never selects a node or steals focus from the workbench.
-export function nodePreview(detail: HTMLElement, render: (id: string) => void) {
+export function nodePreview(
+  state: { inspecting(): boolean; previewing(): boolean; display(): void },
+  render: (id: string, above: boolean) => void,
+) {
   let timer: ReturnType<typeof setTimeout>;
   function clear() {
     clearTimeout(timer);
-    if (!detail.inert) return;
-    detail.hidden = true;
-    detail.inert = false;
-    delete detail.dataset.above;
+    if (state.previewing()) state.display();
   }
   function bind(records: object) {
     for (const id of Object.keys(records)) {
@@ -17,20 +17,18 @@ export function nodePreview(detail: HTMLElement, render: (id: string) => void) {
         if (
           e.pointerType === "touch" ||
           e.buttons ||
-          !detail.hidden ||
+          state.inspecting() ||
           document.querySelector("#skip:not([hidden]),:modal")
         )
           return;
         timer = setTimeout(() => {
           if (
             !node.isConnected ||
-            !detail.hidden ||
+            state.inspecting() ||
             document.querySelector(":modal")
           )
             return;
-          detail.inert = true;
-          detail.dataset.above = String(node.dataset.below === "false");
-          render(id);
+          render(id, node.dataset.below === "false");
         }, 550);
       };
       node.onpointerleave = clear;
@@ -44,24 +42,23 @@ export function hidePreview() {
   $("citation-preview").hidePopover();
 }
 
-// The renderer supplies content and its top-layer host. Graph cards share
+// The renderer signals when its content is ready to measure. Graph cards share
 // positioning, touch handling and pointer transfer with report citations.
 export function bindPopover(
   b: HTMLElement,
-  render: (body: HTMLDivElement) => HTMLElement | null | undefined,
+  render: () => boolean | undefined,
   result?: { url?: string },
 ) {
+  const lifecycle = new AbortController();
+  const { signal } = lifecycle;
   const card = b.classList.contains("point");
   const show = () => {
-    if (card && (!$("detail").hidden || document.querySelector(":modal")))
-      return;
-    const body = document.createElement("div");
-    body.className = "token-inspector";
-    const host = render(body);
-    if (!host) return;
+    if (card && document.querySelector(":modal")) return;
     const pop = $("citation-preview");
-    if (pop.parentNode !== host) host.append(pop);
-    pop.replaceChildren(body);
+    const body = pop.querySelector<HTMLDivElement>(
+      ":scope > .token-inspector",
+    )!;
+    if (!render()) return;
     const r = b.getBoundingClientRect();
     const area = card ? b.closest(".canvas") : null;
     const topEdge = Math.max(
@@ -102,34 +99,40 @@ export function bindPopover(
         8,
         above ? Math.ceil(r.top) - pop.offsetHeight : Math.floor(r.bottom),
       ) + "px";
-    body.addEventListener("focusout", (e) => {
-      const next = e.relatedTarget as Node | null;
-      if (!pop.contains(next) && !b.contains(next)) hidePreview();
-    });
     pop.onpointerleave = (e) => {
       if (!b.contains(e.relatedTarget as Node | null)) hidePreview();
     };
   };
   // Closing an inspector can uncover a card beneath a stationary pointer.
-  b.addEventListener(card ? "pointermove" : "pointerenter", (e) => {
-    if (
-      !e.buttons &&
-      e.pointerType !== "touch" &&
-      !(card && $("citation-preview").matches(":popover-open"))
-    )
-      show();
-  });
-  if (!card) b.onfocus = show;
-  b.onblur = b.onpointerleave = (e: FocusEvent | PointerEvent) => {
+  b.addEventListener(
+    card ? "pointermove" : "pointerenter",
+    (e) => {
+      if (
+        !e.buttons &&
+        e.pointerType !== "touch" &&
+        !(card && $("citation-preview").matches(":popover-open"))
+      )
+        show();
+    },
+    { signal },
+  );
+  if (!card) b.addEventListener("focus", show, { signal });
+  const leave = (e: FocusEvent | PointerEvent) => {
     if (!$("citation-preview").contains(e.relatedTarget as Node | null))
       hidePreview();
   };
+  b.addEventListener("blur", leave, { signal });
+  b.addEventListener("pointerleave", leave, { signal });
   if (card) {
-    b.addEventListener("pointermove", (event) => {
-      if (event.buttons) hidePreview();
-    });
+    b.addEventListener(
+      "pointermove",
+      (event) => {
+        if (event.buttons) hidePreview();
+      },
+      { signal },
+    );
   } else {
-    b.addEventListener("pointerdown", hidePreview);
-    b.addEventListener("click", hidePreview);
+    b.addEventListener("pointerdown", hidePreview, { signal });
   }
+  return () => lifecycle.abort();
 }

@@ -1,9 +1,9 @@
 <script lang="ts">
+  import { workspace } from "./workspace.svelte.ts";
   import { labels } from "../ui/labels.svelte.ts";
   import { onDestroy } from "svelte";
   import { homeState } from "./home-state.svelte.ts";
   import { transfers } from "./transfers.svelte.ts";
-  import BenchmarkPicker from "./BenchmarkPicker.svelte";
   import { library, caseHash, type Summary } from "./home.ts";
   import { thumbnail } from "./thumbnail.ts";
   import { icon } from "./icons.ts";
@@ -54,14 +54,14 @@
   }
   function remove(button: HTMLButtonElement) {
     const id = pending;
-    if (!id || button.disabled) return;
+    if (!id || workspace.pending.has(button)) return;
     deletion.hidePopover();
     $library?.remove(button, id);
   }
+  let confirmButton = $state<HTMLButtonElement>();
 </script>
 
 <svelte:window onresize={() => deletion.hidePopover()} />
-<BenchmarkPicker />
 
 <dialog
   id="saved"
@@ -144,7 +144,11 @@
     onclick={() => saved.close()}
     hidden={homeState.visible}
   >
-    <svg aria-hidden="true" viewBox="0 0 24 24">
+    <svg
+      class="justify-self-center size-6 stroke-current fill-none stroke-[1.75]"
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+    >
       <path d="M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0M8.5 12h7M12 8.5v7" />
     </svg>{labels.t("New investigation")}
   </a>
@@ -191,6 +195,7 @@
   </p>
   <div
     id="delete-case"
+    class="floating-card"
     bind:this={deletion}
     onbeforetoggle={(event) => {
       if (event.newState === "closed") pending = undefined;
@@ -221,6 +226,8 @@
       <button
         class="control danger"
         id="confirm-delete"
+        disabled={!!confirmButton && workspace.pending.has(confirmButton)}
+        bind:this={confirmButton}
         onclick={(event) => remove(event.currentTarget)}
       >
         {labels.t("Delete")}

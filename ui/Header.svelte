@@ -1,11 +1,11 @@
 <script lang="ts">
+  import { moreButton, menuAction } from "./Actions.svelte";
   import { labels } from "./labels.svelte.ts";
-  import LibraryIcon from "../web/LibraryIcon.svelte";
+
   import { icon } from "../web/icons.ts";
   import type { Snippet } from "svelte";
   import Byline from "./Byline.svelte";
-  import original from "../prototype/assets/original.svg?raw";
-  import horizon from "../prototype/assets/horizon.svg?raw";
+  import Brand from "./Brand.svelte";
   import { observeChrome, type Logo } from "../prototype/chrome.ts";
   import { onMount, untrack } from "svelte";
   let {
@@ -23,8 +23,11 @@
     readonly,
     canReplay,
     canExport,
+    download,
     replay,
     showLibrary,
+    showBenchmarks,
+    logo = $bindable<Logo>(),
     showSettings,
     home = false,
     configured = false,
@@ -35,7 +38,7 @@
     status?: Snippet;
     transfer?: typeof import("../web/transfers.svelte.ts").transfers;
     t?: (key: string) => string;
-    spending?: string;
+    spending?: Snippet;
     onReplay?: () => void;
     preference?: string;
     onLanguage?: (value: string) => void;
@@ -44,6 +47,9 @@
     readonly?: boolean;
     canReplay?: boolean;
     canExport?: boolean;
+    download?: string;
+    showBenchmarks?: () => void;
+    logo?: Logo;
     showLibrary?: () => void;
     showSettings?: () => void;
     home?: boolean;
@@ -59,7 +65,7 @@
   let advanced = $state<HTMLDetailsElement>();
   const live = $derived(!!status && !replay);
   let menu: HTMLElement;
-  let logo = $state<Logo>(untrack(() => initialLogo ?? "Original"));
+  logo ??= untrack(() => initialLogo ?? "Original");
   let dark = $state(
     typeof document !== "undefined" &&
       document.body.classList.contains("antares"),
@@ -76,26 +82,15 @@
 
 <header
   class={[
-    "flex flex-wrap items-center gap-2 py-3",
-    live ? "pl-4 pr-(--header-end) md:pl-6" : "justify-between px-4 md:px-6",
+    "bg-panel border-b border-b-line border-t-2 border-t-accent flex flex-wrap items-center gap-2 py-3",
+    live
+      ? "relative z-20 has-[:popover-open]:z-auto justify-start pl-4 pr-(--header-end) md:pl-6"
+      : "sticky top-0 z-15 justify-between px-4 md:px-6",
     replay &&
       "grid grid-cols-[1fr_minmax(0,1fr)_1fr] max-[959px]:grid-cols-[1fr_3fr_1fr]",
   ]}
 >
-  <h1 class={replay && "max-[959px]:text-[0px]"}>
-    <a href="#start" class="flex items-center gap-2">
-      <span id="symbol" class={replay && "max-[760px]:[&_svg]:w-[23px]"}>
-        {@html logo === "Original" ? original : horizon}
-      </span>Armillary
-    </a>
-    {#if live}
-      <span
-        class="beta-label absolute left-[calc(100%+var(--space-2))] bottom-[calc(var(--wordmark-size)*0.7)] font-mono text-[11px]/[1.4] font-medium tracking-[0.07em] uppercase py-0.5 px-[7px] border rounded-(--radius-control) text-accent wrap-normal"
-      >
-        Beta
-      </span>{/if}
-  </h1>
-
+  {#if !home || !live}<Brand {logo} replay={!!replay} />{/if}
   {@render status?.()}
   <nav
     class={[
@@ -106,18 +101,11 @@
     {#if !live}<Byline compact={!!replay} />{/if}
 
     {#if live}
-      <!-- svelte-ignore a11y_consider_explicit_label (label supplied by the controller before display) -->
-      <button
-        hidden={!spending}
-        id="spent"
-        class="control compact cost"
-        aria-describedby="cost-details"
-      >
-        {spending}
-      </button>
+      {@render spending?.()}
     {:else}
       <button
         id="share"
+        class="[&:not([hidden])]:flex items-center gap-2"
         hidden={!replay?.visible}
         aria-haspopup="dialog"
         onclick={replay?.share}
@@ -132,26 +120,21 @@
           stroke-width="1.7"
         >
           <path d="M12 15V3m-5 5 5-5 5 5M4 12v8h16v-8" />
-        </svg><span>{replay?.shareLabel ?? "Share"}</span>
+        </svg><span class="max-[761px]:sr-only">
+          {replay?.shareLabel ?? "Share"}
+        </span>
       </button>
     {/if}
-    <button popovertarget="menu" aria-label={labels.t("Menu")} id="more">
-      <svg
-        aria-hidden="true"
-        width="20"
-        height="20"
-        viewBox="0 0 20 20"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.6"
-        stroke-linecap="round"
-      >
-        <path d="M2 4h16M2 10h16M2 16h16" />
-      </svg>
-    </button>
+    {@render moreButton({ id: "more", popovertarget: "menu" })}
   </nav>
   <nav
     id="menu"
+    class={[
+      "bg-panel text-ink border border-line rounded-lg fixed top-15 bottom-auto left-auto p-1.5 shadow-[0_10px_30px_#0006] max-h-[calc(100dvh_-_80px)] overflow-auto",
+      live
+        ? "right-4 min-[960px]:right-(--header-end) w-max max-w-[calc(100vw-2*var(--space-4))]"
+        : "right-4 w-[min(244px,_calc(100vw_-_32px))]",
+    ]}
     popover
     bind:this={menu}
     ontoggle={(e) => {
@@ -174,21 +157,17 @@
     </a>
 
     {#if live}
-      <button
-        hidden={!canExport}
-        id="save"
-        onclick={() => transfer?.save(false)}
-      >
-        {@html icon("save")}{labels.t("Export data")}
-      </button>
-      <button
-        id="menu-library"
-        aria-haspopup="dialog"
-        aria-controls="saved"
-        onclick={showLibrary}
-      >
-        <LibraryIcon /><span>{labels.t("Saved investigations")}</span>
-      </button>
+      {@render menuAction("save", {
+        hidden: !canExport,
+        id: "save",
+        onclick: () => transfer?.save(false),
+      })}
+      {@render menuAction("library", {
+        id: "menu-library",
+        "aria-haspopup": "dialog",
+        "aria-controls": "saved",
+        onclick: showLibrary,
+      })}
       <button
         hidden={!canReplay}
         id="replay"
@@ -225,17 +204,25 @@
         hidden={hosted}
       >
         {@html icon("tokens")}{labels.t("Design tokens")}
-      </a><button id="settings-toggle" onclick={showSettings}>
-        {@html icon("settings")}
-        {labels.t("Settings")}
-      </button>
-      <details id="advanced" bind:this={advanced}>
-        <summary id="advanced-label">
+      </a>{@render menuAction("settings", {
+        id: "settings-toggle",
+        onclick: showSettings,
+      })}
+      <details
+        id="advanced"
+        class="not-has-[>button:not([hidden])]:hidden [&>button]:ps-10 [&>button]:wrap-anywhere"
+        bind:this={advanced}
+      >
+        <summary id="advanced-label" class="after:ms-auto">
           {@html icon("advanced")}{labels.t("Advanced")}
         </summary>
         <button
           hidden={!configured}
           id="browse-averitec"
+          onclick={() => {
+            menu.hidePopover();
+            showBenchmarks?.();
+          }}
           aria-haspopup="dialog"
         >
           {@html icon("advanced")}
@@ -259,7 +246,12 @@
         </button>
       </details>
     {:else if !replay}
-      <a id="download" hidden={!canExport} download="springfield.jsonld">
+      <a
+        href={download}
+        id="download"
+        hidden={!canExport}
+        download="springfield.jsonld"
+      >
         <svg aria-hidden="true" viewBox="0 0 24 24">
           <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
         </svg>Download graph
@@ -272,14 +264,17 @@
         />
       </svg>{labels.t("Methodology")}
     </a>
-    {#if live}<label id="language-field">
+    {#if live}<label
+        id="language-field"
+        class="grid grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-y-1 gap-x-[11px] py-2.5 px-3 font-body text-[14px]/[1.4] font-normal"
+      >
         {@html icon("language")}
-        <span>{labels.t("Language")}</span><span class="select-field">
+        <span>{labels.t("Language")}</span><span class="select-field min-w-0">
           <select
             id="language"
             value={preference}
             onchange={(event) => onLanguage?.(event.currentTarget.value)}
-            class="control compact"
+            class="control compact pe-9 w-full"
           >
             <option value="auto">{labels.t("Automatic")}</option>
             <option value="en">English</option>
@@ -290,14 +285,16 @@
       </label>
     {/if}
     <details id="appearance">
-      <summary>
+      <summary class="after:ms-auto">
         <svg aria-hidden="true" viewBox="0 0 24 24">
           <path
             d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 3v18M15 6v12M18 8v8"
           />
         </svg>{labels.t("Appearance")}
       </summary>
-      <label>
+      <label
+        class="flex justify-between items-center gap-5 py-1 pr-3 pl-10 text-[14px] text-muted mt-0"
+      >
         {labels.t("Theme")}
         <select
           aria-label={labels.t("Theme")}
@@ -308,7 +305,9 @@
           <option>Polaris</option>
           <option>Antares</option>
         </select>
-      </label><label>
+      </label><label
+        class="flex justify-between items-center gap-5 py-1 pr-3 pl-10 text-[14px] text-muted mt-0"
+      >
         {labels.t("Logo")}
         <select aria-label={labels.t("Logo")} id="logo" bind:value={logo}>
           <option>Original</option>
@@ -316,7 +315,9 @@
         </select>
       </label>
       {#if live}
-        <label>
+        <label
+          class="flex justify-between items-center gap-5 py-1 pr-3 pl-10 text-[14px] text-muted mt-0"
+        >
           {labels.t("Log view")}<select
             id="log-style"
             value={logStyle}
@@ -326,10 +327,13 @@
             <option value="timeline">{labels.t("Timeline")}</option>
           </select>
         </label>
-        <label>
+        <label
+          class="flex justify-between items-center gap-5 py-1 pr-3 pl-10 text-[14px] text-muted mt-0"
+        >
           {labels.t("Animate connections")}<input
             type="checkbox"
             id="animate-connections"
+            class="font-body text-[14px]/[1.4] accent-accent"
             checked
           />
         </label>{/if}

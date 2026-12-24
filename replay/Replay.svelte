@@ -1,14 +1,17 @@
 <script lang="ts">
-  import { flushSync, onMount, untrack } from "svelte";
+  import { flushSync, onMount, untrack, type Snippet } from "svelte";
   import Header from "../ui/Header.svelte";
   import GraphWorkspace from "../ui/GraphWorkspace.svelte";
   import Methodology from "../ui/Methodology.svelte";
   import Overlays from "../ui/Overlays.svelte";
-  import Report from "../ui/Report.svelte";
-  import { mountMethodology } from "../prototype/methodology.ts";
+  import ReplayDialog from "./ReplayDialog.svelte";
+  import { nodePreview } from "../prototype/preview.ts";
   import type { Logo } from "../prototype/chrome.ts";
+
   import { graph, type Camera } from "../prototype/graph.ts";
-  import { installDrawers } from "../prototype/drawers.ts";
+  import Journal from "../prototype/Journal.svelte";
+  import { Journal as JournalState } from "../prototype/journal.svelte.ts";
+  const notes = new JournalState();
   import { reader } from "../prototype/reader.ts";
   import { icon } from "../web/icons.ts";
   import { loadArchive, timeline, type Archive } from "./archive.ts";
@@ -19,7 +22,6 @@
   import ReplayImport from "./ReplayImport.svelte";
   import ReplayInspector from "./ReplayInspector.svelte";
   import ReplayLog from "./ReplayLog.svelte";
-  import ReplayReport from "./ReplayReport.svelte";
   import ReplayShare from "./ReplayShare.svelte";
 
   let { initial, logo }: { initial?: Archive; logo?: Logo } = $props();
@@ -34,7 +36,7 @@
   let hover = $state<{ id: string; above: boolean } | null>(null);
   let expanded = $state(false);
   let activeLink = $state<string>();
-  let copyStatus = $state("");
+  let inReport = $state(false);
   let archivedInspector = $state.raw<ReplayView | null>(null);
 
   const view = $derived(archive ? replayView(archive, events, cursor) : null);
@@ -59,16 +61,12 @@
     document.querySelector<T>(selector)!;
   const compact = matchMedia("(max-width: 959px)");
   let map: HTMLElement;
-  let panel: HTMLElement;
-  let panelHome: HTMLElement;
-  let notes: HTMLElement;
-  let menu: HTMLElement;
-  let report: HTMLDialogElement;
+  let conversation: HTMLElement;
+  let dialog: ReplayDialog;
   let share: ReplayShare;
   let canvas: ReturnType<typeof graph> | null = null;
-  let drawers: ReturnType<typeof installDrawers>;
+  let drawers: ReturnType<typeof notes.install>;
   let cancelPlayback: (() => void) | undefined;
-  let hoverTimer: ReturnType<typeof setTimeout> | undefined;
   let returnChip: HTMLButtonElement | undefined;
   const imports = new ArchiveImports(show);
   let ready = $state(false);
@@ -83,10 +81,18 @@
     },
   };
 
-  function clearHover() {
-    clearTimeout(hoverTimer);
-    hover = null;
-  }
+  const { clear: clearHover, bind: bindHover } = nodePreview(
+    {
+      inspecting: () => !!selected,
+      previewing: () => !!hover,
+      display: () => {
+        hover = null;
+      },
+    },
+    (id, above) => {
+      hover = { id, above };
+    },
+  );
 
   function pause() {
     cancelPlayback?.();
@@ -95,7 +101,7 @@
   }
 
   function play() {
-    menu.hidePopover();
+    query("#menu").hidePopover();
     if (playing) {
       pause();
       return;
@@ -115,7 +121,7 @@
   }
 
   function end() {
-    menu.hidePopover();
+    query("#menu").hidePopover();
     pause();
     dismiss();
     held = false;
@@ -125,17 +131,12 @@
 
   function dismiss() {
     clearHover();
-    if (report.contains(panel)) {
-      if (panel.matches(":popover-open")) panel.hidePopover();
-      panel.removeAttribute("popover");
-      panelHome.append(panel);
-      if (report.open) returnChip?.focus({ preventScroll: true });
-      returnChip = undefined;
-    }
+    if (inReport && dialog?.isOpen())
+      returnChip?.focus({ preventScroll: true });
+    resetReference();
     selected = null;
     expanded = false;
     canvas?.select(null);
-    drawers.select(null);
   }
 
   function inspect(id: string, trigger?: HTMLButtonElement) {
@@ -144,81 +145,39 @@
     pause();
     held = true;
     if (trigger) returnChip = trigger;
-    if (report.open) {
-      if (!report.contains(panel)) {
-        panel.popover = "manual";
-        report.append(panel);
-      }
-    } else drawers.reveal(id);
+    if (!dialog.isOpen()) drawers.reveal(id);
     expanded = false;
     flushSync(() => {
+      inReport = dialog.isOpen();
       selected = id;
     });
+    const panel = query("#detail");
     canvas?.select(view.focus.get(id) ?? id);
-    drawers.select(id);
     panel.scrollTop = 0;
-    if (report.open) {
-      if (!panel.matches(":popover-open")) panel.showPopover();
+    if (inReport) {
       query("#dismiss").focus({ preventScroll: true });
     } else panel.scrollIntoView({ block: "nearest" });
   }
 
-  function closeReport() {
-    if (report.contains(panel)) dismiss();
-    report.close();
+  function resetReference() {
+    inReport = false;
+    returnChip = undefined;
   }
-
   function openReport() {
-    if (!reportContent) return;
-    menu.hidePopover();
-    copyStatus = "";
-    report.showModal();
-    query(".report-sheet").scrollTop = 0;
+    query("#menu").hidePopover();
+    dialog.open();
   }
-
-  async function copyReport() {
-    const activeReport = reportContent;
-    const summary = query("#report-summary");
-    const text = [
-      query("#report-title").textContent,
-      ...Array.from(
-        summary.querySelectorAll<HTMLElement>(":scope > *"),
-        (node) =>
-          node.id === "report-source"
-            ? [
-                node.innerText,
-                ...Array.from(node.querySelectorAll("a"), (link) => link.href),
-              ].join("\n")
-            : node.innerText,
-      ),
-      ...Array.from(
-        report.querySelectorAll<HTMLElement>("#verification p"),
-        (p) => p.innerText,
-      ),
-    ]
-      .filter(Boolean)
-      .join("\n\n");
-    try {
-      await navigator.clipboard.writeText(text);
-      if (report.open && activeReport === reportContent)
-        copyStatus = t("Copied");
-    } catch {
-      if (report.open && activeReport === reportContent)
-        copyStatus = t("Couldn’t copy. Select and copy the report text.");
-    }
-  }
-
   function clearCase() {
     pause();
     dismiss();
-    closeReport();
+    dialog?.close();
     share.close();
     canvas?.destroy();
     canvas = null;
     camera.arrange = undefined;
     camera.positions = undefined;
     held = false;
-    notes.scrollTop = 0;
+    if (conversation) conversation.scrollTop = 0;
   }
 
   function show(restored: Archive, link?: string) {
@@ -233,7 +192,7 @@
     activeLink = undefined;
     clearCase();
     drawers.hideAll();
-    menu.hidePopover();
+    query("#menu").hidePopover();
     archive = null;
     cursor = 0;
   }
@@ -244,7 +203,7 @@
   }
 
   function save() {
-    menu.hidePopover();
+    query("#menu").hidePopover();
     const url = URL.createObjectURL(
       new Blob([JSON.stringify(archive, null, 2)], {
         type: "application/json",
@@ -257,36 +216,15 @@
     setTimeout(() => URL.revokeObjectURL(url));
   }
 
-  function bindHover(cards: object) {
-    for (const id of Object.keys(cards)) {
-      const node = document.getElementById("node-" + id)!;
-      node.onpointerenter = (event) => {
-        if (
-          event.pointerType === "touch" ||
-          event.buttons ||
-          selected ||
-          report.open
-        )
-          return;
-        hoverTimer = setTimeout(() => {
-          if (node.isConnected && !selected && !report.open)
-            hover = { id, above: node.dataset.below === "false" };
-        }, 550);
-      };
-      node.onpointerleave = clearHover;
-      node.addEventListener("pointerdown", clearHover);
-    }
-  }
-
   let scroll = 0;
   let logFocus: string | undefined;
   $effect.pre(() => {
     if (!ready || route === "methodology") return;
     view;
-    scroll = notes.scrollTop;
+    scroll = conversation.scrollTop;
     const focused = document.activeElement;
     logFocus =
-      focused instanceof HTMLElement && notes.contains(focused)
+      focused instanceof HTMLElement && conversation.contains(focused)
         ? focused.dataset.node
         : undefined;
   });
@@ -306,28 +244,22 @@
       canvas?.destroy();
       canvas = null;
       if (!current) {
-        drawers.index({});
         return;
       }
-      notes.scrollTop = scroll;
-      drawers.index(current.cards);
-      canvas = graph(
-        map,
-        (id) => inspect(id),
-        dismiss,
-        current.cards,
+      conversation.scrollTop = scroll;
+      canvas = graph(map, (id) => inspect(id), dismiss, current.cards, {
         previous,
         camera,
-      );
+        redraw: () => update++,
+      });
       bindHover(current.cards);
       if (selected && current.records[selected]) {
         canvas.select(current.focus.get(selected) ?? selected);
-        drawers.select(selected);
       } else if (selected) dismiss();
       if (focusId)
         document.getElementById(focusId)?.focus({ preventScroll: true });
       if (logFocus)
-        notes
+        conversation
           .querySelector<HTMLElement>(
             '[data-node="' + CSS.escape(logFocus) + '"]',
           )
@@ -338,57 +270,30 @@
   $effect(() => {
     if (ready) {
       document.body.dataset.verdict = verdict ?? "";
-      if (!reportContent && report.open) closeReport();
+      if (!reportContent && dialog?.isOpen()) dialog?.close();
     }
   });
 
+  function mountWorkspace() {
+    map = query("#example .map");
+    conversation = query("#conversation");
+    drawers = notes.install();
+    map.style.removeProperty("--card-width");
+    ready = true;
+    update++;
+    return () => {
+      ready = false;
+      clearHover();
+      drawers.destroy();
+      canvas?.destroy();
+      canvas = null;
+    };
+  }
   onMount(() => {
     const lifecycle = new AbortController();
     const { signal } = lifecycle;
-    map = query(".canvas .map");
-    panel = query("#detail");
-    panelHome = panel.parentElement!;
-    notes = query("#conversation");
-    menu = query("#menu");
-    report = query("#report");
-    drawers = installDrawers(inspect, {}, []);
     document.body.classList.add("investigation");
-    map.style.removeProperty("--card-width");
-    if (!compact.matches) query("#notes-toggle").click();
-
-    report.addEventListener(
-      "close",
-      () => {
-        if (report.contains(panel)) dismiss();
-      },
-      { signal },
-    );
-    report.addEventListener(
-      "cancel",
-      (event) => {
-        if (report.contains(panel)) {
-          event.preventDefault();
-          dismiss();
-        }
-      },
-      { signal },
-    );
-    report.addEventListener(
-      "click",
-      (event) => {
-        if (event.target !== report) return;
-        const { left, right, top, bottom } = report.getBoundingClientRect();
-        if (
-          event.clientX < left ||
-          event.clientX > right ||
-          event.clientY < top ||
-          event.clientY > bottom
-        )
-          closeReport();
-      },
-      { signal },
-    );
-
+    notes.open = !compact.matches;
     document.addEventListener(
       "keydown",
       (event) => {
@@ -398,7 +303,7 @@
           document.querySelector(":modal,:popover-open")
         )
           return;
-        if (!drawers.escape(panel.hidden)) dismiss();
+        if (!drawers.escape(!inspectionVisible)) dismiss();
       },
       { signal },
     );
@@ -410,24 +315,18 @@
       },
       { signal },
     );
-    query("#close-relations").onclick = () =>
-      query<HTMLDialogElement>("#relations").close();
-
-    const methodology = mountMethodology();
 
     function readRoute(first = false) {
       imports.cancel();
       const hash = location.hash;
       const onMethodology = hash === "#methodology";
-      menu.hidePopover();
+      query("#menu").hidePopover();
       clearHover();
       if (onMethodology) {
-        closeReport();
+        dialog?.close();
         archivedInspector = view;
         route = "methodology";
-        methodology.showMethodology(true);
       } else {
-        methodology.showMethodology(false);
         route = "investigation";
         archivedInspector = null;
       }
@@ -456,18 +355,16 @@
       { signal },
     );
     if (initial) show(initial);
-    ready = true;
+
     readRoute(!initial);
 
     return () => {
       lifecycle.abort();
+
       imports.cancel();
       pause();
       clearHover();
-      methodology.destroy();
 
-      drawers.destroy();
-      canvas?.destroy();
       document.body.classList.remove("investigation");
       delete document.body.dataset.verdict;
     };
@@ -523,6 +420,7 @@
   <button
     type="button"
     id="open-report"
+    class="bg-accent text-paper font-semibold"
     hidden={!reportContent}
     onclick={openReport}
   >
@@ -530,26 +428,15 @@
   </button>
 {/snippet}
 
-{#snippet reportBody()}
-  <ReplayReport content={reportContent} {inspect} />
-  <div id="trail"></div>
-{/snippet}
-
-{#snippet reportView()}
-  <Report
-    live={false}
-    replay={{
-      content: reportBody,
-      close: closeReport,
-      copy: copyReport,
-      copyStatus,
-      language: locale.language,
-      dismissLabel: t("Dismiss"),
-      copyLabel: t("Copy report"),
-    }}
-  />
-{/snippet}
-
+{#snippet reportView(detail: Snippet)}<ReplayDialog
+    bind:this={dialog}
+    reference={inReport ? detail : undefined}
+    {reportContent}
+    {inspect}
+    {locale}
+    {dismiss}
+    onunmount={resetReference}
+  />{/snippet}
 {#snippet inspector()}
   {#if inspected && inspection?.records[inspected]}
     <ReplayInspector
@@ -583,18 +470,29 @@
     }}
   />
   <ReplayImport visible={!archive} {imports} />
+  {#snippet notebook()}<Journal
+      state={notes}
+      cards={view?.cards ?? {}}
+      select={(id) => inspect(id)}
+      {selected}
+      logLabel={t(
+        ["en", "pt"].includes(locale.code) ? "Log" : "Investigation log",
+      )}
+      nodesLabel={t("Nodes")}
+    >
+      {@render log()}
+    </Journal>{/snippet}
   <GraphWorkspace
+    onWorkspaceMount={mountWorkspace}
+    {notes}
+    {notebook}
     visible={!!archive}
     replay={{
       inspector,
+      inReport,
       report: reportView,
       trigger,
-      log,
       notesTitle: t("Investigation log"),
-      logLabel: t(
-        ["en", "pt"].includes(locale.code) ? "Log" : "Investigation log",
-      ),
-      nodesLabel: t("Nodes"),
       connections: t("Connections"),
       expanded,
       detailHidden: !inspectionVisible,
@@ -609,6 +507,6 @@
     }}
   />
 </main>
-<Methodology back={activeLink ?? "#start"} />
+<Methodology visible={route === "methodology"} back={activeLink ?? "#start"} />
 <Overlays live={false} />
 <ReplayShare {archive} {t} bind:this={share} />

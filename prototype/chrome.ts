@@ -10,7 +10,10 @@ export function trackHeight(
   let frame: number | undefined;
   function measure() {
     frame = undefined;
-    host.style.setProperty(property, element.getBoundingClientRect().height + "px");
+    host.style.setProperty(
+      property,
+      element.getBoundingClientRect().height + "px",
+    );
   }
   measure();
   const observer = new ResizeObserver(() => {
@@ -25,18 +28,9 @@ export function trackHeight(
 
 export function observeChrome() {
   const root = document.documentElement;
-  const stopHeader = trackHeight(
+  return trackHeight(
     document.querySelector<HTMLElement>("header")!,
     root,
     "--header-height",
   );
-  const stopTools = trackHeight(
-    document.querySelector<HTMLElement>(".graph-controls")!,
-    root,
-    "--tools-height",
-  );
-  return () => {
-    stopHeader();
-    stopTools();
-  };
 }

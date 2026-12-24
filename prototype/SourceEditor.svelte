@@ -82,7 +82,7 @@
 <dialog
   bind:this={dialog}
   id="source-dialog"
-  class="w-[min(570px,_calc(100vw_-_32px))] max-w-none p-6 [@media(max-width:540px)]:p-4 max-h-[calc(100dvh_-_32px)]"
+  class="bg-panel text-ink border border-line rounded-lg w-[min(570px,_calc(100vw_-_32px))] max-w-none p-6 [@media(max-width:540px)]:p-4 max-h-[calc(100dvh_-_32px)]"
   aria-labelledby="source-title"
 >
   <button
@@ -183,7 +183,7 @@
           />
         </label>
         <button
-          class="font-body text-[14px] leading-[1.4] font-normal py-[9px] px-[13px]"
+          class="bg-accent text-paper font-body text-[14px] leading-[1.4] font-normal py-[9px] px-[13px]"
           id="add-source"
           disabled={pending}
         >

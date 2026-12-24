@@ -218,8 +218,22 @@ export default async (page: Page) => {
     throw Error("Guest backup controls shown locally");
   await page.click("#close-saved");
   await page.click("#more");
+  await page
+    .locator("#notes-toggle")
+    .evaluate((button) => (button.dataset.probe = "mounted"));
   await page.click("#show-tokens");
   await page.locator(".token-audit").waitFor();
+  if (await page.locator("#tokens [data-probe]").count())
+    throw Error("Control examples inherited runtime attributes");
+  const logExample = page
+    .locator("#tokens button.quiet[aria-expanded=false]")
+    .first();
+  await logExample.click();
+  if (
+    (await page.locator("#tokens button.quiet[aria-expanded=true]").count()) !==
+    2
+  )
+    throw Error("Log examples must toggle independently");
   if (await page.locator(".token-audit li,.token-audit details").count())
     throw Error(await page.innerText(".token-audit"));
   await page.click("#tokens-back");
@@ -385,7 +399,20 @@ export default async (page: Page) => {
   )
     issues.push("Body title uses display spacing");
   await page.click("#dismiss");
+  if (!(await chip.evaluate((node) => document.activeElement === node)))
+    throw Error("Dismissing a report reference lost its citation focus");
+  await chip.press("Enter");
+  await page.locator("#report #detail:popover-open [data-pin]").click();
+  await page.locator("#report .pinned-card:popover-open").waitFor();
   await page.click("#dismiss-report");
+  await page.locator(".pinned-card").waitFor({ state: "detached" });
+  if (
+    (await page.locator("#detail").count()) !== 1 ||
+    (await page.locator("#citation-preview").count()) !== 1
+  )
+    throw Error(
+      "Closing the report lost or duplicated the inspector or preview",
+    );
   await page.click("#more");
   await page.click("#show-tokens");
   await page.locator("#tokens").waitFor();

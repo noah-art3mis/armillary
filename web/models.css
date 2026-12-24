@@ -1,6 +1,0 @@
-@media (max-width: 640px) {
-  #models td[data-label]::before {
-    @apply capitalize block font-body;
-    content: attr(data-label);
-  }
-}

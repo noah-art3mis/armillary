@@ -1,18 +1,6 @@
-@media (min-width: 720px) {
-  #usage-line {
-    @apply mr-auto;
-  }
-}
-#workbench:has(> #home:not([hidden])) {
-  @apply flex flex-col min-h-dvh isolate relative;
-}
 #home {
-  @apply mt-[clamp(40px,12vh,140px)];
   --sky-cool: #0c343f;
   --sky-warm: #30251d;
-}
-body:has(#home:not([hidden])) :is(#menu-new-case, #new-case) {
-  @apply hidden;
 }
 .antares #home {
   --sky-cool: #463043;
@@ -41,50 +29,6 @@ body:has(#home:not([hidden])) :is(#menu-new-case, #new-case) {
     }
   }
 }
-#home-brand h1 {
-  @apply relative text-(length:--wordmark-size);
-  --wordmark-size: clamp(40px, 7vw, 64px);
-}
-#home-brand h1 svg {
-  @apply size-[1.15em];
-}
-#home-brand h1 a {
-  @apply flex-col text-inherit no-underline;
-}
-.beta-label {
-  @apply hidden;
-}
-#home-brand .beta-label {
-  @apply inline-flex border-[color-mix(in_srgb,_var(--a)_38%,_transparent)] bg-[color-mix(in_srgb,_var(--a)_8%,_var(--paper))];
-}
-#home-footer nav {
-  @apply justify-between;
-}
-#home-footer nav > :is(a, button) {
-  @apply text-accent no-underline bg-transparent;
-  font: inherit;
-}
-#home-footer nav > :is(a, button):is(:hover, :focus-visible) {
-  @apply underline underline-offset-[0.2em];
-}
-body:not(:has(#settings[data-local]))
-  #beta[hidden]
-  ~ #home-footer
-  :is(#usage-line, #open-privacy) {
-  @apply hidden;
-}
-body:has(#settings[data-local]) #usage-line {
-  @apply basis-full m-0 text-balance;
-}
-
-@media (max-width: 719px) {
-  #beta[hidden] ~ #home-footer nav {
-    @apply justify-center;
-  }
-}
-#home-brand a:hover {
-  @apply text-accent;
-}
 #submit-case:has(textarea:focus),
 #compose:has(textarea:focus) {
   outline: var(--focus-ring);
@@ -103,26 +47,13 @@ body:has(#settings[data-local]) #usage-line {
     @apply outline-offset-[-2px];
   }
 }
-#send,
-#clear {
-  @apply ml-auto;
-}
-#budget-sheet :is(p, h3, label) {
-  @apply block mb-[18px];
-}
 [hidden] {
   display: none !important;
 }
-.row,
-.toolbar {
-  @apply flex items-center gap-2 flex-wrap;
-}
-#home a,
 :is(#inspector, .token-inspector) a {
   @apply text-accent;
 }
 #notes,
-:is(#inspector, .token-inspector),
-#relationships {
+:is(#inspector, .token-inspector) {
   @apply wrap-anywhere;
 }

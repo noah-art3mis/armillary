@@ -13,7 +13,7 @@
 </script>
 
 {#each entries as entry}
-  <article class="entry wrap-anywhere">
+  <article class="entry mx-4 wrap-anywhere">
     {#if entry.heading !== undefined}<strong class="block font-medium text-ink">
         {entry.heading}
       </strong>{/if}
@@ -22,7 +22,7 @@
       >
         {entry.scope}
       </p>{/if}
-    <span class="my-2 gap-[5px]">
+    <span class="my-2 flex flex-wrap gap-[5px]">
       {#each entry.chips as chip (chip.id)}
         <button
           type="button"

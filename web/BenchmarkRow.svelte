@@ -46,7 +46,8 @@
       '[aria-haspopup="dialog"]',
     )!;
     full.focus({ preventScroll: true });
-    full.click();
+    hideTip();
+    openReference(item);
   }
 </script>
 
@@ -58,7 +59,7 @@
 )}
   <button
     type="button"
-    class="control compact"
+    class="control compact p-0 w-(--compact-height) text-ink hover:text-accent min-[1151px]:not-first:ml-2 max-[1151px]:w-auto max-[1151px]:px-2 max-[1151px]:min-h-(--control-height)"
     aria-label={title}
     {@attach (button) => {
       button.ariaDescription = description;
@@ -76,15 +77,18 @@
       action(item);
     }}
   >
-    {@html icon(glyph)}<span>{title}</span>
+    {@html icon(glyph)}<span class="hidden max-[1151px]:inline">{title}</span>
   </button>
 {/snippet}
 
-<tbody class="cursor-pointer">
+<tbody class="cursor-pointer hover:bg-(--hover) max-[1151px]:block">
   <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_noninteractive_element_interactions (the row delegates to the native Full reference button) -->
-  <tr onclick={activate}>
-    <td>
-      <small>
+  <tr
+    class="max-[1151px]:grid max-[1151px]:grid-cols-4 max-[1151px]:py-2 max-[1151px]:border-t max-[1151px]:border-line max-[601px]:grid-cols-2"
+    onclick={activate}
+  >
+    <td class="max-[1151px]:col-span-full">
+      <small class="font-mono text-[12px]/[1.5] text-muted">
         {[item.id, item.date || t("No date cutoff")]
           .filter(Boolean)
           .join(" · ")}
@@ -92,13 +96,20 @@
       <p class="mt-(--space-1) mb-(--space-2) text-[15px]">{item.claim}</p>
     </td>
     {#each cells as cell (cell.key)}
-      <td data-label={cell.label}>
+      <td
+        class="min-[1151px]:max-[1351px]:text-[13px] max-[1151px]:before:block max-[1151px]:before:text-muted max-[1151px]:before:text-[13px] max-[1151px]:before:content-[attr(data-label)]"
+        data-label={cell.label}
+      >
         {#if Array.isArray(cell.value)}
-          {#each cell.value as line}<div>{line}</div>{/each}
+          {#each cell.value as line}<div class="not-first:mt-2">
+              {line}
+            </div>{/each}
         {:else}{cell.value}{/if}
       </td>
     {/each}
-    <td class="case-options whitespace-nowrap">
+    <td
+      class="case-options whitespace-nowrap text-center max-[1151px]:col-span-full max-[1151px]:flex max-[1151px]:flex-wrap max-[1151px]:gap-2 max-[1151px]:text-left"
+    >
       {@render option(
         t("Use as example"),
         t("Load this example without starting an investigation."),

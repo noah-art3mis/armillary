@@ -40,8 +40,13 @@
         void imports.fromFile(chosen);
       }}
     />
-    <details id="code-import">
-      <summary id="paste-code">Paste code</summary>
+    <details
+      id="code-import"
+      class="max-w-[min(88vw,_430px)] text-center open:w-[min(88vw,_430px)]"
+    >
+      <summary id="paste-code" class="text-accent cursor-pointer">
+        Paste code
+      </summary>
       <form
         onsubmit={async (event) => {
           event.preventDefault();
@@ -52,15 +57,24 @@
       >
         <textarea
           id="import-code"
+          class="block border border-line rounded-lg w-full p-2.5 font-mono text-[13px] leading-[1.5] font-normal my-4 resize-y"
           required
           aria-label="Paste an Armillary code or link"
           placeholder="Paste an Armillary code or link"
           spellcheck="false"
           bind:value={code}></textarea>
-        <button id="read-code">Open investigation</button>
+        <button id="read-code" class="text-accent cursor-pointer">
+          Open investigation
+        </button>
       </form>
     </details>
-    <p role="alert" id="import-error">{imports.error}</p>
+    <p
+      role="alert"
+      id="import-error"
+      class="max-w-[min(88vw,_430px)] text-center empty:hidden"
+    >
+      {imports.error}
+    </p>
     {@render after?.()}
   </div>
 </section>

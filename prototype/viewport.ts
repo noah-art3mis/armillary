@@ -1,23 +1,17 @@
+import type { GraphControls } from "../ui/graph-state.svelte.ts";
 import type { XY, Anchors } from "./layout/types.ts";
 export function pan(
   map: HTMLElement,
   plane: HTMLElement,
   dismiss: () => void,
   signal: AbortSignal,
+  controls: GraphControls,
   hold = () => {},
 ) {
-  const control = (name: string) =>
-    map
-      .closest("main")!
-      .querySelector<HTMLElement>('[data-camera="' + name + '"]')!;
-  const center = control("center-map");
-  const mini = control("minimap");
+  const mini = map
+    .closest("main")!
+    .querySelector<HTMLElement>('[data-camera="minimap"]')!;
   const frame = mini.querySelector("rect")!;
-  const toggle = control("pan-mode");
-  toggle.onclick = () => {
-    const enabled = map.classList.toggle("panning");
-    toggle.setAttribute("aria-pressed", String(enabled));
-  };
   let x = 0,
     y = 0,
     start: XY & { moved: boolean };
@@ -130,10 +124,12 @@ export function pan(
     "touchcancel",
   ] as const)
     map.addEventListener(type, pinch, { signal, passive: false });
-  control("zoom-in").onclick = () => magnify(1.25);
-  control("zoom-out").onclick = () => magnify(1 / 1.25);
-  center.onclick = reset;
-  mini.onclick = (event) => {
+  controls.zoom = magnify;
+  controls.center = reset;
+  signal.addEventListener("abort", () => {
+    controls.zoom = controls.center = controls.navigate = undefined;
+  });
+  controls.navigate = (event) => {
     hold();
     if (!event.detail) return reset();
     const svg = mini.querySelector("svg")!;
@@ -157,7 +153,7 @@ export function pan(
   );
   map.onpointerdown = (event) => {
     if (
-      (event.pointerType === "touch" && !map.classList.contains("panning")) ||
+      (event.pointerType === "touch" && !controls.panning) ||
       event.button !== 0 ||
       !event.isPrimary ||
       (event.target as Element).closest("button")

@@ -1,10 +1,38 @@
 <script lang="ts">
+  import { branchButton, notesButton } from "./Actions.svelte";
+  import { methodState } from "../ui/method-state.svelte.ts";
+  import CameraControls from "./CameraControls.svelte";
+  import LayoutButtons from "./LayoutButtons.svelte";
+  import {
+    graphState,
+    workbenchControls as controls,
+  } from "./graph-state.svelte.ts";
   import { labels } from "./labels.svelte.ts";
   import { icon } from "../web/icons.ts";
-  import type { Snippet } from "svelte";
+  import { onMount, type Snippet } from "svelte";
   import Report from "./Report.svelte";
+  import { trackHeight } from "../prototype/chrome.ts";
+  onMount(() => {
+    const disconnect = trackHeight(
+      toolbar!,
+      document.documentElement,
+      "--tools-height",
+    );
+    const release = onWorkspaceMount?.();
+    return () => {
+      disconnect();
+      release?.();
+    };
+  });
   let dialog = $state<Report>();
   let {
+    toolbar = $bindable(),
+    onWorkspaceMount,
+    browse,
+    notebook,
+    references,
+    detail,
+    notes,
     report,
     journal,
     trace,
@@ -12,19 +40,37 @@
     visible,
     replay,
   }: {
-    report?: Snippet;
+    toolbar?: HTMLDivElement;
+    onWorkspaceMount?: () => void | (() => void);
+    browse?: () => void;
+    notebook?: Snippet;
+    references?: Snippet<[string[]]>;
+    detail?: {
+      inReport?: boolean;
+      above?: boolean;
+      inspector: Snippet;
+      visible: boolean;
+      id?: string;
+      dismiss: () => void;
+      connections?: () => void;
+    };
+    notes?: {
+      open: boolean;
+      toggle: () => void;
+      close: () => void;
+      covered: boolean;
+    };
+    report?: Snippet<[Snippet]>;
     journal?: Snippet;
     trace?: { tracing: boolean; start: () => void; finish: () => void };
     summary?: Snippet;
     visible?: boolean;
     replay?: {
       inspector: Snippet;
-      report: Snippet;
+      inReport?: boolean;
+      report: Snippet<[Snippet]>;
       trigger: Snippet;
-      log: Snippet;
       notesTitle: string;
-      logLabel: string;
-      nodesLabel: string;
       connections: string;
       expanded: boolean;
       detailHidden: boolean;
@@ -35,92 +81,134 @@
     };
   } = $props();
   const live = $derived(!!journal);
+  const inReport = $derived(replay?.inReport ?? detail?.inReport ?? false);
 </script>
+
+{#snippet detailView()}
+  <section
+    hidden={replay?.detailHidden ?? !detail?.visible}
+    inert={replay?.detailInert ?? detail?.above !== undefined}
+    data-above={replay?.detailAbove ?? detail?.above}
+    popover={inReport ? "manual" : undefined}
+    {@attach (node) => {
+      if (inReport && !node.matches(":popover-open")) node.showPopover();
+    }}
+    id={methodState.visible ? undefined : "detail"}
+    aria-labelledby="detail-title"
+    class={[
+      "z-10 bg-panel rounded-lg p-4 row-start-1 col-start-1 max-[641px]:text-[14px] [&:not(:popover-open)]:w-[min(460px,94%)] [&:not(:popover-open)]:border [&:not(:popover-open)]:shadow-[0_10px_30px_#0007]",
+      live
+        ? "border-line overflow-auto overscroll-contain [&:not(:popover-open)]:max-h-[min(53dvh,480px)] max-[960px]:[&:not(:popover-open)]:max-h-[47dvh]"
+        : "[&:not(:popover-open)]:border-muted",
+      !live && "max-[760px]:[margin-block-end:var(--camera-space)]",
+    ]}
+  >
+    <button
+      class="close"
+      type="button"
+      id={methodState.visible ? undefined : "dismiss"}
+      aria-label={labels.t("Close")}
+      onclick={replay?.dismiss ?? detail?.dismiss}
+    ></button>
+    <div
+      data-event={detail?.id}
+      tabindex="-1"
+      id={methodState.visible ? undefined : "inspector"}
+      aria-live="polite"
+      class={{ "wrap-anywhere": !!replay }}
+    >
+      {@render replay?.inspector()}{@render detail?.inspector()}
+    </div>
+    <div class="mt-3 flex items-center gap-4">
+      <button
+        class={live
+          ? "control compact underline underline-offset-[3px]"
+          : "p-0 border-0 text-accent hover:text-ink bg-none bg-transparent underline underline-offset-[3px]"}
+        id={methodState.visible ? undefined : "connections"}
+        aria-controls={replay ? "related" : undefined}
+        aria-expanded={replay?.expanded}
+        hidden={live && !detail?.connections}
+        onclick={replay?.toggleConnections ?? detail?.connections}
+      >
+        {replay?.connections ?? "Connections"}
+      </button>
+    </div>
+  </section>
+{/snippet}
 
 <section id="example" hidden={!visible}>
   <div class="canvas">
     <div
-      class="graph-controls flex flex-wrap items-center justify-center gap-1 pt-3"
+      class={[
+        "graph-controls sticky top-(--header-height) z-12 bg-transparent pointer-events-none flex flex-wrap items-center justify-center gap-1 pt-3 pb-2",
+        live
+          ? "flex-row w-fit max-w-full mx-auto px-4 [@media(max-width:959px)]:px-2"
+          : "flex-col px-2",
+      ]}
+      bind:this={toolbar}
       role="group"
       aria-label={labels.t("Graph layout")}
     >
-      <div class={["control-row", { "graph-pair": live }]}>
-        <button class={{ quiet: live }} data-layout="Pyramid">
-          <span aria-hidden="true">△</span>
-          {labels.t("Pyramid")}
-        </button>
-        {#if !live}
-          <button data-layout="Radial">
-            <span aria-hidden="true">◎</span> Radial
-          </button>
-        {/if}
-        <button class={{ quiet: live }} data-layout="Constellation">
-          <span aria-hidden="true">✺</span>
-          {labels.t("Constellation")}
-        </button>
-      </div>
-      {#if live}<div class="control-row graph-pair">
-          <button id="open-investigation" class="quiet" aria-pressed="true">
+      <LayoutButtons
+        {live}
+        view={controls.layout}
+        choose={(view) => controls.choose?.(view)}
+      />
+      {#if live}<div
+          class="control-row graph-pair flex flex-wrap items-center justify-center gap-0 bg-panel border border-line rounded-(--radius-control) [&>button]:rounded-none [&>button:first-child]:rounded-l-(--radius-control) [&>button:last-child]:rounded-r-(--radius-control)"
+        >
+          <button
+            id="open-investigation"
+            class="quiet"
+            aria-pressed={!graphState.evidence}
+            onclick={() => graphState.project(false)}
+          >
             {@html icon("search")}
             {labels.t("Investigation")}
           </button><button
             id="open-evidence"
             class="quiet"
-            aria-pressed="false"
+            aria-pressed={graphState.evidence}
+            onclick={() => graphState.project(true)}
           >
             {@html icon("evidence")}
             {labels.t("Evidence")}
           </button>
         </div>{/if}
-      <div class="control-row">
+      <div
+        class={[
+          "control-row flex items-center justify-center gap-[5px]",
+          live && "flex-wrap",
+        ]}
+      >
         {#if live}<button
             id="view-knowledge"
+            onclick={browse}
             class="quiet"
             aria-haspopup="dialog"
             aria-controls="knowledge-view"
           >
             {@html icon("knowledge")}
             {labels.t("Browse")}
-          </button><button
-            id="branches-toggle"
-            class="quiet"
-            aria-label={labels.t("Expand all branches")}
-            title={labels.t("Expand all branches")}
-          >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.75"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M6 9l6-6 6 6M6 15l6 6 6-6" />
-            </svg><span>{labels.t("Expand all")}</span>
-          </button>{/if}
-        <button
-          id="notes-toggle"
-          class="quiet"
-          aria-expanded="false"
-          aria-controls="notes"
-        >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.7"
-            stroke-linejoin="round"
-          >
-            <path d="M4 5h6v8l-4 6H3l3-6H3V5zm11 0h6v8l-4 6h-3l3-6h-3V5z" />
-          </svg>
-          {replay?.notesTitle ?? "Investigation log"}
-        </button>
+          </button>{@render branchButton(graphState.expanded, {
+            id: "branches-toggle",
+            disabled: graphState.evidence,
+            onclick: () => graphState.toggleBranches(),
+          })}{/if}
+        {@render notesButton(
+          notes?.open ?? false,
+          {
+            id: "notes-toggle",
+            onclick: notes?.toggle,
+            "aria-controls": "notes",
+          },
+          replay?.notesTitle,
+        )}
       </div>
       {#if replay}{@render replay.trigger()}{:else if !live}<button
           hidden={!visible}
           id="open-report"
+          class="bg-accent text-paper font-semibold"
           onclick={() => dialog?.open()}
         >
           {labels.t("Open report")}
@@ -128,62 +216,50 @@
     </div>
     {#if live}<div
         id="case-summary"
-        class="relative z-5 pointer-events-none flex flex-col items-start gap-1 pt-1 px-4 pb-2"
+        class="relative z-5 pointer-events-none [&>*]:pointer-events-auto flex flex-col items-start gap-1 pt-1 px-4 pb-2"
       >
         {@render summary?.()}
       </div>{/if}
     <div class="relative">
-      <div class="left relative min-w-0 [--camera-space:150px]">
-        <div class="relative">
-          <div class="map relative">
-            <div class="plane absolute inset-0">
-              <svg class="absolute inset-0 size-full" aria-hidden="true"></svg>
-            </div>
-          </div>
-          <section
-            hidden={replay?.detailHidden ?? true}
-            inert={replay?.detailInert}
-            data-above={replay?.detailAbove === undefined
-              ? undefined
-              : String(replay.detailAbove)}
-            id="detail"
-            aria-labelledby="detail-title"
+      <div
+        inert={notes?.covered}
+        class="left relative min-w-0 [--camera-space:150px]"
+      >
+        <div class="relative grid grid-cols-1">
+          <div
             class={[
-              "z-10 rounded-lg p-4",
-              !live && "max-[760px]:[margin-block-end:var(--camera-space)]",
+              "map relative row-start-1 col-start-1",
+              { panning: controls.panning, tracing: controls.tracing },
             ]}
           >
-            <button
-              class="close"
-              type="button"
-              id="dismiss"
-              aria-label={labels.t("Close")}
-              onclick={replay?.dismiss}
-            ></button>
-            <div
-              id="inspector"
-              aria-live="polite"
-              class={{ "wrap-anywhere": !!replay }}
-            >
-              {@render replay?.inspector()}
+            <div class="plane absolute inset-0">
+              <svg
+                class="absolute inset-0 size-full overflow-visible"
+                aria-hidden="true"
+              ></svg>
             </div>
-            <div class="mt-3 flex items-center gap-4">
-              <button
-                class={{ control: live, compact: live }}
-                id="connections"
-                aria-controls={replay ? "related" : undefined}
-                aria-expanded={replay?.expanded}
-                onclick={replay?.toggleConnections}
-              >
-                {replay?.connections ?? "Connections"}
-              </button>
-            </div>
-          </section>
+          </div>
+          {#if !inReport}{@render detailView()}{/if}
         </div>
-        <div class="minimap-slot">
+        <div
+          class={[
+            "minimap-slot items-center bottom-3 w-max z-4 pointer-events-none",
+            live
+              ? "absolute grid grid-cols-[auto_auto] gap-1 ms-3 me-auto my-0"
+              : "flex flex-col sticky mt-[calc(-1*var(--camera-space))] mb-0 mr-3 ml-auto",
+            replay && "max-[960px]:mt-[35px]",
+          ]}
+        >
           {#if !live && !replay}
-            <div class="trace-tools">
-              <button id="trace" hidden={trace?.tracing} onclick={trace?.start}>
+            <div
+              class="trace-tools absolute right-[calc(100%_+_12px)] bottom-0 whitespace-nowrap"
+            >
+              <button
+                id="trace"
+                class="bg-accent text-paper font-semibold"
+                hidden={trace?.tracing}
+                onclick={trace?.start}
+              >
                 Trace evidence
               </button><button
                 id="skip"
@@ -194,94 +270,45 @@
               </button>
             </div>
           {/if}
-          <button
-            id="center-map"
-            data-camera="center-map"
-            title={labels.t("Recenter (Home)")}
-          >
-            {labels.t("Recenter")}
-          </button>
-          <div class="zoom-tools">
-            <button
-              id="zoom-out"
-              data-camera="zoom-out"
-              aria-label={labels.t("Zoom out")}
-            >
-              −
-            </button><button
-              id="pan-mode"
-              data-camera="pan-mode"
-              aria-pressed="false"
-            >
-              Pan
-            </button><button
-              id="zoom-in"
-              data-camera="zoom-in"
-              aria-label={labels.t("Zoom in")}
-            >
-              +
-            </button>
-          </div>
-          <button
-            id="minimap"
-            data-camera="minimap"
-            aria-label="Minimap"
-            title="Click to navigate"
-          >
-            <svg viewBox="0 0 100 60" aria-hidden="true">
-              <g></g>
-              <rect />
-            </svg>
-          </button>
+          <CameraControls {controls} {live} />
         </div>
       </div>
       <div class="notes-slot">
-        <aside id="notes" hidden inert aria-labelledby="notes-title">
-          <div class="flex items-center justify-between pl-4 pr-14 py-4">
-            <h3 id="notes-title">
+        <aside
+          id="notes"
+          class={[
+            "sticky bg-panel top-[calc(var(--header-height)_+_10px)] max-h-none border border-line rounded-xl shadow-[0_10px_32px_#0005] overflow-hidden text-ink pointer-events-auto flex-col [&:not([hidden])]:flex",
+            live ? "h-full" : "h-[calc(100dvh_-_var(--header-height)_-_26px)]",
+          ]}
+          hidden={!notes?.open}
+          inert={!notes?.open}
+          aria-labelledby="notes-title"
+        >
+          <div
+            class={[
+              "flex items-center justify-between pl-4 pr-14 py-4",
+              live && "gap-2 flex-wrap",
+            ]}
+          >
+            <h3 id="notes-title" class={["text-[18px]", live && "m-0"]}>
               {replay?.notesTitle ?? "Investigation log"}
             </h3>
             <button
               class="close"
               id="notes-close"
+              onclick={notes?.close}
               aria-label={labels.t("Close")}
             ></button>
           </div>
-          {#if journal}{@render journal()}{:else}
-            <div id="journal-tabs" role="tablist" aria-labelledby="notes-title">
-              <button
-                id="log-tab"
-                role="tab"
-                aria-controls="log-panel"
-                aria-selected="true"
-              >
-                {replay?.logLabel ?? "Log"}
-              </button>
-              <button
-                id="nodes-tab"
-                role="tab"
-                aria-controls="node-index"
-                aria-selected="false"
-                tabindex="-1"
-              >
-                {replay?.nodesLabel ?? "Nodes"}
-              </button>
-            </div>
-            <div id="log-panel" role="tabpanel" aria-labelledby="log-tab">
-              <div id="conversation">{@render replay?.log()}</div>
-            </div>
-            <div
-              id="node-index"
-              role="tabpanel"
-              aria-labelledby="nodes-tab"
-              hidden
-            ></div>
-          {/if}
+          {@render journal?.()}{@render notebook?.()}
         </aside>
       </div>
     </div>
-    {#if report}{@render report()}{:else if replay}{@render replay.report()}{:else}<Report
+    {#if report}{@render report(
+        detailView,
+      )}{:else if replay}{@render replay.report(detailView)}{:else}<Report
         bind:this={dialog}
+        {references}
         {live}
       />{/if}
   </div>

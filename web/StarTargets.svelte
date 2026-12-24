@@ -1,14 +1,27 @@
 <script lang="ts">
-  import { flushSync, onDestroy } from "svelte";
+  import { flushSync, onDestroy, onMount } from "svelte";
   import { figures, chart, type Point } from "./constellations.ts";
   import { sources, starDetails } from "./star-cards.ts";
   import { showTooltip } from "./costs.ts";
   import { workspace } from "./workspace.svelte.ts";
+  import { homeSky } from "./sky.ts";
+  import { homeState } from "./home-state.svelte.ts";
+  onMount(() => {
+    const sky = homeSky(
+      document.querySelector<HTMLCanvasElement>("canvas.sky")!,
+      matchMedia("(prefers-reduced-motion: no-preference)"),
+    );
+    homeState.navigateSky = sky?.navigateSky;
+    return () => {
+      homeState.navigateSky = undefined;
+      sky?.destroy();
+    };
+  });
   type Target = Point & { figure: string };
   const groups = figures.map((figure) =>
     chart(figure).map((point) => ({ ...point, figure: figure.name })),
   );
-  const buttons: Record<number, HTMLButtonElement> = {};
+  const buttons = $state<Record<number, HTMLButtonElement>>({});
   let active = $state.raw<Target>();
   let tip: HTMLDivElement;
   let dismissal: ReturnType<typeof setTimeout> | undefined;
@@ -115,7 +128,7 @@
   role="dialog"
   aria-labelledby="star-name"
   tabindex="-1"
-  class="font-body text-[13px] leading-[1.4] w-[min(316px,calc(100vw_-_2_*_var(--space-2)))] overflow-auto overscroll-contain"
+  class="floating-card text-[13px] w-[min(316px,calc(100vw_-_2_*_var(--space-2)))] overflow-auto overscroll-contain"
   ontoggle={(e) => {
     if (e.newState === "closed") active = undefined;
   }}

@@ -62,6 +62,18 @@ export default async (page: Page) => {
   await page.click("#source-close");
   await page.click("#show-example");
   await page.waitForSelector("#node-main");
+  await page.locator("#minimap circle[data-assessment]").first().waitFor();
+  test(
+    await page.locator("#minimap").evaluate((map) => {
+      const dots = map.querySelectorAll(
+        "circle[data-assessment]:not(.selected)",
+      );
+      return (
+        new Set(Array.from(dots, (dot) => getComputedStyle(dot).fill)).size > 1
+      );
+    }),
+    "Minimap distinguishes evidence assessments",
+  );
   if (
     !(await page
       .locator("#minimap")
@@ -88,6 +100,22 @@ export default async (page: Page) => {
     "hide connections on cards",
   );
   await page.click("#notes-toggle");
+  await page.locator("#log-tab").press("ArrowRight");
+  test(
+    (await page.isVisible("#node-index")) &&
+      (await page.locator("#nodes-tab:focus[aria-selected=true]").count()) ===
+        1 &&
+      !(await page.isVisible("#log-panel")),
+    "keyboard selects the node index",
+  );
+  await page.keyboard.press("Home");
+  test(
+    (await page.isVisible("#log-panel")) &&
+      (await page.locator("#log-tab:focus[aria-selected=true]").count()) ===
+        1 &&
+      !(await page.isVisible("#node-index")),
+    "Home returns to the log",
+  );
   await page.click("#nodes-tab");
   const nodeIndex = page.locator("#node-index");
   test(

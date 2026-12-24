@@ -1,3 +1,6 @@
+import { mount, unmount } from "svelte";
+import GraphCards from "../ui/GraphCards.svelte";
+import { workbenchControls, cardAssessment } from "../ui/graph-state.svelte.ts";
 import type { SimulationNodeDatum } from "d3-force";
 import type { XY, Pins, Anchors } from "./layout/types.ts";
 import { snapshot, transitions } from "./motion.ts";
@@ -55,91 +58,29 @@ export type Camera = {
 };
 
 const dragTolerance = 6; // CSS pixels from pointer-down, independent of map zoom.
-const glyphs: Record<string, string> = {
-  Action: "↗",
-  Finding: "◆",
-  Source: "✦",
-  "Main claim": "“",
-  Subclaim: "”",
-  Thread: "⑂",
-  Question: "?",
-  Search:
-    '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg>',
-  Evidence: "≡",
-  "Fact-check":
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M13 21H4V3h10l5 5v2M14 3v5h5M8 8h2M8 12h3"/><circle cx="16" cy="16" r="4"/><path d="m19 19 3 3"/></svg>',
-};
-
-export function graphCard(item: Card) {
-  const el = document.createElement("button");
-  el.className = "point";
-
-  el.dataset.kind = item.kind;
-  if (item.inactive) {
-    el.dataset.inactive = "";
-    el.setAttribute("aria-description", item.inactive);
-  }
-  const assessment = item.verdict ?? item.stance;
-  if (assessment) el.dataset.assessment = assessment;
-  const kind = item.kindName ?? item.kind;
-  const heading = kind === item.label ? kind : kind + " · " + item.label;
-  el.innerHTML =
-    '<span class="glyph" aria-hidden="true"></span><span class="metadata"><b></b></span><span class="summary"></span><small></small><time></time>';
-  el.querySelector(".glyph")!.innerHTML =
-    typeof item.icon === "function" ? item.icon() : glyphs[item.kind];
-  el.querySelector("b")!.textContent = item.code;
-  el.querySelector(".metadata")!.append(" " + kind);
-  el.querySelector(".summary")!.textContent =
-    item.summary ?? item.detail ?? null;
-  el.querySelector("small")!.textContent =
-    (item.code && !/^\d+$/.test(item.code) ? item.code + " · " : "") +
-    (["Search", "Source"].includes(item.kind) ? kind : item.label);
-  if (assessment) {
-    const tag = document.createElement("span");
-    tag.className = "assessment";
-    tag.textContent = item.assessment ?? assessment;
-    el.append(tag);
-    el.querySelector("small")!.append(" · " + tag.textContent);
-  }
-  el.querySelector("time")!.textContent = [item.date, item.place]
-    .filter(Boolean)
-    .join(" · ");
-  if (item.skills?.length) {
-    const tag = document.createElement("span");
-    tag.className = "skill-tag";
-    tag.textContent = item.skills.join(" · ");
-    el.append(tag);
-    el.title = tag.textContent;
-  }
-
-  el.setAttribute(
-    "aria-label",
-    item.code +
-      " " +
-      heading +
-      ". " +
-      (item.summary ?? item.detail) +
-      " " +
-      item.date +
-      " " +
-      item.place +
-      (assessment ? " · " + (item.assessment ?? assessment) : ""),
-  );
-  return el;
-}
 
 export function graph(
   map: HTMLElement,
-  onSelect: (id: string, event: PointerEvent) => void,
+  onSelect: (id: string, event: MouseEvent) => void,
   dismiss: () => void,
   records: Record<string, Card> = sample,
-  previous?: ReturnType<typeof snapshot> | null,
-  camera?: Camera,
-  decorateLinks?: (
-    links: GraphLink[],
-    motion: MediaQueryList,
-    signal: AbortSignal,
-  ) => void,
+  {
+    redraw,
+    previous,
+    camera,
+    decorateLinks,
+    controls = workbenchControls,
+  }: {
+    redraw?: () => void;
+    previous?: ReturnType<typeof snapshot> | null;
+    camera?: Camera;
+    decorateLinks?: (
+      links: GraphLink[],
+      motion: MediaQueryList,
+      signal: AbortSignal,
+    ) => void;
+    controls?: typeof workbenchControls;
+  } = {},
 ) {
   const arrange = camera ? (camera.arrange ??= createLayout()) : createLayout();
   const placements = camera
@@ -178,46 +119,58 @@ export function graph(
   }
   const lifecycle = new AbortController();
   const plane = map.querySelector<HTMLElement>(".plane")!;
-  const viewport = pan(map, plane, dismiss, lifecycle.signal, camera?.hold);
+  const viewport = pan(
+    map,
+    plane,
+    dismiss,
+    lifecycle.signal,
+    controls,
+    camera?.hold,
+  );
   const svg = map.querySelector("svg")!;
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
-  const points = Object.entries(records).map(([id, item]) => {
-    const el = graphCard(item);
-    el.id = "node-" + id;
-    plane.append(el);
+  let dragged = false;
+  const cardsView = mount(GraphCards, {
+    target: plane,
+    props: {
+      records,
+      // A replaced card no longer carries the geometry and pointer handlers of its predecessor.
+      mounted() {
+        queueMicrotask(() => {
+          if (
+            !lifecycle.signal.aborted &&
+            map.isConnected &&
+            !points[0].el.isConnected
+          )
+            redraw?.();
+        });
+      },
+      select(id: string, event: MouseEvent) {
+        if (!dragged || event.detail === 0) onSelect(id, event);
+      },
+      focus: focusCard,
+    },
+  });
+  function focusCard(id: string) {
+    const p = byId.get(id)!;
+    camera?.hold();
+    viewport.anchor(
+      p,
+      map.clientWidth / 2,
+      map.clientHeight / 2,
+      Math.min(
+        map.clientWidth / p.width,
+        map.clientHeight / p.height,
+        Math.max(viewport.scale(), 1.25),
+      ),
+    );
+  }
+  const elements = plane.querySelectorAll<HTMLButtonElement>(".point");
+  const points = Object.entries(records).map(([id, item], i) => {
+    const el = elements[i];
     // D3 assigns initial coordinates and the first layout supplies dimensions and routes.
     const p = { id, el } as GraphPoint;
-    function focusCard() {
-      camera?.hold();
-      viewport.anchor(
-        p,
-        map.clientWidth / 2,
-        map.clientHeight / 2,
-        Math.min(
-          map.clientWidth / p.width,
-          map.clientHeight / p.height,
-          Math.max(viewport.scale(), 1.25),
-        ),
-      );
-    }
-    el.ondblclick = focusCard;
-    el.setAttribute("aria-keyshortcuts", "F");
-    el.onkeydown = (e) => {
-      if (
-        !e.ctrlKey &&
-        !e.metaKey &&
-        !e.altKey &&
-        e.key.toLowerCase() === "f"
-      ) {
-        e.preventDefault();
-        focusCard();
-      }
-    };
-    let press: (XY & { id: number }) | undefined,
-      dragged = false;
-    el.onclick = (event) => {
-      if (!dragged || event.detail === 0) onSelect(id, event);
-    };
+    let press: (XY & { id: number }) | undefined;
     el.onpointerdown = (event) => {
       if (!event.isPrimary || event.button !== 0) return;
       dragged = false;
@@ -286,7 +239,7 @@ export function graph(
     el.dataset.source = source.id;
     const assessment = records[target.id].inactive
       ? undefined
-      : (records[target.id].edgeStance ?? target.el.dataset.assessment);
+      : (records[target.id].edgeStance ?? cardAssessment(records[target.id]));
     if (assessment) {
       el.dataset.assessment = assessment;
       el.setAttribute("aria-label", records[target.id].edgeLabel ?? assessment);
@@ -380,21 +333,18 @@ export function graph(
         "circle",
       );
       dot.id = "mini-" + p.id;
-      if (p.el.dataset.assessment)
-        dot.dataset.assessment = p.el.dataset.assessment;
+      const assessment = cardAssessment(records[p.id]);
+      if (assessment) dot.dataset.assessment = assessment;
       dot.setAttribute("cx", String(anchors[p.id][0]));
       dot.setAttribute("cy", String(anchors[p.id][1] * 0.6));
       dot.setAttribute("r", String(3));
-      dot.classList.toggle(
-        "selected",
-        p.el.getAttribute("aria-pressed") === "true",
-      );
+      dot.classList.toggle("selected", cardsView.selected() === p.id);
       overview.append(dot);
     }
   }
   const animation = transitions(map, points, draw);
   let signature: string | undefined;
-  const controls = scope.querySelectorAll<HTMLElement>("[data-layout]");
+
   function layout(view: string, animate = false) {
     const source = previous ?? (animate ? snapshot(points, viewport) : null);
     const changed = map.dataset.view !== view;
@@ -405,11 +355,7 @@ export function graph(
       height = map.clientHeight;
     if (!width || !height) return;
     const cards = view === "Pyramid";
-    for (const button of controls)
-      button.setAttribute(
-        "aria-pressed",
-        String(button.dataset.layout === view),
-      );
+    controls.layout = view;
     const dimensions = points.map(({ id, el }) => {
       const label = el.querySelector("small")!;
       return {
@@ -507,9 +453,8 @@ export function graph(
         }
       }
   }
-  for (const button of controls)
-    button.onclick = () => layout(button.dataset.layout!, true);
-  layout(map.dataset.view || "Pyramid");
+  controls.choose = (view) => layout(view, true);
+  layout(controls.layout);
   document.fonts.ready.then(() => {
     if (!lifecycle.signal.aborted) layout(map.dataset.view!);
   });
@@ -532,10 +477,10 @@ export function graph(
         path.has(target.id) ||
           (!!records[target.id].otherParents && source.id === active),
       );
-    map.classList.toggle("tracing", path.size > 1);
+    controls.tracing = path.size > 1;
 
+    cardsView.highlight(active);
     for (const p of points) {
-      p.el.setAttribute("aria-pressed", String(p.id === active));
       document
         .getElementById("mini-" + p.id)
         ?.classList.toggle("selected", p.id === active);
@@ -568,7 +513,9 @@ export function graph(
       resize.disconnect();
       lifecycle.abort();
       sim.stop();
-      plane.querySelectorAll(".point").forEach((node) => node.remove());
+      controls.choose = undefined;
+      controls.tracing = false;
+      void unmount(cardsView);
       svg.replaceChildren();
     },
   };

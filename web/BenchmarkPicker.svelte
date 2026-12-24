@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { datasetTab } from "./sheet-controls.ts";
   import { labels } from "../ui/labels.svelte.ts";
   import { publicCollection } from "./public-benchmarks.ts";
   import Credits from "./Credits.svelte";
@@ -6,7 +7,6 @@
   import { icon } from "./icons.ts";
   import { flushSync, onMount } from "svelte";
   import {
-    benchmarkRequests,
     datasets,
     matchingCases,
     shuffled,
@@ -23,7 +23,7 @@
     tip: HTMLDivElement,
     reference: ReferenceDialog;
   let table = $state<HTMLTableElement>();
-  const tabs: HTMLButtonElement[] = [];
+  const tabs = $state<HTMLButtonElement[]>([]);
   let session = $state.raw<BenchmarkSession>();
   const t = $derived(session?.t ?? ((key: string) => key));
   let dataset = $state.raw(datasets[0]);
@@ -125,18 +125,17 @@
     if (next === undefined) return;
     event.preventDefault();
     tabs[next].focus();
-    tabs[next].click();
+    if (datasets[next] !== dataset) void load(datasets[next]);
+  }
+  export function open(options: BenchmarkSession) {
+    session = options;
+    dialog.showModal();
+    void load(dataset);
   }
   onMount(() => {
     resize = new ResizeObserver(fill);
-    const unsubscribe = benchmarkRequests.subscribe((options) => {
-      if (!options) return;
-      session = options;
-      dialog.showModal();
-      void load(dataset);
-    });
     return () => {
-      unsubscribe();
+      controller?.abort();
       resize.disconnect();
     };
   });
@@ -147,7 +146,7 @@
   id="benchmark"
   aria-labelledby="benchmark-title"
   bind:this={dialog}
-  class="wrap-anywhere font-body text-[15px] leading-[1.45] open:flex open:flex-col open:gap-(--space-3)"
+  class="w-[min(800px,96vw)] has-[:checked]:w-[min(1640px,96vw)] max-w-none h-[94dvh] max-h-none rounded-lg border border-line bg-panel p-6 max-[601px]:p-4 text-ink wrap-anywhere font-body text-[15px] leading-[1.45] open:flex open:flex-col open:gap-(--space-3)"
   onclose={() => {
     controller?.abort();
     resize.disconnect();
@@ -168,7 +167,7 @@
   ></button>
   <h3
     id="benchmark-title"
-    class="font-display text-[26px] leading-[1.2] font-medium"
+    class="m-0 pr-(--compact-height) font-display text-[26px] leading-[1.2] font-medium"
   >
     {labels.t("Benchmark cases")}
   </h3>
@@ -177,7 +176,7 @@
     role="tooltip"
     popover="manual"
     bind:this={tip}
-    class="pointer-events-none w-fit max-w-[min(32ch,90vw)] p-(--space-3)"
+    class="floating-card pointer-events-none w-fit max-w-[min(32ch,90vw)] p-(--space-3)"
   >
     <strong class="block mb-(--space-1)">{title}</strong>
     <div>{description}</div>
@@ -190,7 +189,7 @@
   >
     {#each datasets as item, index (item.id)}
       <button
-        class="dataset-tab"
+        class={datasetTab}
         id={"tab-" + item.id}
         bind:this={tabs[index]}
         role="tab"
@@ -210,13 +209,16 @@
     id="benchmark-panel"
     role="tabpanel"
     aria-labelledby={"tab-" + dataset.id}
-    class="flex flex-col gap-(--space-3)"
+    class="flex flex-col min-h-0 gap-3 [@media(max-height:560px)]:min-h-auto"
   >
-    <p id="benchmark-description" class="text-[14px] text-muted">
+    <p
+      id="benchmark-description"
+      class="m-0 text-[14px] text-muted [&_a]:inline-block [&_a]:mr-3 [&_a]:cursor-pointer [&_a]:whitespace-nowrap"
+    >
       <span>{t(dataset.description)}</span>
       {#if session?.hosted()}<Credits {dataset} />{:else}<a
           href={dataset.url}
-          class="inline-block whitespace-nowrap text-accent"
+          class="text-accent"
           target="_blank"
           rel="noreferrer"
         >
@@ -224,10 +226,10 @@
         </a>{/if}
     </p>
     <div
-      class="benchmark-tools flex items-center justify-between gap-(--space-2)"
+      class="benchmark-tools flex items-center justify-between gap-2 max-[601px]:flex-wrap"
     >
       <input
-        class="control text-left"
+        class="control text-left flex-1 max-[601px]:flex-auto max-[601px]:w-full"
         id="benchmark-search"
         type="search"
         aria-label={labels.t("Search claims or case IDs")}
@@ -246,7 +248,7 @@
       </button>
     </div>
     <div
-      class="benchmark-meta flex items-center justify-between gap-(--space-2) text-[13px] text-muted"
+      class="benchmark-meta flex items-center justify-between gap-2 max-[601px]:flex-wrap text-[13px] text-muted"
     >
       <span
         role="status"
@@ -255,14 +257,21 @@
       >
         {count}
       </span>
-      <label class="flex cursor-pointer items-center gap-(--space-2) text-ink">
-        <input type="checkbox" id="benchmark-details" checked />
+      <label
+        class="flex cursor-pointer items-center gap-2 text-ink max-[601px]:order-1 max-[601px]:w-full"
+      >
+        <input
+          type="checkbox"
+          id="benchmark-details"
+          class="font-body text-[14px]/[1.4] accent-accent"
+          checked
+        />
         {labels.t("Show benchmark details")}
       </label>
     </div>
     <div
       id="benchmark-list"
-      class="overflow-auto overscroll-contain wrap-anywhere"
+      class="overflow-auto overscroll-contain wrap-anywhere [@media(max-height:560px)]:h-[50dvh]"
       bind:this={list}
       onscroll={() => {
         hideTip();
@@ -272,18 +281,18 @@
       {#if error !== undefined}{error}
       {:else}
         <table
-          class="w-full table-fixed border-spacing-0 text-left text-[14px]"
+          class="max-[1151px]:block w-full table-fixed border-spacing-0 text-left text-[14px]"
           bind:this={table}
           data-benchmark={dataset.id}
           aria-labelledby={"tab-" + dataset.id}
           hidden={!loading && !matches.length}
         >
-          <thead>
+          <thead class="max-[1151px]:hidden">
             <tr>
               {#each ["Claim", ...dataset.columns.map(([, label]) => label), "Options"] as label (label)}
                 <th
                   scope="col"
-                  class="sticky top-0 z-[1] bg-paper align-bottom text-[13px] font-semibold"
+                  class="sticky top-0 z-1 bg-paper align-bottom last:w-[calc(2*var(--compact-height)+var(--space-6))] last:text-center text-[13px] font-semibold"
                 >
                   {t(label)}
                 </th>

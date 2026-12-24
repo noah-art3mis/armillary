@@ -6,6 +6,9 @@ export type LocalKeys = Record<string, "missing" | "external" | "saved">;
 export type Attachment = { file: File; preview?: string };
 
 type HomeState = {
+  navigateSky?: NonNullable<
+    ReturnType<typeof import("./sky.ts").homeSky>
+  >["navigateSky"];
   visible: boolean;
   configured: boolean;
   localKeys?: LocalKeys;
@@ -30,6 +33,7 @@ type HomeState = {
   editingKey?: Payer;
   actions?: {
     showSettings(focusEmail?: boolean): Promise<void>;
+    openSample(item: Sample): void;
     showLibrary(): void;
     submit(): Promise<void>;
     deleteAttachment(attachment: Attachment): void;

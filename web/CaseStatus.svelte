@@ -1,56 +1,37 @@
 <script lang="ts">
-  let { editBudget }: { editBudget: () => void } = $props();
+  import type { Snippet } from "svelte";
+  let { label, editBudget }: { label: Snippet; editBudget: () => void } =
+    $props();
   import { workspace } from "./workspace.svelte.ts";
   import { icon } from "./icons.ts";
   const done = $derived(workspace.view?.status === "done");
   const replaying = $derived(!!workspace.playback);
   const playLabel = $derived(workspace.t(workspace.playing ? "Pause" : "Play"));
-  let status: HTMLDivElement;
-  let heading: HTMLDivElement;
-  // The same live region announces progress in the toolbar and the final verdict beside the claim.
-  $effect(() => {
-    const host = done ? document.getElementById("case-summary") : heading;
-    if (host && status.parentElement !== host) host.prepend(status);
-  });
+  let run = $state<HTMLButtonElement>();
 </script>
 
 <div
-  class="toolbar"
+  class={[
+    "toolbar flex items-center flex-wrap min-w-0 gap-2 max-[960px]:gap-1.5",
+    done && !replaying
+      ? "me-auto flex-none justify-start"
+      : "mx-auto flex-[1_1_0] justify-center px-4 max-[960px]:order-3 max-[960px]:w-full max-[960px]:flex-[1_0_100%] max-[960px]:px-0 max-[960px]:justify-start",
+    "max-[960px]:data-replaying:grid max-[960px]:data-replaying:grid-cols-[minmax(0,1fr)_auto_auto_auto] max-[960px]:data-replaying:gap-1",
+  ]}
   hidden={!workspace.view}
   id="case-status"
   data-replaying={replaying || undefined}
 >
-  <div class="case-heading" bind:this={heading}>
-    <div
-      bind:this={status}
-      id="status"
-      role="status"
-      class="case"
-      data-verdict={workspace.verdict}
-      data-running={(workspace.view?.status === "running" && !workspace.lost) ||
-        undefined}
-      data-paused={workspace.view?.status === "paused" || undefined}
-    >
-      {#if done}
-        <strong>{workspace.label}</strong>
-      {:else}
-        <span>{workspace.label}</span>
-      {/if}
-      {#if workspace.view?.readOnly && !replaying}
-        <small>{workspace.t("Read-only archive")}</small>
-      {/if}
-    </div>
-  </div>
-  <div popover="manual" id="cost-details" role="tooltip">
-    {#if workspace.billing}
-      {#each [workspace.billing.config, workspace.billing.charges] as rows}
-        <dl>
-          {#each rows as [name, value]}<dt>{name}</dt>
-            <dd>{value}</dd>{/each}
-        </dl>
-      {/each}
-      {#each workspace.billing.notes as note}<small>{note}</small>{/each}
-    {/if}
+  <div
+    class={[
+      "case-heading min-w-0 flex-[1_1_0] gap-1 text-center max-[960px]:basis-full",
+      done ? "hidden" : "grid",
+      replaying &&
+        !done &&
+        "max-[960px]:col-span-full max-[960px]:flex max-[960px]:justify-center max-[960px]:items-center",
+    ]}
+  >
+    {#if !done}{@render label()}{/if}
   </div>
   <button
     class="control compact"
@@ -63,6 +44,8 @@
   <button
     class="control compact"
     id="run"
+    disabled={!!run && workspace.pending.has(run)}
+    bind:this={run}
     onclick={(event) => workspace.onRun(event.currentTarget)}
     hidden={!workspace.actions?.run}
   >
@@ -71,6 +54,7 @@
   {#if workspace.playback}
     <input
       id="position"
+      class="w-[112px] accent-accent max-[960px]:w-full max-[960px]:min-w-0 max-[960px]:m-0"
       type="range"
       min="0"
       max={workspace.playback.length - 1}
@@ -82,7 +66,7 @@
       <select
         aria-label={workspace.t("Replay speed")}
         id="speed"
-        class="control compact"
+        class="control compact ps-2 pe-(--compact-height)"
         value={workspace.speed}
         onchange={(event) =>
           workspace.setSpeed(Number(event.currentTarget.value))}
@@ -93,7 +77,7 @@
       </select>
     </label>
     <button
-      class="control compact"
+      class="control compact p-0 w-(--compact-height) flex-none"
       id="play"
       title={playLabel}
       aria-label={playLabel}
@@ -102,7 +86,7 @@
       {@html icon(workspace.playing ? "pause" : "play")}
     </button>
     <button
-      class="control compact"
+      class="control compact p-0 w-(--compact-height) flex-none"
       id="end"
       title={workspace.t("End replay")}
       aria-label={workspace.t("End replay")}

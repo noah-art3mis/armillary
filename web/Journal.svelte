@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { reportLink } from "./sheet-controls.ts";
   import EventChip from "./EventChip.svelte";
   const quoted = /^(?:“[^]*”|"[^]*"|«[^]*»|‘[^]*’)$/;
   import { journal, logText, type LogState, type Entry } from "./journal.ts";
@@ -11,9 +12,10 @@
   import { eventTitle } from "./events.ts";
   import { displayTime } from "./time.ts";
   import { failureText } from "./transport.ts";
-  import { annotateAnswer } from "./answer-links.ts";
-  import { reportBody } from "./report-markdown.ts";
-  import { previewText } from "./read-more.ts";
+  import Prose from "./Prose.svelte";
+  const entryStyle =
+    "entry journal-item grid grid-cols-1 relative my-0 font-body font-normal *:col-span-full *:min-w-0 *:my-0";
+  import Excerpt from "./Excerpt.svelte";
 
   let {
     state,
@@ -43,22 +45,6 @@
     for (const ref of e.references ?? []) ids.add(ref.id);
     if (e.type === "passage" && e.parent) ids.delete(e.parent);
     return [...ids].filter((id) => !conversation.has(id));
-  }
-  function excerpt(id: string) {
-    return (host: HTMLElement) => {
-      if (!reading) return;
-      const text = host.firstElementChild;
-      if (!(text instanceof HTMLElement)) return;
-      text.classList.add("excerpt");
-      return previewText(text, t, host, reading, id + "-" + text.tagName);
-    };
-  }
-  function prose(text: string, markdown: boolean) {
-    return (host: HTMLElement) => {
-      if (markdown) host.replaceChildren(...reportBody(text).childNodes);
-      else host.textContent = text;
-      if (citation) annotateAnswer(host, state.events, citation);
-    };
   }
   const entries = $derived(journal(state.events, view));
 </script>
@@ -92,7 +78,7 @@
   )}
   {const refs = $derived(references(entry))}
   <article
-    class="entry journal-item"
+    class={entryStyle}
     aria-current={replaying && i === entries.length - 1 ? "step" : undefined}
     data-event={errors ? undefined : e.id}
     data-verdict={e === verdict ? classification(e) : undefined}
@@ -103,15 +89,17 @@
         .join(" · ")}
     </small>
     {#if errors}
-      <div class="excerpt-wrap" {@attach excerpt(e.id)}>
-        <p>
+      <Excerpt {t} {reading} id={e.id + "-detail"}>
+        <p class={{ excerpt: !!reading }}>
           {t(
             "Some actions failed. The investigator kept the evidence collected so far.",
           )}
         </p>
-      </div>
+      </Excerpt>
       <details data-disclosure="errors">
-        <summary>{t("View errors")}</summary>
+        <summary class="cursor-pointer text-accent [details[open]_&]:mb-2">
+          {t("View errors")}
+        </summary>
         {#each errors as error}
           <div data-event={error.id}>
             <small>#{chip(error.id).code} · {t("Tool error")}</small>
@@ -122,36 +110,35 @@
       </details>
     {:else}
       {#snippet citations()}
-        {#if refs.length}<span>
+        {#if refs.length}<span class="flex flex-wrap self-center gap-1">
             {#each refs as id}<EventChip item={chip(id)} citation />{/each}
           </span>{/if}
       {/snippet}
       {#if !chat && e !== answer}
         {#if update}
-          <div class="excerpt-wrap" {@attach excerpt(e.id)}>
-            <p>{update}</p>
-          </div>
+          <Excerpt {t} {reading} id={e.id + "-detail"}>
+            <p class={{ excerpt: !!reading }}>{update}</p>
+          </Excerpt>
         {:else}
-          <div class="excerpt-wrap" {@attach excerpt(e.id)}>
-            <EventChip item={title} {text} />
-          </div>
+          <Excerpt {t} {reading} id={e.id + "-title"}>
+            <EventChip excerpt={!!reading} item={title} {text} />
+          </Excerpt>
           {@render citations()}
         {/if}
       {/if}
       {#if chat && (e.type === "note" || e.type === "report")}
-        <div class="excerpt-wrap" {@attach excerpt(e.id)}>
-          <div
-            class="report-body"
-            {@attach prose(e.detail || text, true)}
-          ></div>
-        </div>
+        <Excerpt {t} {reading} id={e.id + "-detail"}>
+          <div class={["report-body", { excerpt: !!reading }]}>
+            <Prose text={e.detail || text} events={state.events} {citation} />
+          </div>
+        </Excerpt>
       {:else if chat}
-        <div class="excerpt-wrap" {@attach excerpt(e.id)}>
-          <p>{update || text}</p>
-        </div>
+        <Excerpt {t} {reading} id={e.id + "-detail"}>
+          <p class={{ excerpt: !!reading }}>{update || text}</p>
+        </Excerpt>
       {:else if e === answer || e === verdict}
         <button
-          class="report-link control compact primary"
+          class={[reportLink, "justify-self-start w-full"]}
           type="button"
           onclick={openReport}
         >
@@ -167,28 +154,40 @@
         {const description = $derived(
           [e.query, excluded, detail].filter(Boolean).join("\n"),
         )}
-        {#if description}<div class="excerpt-wrap" {@attach excerpt(e.id)}>
-            <p>{description}</p>
-          </div>{/if}
+        {#if description}<Excerpt {t} {reading} id={e.id + "-detail"}>
+            <p class={{ excerpt: !!reading }}>{description}</p>
+          </Excerpt>{/if}
       {:else if isObservation(e)}
         {const quote = $derived(e.quote.trim())}
-        <div class="excerpt-wrap" {@attach excerpt(e.id)}>
-          <blockquote>
+        <Excerpt {t} {reading} id={e.id + "-detail"}>
+          <blockquote
+            class={[
+              "ps-0 my-0 font-body text-[13px]/[1.4] italic font-normal tracking-[normal]",
+              { excerpt: !!reading },
+            ]}
+          >
             {quoted.test(quote) ? quote : "“" + quote + "”"}
           </blockquote>
-        </div>
+        </Excerpt>
       {:else if !update && e.type !== "source" && e.detail && e.detail !== e.title && e.detail !== e.url}
-        <div class="excerpt-wrap" {@attach excerpt(e.id)}>
-          {#if e.type === "finding"}<p
-              {@attach prose(e.detail, false)}
-            ></p>{:else}<p>{e.detail}</p>{/if}
-        </div>
+        <Excerpt {t} {reading} id={e.id + "-detail"}>
+          {#if e.type === "finding"}<p class={{ excerpt: !!reading }}>
+              <Prose
+                text={e.detail}
+                format="plain"
+                events={state.events}
+                {citation}
+              />
+            </p>{:else}<p class={{ excerpt: !!reading }}>{e.detail}</p>{/if}
+        </Excerpt>
       {/if}
       {#if e.dateWarning}<small>{t(e.dateWarning)}</small>{/if}
       {#if chat || e === answer || update}{@render citations()}{/if}
       {#if leads.length}
         <details data-disclosure={"leads:" + e.id}>
-          <summary>{t("Links from this source")}</summary>
+          <summary class="cursor-pointer text-accent [details[open]_&]:mb-2">
+            {t("Links from this source")}
+          </summary>
           {#each leads as lead}<div>
               <EventChip item={chip(lead.id)} />
             </div>{/each}
@@ -198,11 +197,15 @@
   </article>
 {/each}
 {#each state.failures ?? [] as failure}
-  <article class="journal-item entry" data-event={failure.incidentId}>
+  <article class={entryStyle} data-event={failure.incidentId}>
     <small>{displayTime(failure.at)}</small>
-    <div class="excerpt-wrap" {@attach excerpt(failure.incidentId)}>
-      <p>{failureText(failure, t)}</p>
-    </div>
-    <code>{failure.incidentId}</code>
+    <Excerpt {t} {reading} id={failure.incidentId + "-detail"}>
+      <p class={{ excerpt: !!reading }}>{failureText(failure, t)}</p>
+    </Excerpt>
+    <code
+      class="wrap-anywhere text-muted font-mono text-[12px]/[1.4] font-normal"
+    >
+      {failure.incidentId}
+    </code>
   </article>
 {/each}

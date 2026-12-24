@@ -22,7 +22,7 @@ export function composer({
   select(id: Selection): void;
   t: Translate;
   compact: MediaQueryList;
-  sheet: Sheet;
+  sheet: () => Sheet;
 
   api: ReturnType<typeof transport>["api"];
   revision(): number;
@@ -47,8 +47,8 @@ export function composer({
     workspace.message = "#" + numberFor(id) + " " + text;
     workspace.target = id;
     if (compact.matches) select(null);
-    if ($("notes").hidden) $("notes-toggle").click();
-    sheet.showLog();
+    if (!workspace.notesOpen) workspace.showNotes(true);
+    sheet().showLog();
     flushSync();
     $("message").focus();
   }

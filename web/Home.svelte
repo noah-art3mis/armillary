@@ -1,9 +1,11 @@
 <script lang="ts">
+  import Brand from "../ui/Brand.svelte";
+  import type { Logo } from "../prototype/chrome.ts";
+  let { logo }: { logo: Logo } = $props();
   import Byline from "../ui/Byline.svelte";
   import { labels } from "../ui/labels.svelte.ts";
   import StarTargets from "./StarTargets.svelte";
   import LibraryIcon from "./LibraryIcon.svelte";
-  import { onDestroy } from "svelte";
   import {
     homeState,
     funding,
@@ -55,7 +57,6 @@
     if (picker.showPicker) picker.showPicker();
     else picker.click();
   }
-  onDestroy(() => homeState.actions?.releaseDraft());
 </script>
 
 <p
@@ -68,7 +69,7 @@
 </p>
 <section
   id="home"
-  class="flex flex-col flex-1 w-[min(860px,92vw)] mx-auto mb-0 wrap-anywhere"
+  class="flex flex-col flex-1 mt-[clamp(40px,12vh,140px)] max-[960px]:mt-[6vh] max-[356px]:w-[96vw] w-[min(860px,92vw)] mx-auto mb-0 wrap-anywhere"
   hidden={!homeState.visible}
 >
   <div
@@ -84,6 +85,7 @@
     id="home-brand"
     class="grid justify-items-center text-center gap-2 mb-[clamp(32px,6vh,64px)]"
   >
+    {#if homeState.visible}<Brand home {logo} />{/if}
     <p class="tagline">{tagline}</p>
   </div>
   <h2 class="text-[clamp(21px,4vw,32px)] text-center mb-5">
@@ -100,7 +102,7 @@
     <textarea
       aria-label={labels.t("Claim or public URL")}
       id="claim"
-      class="text-[18px]"
+      class="text-[18px] block w-full resize-none p-3.5 rounded-md bg-paper"
       placeholder={labels.t(
         "Paste a message, ask a question or add a public link.",
       )}
@@ -319,11 +321,23 @@
     id="home-footer"
     class="relative z-1 mt-auto py-5 flex flex-wrap items-center justify-center gap-3 text-[13px]/[1.45] text-muted"
   >
-    <p id="usage-line" class="m-0 text-center">
+    <p
+      id="usage-line"
+      class={[
+        "m-0 text-center",
+        homeState.localKeys !== undefined
+          ? "basis-full text-balance"
+          : "min-[720px]:mr-auto",
+      ]}
+      hidden={!account && homeState.localKeys === undefined}
+    >
       <span id="allowance">{allowance}</span>
     </p>
     <nav
-      class="flex flex-wrap w-full min-[720px]:w-auto items-center gap-4 text-[15px]"
+      class={[
+        "flex flex-wrap w-full min-[720px]:w-auto items-center gap-4 text-[15px] justify-between *:text-accent *:no-underline *:bg-transparent *:[font:inherit] [&>*:is(:hover,:focus-visible)]:underline [&>*:is(:hover,:focus-visible)]:underline-offset-[0.2em]",
+        !account && "max-[720px]:justify-center",
+      ]}
     >
       <Byline /><a
         href="https://github.com/noah-art3mis/armillary"
@@ -335,6 +349,7 @@
       <button
         class="text-action"
         id="open-privacy"
+        hidden={!account && homeState.localKeys === undefined}
         onclick={() =>
           (
             document.getElementById("privacy") as HTMLDialogElement | null

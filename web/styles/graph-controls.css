@@ -1,14 +1,10 @@
-.graph-controls .graph-pair {
-  @apply gap-0 bg-panel border border-line rounded-[var(--radius-control)];
+#workbench header {
+  --header-end: var(--space-4);
 }
-.graph-pair button.quiet {
-  @apply rounded-none;
-}
-.graph-pair button:first-child {
-  @apply rounded-[var(--radius-control)_0_0_var(--radius-control)];
-}
-.graph-pair button:last-child {
-  @apply rounded-[0_var(--radius-control)_var(--radius-control)_0];
+@media (min-width: 48rem) {
+  #workbench header {
+    --header-end: var(--space-6);
+  }
 }
 @media (min-width: 960px) {
   #example[data-side-verdict] #case-summary #status {
@@ -22,8 +18,5 @@
   }
   #workbench:has(#example[data-side-log]:not([hidden])) header {
     --header-end: calc(var(--notes-width) + var(--space-6));
-  }
-  #workbench header #menu {
-    @apply right-(--header-end);
   }
 }
