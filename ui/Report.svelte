@@ -129,8 +129,8 @@
         {replay?.copyStatus ?? status}
       </span><button
         class={[
-          "flex-none bg-accent text-paper font-semibold",
-          { control: live },
+          "flex-none",
+          live ? "control" : "bg-accent text-paper font-semibold",
         ]}
         id="copy-report"
         onclick={replay?.copy ?? copy}
