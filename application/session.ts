@@ -22,6 +22,7 @@ import type {
   InvestigationEvent,
   Document,
   SearchResult,
+  PublishedCheck,
   Region,
   Failure,
   Input,
@@ -32,6 +33,7 @@ export type Submission = {
   provider: string;
   modelId?: string;
   funding?: Investigation["funding"];
+  benchmark?: true;
   sampleId?: string;
   searchProvider?: string;
   text?: string;
@@ -149,6 +151,7 @@ export type Session = {
   investigator?: Investigator;
   stop?(): Promise<void>;
   copy(caseId: string, sourceId: string): Promise<Document>;
+  matchClaims?: (query: string) => PublishedCheck[];
   recall(request: { query: string; caseId?: string }): { id: string }[];
   save(): void;
   notify: Watcher;
@@ -159,6 +162,7 @@ export type Launcher<C extends Connection> = (
   connection: C,
 ) => Promise<Investigator>;
 export type CaseDependencies<C extends Connection> = {
+  matchClaims?: Session["matchClaims"];
   publicationPolicy: PublicationPolicy;
   store: Store;
   assets: {
@@ -174,7 +178,7 @@ export type CaseDependencies<C extends Connection> = {
   };
   prepare?(state: Investigation): Promise<C> | C | undefined;
   admit(state: Investigation): Admission<C>;
-  checkSession?(): void;
+  checkSession?(provider: string): void;
   onIdle?(): void;
   openInvestigator: Launcher<C>;
   diagnostics: Diagnostics;

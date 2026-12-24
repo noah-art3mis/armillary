@@ -9,6 +9,7 @@ export function installIntake(
   account: ReturnType<typeof hostedControls>,
   home: () => Promise<void>,
   caseHash: (id: string) => string,
+  setup: () => void,
 ) {
   const { api, t, navigate, error } = session;
   let submitting = false;
@@ -104,9 +105,11 @@ export function installIntake(
       timeInput.focus();
       return error(t("Enter a valid local date and time (DD/MM/YYYY HH:mm)."));
     }
+    const sample = $("sample-id").hidden
+      ? undefined
+      : { ...$("sample-id").dataset };
     const endPublishedDate =
-      (!$("sample-id").hidden && $("sample-id").dataset.cutoff) ||
-      (time ? new Date(time).toISOString() : undefined);
+      sample?.cutoff || (time ? new Date(time).toISOString() : undefined);
     const uploads = [...files];
     if (!text && !uploads.length)
       return error(t("Enter a claim or attach a file."));
@@ -123,15 +126,10 @@ export function installIntake(
         text,
         files: encoded,
         funding: account.funding(),
-        sampleId:
-          account.enabled && !$("sample-id").hidden
-            ? $("sample-id").dataset.id
-            : undefined,
+        benchmark: !account.enabled && sample ? true : undefined,
+        sampleId: account.enabled ? sample?.id : undefined,
         endPublishedDate,
-        time:
-          time ||
-          (!$("sample-id").hidden && $("sample-id").dataset.date) ||
-          undefined,
+        time: time || sample?.date || undefined,
         place: place || undefined,
         budget: amount,
       });
@@ -165,8 +163,7 @@ export function installIntake(
   }
   $("submit-case").onsubmit = (e) => {
     e.preventDefault();
-    if ($<HTMLButtonElement>("begin").dataset.available === "false")
-      $<HTMLDialogElement>("settings").showModal();
+    if ($<HTMLButtonElement>("begin").dataset.available === "false") setup();
     else create();
   };
   $<HTMLTextAreaElement>("claim").oninput = () =>

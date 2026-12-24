@@ -65,7 +65,7 @@ The stored records feed three single-case views.
 - **Evidence graph.** Follows the premises and gaps behind the verdict.
 - **Knowledge graph.** Projects mentions from active assertions on demand, grouped by role and spelling. Potential matches and conflicts prompt review, leaving entity identity and factual verification to the investigator.
 
-Across cases, `prior` searches only within the owner's saved investigations so the investigator can copy a source and quote it afresh. A previous verdict carries no authority in the current case.
+The `prior` tool searches the owner's saved investigations and an optional cross-account index of public claims. It can copy a previous source for fresh quotation, but past verdicts carry no authority in the current case. Benchmark samples skip both collections, and cases with a publication cutoff skip the public index.
 
 ## Reading images and documents
 

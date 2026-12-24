@@ -10,6 +10,7 @@ import { searchPrior, priorIndex } from "../domain/prior.ts";
 import { PublicError } from "../domain/rejection.ts";
 export function caseRecall({
   store,
+  matchClaims,
   current,
   settings,
   sources,
@@ -19,14 +20,29 @@ export function caseRecall({
   signal,
 }: Pick<
   CaseDependencies<Connection>,
-  "store" | "settings" | "publicationPolicy"
+  "matchClaims" | "store" | "settings" | "publicationPolicy"
 > &
   Pick<Session, "state" | "research" | "signal"> & {
     current(id: string): Investigation;
     sources(id: string): Files;
-  }): Pick<Session, "copy" | "recall"> {
+  }): Pick<Session, "copy" | "recall" | "matchClaims"> {
   const { id } = state;
+  if (state.benchmark || state.sampleId) {
+    const unavailable = () => {
+      throw new PublicError("Previous case not found");
+    };
+    return {
+      recall: ({ caseId }) => (caseId ? unavailable() : []),
+      async copy() {
+        return unavailable();
+      },
+    };
+  }
   return {
+    matchClaims:
+      state.endPublishedDate || settings(state.provider).exampleTitle
+        ? undefined
+        : matchClaims,
     async copy(caseId, sourceId) {
       const prior = current(caseId);
       const doc = prior.documents[sourceId];

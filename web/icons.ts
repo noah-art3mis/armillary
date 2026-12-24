@@ -20,6 +20,9 @@ const paths: Record<string, string> = {
 };
 export const nodeTypes = Object.keys(paths);
 const actions: Record<string, string> = {
+  info: "M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20 M12 11v6 M12 7v.2",
+  external: "M6 18 18 6M7 6h11v11",
+  checked: "M5 12l4 4 10-10",
   pin: "M14 3l7 7-3 1-5 5-1 4-8-8 4-1 5-5z M8 16l-6 6",
   knowledge: "M3 5q4-2 9 1 5-3 9-1v15q-4-2-9 0-5-2-9 0z M12 6v14",
   evidence: "M3 17h18v4H3z M6 10h12v4H6z M9 3h6v4H9z",

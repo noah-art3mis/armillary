@@ -4,7 +4,11 @@ Use Node.js 24. Run `npm ci` and `npm start`, then open the printed address.
 
 ## Check a real claim
 
-Use dedicated keys in your shell or a private `.env` file in this checkout. Restart the server after changing credentials. Armillary ignores the generic `OPENROUTER_API_KEY` and `EXA_API_KEY` variables. If either `~/.config/armillary/openrouter-key` or `~/.config/armillary/exa-key` exists, the local server uses only those files for provider credentials. Keep each file private and put one key in each.
+Open Settings to add, replace or remove your keys. Live investigations require OpenRouter for the AI model and Exa for web search. Testing an Exa key runs a search for “armillary sphere” and may incur a charge. Armillary stores keys unencrypted under `~/.armillary/local/keys` or in the Docker library volume. Anyone with access to those files can read them. Removing a key in Settings does not revoke it with the provider. Changes in Settings do not require a restart.
+
+Dedicated keys supplied by the server take precedence for each provider and appear as read-only in Settings. Restart after changing server credentials.
+
+Use dedicated keys in your shell or a private `.env` file in this checkout. Armillary ignores the generic `OPENROUTER_API_KEY` and `EXA_API_KEY` variables. If either `~/.config/armillary/openrouter-key` or `~/.config/armillary/exa-key` exists, the local server uses only those files for provider credentials. Keep each file private and put one key in each.
 
 | Setting                        | Purpose                                                                 |
 | ------------------------------ | ----------------------------------------------------------------------- |
@@ -17,9 +21,24 @@ Choose **Advanced → Benchmark cases → AVeriTeC** to search `~/.armillary/ave
 
 For dated samples, Exa includes publications through the claim date (UTC). Editing the claim clears this cutoff. For regular checks, the cutoff excludes anything at or after the local time you enter. Armillary excludes search results and opened pages dated at or after the cutoff. Undated material stays available with a warning. Later edits can still appear. The web cutoff does not apply to uploads or material from earlier investigations. Choose **Submit** to start the investigation. See [benchmarks](benchmarks.md) for the development set and licence.
 
-Armillary uses Exa for discovery. Without Exa the investigator can still inspect uploaded material and direct public HTTPS links. Install `pdftotext` for PDFs with embedded text. For a scan, attach the relevant page as an image.
+Armillary uses Exa for discovery. Install `pdftotext` for PDFs with embedded text. For a scan, attach the relevant page as an image.
 
 Submit a claim, public link or files together. The selected provider receives the submission and the material the investigator inspects, including relevant earlier evidence it chooses to consult. A separate call reads each submitted image. Exa receives queries and any URLs requested for fallback copies. Avoid sensitive material. The browser connects to a loopback server for a single trusted local user. Run one server per library and keep it private.
+
+## Match published claims
+
+From the repository root, import a ClaimReview JSON file or run a public Google Fact Check search. Google searches require `GOOGLE_FACT_CHECK_API_KEY` in the shell environment. Only the import command queries Google.
+
+```sh
+mkdir -p "$HOME/.armillary"
+export ARMILLARY_CLAIM_INDEX="$HOME/.armillary/checks.sqlite"
+node local/import-checks.ts "$ARMILLARY_CLAIM_INDEX" --file feed.json
+node local/import-checks.ts "$ARMILLARY_CLAIM_INDEX" --google "North Bay airport"
+```
+
+Set `ARMILLARY_CLAIM_INDEX` to the SQLite file before starting the local or hosted server. In hosted mode, every account can search this file, so import only public material. Private investigations stay in each owner's library.
+
+The investigator can use `prior` to find published claims containing all query terms, ranked by SQLite FTS5. Results include links without ratings, as leads to investigate. Historical searches and benchmark samples skip this index.
 
 ## Follow the evidence
 

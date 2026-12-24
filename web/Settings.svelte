@@ -1,41 +1,39 @@
-<dialog id="privacy" aria-labelledby="privacy-title">
-  <h3 id="privacy-title">Privacy</h3>
-  <button id="close-privacy" class="close" aria-label="Close privacy notice"
-  ></button>
-  <p>
-    We use a cookie for access and a daily hash of your IP address to limit
-    guest use. Saved provider keys are encrypted on the server.
-  </p>
-  <p>
-    The server stores your cases, uploads and captured pages. Service operators
-    can access them. After 30 days of inactivity, Armillary deletes your guest
-    investigations, uploads and saved keys. Data saved to an account is
-    unaffected.
-  </p>
-  <p>
-    Live checks can send your text, files and evidence to OpenRouter and its
-    model providers, and searches and URLs to Exa. Avoid sensitive material.
-  </p>
-</dialog>
 <dialog id="settings" aria-labelledby="settings-title">
   <h3 id="settings-title">Settings</h3>
   <button id="close-settings" class="close" aria-label="Close settings"
   ></button>
+  <div id="local-connections"></div>
+  <div class="local-only" id="local-cost">
+    <span id="cost-text">
+      Local checks use your OpenRouter and Exa credits. Free daily checks are
+      only available in the hosted app.
+    </span>
+    <button
+      type="button"
+      class="text-action"
+      id="key-privacy"
+      aria-haspopup="dialog"
+    >
+      Privacy
+    </button>
+  </div>
   <div id="settings-fields">
+    <h4 class="local-only">New investigations</h4>
     <p id="guest-start">
       Start with guest credits. You only need API keys to use your own credits.
     </p>
     <section>
       <strong>Model provider</strong>
+      <label class="local-only" for="provider">Model</label>
       <p id="model-info">
         OpenRouter provides the AI model that analyzes the evidence.
       </p>
       <!-- svelte-ignore a11y_consider_explicit_label (label supplied by the controller before display) -->
       <button
-        aria-describedby="model-info"
         type="button"
         class="control"
         id="provider"
+        aria-describedby="model-info"
         aria-haspopup="dialog"
         aria-controls="models"
       >
@@ -113,6 +111,10 @@
         placeholder="Optional"
       />
     </section>
+    <p class="local-only" id="budget-help">
+      Leave blank for no local limit. The investigation pauses when reported
+      costs reach this amount. The last request may exceed it.
+    </p>
     <p id="provider-message" role="status"></p>
     <section id="hosted-settings" hidden>
       <strong>Guest credits</strong>
@@ -171,7 +173,7 @@
     <tbody></tbody>
   </table>
   <footer hidden>
-    <p>Set ARMILLARY_EXA_API_KEY on the local server to enable web search.</p>
+    <p>Add an Exa key in Settings to enable web search.</p>
   </footer>
 </dialog>
 <dialog id="models" class="provider-picker" aria-labelledby="models-title">
@@ -207,4 +209,35 @@
       tokens. Rates can vary by time and context length. Search costs extra.
     </p>
   </footer>
+</dialog>
+<dialog id="privacy" aria-labelledby="privacy-title">
+  <h3 id="privacy-title">Privacy</h3>
+  <button id="close-privacy" class="close" aria-label="Close privacy notice"
+  ></button>
+  <div id="local-privacy" hidden>
+    <p>
+      Your keys, cases and uploads are stored unencrypted on this computer.
+      Anyone with access to the library can read them.
+    </p>
+    <p>
+      Verifying your OpenRouter key checks your account without running a model.
+      Verifying your Exa key runs a search that may cost money.
+    </p>
+  </div>
+  <div id="guest-privacy" hidden>
+    <p>
+      We use a cookie for access and a daily hash of your IP address to limit
+      guest use. Saved provider keys are encrypted on the server.
+    </p>
+    <p>
+      The server stores your cases, uploads and captured pages. Service
+      operators can access them. After 30 days of inactivity, Armillary deletes
+      your guest investigations, uploads and saved keys. Data saved to an
+      account is unaffected.
+    </p>
+  </div>
+  <p>
+    Live checks can send your text, files and evidence to OpenRouter and its
+    model providers, and searches and URLs to Exa. Avoid sensitive material.
+  </p>
 </dialog>

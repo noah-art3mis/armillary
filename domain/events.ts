@@ -24,6 +24,12 @@ export type Region = {
   description: string;
   uncertainty: string;
 };
+export type PublishedCheck = {
+  claim: string;
+  url: string;
+  publisher?: string;
+  date?: string;
+};
 export type SearchResult = {
   title?: string;
   url?: string;
@@ -70,7 +76,13 @@ type Payloads = {
   claim: { time?: string; place?: string };
   question: { scopes?: Assertion[] };
   lead: { url?: string };
-  note: { review?: Review; query?: string; url?: string; cases?: string[] };
+  note: {
+    publishedChecks?: PublishedCheck[];
+    review?: Review;
+    query?: string;
+    url?: string;
+    cases?: string[];
+  };
   search: { query: string; results?: SearchResult[]; excludedByDate?: number };
   source: Pick<
     Document,
@@ -154,6 +166,7 @@ export type Investigation = {
   provider: string;
   funding?: Record<string, string>;
   modelId?: string;
+  benchmark?: true;
   sampleId?: string;
   searchProvider?: string;
   endPublishedDate?: string;

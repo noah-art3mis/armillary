@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { serve } from "./http.ts";
 const collectionDir = join(homedir(), ".armillary");
 const server = await serve({
+  container: process.argv.includes("--container"),
   dir: join(collectionDir, "local"),
   collectionDir,
   env: await localCredentials(

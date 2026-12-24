@@ -107,8 +107,16 @@ body:has(#home:not([hidden])) :is(#menu-new-case, #new-case) {
   margin: 0;
   text-align: center;
 }
-#beta[hidden] ~ #home-footer :is(#usage-line, #open-privacy) {
+body:not(:has(#settings[data-local]))
+  #beta[hidden]
+  ~ #home-footer
+  :is(#usage-line, #open-privacy) {
   display: none;
+}
+body:has(#settings[data-local]) #usage-line {
+  flex-basis: 100%;
+  margin: 0;
+  text-wrap: balance;
 }
 @media (min-width: 720px) {
   #usage-line {

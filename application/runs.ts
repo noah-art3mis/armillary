@@ -84,7 +84,7 @@ export function caseRuns<C extends Connection>({
     { connection, admitted }: { connection?: C; admitted?: Admission<C> } = {},
   ): Snapshot {
     writable(state.id);
-    checkSession?.();
+    checkSession?.(state.provider);
     delete state.failure;
     delete state.error;
     if (input)
@@ -186,8 +186,9 @@ export function caseRuns<C extends Connection>({
         entry.start === start
       ) {
         owners.delete(id);
-        checkSession?.();
-        begin(current(id));
+        const state = current(id);
+        checkSession?.(state.provider);
+        begin(state);
       }
       const session = active(id);
       session?.watchers.add(send);
