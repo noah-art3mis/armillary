@@ -12,7 +12,7 @@ The standalone viewer in `replay/` reads saved investigations and shares graph r
 
 ## Autonomous investigations
 
-The local and hosted apps share one case lifecycle, while each entry point supplies its own credentials and access policies. `adapters/workspace.js` connects `application/cases.ts` to SQLite, file storage, research services and the Pi Durable investigator.
+The local and hosted apps share one case lifecycle, while each entry point supplies its own credentials and access policies. `adapters/workspace.ts` connects `application/cases.ts` to SQLite, file storage, research services and the Pi Durable investigator.
 
 - `domain/` holds evidence, correction and spending rules.
 - `application/` coordinates intake, pause, resume and research actions.

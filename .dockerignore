@@ -2,7 +2,6 @@
 !package.json
 !package-lock.json
 !build.js
-!classifications.js
 !semantics.js
 !licenses
 !docs/methodology.md
@@ -20,6 +19,6 @@
 !adapters
 !application
 !projections
-!diagnostics.js
+!diagnostics.ts
 !fixtures
 !ui
