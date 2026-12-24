@@ -20,14 +20,34 @@
     );
   });
   import { reportText } from "./report-text.ts";
+  import type { Snippet } from "svelte";
+  import { panels } from "./panels.svelte.ts";
+  import { hidePreview } from "../prototype/preview.ts";
+  let { reference }: { reference: Snippet } = $props();
   let dialog: Dialog;
+  function close() {
+    const reset = panels.inReport;
+    hidePreview();
+    panels.closeReport();
+    if (reset && workspace.view) workspace.clearSelection();
+  }
+  function cancel(event: Event) {
+    if (!panels.inReport) return;
+    event.preventDefault();
+    workspace.dismiss();
+  }
   export function open() {
+    panels.reportOpen = true;
     dialog.open();
   }
 </script>
 
 <Dialog
   bind:this={dialog}
+  {reference}
+  onclose={close}
+  oncancel={cancel}
+  onunmount={() => panels.closeReport()}
   copyText={() => (data && result ? reportText(data, t, result) : "")}
   live
   title={model?.conclusion || data?.title}

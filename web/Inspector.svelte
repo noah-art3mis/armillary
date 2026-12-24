@@ -5,7 +5,8 @@
   import { sourceLink } from "../projections/graph.ts";
   import { displayTime } from "./time.ts";
   import { excerpt } from "./excerpt.ts";
-  import { markdownBody, reportBody, passageTable } from "./report-markdown.ts";
+  import Prose from "./Prose.svelte";
+  import { passageTable } from "./report-markdown.ts";
   import { mediaFor } from "./media.ts";
   import { reportDetail } from "./report-content.ts";
   import InspectorMedia from "./InspectorMedia.svelte";
@@ -23,7 +24,7 @@
     byId,
     caseTitle,
     parent,
-    annotate,
+    sources,
     actions,
     pin,
     preview,
@@ -43,13 +44,6 @@
     e.type === "report" && e.classification ? reportDetail(e) : e.detail,
   );
 
-  function prose(text: string, report = false, citations = false) {
-    return (host: HTMLElement) => {
-      const content = report ? reportBody(text) : markdownBody(text);
-      if (citations) annotate?.(content);
-      host.replaceChildren(...content.childNodes);
-    };
-  }
   let stopButton = $state<HTMLButtonElement>();
 </script>
 
@@ -110,8 +104,9 @@
   {/if}
   {#if result.text}<div
       class="report-body flex-[0_0_100%] min-w-0 wrap-anywhere"
-      {@attach prose(result.text)}
-    ></div>{/if}
+    >
+      <Prose text={result.text} format="markdown" />
+    </div>{/if}
 {/each}
 {#each e.cases ?? [] as id}
   <a href={caseHash(id)}>{caseTitle(id) ?? t("Earlier case") + " " + id}</a>
@@ -121,16 +116,14 @@
 {/if}
 {#if !media && detail && detail !== e.title && !e.results?.length}
   {#if e.type === "report" || e.type === "source" || e.actor === "investigator"}
-    <div
-      class="report-body flex-[0_0_100%] min-w-0 wrap-anywhere"
-      {@attach prose(detail, e.type === "report", true)}
-    ></div>
-  {:else}<p
-      {@attach (host) => {
-        host.textContent = detail ?? "";
-        annotate?.(host);
-      }}
-    ></p>{/if}
+    <div class="report-body flex-[0_0_100%] min-w-0 wrap-anywhere">
+      <Prose
+        text={detail}
+        format={e.type === "report" ? "report" : "markdown"}
+        {...sources}
+      />
+    </div>
+  {:else}<p><Prose text={detail} format="plain" {...sources} /></p>{/if}
 {/if}
 {#if actions}
   {#if actions.stop}

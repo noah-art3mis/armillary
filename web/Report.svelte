@@ -1,11 +1,10 @@
 <script lang="ts">
   import EventChip from "./EventChip.svelte";
-  import type { Chip } from "./journal-view.ts";
+  import type { Chip, Citation } from "./journal-view.ts";
   import type { Comparison } from "./reference.ts";
   import BenchmarkComparison from "./BenchmarkComparison.svelte";
   import type { InvestigationEvent as Event } from "../domain/events.ts";
-  import { annotateAnswer } from "./answer-links.ts";
-  import { reportBody } from "./report-markdown.ts";
+  import Prose from "./Prose.svelte";
   import { eventTitle } from "./events.ts";
   import { isObservation } from "../domain/premises.ts";
   import { checkLabel } from "./check-target.ts";
@@ -34,7 +33,7 @@
     model: ReturnType<typeof reportModel>;
     later: Row[][];
     chip: (id: string) => Chip;
-    citation?: (id: string) => HTMLButtonElement;
+    citation?: Citation;
     t: Translate;
     billing: ReturnType<typeof costSummary>;
     loadReference?: Comparison;
@@ -47,14 +46,6 @@
     if (billing.modelId) rows.splice(1, 0, [t("Model ID"), billing.modelId]);
     return rows;
   });
-
-  function prose(text: string, citations: boolean) {
-    return (host: HTMLElement) => {
-      const body = reportBody(text);
-      if (citations && citation) annotateAnswer(body, state.events, citation);
-      host.replaceChildren(...body.childNodes);
-    };
-  }
 
   function evidence(event: Event) {
     type Group = { source?: Event; quotes: Event[] };
@@ -126,10 +117,15 @@
 {#snippet detail(event: Event, text: string)}
   {#if text}
     {#if event.actor === "user"}<p>{text}</p>
-    {:else}<div
-        class="report-body"
-        {@attach prose(text, event === verdict || event.type === "finding")}
-      ></div>{/if}
+    {:else}<div class="report-body">
+        <Prose
+          {text}
+          events={state.events}
+          citation={event === verdict || event.type === "finding"
+            ? citation
+            : undefined}
+        />
+      </div>{/if}
   {/if}
 {/snippet}
 
@@ -227,7 +223,9 @@
     >
       {t("Investigator response")}
     </h4>
-    <div class="report-body" {@attach prose(answer.detail, true)}></div>
+    <div class="report-body">
+      <Prose text={answer.detail} events={state.events} {citation} />
+    </div>
   {/if}
   {#each model.sections as [title, entries]}
     {#if entries.length}

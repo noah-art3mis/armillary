@@ -45,6 +45,7 @@ class Workspace {
   route = $state<ReturnType<typeof destination>>("home");
   back = $state("#start");
   returning = $state(false);
+  mountGraph!: () => () => void;
   notesOpen = $state(false);
   showNotes!: (open: boolean) => void;
   closeNotes!: () => void;

@@ -42,13 +42,15 @@ export function hidePreview() {
   $("citation-preview").hidePopover();
 }
 
-// The renderer supplies content and its top-layer host. Graph cards share
+// The renderer signals when its content is ready to measure. Graph cards share
 // positioning, touch handling and pointer transfer with report citations.
 export function bindPopover(
   b: HTMLElement,
-  render: (body: HTMLDivElement) => HTMLElement | null | undefined,
+  render: () => boolean | undefined,
   result?: { url?: string },
 ) {
+  const lifecycle = new AbortController();
+  const { signal } = lifecycle;
   const card = b.classList.contains("point");
   const show = () => {
     if (card && document.querySelector(":modal")) return;
@@ -56,9 +58,7 @@ export function bindPopover(
     const body = pop.querySelector<HTMLDivElement>(
       ":scope > .token-inspector",
     )!;
-    const host = render(body);
-    if (!host) return;
-    if (pop.parentNode !== host) host.append(pop);
+    if (!render()) return;
     const r = b.getBoundingClientRect();
     const area = card ? b.closest(".canvas") : null;
     const topEdge = Math.max(
@@ -104,25 +104,35 @@ export function bindPopover(
     };
   };
   // Closing an inspector can uncover a card beneath a stationary pointer.
-  b.addEventListener(card ? "pointermove" : "pointerenter", (e) => {
-    if (
-      !e.buttons &&
-      e.pointerType !== "touch" &&
-      !(card && $("citation-preview").matches(":popover-open"))
-    )
-      show();
-  });
-  if (!card) b.onfocus = show;
-  b.onblur = b.onpointerleave = (e: FocusEvent | PointerEvent) => {
+  b.addEventListener(
+    card ? "pointermove" : "pointerenter",
+    (e) => {
+      if (
+        !e.buttons &&
+        e.pointerType !== "touch" &&
+        !(card && $("citation-preview").matches(":popover-open"))
+      )
+        show();
+    },
+    { signal },
+  );
+  if (!card) b.addEventListener("focus", show, { signal });
+  const leave = (e: FocusEvent | PointerEvent) => {
     if (!$("citation-preview").contains(e.relatedTarget as Node | null))
       hidePreview();
   };
+  b.addEventListener("blur", leave, { signal });
+  b.addEventListener("pointerleave", leave, { signal });
   if (card) {
-    b.addEventListener("pointermove", (event) => {
-      if (event.buttons) hidePreview();
-    });
+    b.addEventListener(
+      "pointermove",
+      (event) => {
+        if (event.buttons) hidePreview();
+      },
+      { signal },
+    );
   } else {
-    b.addEventListener("pointerdown", hidePreview);
-    b.addEventListener("click", hidePreview);
+    b.addEventListener("pointerdown", hidePreview, { signal });
   }
+  return () => lifecycle.abort();
 }

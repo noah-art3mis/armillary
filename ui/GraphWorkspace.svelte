@@ -19,10 +19,15 @@
       document.documentElement,
       "--tools-height",
     );
-    return disconnect;
+    const release = onWorkspaceMount?.();
+    return () => {
+      disconnect();
+      release?.();
+    };
   });
   let dialog = $state<Report>();
   let {
+    onWorkspaceMount,
     browse,
     summaryHost = $bindable(),
     notebook,
@@ -36,11 +41,13 @@
     visible,
     replay,
   }: {
+    onWorkspaceMount?: () => void | (() => void);
     browse?: () => void;
     summaryHost?: HTMLDivElement;
     notebook?: Snippet;
     references?: Snippet<[string[]]>;
     detail?: {
+      inReport?: boolean;
       above?: boolean;
       inspector: Snippet;
       visible: boolean;
@@ -54,14 +61,15 @@
       close: () => void;
       covered: boolean;
     };
-    report?: Snippet;
+    report?: Snippet<[Snippet]>;
     journal?: Snippet;
     trace?: { tracing: boolean; start: () => void; finish: () => void };
     summary?: Snippet;
     visible?: boolean;
     replay?: {
       inspector: Snippet;
-      report: Snippet;
+      inReport?: boolean;
+      report: Snippet<[Snippet]>;
       trigger: Snippet;
       notesTitle: string;
       connections: string;
@@ -74,9 +82,57 @@
     };
   } = $props();
   const live = $derived(!!journal);
+  const inReport = $derived(replay?.inReport ?? detail?.inReport ?? false);
 </script>
 
-<section {@attach controls.attached} id="example" hidden={!visible}>
+{#snippet detailView()}
+  <section
+    hidden={replay?.detailHidden ?? !detail?.visible}
+    inert={replay?.detailInert ?? detail?.above !== undefined}
+    data-above={replay?.detailAbove ?? detail?.above}
+    popover={inReport ? "manual" : undefined}
+    {@attach (node) => {
+      if (inReport && !node.matches(":popover-open")) node.showPopover();
+    }}
+    id={methodState.visible ? undefined : "detail"}
+    aria-labelledby="detail-title"
+    class={[
+      "z-10 rounded-lg p-4",
+      !live && "max-[760px]:[margin-block-end:var(--camera-space)]",
+    ]}
+  >
+    <button
+      class="close"
+      type="button"
+      id={methodState.visible ? undefined : "dismiss"}
+      aria-label={labels.t("Close")}
+      onclick={replay?.dismiss ?? detail?.dismiss}
+    ></button>
+    <div
+      data-event={detail?.id}
+      tabindex="-1"
+      id={methodState.visible ? undefined : "inspector"}
+      aria-live="polite"
+      class={{ "wrap-anywhere": !!replay }}
+    >
+      {@render replay?.inspector()}{@render detail?.inspector()}
+    </div>
+    <div class="mt-3 flex items-center gap-4">
+      <button
+        class={{ control: live, compact: live }}
+        id={methodState.visible ? undefined : "connections"}
+        aria-controls={replay ? "related" : undefined}
+        aria-expanded={replay?.expanded}
+        hidden={live && !detail?.connections}
+        onclick={replay?.toggleConnections ?? detail?.connections}
+      >
+        {replay?.connections ?? "Connections"}
+      </button>
+    </div>
+  </section>
+{/snippet}
+
+<section id="example" hidden={!visible}>
   <div class="canvas">
     <div
       class={[
@@ -179,47 +235,7 @@
               ></svg>
             </div>
           </div>
-          <section
-            hidden={replay?.detailHidden ?? !detail?.visible}
-            inert={replay?.detailInert ?? detail?.above !== undefined}
-            data-above={replay?.detailAbove ?? detail?.above}
-            data-workspace-detail
-            id={methodState.visible ? undefined : "detail"}
-            aria-labelledby="detail-title"
-            class={[
-              "z-10 rounded-lg p-4",
-              !live && "max-[760px]:[margin-block-end:var(--camera-space)]",
-            ]}
-          >
-            <button
-              class="close"
-              type="button"
-              id={methodState.visible ? undefined : "dismiss"}
-              aria-label={labels.t("Close")}
-              onclick={replay?.dismiss ?? detail?.dismiss}
-            ></button>
-            <div
-              data-event={detail?.id}
-              tabindex="-1"
-              id={methodState.visible ? undefined : "inspector"}
-              aria-live="polite"
-              class={{ "wrap-anywhere": !!replay }}
-            >
-              {@render replay?.inspector()}{@render detail?.inspector()}
-            </div>
-            <div class="mt-3 flex items-center gap-4">
-              <button
-                class={{ control: live, compact: live }}
-                id={methodState.visible ? undefined : "connections"}
-                aria-controls={replay ? "related" : undefined}
-                aria-expanded={replay?.expanded}
-                hidden={live && !detail?.connections}
-                onclick={replay?.toggleConnections ?? detail?.connections}
-              >
-                {replay?.connections ?? "Connections"}
-              </button>
-            </div>
-          </section>
+          {#if !inReport}{@render detailView()}{/if}
         </div>
         <div class="minimap-slot">
           {#if !live && !replay}
@@ -271,7 +287,9 @@
         </aside>
       </div>
     </div>
-    {#if report}{@render report()}{:else if replay}{@render replay.report()}{:else}<Report
+    {#if report}{@render report(
+        detailView,
+      )}{:else if replay}{@render replay.report(detailView)}{:else}<Report
         bind:this={dialog}
         {references}
         {live}

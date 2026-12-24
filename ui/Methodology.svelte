@@ -118,7 +118,7 @@
         bindPopover(element("node-" + id), () => {
           if (method.item || current.captured) return;
           flushSync(() => (method.preview = cards[id]));
-          return document.body;
+          return true;
         });
       const popover = element("citation-preview");
       return () => {

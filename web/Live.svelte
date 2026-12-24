@@ -62,10 +62,31 @@
       item.code,
     );
   }
+  import PinnedCard from "./PinnedCard.svelte";
+  import { panels } from "./panels.svelte.ts";
+  import CitationPreview from "../ui/CitationPreview.svelte";
   let reportDialog: LiveReport;
+  function mountGraph() {
+    let release: (() => void) | undefined;
+    let active = true;
+    queueMicrotask(() => {
+      if (active) release = workspace.mountGraph();
+    });
+    return () => {
+      active = false;
+      release?.();
+    };
+  }
 </script>
 
 <svelte:window
+  onkeydowncapture={(event) => {
+    if (
+      event.key === "Escape" &&
+      document.querySelector("dialog:modal:not(#report),#menu:popover-open")
+    )
+      event.stopPropagation();
+  }}
   onhashchange={() =>
     location.hash.startsWith("#sign-in=")
       ? location.reload()
@@ -118,11 +139,13 @@
   /><CaseDialogs bind:this={dialogs} /><Knowledge
     bind:this={knowledge}
   /><GraphWorkspace
+    onWorkspaceMount={mountGraph}
     bind:summaryHost
     browse={() => knowledge.show()}
     visible={!!workspace.view}
     detail={{
       inspector,
+      inReport: panels.inReport,
       visible: !!workspace.detail,
       id: workspace.detail?.event.id,
       dismiss: () => workspace.dismiss(),
@@ -135,7 +158,15 @@
       close: () => workspace.closeNotes(),
     }}
   >
-    {#snippet report()}<LiveReport bind:this={reportDialog} />{/snippet}
+    {#snippet report(detailView)}<LiveReport bind:this={reportDialog}>
+        {#snippet reference()}
+          {#if panels.inReport}{@render detailView()}{/if}
+          {#if panels.reportOpen}<CitationPreview live {preview} />{/if}
+          {#each panels.pins as pin (pin.key)}{#if pin.report}<PinnedCard
+                {pin}
+              />{/if}{/each}
+        {/snippet}
+      </LiveReport>{/snippet}
     {#snippet summary()}
       <h2
         class="w-[min(100%,25em)] min-w-0 p-0 text-left text-pretty wrap-anywhere font-display font-semibold text-[18px] max-[960px]:text-[16px] leading-[1.3]"
@@ -166,6 +197,13 @@
       </div>
       <MessageComposer />{/snippet}
   </GraphWorkspace>
+  {#if !panels.reportOpen && !methodState.visible}<CitationPreview
+      live
+      {preview}
+    />{/if}
+  {#each panels.pins as pin (pin.key)}{#if !pin.report}<PinnedCard
+        {pin}
+      />{/if}{/each}
 </main>
 <main
   id="token-page"
@@ -201,6 +239,10 @@
         />{/key}{/if}
   </section>
 </main>
+{#if methodState.visible && !panels.reportOpen}<CitationPreview
+    live
+    {preview}
+  />{/if}
 <Methodology visible={workspace.route === "methodology"} back={workspace.back} live>
   {#snippet inspector()}
     {#if methodState.item}
@@ -210,17 +252,16 @@
     {#if methodState.links}<MethodLinks {...methodState.links} />{/if}
   {/snippet}
 </Methodology>
+
+{#snippet preview()}
+  {#if methodState.visible && methodState.preview}
+    {const details = $derived(describeMethod(methodState.preview))}
+    {#if details}<Inspector {...details} />{/if}
+  {:else if workspace.preview}
+    {#key workspace.preview.event.id}<Inspector {...workspace.preview} />{/key}
+  {/if}
+{/snippet}
 <Overlays live title={workspace.relations?.title}>
-  {#snippet preview()}
-    {#if methodState.visible && methodState.preview}
-      {const details = $derived(describeMethod(methodState.preview))}
-      {#if details}<Inspector {...details} />{/if}
-    {:else if workspace.preview}
-      {#key workspace.preview.event.id}<Inspector
-          {...workspace.preview}
-        />{/key}
-    {/if}
-  {/snippet}
   {#snippet relationships()}
     {#if workspace.relations}<InspectorLinks {...workspace.relations} />{/if}
   {/snippet}

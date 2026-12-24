@@ -20,17 +20,3 @@ export function mediaFor(event: InspectorItem) {
     return { kind: "image", image } as const;
   }
 }
-export function preserveMedia(body: HTMLElement) {
-  const pages = () => [
-    ...body.querySelectorAll<HTMLDetailsElement>(".media-inspector details"),
-  ];
-  const previous = pages();
-  const focused = previous.findIndex((p) => p.contains(document.activeElement));
-  return () => {
-    pages().forEach((page, i) => {
-      if (previous[i]) page.open = previous[i].open;
-      if (i === focused)
-        page.querySelector("summary")!.focus({ preventScroll: true });
-    });
-  };
-}

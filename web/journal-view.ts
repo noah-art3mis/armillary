@@ -1,3 +1,4 @@
+import type { SearchResult } from "../domain/events.ts";
 import type { Translate } from "./journal.ts";
 import { assessment } from "../projections/assessment.ts";
 export type Chip = {
@@ -6,11 +7,12 @@ export type Chip = {
   code: string;
   icon: string;
   open: (trigger: HTMLButtonElement) => void;
-  preview?: (button: HTMLButtonElement) => void;
+  preview?: (button: HTMLButtonElement) => () => void;
 };
+export type Citation = (id: string, result?: SearchResult) => Chip;
 export type LogOptions = {
   chip: (id: string) => Chip;
-  citation?: (id: string) => HTMLButtonElement;
+  citation?: Citation;
   openReport: () => void;
   view?: ReturnType<typeof assessment>;
   t?: Translate;

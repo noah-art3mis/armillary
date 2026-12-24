@@ -1,10 +1,15 @@
 <script lang="ts">
   import { reportButton } from "./Actions.svelte";
-  import { workbenchControls } from "./graph-state.svelte.ts";
+  import { onDestroy } from "svelte";
   import { labels } from "./labels.svelte.ts";
 
   import type { Snippet } from "svelte";
   let {
+    reference,
+    dialog = $bindable(),
+    onclose,
+    oncancel,
+    onunmount,
     references,
     live,
     copyText,
@@ -13,6 +18,11 @@
     content,
     replay,
   }: {
+    reference?: Snippet;
+    dialog?: HTMLDialogElement;
+    onclose?: (event: Event) => void;
+    oncancel?: (event: Event) => void;
+    onunmount?: () => void;
     references?: Snippet<[string[]]>;
     live: boolean;
     copyText?: () => string;
@@ -30,21 +40,22 @@
     };
   } = $props();
 
-  let dialog: HTMLDialogElement, sheet: HTMLDivElement;
+  let sheet: HTMLDivElement;
+  onDestroy(() => onunmount?.());
   let status = $state("");
   let revision = 0;
   export function open() {
     revision++;
     status = "";
     document.getElementById("menu")?.hidePopover();
-    dialog.showModal();
+    dialog?.showModal();
     sheet.scrollTop = 0;
   }
   function close() {
-    dialog.close();
+    dialog?.close();
   }
   function backdrop(event: MouseEvent) {
-    if (replay || event.target !== dialog) return;
+    if (!dialog || event.target !== dialog) return;
     const r = dialog.getBoundingClientRect();
     if (
       live ||
@@ -53,7 +64,7 @@
       event.clientY < r.top ||
       event.clientY > r.bottom
     )
-      close();
+      (replay?.close ?? close)();
   }
   async function copy() {
     const owner = revision;
@@ -72,7 +83,7 @@
         ? labels.t("Copy failed. Select the report text to copy it manually.")
         : "Couldn’t copy. Select and copy the report text manually.";
     }
-    if (dialog.open && revision === owner) status = outcome;
+    if (dialog?.open && revision === owner) status = outcome;
   }
 </script>
 
@@ -80,7 +91,8 @@
   bind:this={dialog}
   onclick={backdrop}
   data-verdict={verdict}
-  {@attach workbenchControls.attached}
+  {onclose}
+  {oncancel}
   id="report"
   aria-labelledby="report-title"
   lang={replay?.language}
@@ -137,4 +149,5 @@
       )}
     </div>
   </div>
+  {@render reference?.()}
 </dialog>

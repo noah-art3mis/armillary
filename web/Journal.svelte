@@ -11,8 +11,7 @@
   import { eventTitle } from "./events.ts";
   import { displayTime } from "./time.ts";
   import { failureText } from "./transport.ts";
-  import { annotateAnswer } from "./answer-links.ts";
-  import { reportBody } from "./report-markdown.ts";
+  import Prose from "./Prose.svelte";
   import Excerpt from "./Excerpt.svelte";
 
   let {
@@ -43,13 +42,6 @@
     for (const ref of e.references ?? []) ids.add(ref.id);
     if (e.type === "passage" && e.parent) ids.delete(e.parent);
     return [...ids].filter((id) => !conversation.has(id));
-  }
-  function prose(text: string, markdown: boolean) {
-    return (host: HTMLElement) => {
-      if (markdown) host.replaceChildren(...reportBody(text).childNodes);
-      else host.textContent = text;
-      if (citation) annotateAnswer(host, state.events, citation);
-    };
   }
   const entries = $derived(journal(state.events, view));
 </script>
@@ -133,10 +125,9 @@
       {/if}
       {#if chat && (e.type === "note" || e.type === "report")}
         <Excerpt {t} {reading} id={e.id + "-detail"}>
-          <div
-            class={["report-body", { excerpt: !!reading }]}
-            {@attach prose(e.detail || text, true)}
-          ></div>
+          <div class={["report-body", { excerpt: !!reading }]}>
+            <Prose text={e.detail || text} events={state.events} {citation} />
+          </div>
         </Excerpt>
       {:else if chat}
         <Excerpt {t} {reading} id={e.id + "-detail"}>
@@ -177,10 +168,14 @@
         </Excerpt>
       {:else if !update && e.type !== "source" && e.detail && e.detail !== e.title && e.detail !== e.url}
         <Excerpt {t} {reading} id={e.id + "-detail"}>
-          {#if e.type === "finding"}<p
-              class={{ excerpt: !!reading }}
-              {@attach prose(e.detail, false)}
-            ></p>{:else}<p class={{ excerpt: !!reading }}>{e.detail}</p>{/if}
+          {#if e.type === "finding"}<p class={{ excerpt: !!reading }}>
+              <Prose
+                text={e.detail}
+                format="plain"
+                events={state.events}
+                {citation}
+              />
+            </p>{:else}<p class={{ excerpt: !!reading }}>{e.detail}</p>{/if}
         </Excerpt>
       {/if}
       {#if e.dateWarning}<small>{t(e.dateWarning)}</small>{/if}

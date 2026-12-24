@@ -399,7 +399,20 @@ export default async (page: Page) => {
   )
     issues.push("Body title uses display spacing");
   await page.click("#dismiss");
+  if (!(await chip.evaluate((node) => document.activeElement === node)))
+    throw Error("Dismissing a report reference lost its citation focus");
+  await chip.press("Enter");
+  await page.locator("#report #detail:popover-open [data-pin]").click();
+  await page.locator("#report .pinned-card:popover-open").waitFor();
   await page.click("#dismiss-report");
+  await page.locator(".pinned-card").waitFor({ state: "detached" });
+  if (
+    (await page.locator("#detail").count()) !== 1 ||
+    (await page.locator("#citation-preview").count()) !== 1
+  )
+    throw Error(
+      "Closing the report lost or duplicated the inspector or preview",
+    );
   await page.click("#more");
   await page.click("#show-tokens");
   await page.locator("#tokens").waitFor();

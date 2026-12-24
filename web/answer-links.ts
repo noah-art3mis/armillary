@@ -1,3 +1,4 @@
+import type { Chip, Citation } from "./journal-view.ts";
 import type { InvestigationEvent } from "../domain/events.ts";
 import type { SearchResult } from "../domain/events.ts";
 import { isObservation } from "../domain/premises.ts";
@@ -34,11 +35,12 @@ function publishers(events: InvestigationEvent[]) {
   }
   return names;
 }
-export function annotateAnswer(
+export function answerLinks(
   body: Element,
   events: InvestigationEvent[],
-  chip: (id: string, result?: SearchResult) => HTMLElement,
+  chip: Citation,
 ) {
+  const annotations = new Map<Node, (Chip | string)[]>();
   const active = events.filter(
     (e) =>
       !["failed", "interrupted", "pending", "stopped", "outdated"].includes(
@@ -157,6 +159,7 @@ export function annotateAnswer(
       }
       start = end;
     }
-    if (parts.length) text.replaceWith(...parts, text.data.slice(start));
+    if (parts.length) annotations.set(text, [...parts, text.data.slice(start)]);
   }
+  return annotations;
 }
