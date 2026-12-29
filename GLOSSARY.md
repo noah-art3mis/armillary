@@ -62,6 +62,8 @@
 
 **Investigation graph** – The live view of an Investigation. Each tool result updates the graph, and selecting any node lets the Fact-checker inspect its history or give the agent an Instruction.
 
+**Propagation graph** – The part of the Investigation graph that traces how a claim travelled between accounts and where its wording changed.
+
 **Evidence graph** – A view of how observations back assertions, how findings interpret them and which findings and open gaps bear on the verdict.
 
 **Knowledge graph** – A case-level view grouping people, places, times and other details mentioned across assertions by spelling and role. Matching names flag possible links or conflicts that still need checking.

@@ -56,6 +56,8 @@ Searching the department’s monthly complaint register is one way to pursue “
 
 Ten copies of one article are still one account. The earliest copy we find may itself be a repost. [Shah and Zaman](https://dspace.mit.edu/entities/publication/bba610ff-1a85-4b0b-b848-8fb2c698eabd) study how to estimate a rumour’s source under a network model. Documenting who quoted whom requires evidence for each link. The origin can remain unknown even after the claim is settled.
 
+Read the **propagation graph** as part of the investigation graph, separate from the investigator’s action history. An investigator may follow a link from a post back to a newspaper, while the claim itself travelled the other way. A hyperlink shows where to look, and similar wording flags passages to compare, yet even together they cannot establish borrowing or direction because both articles could share an earlier source. One article might repeat a police statement and independently interview a witness, so only the first passage depends on the police account.
+
 ## 4. Interpret what a source says
 
 > A polícia informou que não recebeu denúncias de fraude.
@@ -127,6 +129,21 @@ A report could establish that the department received no complaints in a given m
 | Visual analytics                    | How can interaction reveal dependencies, conflicts or gaps?                    |
 
 Ending a thread records why work stopped, and the claim can remain unresolved. For more on that distinction, search **computational epistemology** and **intelligence analysis**.
+
+### Which distinctions should the investigator work with?
+
+A **domain-driven design** exercise might ask a fact-checker to walk through the first time “no complaints” became “no fraud” and identify which words changed their judgement. A semantic frame for attribution makes the speaker, reporting verb and content explicit. An ontology can separate a publication from the assertions it carries and specify which assertion draws on which earlier account. [Jonice Oliveira’s projects](https://pesc.coppe.ufrj.br/~jonice/projects.htm) point to a further question for **collaborative ontology engineering**. How can investigators agree on these distinctions and revise them when a case exposes an exception?
+
+Two papers co-authored by Jonice Oliveira suggest experiments for the fraud case.
+
+- **[Ontology alignment](https://doi.org/10.4018/jitwe.2010070103)**. Suppose a police register counts signed complaints and a hotline counts anonymous tips. If both datasets label the column “complaints”, would an investigator notice that they follow different inclusion rules?
+- **[Case-based reasoning](https://www.joniceoliveira.net/journal-publications)**. Bomfim, Oliveira and de Souza studied how to reuse educational processes. Could a previous investigation suggest which register to request, leaving the new claim to stand on its own evidence?
+
+[Neuro-symbolic AI](https://arxiv.org/abs/2012.05876) combines learned interpretations with explicit rules. [Logic-LM](https://arxiv.org/abs/2305.12295) uses a language model to translate a problem for a symbolic solver, and [DeepProbLog](https://proceedings.neurips.cc/paper/2018/file/dc5d637ed5e62c36ecb73b654b05ba2a-Paper.pdf) incorporates neural predictions into probabilistic logic programs.
+
+As a proposed experiment, Armillary could let a model suggest which passages depend on earlier accounts, then apply rules over those links to flag reports that share a source. A reviewer could challenge any link, and the absence of a link would leave independence undecided.
+
+Does giving the investigator these distinctions help without prescribing the order of searches? One test would compare a [Freehand](https://arxiv.org/abs/2612.02442) approach with one that supplies the relations and a third that also checks them, holding the model, source material and budget fixed. It would measure how often each setup treats copies as independent evidence or overlooks an independent interview in a copied story.
 
 ## What the benchmarks measure
 
